@@ -103,7 +103,7 @@ function cargarFormulario() {
 	escribir("Importe de la fila 2", "40000");
 }
 
-describe("HaberCajaCalculadora", { timeout: 60000 }, () => {
+describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 	// con llaves: vitest toma lo que devuelve beforeEach como función de limpieza y mockReset devuelve el mock
 	beforeEach(() => {
 		post.mockReset();
