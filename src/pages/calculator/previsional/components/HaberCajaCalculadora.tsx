@@ -26,6 +26,7 @@ import {
 	TableCell,
 	TableContainer,
 	TableHead,
+	TablePagination,
 	TableRow,
 	TextField,
 	Tooltip,
@@ -59,6 +60,8 @@ import {
 	normalizarPeriodo,
 	obtenerCatalogoHaberCaja,
 	prestacionesDelCatalogo,
+	RangoSerie,
+	SerieMensualHaberCaja,
 } from "services/haberCajaService";
 import {
 	admiteDerivada,
@@ -66,6 +69,8 @@ import {
 	armarEntradaHaberCaja,
 	CAUSA_VINCULADA,
 	esAnticipada,
+	sinServicios,
+	PORCENTAJE_PENSION_DIRECTA,
 	ClaseServicio,
 	FilaAutonomoForm,
 	filaAutonomoVacia,
@@ -79,7 +84,10 @@ import {
 	valoresIniciales,
 } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/haberCajaFormModel";
 import crearValidationSchema from "sections/forms/wizard/calc-previsional/haber-caja/formModel/validationSchema";
-import { valoresDesdeCalculadora } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
+import {
+	calculoDesdeGuardado,
+	valoresDesdeCalculadora,
+} from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
 import HaberCajaResultado, { HaberCajaEnEdicion } from "./HaberCajaResultado";
 import useSubscription from "hooks/useSubscription";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
@@ -90,6 +98,8 @@ import { Add, ArrowDown2, Calculator, Trash } from "iconsax-react";
 
 // Misma feature paga que el retroactivo previsional: el hub responde 403 con upgradeRequired si el plan no la tiene
 const FEATURE = "calculoPrevisional";
+/** Filas de la grilla de remuneraciones que se dibujan a la vez (el resto, con el paginador). */
+export const FILAS_POR_PAGINA = 100;
 
 const CLASES: { clase: ClaseServicio; etiqueta: string }[] = [
 	{ clase: "n", etiqueta: "Relación de dependencia" },
@@ -370,6 +380,8 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 	const [avisoPegado, setAvisoPegado] = useState<string | null>(null);
 	const esPension = values.prestacion === "pension";
 	const esInvalidez = values.prestacion === "retiroInvalidez";
+	// la pensión directa no pide servicios (BlueCorp tampoco); el retiro por invalidez los muestra con su nota
+	const ocultaServicios = esPension;
 	const anticipada = esAnticipada(values);
 	const puedeDerivada = admiteDerivada(values.prestacion);
 	const prestaciones = prestacionesDelCatalogo(catalogo);
@@ -412,6 +424,21 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 
 	// ---- grilla de remuneraciones ----
 	const remuneraciones = values.remuneraciones;
+	// La grilla se muestra de a tramos: con cientos de filas (el tope son 1.500) dibujarlas todas juntas traba la pantalla
+	const [pagina, setPagina] = useState(0);
+	const paginas = Math.max(1, Math.ceil(remuneraciones.length / FILAS_POR_PAGINA));
+	const paginaVisible = Math.min(pagina, paginas - 1);
+	const desdeFila = paginaVisible * FILAS_POR_PAGINA;
+	// al calcular con errores en la grilla se va al tramo de la primera fila marcada (una vez por intento: los errores
+	// llegan después de que Formik cuenta el envío)
+	const envioAtendido = useRef(0);
+	useEffect(() => {
+		if (!submitCount || envioAtendido.current === submitCount || !Array.isArray(errors.remuneraciones)) return;
+		const primera = errors.remuneraciones.findIndex((e) => !!e);
+		if (primera < 0) return;
+		envioAtendido.current = submitCount;
+		setPagina(Math.floor(primera / FILAS_POR_PAGINA));
+	}, [submitCount, errors.remuneraciones]);
 	const cargadas = useMemo(() => remuneraciones.filter((f) => !filaRemuneracionVacia(f)).length, [remuneraciones]);
 	const cambiarRemuneracion = useCallback(
 		(indice: number, campo: keyof FilaRemuneracionForm, valor: string) => {
@@ -455,6 +482,9 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 			],
 			false,
 		);
+		// los errores que quedaron marcados eran de las filas de antes de pegar
+		setFieldError("remuneraciones", undefined);
+		setPagina(0);
 		setAvisoPegado(
 			`Se pegaron ${pegadas.length} ${pegadas.length === 1 ? "fila" : "filas"}` +
 				(descartadas
@@ -600,22 +630,34 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 								name="porcentajePension"
 								label="Porcentaje de la pensión"
 								decimalScale={2}
-								helperText="Opcional (p. ej. 70). Vacío: haber del causante."
+								placeholder={String(PORCENTAJE_PENSION_DIRECTA)}
+								helperText={`Sobre la prestación de referencia del causante. Vacío: ${PORCENTAJE_PENSION_DIRECTA} %.`}
 								InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }}
 							/>
 						</Grid>
 					)}
-					{esInvalidez && (
+					{(esInvalidez || esPension) && (
 						<Grid item xs={12} sm={6} md={4}>
 							<TextField
 								select
 								fullWidth
-								label="Aportante"
+								label={esPension ? "¿Era afiliado regular o irregular?" : "Aportante"}
 								helperText="Prestación de referencia sobre el ingreso base (Ley 24.241 art. 97)"
 								{...getFieldProps("tipoAfiliado")}
 							>
-								<MenuItem value="regular">Regular (70 %)</MenuItem>
-								<MenuItem value="irregular">Irregular con derecho (50 %)</MenuItem>
+								<MenuItem value="regular">
+									{esPension
+										? "Regular: aportó al menos 30 de los últimos 36 meses o cumple los requisitos de la PBU (70 %)"
+										: "Regular (70 %)"}
+								</MenuItem>
+								<MenuItem value="irregular">
+									{esPension ? "Irregular: aportó al menos 18 de los últimos 36 meses (50 %)" : "Irregular con derecho (50 %)"}
+								</MenuItem>
+								{esPension && (
+									<MenuItem value="noRegular" disabled>
+										No regular: aportó menos de 18 de los últimos 36 meses — todavía no se calcula
+									</MenuItem>
+								)}
 							</TextField>
 						</Grid>
 					)}
@@ -644,6 +686,43 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 						</TextField>
 					</Grid>
 				</Grid>
+				{esPension && (
+					<>
+						{/* Datos del causante y de los derechohabientes, como los pide BlueCorp: todavía no cambian el cálculo */}
+						<Grid container spacing={2} sx={{ mt: 0 }}>
+							<Grid item xs={12} sm={6} md={3}>
+								<InputField
+									fullWidth
+									disabled
+									type="date"
+									name="causanteNacimiento"
+									label="Nacimiento del causante"
+									InputLabelProps={{ shrink: true }}
+								/>
+							</Grid>
+							<Grid item xs={12} sm={6} md={2}>
+								<TextField select fullWidth disabled label="Sexo del causante" {...getFieldProps("causanteSexo")}>
+									<MenuItem value="">-</MenuItem>
+									<MenuItem value="F">Femenino</MenuItem>
+									<MenuItem value="M">Masculino</MenuItem>
+								</TextField>
+							</Grid>
+							<Grid item xs={12} sm={6} md={3}>
+								<InputField fullWidth disabled name="conyuges" label="Cónyuges o convivientes con derecho" />
+							</Grid>
+							<Grid item xs={12} sm={6} md={2}>
+								<InputField fullWidth disabled name="hijosMenores" label="Hijos menores de 18" />
+							</Grid>
+							<Grid item xs={12} sm={6} md={2}>
+								<InputField fullWidth disabled name="hijosIncapacitados" label="Hijos incapacitados" />
+							</Grid>
+						</Grid>
+						<Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+							Todavía no intervienen en el cálculo: el haber de la pensión es el porcentaje de la pensión sobre la prestación de referencia
+							del causante, cualquiera sea la cantidad de derechohabientes. La pensión directa no usa los años de servicios.
+						</Typography>
+					</>
+				)}
 				{/* «¿Es pensión derivada?» de BlueCorp: la pensión es el porcentaje del haber del causante desde su fallecimiento */}
 				<Grid container spacing={2} sx={{ mt: 0 }} alignItems="flex-start">
 					<Grid item xs={12} sm={6} md={4}>
@@ -702,96 +781,98 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 			<Divider />
 
 			{/* Servicios */}
-			<Box>
-				<Typography variant="h5" sx={{ mb: 0.5 }}>
-					Servicios
-				</Typography>
-				<Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-					Años, meses y días de la constancia, antes y después de 7/1994 (PC y PAP), por clase de servicio.
-					{esInvalidez ? " El retiro por invalidez sale del ingreso base: no usa los años de servicios." : ""}
-				</Typography>
-				<TableContainer component={Paper} variant="outlined" sx={{ borderColor: errorServicios ? "error.main" : undefined }}>
-					<Table size="small">
-						<TableHead>
-							<TableRow>
-								<TableCell />
-								{TRAMOS.map((t) => (
-									<TableCell key={t.tramo} align="center">
-										{t.tramo === "antes" ? "Hasta el 6/1994 (PC)" : "Desde el 7/1994 (PAP)"}
-									</TableCell>
-								))}
-							</TableRow>
-						</TableHead>
-						<TableBody>
-							{CLASES.map((c) => (
-								<TableRow key={c.clase}>
-									<TableCell sx={{ whiteSpace: "nowrap" }}>{c.etiqueta}</TableCell>
+			{!ocultaServicios && (
+				<Box>
+					<Typography variant="h5" sx={{ mb: 0.5 }}>
+						Servicios
+					</Typography>
+					<Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+						Años, meses y días de la constancia, antes y después de 7/1994 (PC y PAP), por clase de servicio.
+						{esInvalidez ? " El retiro por invalidez sale del ingreso base: no usa los años de servicios." : ""}
+					</Typography>
+					<TableContainer component={Paper} variant="outlined" sx={{ borderColor: errorServicios ? "error.main" : undefined }}>
+						<Table size="small">
+							<TableHead>
+								<TableRow>
+									<TableCell />
 									{TRAMOS.map((t) => (
-										<TableCell key={t.tramo}>
-											<Stack direction="row" spacing={1}>
-												{UNIDADES.map(([u, etiqueta]) => {
-													const name = `servicios.${c.clase}.${t.tramo}.${u}`;
-													return (
-														<TextField
-															key={u}
-															fullWidth
-															size="small"
-															placeholder={etiqueta}
-															value={getIn(values, name) || ""}
-															onChange={(e) => setFieldValue(name, e.target.value.replace(/\D/g, ""), false)}
-															error={!!getIn(errors, `servicios.${c.clase}.${t.tramo}`)}
-															inputProps={{
-																inputMode: "numeric",
-																maxLength: 2,
-																"aria-label": `${etiqueta} de ${c.etiqueta.toLowerCase()} ${t.etiqueta}`,
-															}}
-														/>
-													);
-												})}
-											</Stack>
+										<TableCell key={t.tramo} align="center">
+											{t.tramo === "antes" ? "Hasta el 6/1994 (PC)" : "Desde el 7/1994 (PAP)"}
 										</TableCell>
 									))}
 								</TableRow>
-							))}
-						</TableBody>
-					</Table>
-				</TableContainer>
-				{errorServicios && <FormHelperText error>{errorServicios}</FormHelperText>}
-				{!esInvalidez && (
-					<Grid container spacing={2} sx={{ mt: 0.5 }}>
-						<Grid item xs={12} sm={6} md={4}>
-							<TextField
-								fullWidth
-								label="Servicios excedentes (años)"
-								placeholder={excedentesCalculados === null ? "Según los servicios" : String(excedentesCalculados)}
-								value={values.excedentesPBU}
-								onChange={(e) => setFieldValue("excedentesPBU", e.target.value.replace(/\D/g, "").slice(0, 2), false)}
-								error={!!errors.excedentesPBU}
-								InputLabelProps={{ shrink: true }}
-								inputProps={{ inputMode: "numeric", "aria-label": "Servicios excedentes de 30 años" }}
-								helperText={
-									(errors.excedentesPBU as string) ||
-									(values.excedentesPBU !== ""
-										? `Corregido a mano: ${values.excedentesPBU} sobre 30${
-												excedentesCalculados !== null ? ` (de los servicios salen ${excedentesCalculados})` : ""
-										  }. Vacío vuelve al cálculo automático.`
-										: excedentesCalculados === null
-										? "Años de aportes excedentes de 30. Salen de los servicios cargados."
-										: `De los servicios cargados salen ${aniosPBU} años: ${excedentesCalculados} excedentes de 30. Podés corregirlos.`)
-								}
-							/>
+							</TableHead>
+							<TableBody>
+								{CLASES.map((c) => (
+									<TableRow key={c.clase}>
+										<TableCell sx={{ whiteSpace: "nowrap" }}>{c.etiqueta}</TableCell>
+										{TRAMOS.map((t) => (
+											<TableCell key={t.tramo}>
+												<Stack direction="row" spacing={1}>
+													{UNIDADES.map(([u, etiqueta]) => {
+														const name = `servicios.${c.clase}.${t.tramo}.${u}`;
+														return (
+															<TextField
+																key={u}
+																fullWidth
+																size="small"
+																placeholder={etiqueta}
+																value={getIn(values, name) || ""}
+																onChange={(e) => setFieldValue(name, e.target.value.replace(/\D/g, ""), false)}
+																error={!!getIn(errors, `servicios.${c.clase}.${t.tramo}`)}
+																inputProps={{
+																	inputMode: "numeric",
+																	maxLength: 2,
+																	"aria-label": `${etiqueta} de ${c.etiqueta.toLowerCase()} ${t.etiqueta}`,
+																}}
+															/>
+														);
+													})}
+												</Stack>
+											</TableCell>
+										))}
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+					</TableContainer>
+					{errorServicios && <FormHelperText error>{errorServicios}</FormHelperText>}
+					{!esInvalidez && (
+						<Grid container spacing={2} sx={{ mt: 0.5 }}>
+							<Grid item xs={12} sm={6} md={4}>
+								<TextField
+									fullWidth
+									label="Servicios excedentes (años)"
+									placeholder={excedentesCalculados === null ? "Según los servicios" : String(excedentesCalculados)}
+									value={values.excedentesPBU}
+									onChange={(e) => setFieldValue("excedentesPBU", e.target.value.replace(/\D/g, "").slice(0, 2), false)}
+									error={!!errors.excedentesPBU}
+									InputLabelProps={{ shrink: true }}
+									inputProps={{ inputMode: "numeric", "aria-label": "Servicios excedentes de 30 años" }}
+									helperText={
+										(errors.excedentesPBU as string) ||
+										(values.excedentesPBU !== ""
+											? `Corregido a mano: ${values.excedentesPBU} sobre 30${
+													excedentesCalculados !== null ? ` (de los servicios salen ${excedentesCalculados})` : ""
+											  }. Vacío vuelve al cálculo automático.`
+											: excedentesCalculados === null
+											? "Años de aportes excedentes de 30. Salen de los servicios cargados."
+											: `De los servicios cargados salen ${aniosPBU} años: ${excedentesCalculados} excedentes de 30. Podés corregirlos.`)
+									}
+								/>
+							</Grid>
+							<Grid item xs={12} sm={6} md={8} sx={{ display: "flex", alignItems: "center" }}>
+								<Typography variant="caption" color="text.secondary">
+									Cantidad de años de aportes excedentes de 30 (más de 6 meses se computan como 1 año). Bonifican la PBU con 1 % por año,
+									hasta 15 (Ley 24.241 art. 20), en los beneficios con FAD anterior a 3/2009; desde esa fecha la PBU es la de la tabla.
+								</Typography>
+							</Grid>
 						</Grid>
-						<Grid item xs={12} sm={6} md={8} sx={{ display: "flex", alignItems: "center" }}>
-							<Typography variant="caption" color="text.secondary">
-								Cantidad de años de aportes excedentes de 30 (más de 6 meses se computan como 1 año). Bonifican la PBU con 1 % por año,
-								hasta 15 (Ley 24.241 art. 20), en los beneficios con FAD anterior a 3/2009; desde esa fecha la PBU es la de la tabla.
-							</Typography>
-						</Grid>
-					</Grid>
-				)}
-			</Box>
+					)}
+				</Box>
+			)}
 
-			<Divider />
+			{!ocultaServicios && <Divider />}
 
 			{/* Remuneraciones */}
 			<Box>
@@ -813,7 +894,11 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 							size="small"
 							variant="outlined"
 							startIcon={<Add size={16} />}
-							onClick={() => setFieldValue("remuneraciones", [...remuneraciones, nuevaFilaRemuneracion()], false)}
+							onClick={() => {
+								setFieldValue("remuneraciones", [...remuneraciones, nuevaFilaRemuneracion()], false);
+								// la fila nueva queda al final: se muestra su tramo
+								setPagina(Math.floor(remuneraciones.length / FILAS_POR_PAGINA));
+							}}
 						>
 							Agregar fila
 						</Button>
@@ -877,12 +962,12 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 							</TableRow>
 						</TableHead>
 						<TableBody>
-							{remuneraciones.map((f, i) => (
+							{remuneraciones.slice(desdeFila, desdeFila + FILAS_POR_PAGINA).map((f, k) => (
 								<FilaRemuneracionGrilla
 									key={f.id}
 									fila={f}
-									indice={i}
-									error={Array.isArray(errors.remuneraciones) ? errors.remuneraciones[i] : undefined}
+									indice={desdeFila + k}
+									error={Array.isArray(errors.remuneraciones) ? errors.remuneraciones[desdeFila + k] : undefined}
 									catalogo={catalogo}
 									onCambiar={cambiarRemuneracion}
 									onQuitar={quitarRemuneracion}
@@ -891,6 +976,18 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 						</TableBody>
 					</Table>
 				</TableContainer>
+				{remuneraciones.length > FILAS_POR_PAGINA && (
+					<TablePagination
+						component="div"
+						count={remuneraciones.length}
+						page={paginaVisible}
+						onPageChange={(_e, p) => setPagina(p)}
+						rowsPerPage={FILAS_POR_PAGINA}
+						rowsPerPageOptions={[FILAS_POR_PAGINA]}
+						labelDisplayedRows={({ from, to, count }) => `Filas ${from} a ${to} de ${count}`}
+						getItemAriaLabel={(tipo) => (tipo === "next" ? "Filas siguientes" : tipo === "previous" ? "Filas anteriores" : `Ir al ${tipo}`)}
+					/>
+				)}
 				<Typography variant="caption" color={errorRemuneraciones ? "error" : "text.secondary"} sx={{ display: "block", mt: 1 }}>
 					{errorRemuneraciones || `${cargadas} ${cargadas === 1 ? "remuneración cargada" : "remuneraciones cargadas"}`}
 				</Typography>
@@ -990,6 +1087,71 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 
 			<Divider />
 
+			{/* Haber mínimo: las dos preguntas de BlueCorp */}
+			{
+				<Box>
+					<Typography variant="h5" sx={{ mb: 2 }}>
+						Haber mínimo
+					</Typography>
+					<Grid container spacing={2}>
+						<Grid item xs={12} md={6}>
+							<TextField
+								select
+								fullWidth
+								label="¿Considera el haber mínimo garantizado?"
+								value={values.aplicarMinimo ? "si" : "no"}
+								onChange={(e) => setFieldValue("aplicarMinimo", e.target.value === "si")}
+								helperText="Por defecto sí: el haber de caja nunca será inferior al mínimo. Si consta que el percibido fue menor o nulo, optá por no."
+								SelectProps={{ native: true }}
+								inputProps={{ "aria-label": "¿Considera el haber mínimo garantizado?" }}
+							>
+								<option value="si">Sí</option>
+								<option value="no">No</option>
+							</TextField>
+						</Grid>
+						{
+							<Grid item xs={12} md={6}>
+								<TextField
+									select
+									fullWidth
+									label="¿Aplica el mínimo del 82 % del SMVyM?"
+									value={values.minimo82 || ""}
+									onChange={(e) => setFieldValue("minimo82", e.target.value)}
+									SelectProps={{ native: true }}
+									InputLabelProps={{ shrink: true }}
+									helperText="Sí para los beneficios otorgados por cumplir los requisitos de edad y servicios de su régimen; No si se accedió por moratoria (Ley 24.476, art. 6 Ley 25.994 o Ley 26.970). Ley 24.241 art. 125 bis; Res. SSS 25-E/2017. Rige desde 1/2018 en la serie mensual."
+									inputProps={{ "aria-label": "¿Aplica el mínimo del 82 % del SMVyM?" }}
+								>
+									<option value="">
+										{sinServicios(values.prestacion) && values.tipoAfiliado === "irregular"
+											? "Según el beneficio (no: afiliado irregular)"
+											: values.moratoria
+											? "Según el beneficio (no: moratoria)"
+											: "Según el beneficio (sí, salvo moratoria)"}
+									</option>
+									<option value="si">Sí</option>
+									<option value="no">No</option>
+								</TextField>
+								<FormControlLabel
+									sx={{ mt: 0.5 }}
+									control={
+										<Checkbox
+											checked={!!values.moratoria}
+											onChange={(e) => {
+												// con moratoria la pregunta queda en «no»; al desmarcar vuelve a decidir el cálculo
+												setFieldValue("moratoria", e.target.checked);
+												setFieldValue("minimo82", e.target.checked ? "no" : "");
+											}}
+										/>
+									}
+									label="El beneficio se obtuvo con moratoria"
+								/>
+							</Grid>
+						}
+					</Grid>
+				</Box>
+			}
+
 			{/* Otras entradas */}
 			<Box>
 				<Typography variant="h5" sx={{ mb: 2 }}>
@@ -1073,9 +1235,6 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 						<Grid item xs={12} sm={6}>
 							{casilla("aplicarMaximo", "Aplicar el haber máximo")}
 						</Grid>
-						<Grid item xs={12} sm={6}>
-							{casilla("aplicarMinimo", "Incluir en el haber el complemento al haber mínimo")}
-						</Grid>
 					</Grid>
 				</AccordionDetails>
 			</Accordion>
@@ -1116,7 +1275,26 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 	const [catalogo, setCatalogo] = useState<CatalogoHaberCaja | null>(null);
 	const [errorCatalogo, setErrorCatalogo] = useState(false);
 	const [errorCalculo, setErrorCalculo] = useState<string | null>(null);
-	const [calculo, setCalculo] = useState<{ respuesta: HaberCajaRespuesta; input: HaberCajaInput; values: HaberCajaValues } | null>(null);
+	const [calculo, setCalculo] = useState<{
+		respuesta: HaberCajaRespuesta;
+		input: HaberCajaInput;
+		values: HaberCajaValues;
+		/** El resultado es el guardado (cálculo reabierto, todavía sin recalcular). */
+		guardado?: { fecha: string | null; serie: SerieMensualHaberCaja | null } | null;
+		/** Cuántas veces se calculó en esta pantalla: cada cálculo monta el resultado de cero. */
+		n: number;
+	} | null>(() => {
+		// Al reabrir un guardado se muestra lo que se guardó (resultado y serie mensual), sin recalcular
+		const guardado = calculadoraEnEdicion
+			? calculoDesdeGuardado(calculadoraEnEdicion, valoresDesdeCalculadora(calculadoraEnEdicion))
+			: null;
+		return guardado ? { ...guardado, n: 0 } : null;
+	});
+	// Rango de la serie mensual que está a la vista: al recalcular se vuelve a generar con ese rango
+	const serieALaVista = useRef<RangoSerie | null>(null);
+	const alCambiarSerie = useCallback((serie: SerieMensualHaberCaja | null) => {
+		serieALaVista.current = serie ? serie.rango || {} : null;
+	}, []);
 	const [mejorarPlan, setMejorarPlan] = useState(false);
 	const { subscription, hasFeatureLocal } = useSubscription();
 	// Sin suscripción cargada todavía no se bloquea: decide el hub
@@ -1159,7 +1337,7 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 			const input = armarEntradaHaberCaja(values, catalogo);
 			const respuesta = await calcularHaberCaja(input);
 			if (!respuesta?.resultado) throw new Error("El servidor no devolvió el resultado del cálculo");
-			setCalculo({ respuesta, input, values });
+			setCalculo((previo) => ({ respuesta, input, values, n: (previo?.n || 0) + 1 }));
 		} catch (error: any) {
 			if (error?.response?.status === 403 && error?.response?.data?.upgradeRequired) {
 				setMejorarPlan(true);
@@ -1240,11 +1418,16 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 
 			{calculo && (
 				<HaberCajaResultado
+					key={calculo.n}
 					respuesta={calculo.respuesta}
 					input={calculo.input}
 					values={calculo.values}
 					enEdicion={enEdicion}
 					onGuardado={onGuardado}
+					guardado={calculo.guardado || null}
+					regenerarSerie={calculo.n > 0 ? serieALaVista.current : null}
+					onSerie={alCambiarSerie}
+					sinAcceso={sinAcceso}
 				/>
 			)}
 		</Stack>

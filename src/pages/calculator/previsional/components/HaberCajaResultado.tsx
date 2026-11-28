@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 // material-ui
@@ -36,12 +36,14 @@ import {
 	HaberCajaInput,
 	HaberCajaRespuesta,
 	normalizarPeriodo,
+	RangoSerie,
 	serieMensualHaberCaja,
 	SerieMensualHaberCaja,
 } from "services/haberCajaService";
 import { descargarPdfHaberCaja } from "utils/haberCajaPdf";
 import { HaberCajaValues, titularDe } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/haberCajaFormModel";
 import {
+	formularioParaGuardar,
 	precargaRetroactivoDesdeHaberCaja,
 	SUBCLASE_HABER_CAJA,
 } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
@@ -64,6 +66,14 @@ interface Props {
 	values: HaberCajaValues;
 	enEdicion?: HaberCajaEnEdicion | null;
 	onGuardado?: (modo: "actualizado" | "nuevo") => void;
+	/** El resultado que se muestra es el guardado (cálculo reabierto, sin recalcular): cuándo se guardó y su serie mensual. */
+	guardado?: { fecha?: string | null; serie?: SerieMensualHaberCaja | null } | null;
+	/** Tras recalcular, volver a generar la serie que se estaba mostrando, con el mismo rango. */
+	regenerarSerie?: RangoSerie | null;
+	/** Avisa la serie que queda a la vista (o null), para regenerarla en el próximo cálculo. */
+	onSerie?: (serie: SerieMensualHaberCaja | null) => void;
+	/** El plan del usuario no tiene la feature: guardar muestra el aviso de plan en lugar de pedirlo al hub. */
+	sinAcceso?: boolean;
 }
 
 const pesos = (n: number | null | undefined) =>
@@ -75,12 +85,30 @@ const numero = (n: number | null | undefined) =>
 		? "-"
 		: new Intl.NumberFormat("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 const mesLegible = (p?: string | null) => (p && /^\d{4}-\d{2}/.test(p) ? `${p.slice(5, 7)}/${p.slice(0, 4)}` : p || "-");
+const mesDeRango = (p?: string | null) => (p && /^\d{4}-\d{2}$/.test(p) ? `${p.slice(5, 7)}/${p.slice(0, 4)}` : "");
+/** ISO con hora → DD/MM/AAAA HH:mm en hora local. */
+const fechaHora = (iso?: string | null) => {
+	const d = iso ? dayjs(iso) : null;
+	return d && d.isValid() ? d.format("DD/MM/YYYY HH:mm") : null;
+};
 const mensajeDeError = (e: any, respaldo: string) => e?.response?.data?.mensaje || e?.mensaje || e?.message || respaldo;
 
 /** Ruta de la calculadora de retroactivo; la precarga viaja en el `state` de la navegación. */
 export const RUTA_RETROACTIVO = "/apps/calc/previsional";
 
-export default function HaberCajaResultado({ respuesta, input, values, enEdicion, onGuardado }: Props) {
+export const AVISO_PLAN_GUARDAR = "Para guardar un cálculo previsional necesitás un plan pago (Estándar, Pro o Premium).";
+
+export default function HaberCajaResultado({
+	respuesta,
+	input,
+	values,
+	enEdicion,
+	onGuardado,
+	guardado,
+	regenerarSerie,
+	onSerie,
+	sinAcceso,
+}: Props) {
 	const navigate = useNavigate();
 	const user = useSelector((state: any) => state.auth.user);
 	const { getRequestHeaders } = useTeam();
@@ -89,9 +117,12 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 	const [guardadoId, setGuardadoId] = useState<string | null>(null);
 	const [limite, setLimite] = useState<{ message: string; limitInfo?: any } | null>(null);
 	// Serie mensual: el haber evolucionado mes a mes (anexo «Movilidad del haber mensual»); la genera el usuario con su rango
-	const [serie, setSerie] = useState<SerieMensualHaberCaja | null>(null);
-	const [serieDesde, setSerieDesde] = useState("");
-	const [serieHasta, setSerieHasta] = useState("");
+	// Al reabrir un guardado se muestra la serie que se guardó con él (con qué datos y cuándo se generó)
+	const [serie, setSerie] = useState<SerieMensualHaberCaja | null>(guardado?.serie?.filas?.length ? guardado.serie : null);
+	const rangoInicial = guardado?.serie?.rango || regenerarSerie || {};
+	const [serieDesde, setSerieDesde] = useState(mesDeRango(rangoInicial.desde));
+	const [serieHasta, setSerieHasta] = useState(mesDeRango(rangoInicial.hasta));
+	const [planRequerido, setPlanRequerido] = useState<"modal" | "aviso" | null>(null);
 	const [cargandoSerie, setCargandoSerie] = useState(false);
 	const [errorSerie, setErrorSerie] = useState<string | null>(null);
 	const [descargando, setDescargando] = useState(false);
@@ -104,6 +135,8 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 	const entradaDelMotor = respuesta.entrada || input;
 	const prestacion = values.prestacion === "jubilacion" && values.anticipada ? "anticipada" : values.prestacion;
 	const nombrePrestacion = etiquetaPrestacion(prestacion) + (r.pensionDerivada ? " · pensión derivada" : "");
+	// haber único del art. 97: retiro por invalidez o pensión directa
+	const art97 = r.retiroInvalidez || r.pensionDirecta || null;
 	const hayTopes = filas.some((f) => f.topeArt9 !== null || f.topeArt14 !== null || f.topeSimultaneo !== null);
 	const haySimultaneos = filas.some((f) => f.topeSimultaneo !== null && f.topeSimultaneo !== undefined);
 
@@ -116,12 +149,17 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 				{ key: "Haber valuado en", value: mesLegible(r.mesValuacion) },
 			],
 			indemnizacion: [
-				...(r.retiroInvalidez
+				...(art97
 					? [
-							{
-								key: `Prestación de referencia (${r.retiroInvalidez.pctReferencia} % del ingreso base)`,
-								value: r.retiroInvalidez.prestacionReferencia,
-							},
+							{ key: `Prestación de referencia (${art97.pctReferencia} % del ingreso base)`, value: art97.prestacionReferencia },
+							...(r.pensionDirecta
+								? [
+										{
+											key: `Pensión (${r.pensionDirecta.porcentajePension} % de la prestación de referencia)`,
+											value: r.pensionDirecta.haberPension,
+										},
+								  ]
+								: []),
 					  ]
 					: [
 							{ key: "PBU", value: r.PBU },
@@ -148,8 +186,14 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 			],
 			intereses: [],
 		}),
-		[r, nombrePrestacion, values.fad],
+		[r, nombrePrestacion, values.fad, art97],
 	);
+
+	// la serie que queda a la vista se avisa hacia arriba: en el próximo cálculo se vuelve a generar con el mismo rango
+	useEffect(() => {
+		onSerie?.(serie);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [serie]);
 
 	const armarVariables = () => ({
 		calculationResult,
@@ -166,8 +210,23 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 			fechaAdquisicion: values.fad || null,
 			fechaAlta: values.alta || null,
 		},
-		formulario: values,
+		// sin las remuneraciones: son las de `input` y al reabrir se rearman desde ahí (no se guardan dos veces)
+		formulario: formularioParaGuardar(values),
 	});
+
+	/** Qué hacer con un guardado que el hub rechazó. Devuelve true si ya se avisó. */
+	const rechazoConAviso = (res: any): boolean => {
+		// Sin el plan: el aviso de plan (el hub responde 403 con upgradeRequired, igual que al calcular)
+		if (res?.status === 403 && res?.upgradeRequired) {
+			setPlanRequerido("aviso");
+			return true;
+		}
+		if (res?.status === 413) {
+			enqueueSnackbar(res?.error || "El cálculo es demasiado grande para guardarlo", { variant: "error" });
+			return true;
+		}
+		return false;
+	};
 
 	const comunes = () => ({
 		amount: r.haber,
@@ -180,6 +239,7 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 	const guardar = async () => {
 		const userId = user?._id || user?.id;
 		if (!userId) return enqueueSnackbar("No se encontró el usuario", { variant: "error" });
+		if (sinAcceso) return setPlanRequerido("modal");
 		setGuardando("nuevo");
 		const res: any = await dispatch(
 			addCalculator(
@@ -205,11 +265,12 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 		} else if (res?.status === 403 && res?.limitInfo) {
 			// Límite de cálculos del plan: el hub lo rechaza en el POST
 			setLimite({ message: res.error || "Alcanzaste el límite de cálculos de tu plan.", limitInfo: res.limitInfo });
-		} else enqueueSnackbar(res?.error || "No se pudo guardar el cálculo", { variant: "error" });
+		} else if (!rechazoConAviso(res)) enqueueSnackbar(res?.error || "No se pudo guardar el cálculo", { variant: "error" });
 	};
 
 	const guardarCambios = async () => {
 		if (!enEdicion) return;
+		if (sinAcceso) return setPlanRequerido("modal");
 		setGuardando("cambios");
 		const res: any = await dispatch(
 			updateCalculator(enEdicion.id, {
@@ -223,7 +284,7 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 			setGuardadoId(enEdicion.id);
 			enqueueSnackbar("Haber de caja actualizado", { variant: "success" });
 			onGuardado?.("actualizado");
-		} else enqueueSnackbar(res?.error || "No se pudieron guardar los cambios", { variant: "error" });
+		} else if (!rechazoConAviso(res)) enqueueSnackbar(res?.error || "No se pudieron guardar los cambios", { variant: "error" });
 	};
 
 	const rangoSerie = () => {
@@ -233,9 +294,7 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 		if (desde && hasta && hasta < desde) return "El hasta es anterior al desde";
 		return { ...(desde ? { desde } : {}), ...(hasta ? { hasta } : {}) };
 	};
-	const generarSerie = async () => {
-		const rango = rangoSerie();
-		if (typeof rango === "string") return setErrorSerie(rango);
+	const pedirSerie = async (rango: RangoSerie) => {
 		setErrorSerie(null);
 		setCargandoSerie(true);
 		try {
@@ -246,6 +305,16 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 			setCargandoSerie(false);
 		}
 	};
+	const generarSerie = async () => {
+		const rango = rangoSerie();
+		if (typeof rango === "string") return setErrorSerie(rango);
+		return pedirSerie(rango);
+	};
+	// Cálculo nuevo con una serie a la vista en el anterior: se genera sola con el mismo rango (no queda la serie vieja)
+	useEffect(() => {
+		if (regenerarSerie) pedirSerie(regenerarSerie);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
 
 	const descargarPdf = async () => {
 		setDescargando(true);
@@ -254,6 +323,8 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 			resultado: r as any,
 			serie,
 			datos: { titular: titular || null, carpeta: values.folderId ? values.folderName || null : null },
+			// código de validación, como el retroactivo: el hub recalcula la entrada y lo emite si los importes coinciden
+			validar: { calculatorId: guardadoId || enEdicion?.id || null, prestacion: nombrePrestacion },
 		});
 		setDescargando(false);
 	};
@@ -261,7 +332,8 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 	// Encadenar con el retroactivo: los percibidos del retroactivo son la serie mensual del haber de caja (desde el primer
 	// haber hasta el último mes con datos; el desde y el hasta del reclamo se eligen allá). Si el haber de caja está
 	// guardado, el retroactivo queda vinculado a él. Si la serie no se puede traer, pasa solo el haber, como haber pagado.
-	const idVinculable = guardadoId;
+	// (el resultado guardado que se reabrió sin recalcular ya es el del cálculo guardado)
+	const idVinculable = guardadoId || (guardado && enEdicion ? enEdicion.id : null);
 	const irAlRetroactivo = async () => {
 		setYendoAlRetroactivo(true);
 		let completa: SerieMensualHaberCaja | null = null;
@@ -281,20 +353,26 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 		navigate(RUTA_RETROACTIVO + (values.folderId ? `?folder=${values.folderId}` : ""), { state: { desdeHaberCaja: precarga } });
 	};
 
-	const tarjetasInvalidez: [string, number, string | null][] = r.retiroInvalidez
+	const tarjetasInvalidez: [string, number, string | null][] = art97
 		? [
 				[
 					"Ingreso base",
-					r.retiroInvalidez.ingresoBase,
+					art97.ingresoBase,
 					r.remuneraciones ? `Suma ${numero(r.remuneraciones.suma)} ÷ ${r.remuneraciones.divisor}` : null,
 				],
-				[
-					"Prestación de referencia",
-					r.retiroInvalidez.prestacionReferencia,
-					`${numero(r.retiroInvalidez.pctReferencia)} % del ingreso base (${r.retiroInvalidez.norma})`,
-				],
+				["Prestación de referencia", art97.prestacionReferencia, `${numero(art97.pctReferencia)} % del ingreso base (${art97.norma})`],
+				...(r.pensionDirecta
+					? ([
+							[
+								"Pensión",
+								r.pensionDirecta.haberPension,
+								`${numero(r.pensionDirecta.porcentajePension)} % de la prestación de referencia (art. 98)`,
+							],
+					  ] as [string, number, string | null][])
+					: []),
 		  ]
 		: [];
+
 	const tarjetasHaber: [string, number, string | null][] = [
 		[
 			"Promedio de remuneraciones (W)",
@@ -330,7 +408,9 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 		],
 		["PAP", r.PAP, r.anios ? `${numero(r.anios.N2)} años` : null],
 	];
-	const tarjetas = r.retiroInvalidez ? tarjetasInvalidez : tarjetasHaber;
+	const tarjetas = art97 ? tarjetasInvalidez : tarjetasHaber;
+	const serieGeneradaEn = fechaHora(serie?.generadaEn);
+	const esSerieGuardada = !!serie && !!guardado?.serie && serie === guardado.serie;
 	const serieConUnico = !!serie?.filas.some((f) => f.haberBase);
 
 	return (
@@ -344,9 +424,23 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 				featureInfo={{ feature: "Cálculos guardados", plan: subscription?.plan || "free", availableIn: ["standard", "pro", "premium"] }}
 				upgradeRequired={true}
 			/>
+			<LimitErrorModal
+				open={planRequerido === "modal"}
+				onClose={() => setPlanRequerido(null)}
+				message={AVISO_PLAN_GUARDAR}
+				featureInfo={{ feature: "Cálculo previsional", plan: subscription?.plan || "free", availableIn: ["standard", "pro", "premium"] }}
+				upgradeRequired={true}
+			/>
 			<Typography variant="h5" sx={{ mb: 0.5 }}>
 				Resultado
 			</Typography>
+			{guardado && (
+				<Alert severity="info" sx={{ mb: 1.5 }}>
+					Este es el resultado guardado{guardado.fecha && fechaHora(guardado.fecha) ? ` el ${fechaHora(guardado.fecha)}` : ""}
+					{respuesta.datosVersion ? `, con los datos previsionales versión ${respuesta.datosVersion}` : ""}. Tocá «Calcular» para
+					recalcularlo con los datos vigentes.
+				</Alert>
+			)}
 			<Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
 				{r.regimen?.descripcion ? `${r.regimen.descripcion}. ` : ""}
 				{nombrePrestacion}. Remuneraciones actualizadas a {mesLegible(r.ancla)}. Haber valuado en {mesLegible(r.mesValuacion)}.
@@ -488,6 +582,11 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 					{yendoAlRetroactivo ? "Armando la serie…" : "Usar en el retroactivo"}
 				</Button>
 			</Stack>
+			{planRequerido === "aviso" && (
+				<Alert severity="warning" sx={{ mt: 1.5 }} onClose={() => setPlanRequerido(null)}>
+					{AVISO_PLAN_GUARDAR} El cálculo no se guardó.
+				</Alert>
+			)}
 
 			{/* Serie mensual: el haber evolucionado mes a mes (lo que el retroactivo toma como haber percibido de cada mes) */}
 			<Box sx={{ mt: 3 }}>
@@ -530,6 +629,20 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 				)}
 				{serie && (
 					<Box sx={{ mt: 1.5 }}>
+						{(serieGeneradaEn || serie.datosVersion || esSerieGuardada) && (
+							<Typography variant="body2" color="text.secondary" sx={{ mb: 1 }} data-testid="serie-origen">
+								{esSerieGuardada ? "Serie guardada con el cálculo" : "Serie"}
+								{serieGeneradaEn
+									? `: generada el ${serieGeneradaEn}`
+									: esSerieGuardada && guardado?.fecha && fechaHora(guardado.fecha)
+									? `: guardada el ${fechaHora(guardado.fecha)}`
+									: ""}
+								{serie.datosVersion || (esSerieGuardada && respuesta.datosVersion)
+									? ` con los datos previsionales versión ${serie.datosVersion || respuesta.datosVersion}`
+									: ""}
+								.{esSerieGuardada ? " «Volver a generar» la arma de nuevo con los datos vigentes." : ""}
+							</Typography>
+						)}
 						{serie.avisos?.length > 0 && (
 							<Alert severity="info" sx={{ mb: 1.5 }}>
 								{serie.avisos.map((a, i) => (
@@ -590,7 +703,7 @@ export default function HaberCajaResultado({ respuesta, input, values, enEdicion
 							{serie.filas.length} {serie.filas.length === 1 ? "mes" : "meses"}, de {mesLegible(serie.desde)} a {mesLegible(serie.hasta)}.
 							Haber al pago: bruto del mes con el máximo y el mínimo aplicados, sin el descuento de obra social (lo calcula el retroactivo).
 							{serie.minimo82
-								? " El mínimo incluye la garantía del 82 % del salario mínimo (Ley 27.426), por los 30 años de servicios."
+								? " El mínimo incluye la garantía del 82 % del salario mínimo desde 1/2018 (Ley 24.241 art. 125 bis; Res. SSS 25-E/2017)."
 								: ""}
 							{" La serie se guarda con el cálculo y sale en el PDF."}
 						</Typography>

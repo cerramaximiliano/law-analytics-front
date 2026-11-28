@@ -12,8 +12,8 @@ import HaberCajaCalculadora from "./components/HaberCajaCalculadora";
 import SavedHaberCaja from "./components/SavedHaberCaja";
 import { dispatch } from "store";
 import { getFoldersByUserId } from "store/reducers/folder";
-import { getCalculatorsByUserId } from "store/reducers/calculator";
 import { esHaberCajaGuardado } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
+import { obtenerCalculoGuardado } from "services/haberCajaService";
 
 // assets
 import { ArrowLeft, Calculator, DocumentCloud } from "iconsax-react";
@@ -28,15 +28,15 @@ function HaberCajaLayout() {
 	const { folders } = useSelector((state: any) => state.folder);
 	const user = useSelector((state: any) => state.auth?.user);
 	const id = user?._id || user?.id;
-	const { calculators, isInitialized, lastFetchedUserId } = useSelector((state: any) => state.calculator);
 
 	const folderParam = searchParams.get("folder");
 	const editParam = searchParams.get("edit");
 	const carpeta = folderParam ? folders.find((f: any) => f._id === folderParam) : null;
 
-	// Haber de caja guardado que se reabre (`?edit=<id>`): se busca en el store y, si el listado no está cargado, se pide
-	const enEdicion = editParam ? calculators.find((c: any) => c._id === editParam && esHaberCajaGuardado(c)) || null : null;
-	const cargadas = isInitialized && lastFetchedUserId === id;
+	// Haber de caja guardado que se reabre (`?edit=<id>`): se pide completo al hub. Los listados lo traen sin las
+	// remuneraciones ni el detalle por fila, que es lo que hace falta para editarlo.
+	const [reabierto, setReabierto] = useState<{ id: string; calc: any | null; fallo: boolean } | null>(null);
+	const enEdicion = editParam && reabierto?.id === editParam ? reabierto.calc : null;
 
 	const actualizarParams = useCallback(
 		(cambios: { folder?: string | null; edit?: string | null }) => {
@@ -65,20 +65,30 @@ function HaberCajaLayout() {
 		if (id && folderParam) dispatch(getFoldersByUserId(id));
 	}, [id, folderParam]);
 
-	// Con `?edit=` siempre se muestra el formulario, y se carga el listado si hace falta
+	// Con `?edit=` siempre se muestra el formulario, con el cálculo pedido al hub
 	useEffect(() => {
-		if (!editParam) return;
+		if (!editParam) return setReabierto(null);
 		setPestana(0);
-		if (id && !cargadas) dispatch(getCalculatorsByUserId(id));
-	}, [editParam, id, cargadas]);
+		let cancelado = false;
+		obtenerCalculoGuardado(editParam)
+			.then((calc) => {
+				if (!cancelado) setReabierto({ id: editParam, calc: esHaberCajaGuardado(calc) ? calc : null, fallo: !esHaberCajaGuardado(calc) });
+			})
+			.catch(() => {
+				if (!cancelado) setReabierto({ id: editParam, calc: null, fallo: true });
+			});
+		return () => {
+			cancelado = true;
+		};
+	}, [editParam]);
 
-	// Listado cargado y el id no existe (borrado, de otro usuario o no es un haber de caja): se avisa y se sale de la edición
+	// El id no existe (borrado, de otro usuario o no es un haber de caja): se avisa y se sale de la edición
 	useEffect(() => {
-		if (editParam && cargadas && !enEdicion) {
+		if (editParam && reabierto?.id === editParam && reabierto.fallo) {
 			enqueueSnackbar("No se encontró el haber de caja guardado que querés editar", { variant: "warning" });
 			actualizarParams({ edit: null });
 		}
-	}, [editParam, cargadas, enEdicion, actualizarParams]);
+	}, [editParam, reabierto, actualizarParams]);
 
 	return (
 		<>

@@ -3,11 +3,14 @@
  * retiro por invalidez y pensión derivada). Datos inventados.
  */
 import React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pdf } from "@react-pdf/renderer";
 import HaberCajaPDF from "components/calculator/HaberCajaPDF";
-import { nombreArchivoHaberCaja } from "./haberCajaPdf";
+import { descargarPdfHaberCaja, nombreArchivoHaberCaja } from "./haberCajaPdf";
+import { enqueueSnackbar } from "notistack";
 
+const { post } = vi.hoisted(() => ({ post: vi.fn() }));
+vi.mock("utils/axios", () => ({ default: { post, get: vi.fn() } }));
 vi.mock("notistack", () => ({ enqueueSnackbar: vi.fn() }));
 // el logo es un PNG del proyecto: para el armado alcanza con una imagen mínima
 vi.mock("assets/images/large_logo_transparent.png", () => ({
@@ -133,5 +136,103 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 				),
 			),
 		).toBe(true);
+	});
+
+	it("arma la pensión directa (sin servicios) con el bloque de validación: QR, código y pie", async () => {
+		const pension = {
+			...resultado,
+			PBU: 0,
+			PC: 0,
+			PAP: 0,
+			anios: undefined,
+			pensionDirecta: {
+				norma: "Ley 24.241 arts. 97 y 98",
+				ingresoBase: 41000.5,
+				pctReferencia: 70,
+				prestacionReferencia: 28700.35,
+				participacionEstatal: 100,
+				haberRetiro: 28700.35,
+				porcentajePension: 70,
+				haberPension: 20090.25,
+			},
+			haber: 20090.25,
+		};
+		const validacion = {
+			codigo: "7K4M-2QXT-9ZD3",
+			url: "https://lawanalytics.app/validar/7K4M-2QXT-9ZD3",
+			qr: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+			emitidoEn: "28/11/2026 16:00",
+		};
+		const sin = await renderToBuffer(
+			<HaberCajaPDF entrada={{ ...entrada, prestacion: "pension", servicios: undefined }} resultado={pension} datos={datos} />,
+		);
+		const con = await renderToBuffer(
+			<HaberCajaPDF
+				entrada={{ ...entrada, prestacion: "pension", servicios: undefined }}
+				resultado={pension}
+				datos={datos}
+				validacion={validacion}
+			/>,
+		);
+		expect(esPdf(sin)).toBe(true);
+		expect(esPdf(con)).toBe(true);
+		// el bloque de validación agrega contenido a la primera página y el código al pie de cada una
+		expect(con.length).toBeGreaterThan(sin.length);
+	});
+});
+
+describe("descarga del PDF del haber de caja con código de validación", { timeout: 60000 }, () => {
+	beforeEach(() => {
+		post.mockReset();
+		vi.mocked(enqueueSnackbar).mockClear();
+		(URL as any).createObjectURL = vi.fn(() => "blob:prueba");
+		(URL as any).revokeObjectURL = vi.fn();
+		vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+	});
+
+	it("pide el código al hub con la entrada, los importes y el cálculo guardado, y descarga el PDF", async () => {
+		post.mockResolvedValue({
+			data: {
+				success: true,
+				codigo: "7K4M-2QXT-9ZD3",
+				url: "https://lawanalytics.app/validar/7K4M-2QXT-9ZD3",
+				huella: "h",
+				emitidoEn: "2026-11-28T19:00:00.000Z",
+			},
+		});
+		const ok = await descargarPdfHaberCaja({
+			entrada,
+			resultado,
+			datos: { titular: "Caso de prueba", carpeta: null },
+			validar: { calculatorId: "6ad38ae66adc7a3b4f35260d", prestacion: "Jubilación ordinaria (PBU, PC y PAP)" },
+		});
+		expect(ok).toBe(true);
+		expect(post).toHaveBeenCalledWith(
+			"/api/previsional/haber-caja/validaciones",
+			{
+				input: entrada,
+				totales: { W: 41000.5, R: 0, PBU: 4500.25, PC: 5125.06, PAP: 15170.19, haber: 24795.5 },
+				calculatorId: "6ad38ae66adc7a3b4f35260d",
+				datos: { titular: "Caso de prueba", expedienteAdmin: null, prestacion: "Jubilación ordinaria (PBU, PC y PAP)" },
+			},
+			{ timeout: 10000 },
+		);
+		expect(enqueueSnackbar).not.toHaveBeenCalled();
+	});
+
+	it("si el hub no emite el código, el PDF se descarga igual y se avisa: recalcular (409) o falla", async () => {
+		post.mockRejectedValueOnce(Object.assign(new Error("409"), { response: { status: 409 } }));
+		expect(await descargarPdfHaberCaja({ entrada, resultado, datos: { titular: null }, validar: {} })).toBe(true);
+		expect(enqueueSnackbar).toHaveBeenLastCalledWith(expect.stringMatching(/recalculalo para obtener un código de validación/), {
+			variant: "warning",
+		});
+		post.mockRejectedValueOnce(new Error("sin red"));
+		expect(await descargarPdfHaberCaja({ entrada, resultado, datos: { titular: null }, validar: {} })).toBe(true);
+		expect(enqueueSnackbar).toHaveBeenLastCalledWith(expect.stringMatching(/el PDF se descargó sin él/), { variant: "warning" });
+	});
+
+	it("sin `validar` no llama al hub", async () => {
+		expect(await descargarPdfHaberCaja({ entrada, resultado, datos: { titular: null } })).toBe(true);
+		expect(post).not.toHaveBeenCalled();
 	});
 });

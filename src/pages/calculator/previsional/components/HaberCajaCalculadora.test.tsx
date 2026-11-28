@@ -9,7 +9,9 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import HaberCajaCalculadora from "./HaberCajaCalculadora";
 import { CATALOGO_PRUEBA } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/catalogoPrueba";
 
-const { post, get, navigate, addCalculator, updateCalculator, descargarPdfHaberCaja } = vi.hoisted(() => ({
+const { post, get, navigate, addCalculator, updateCalculator, descargarPdfHaberCaja, plan } = vi.hoisted(() => ({
+	// suscripción del usuario: null = todavía no cargó (decide el hub); con `tiene: false`, el plan no trae la feature
+	plan: { subscription: null as null | { plan: string }, tiene: true },
 	post: vi.fn(),
 	get: vi.fn(),
 	navigate: vi.fn(),
@@ -20,7 +22,7 @@ const { post, get, navigate, addCalculator, updateCalculator, descargarPdfHaberC
 // el PDF se arma con @react-pdf: acá solo importa con qué se lo llama
 vi.mock("utils/haberCajaPdf", () => ({ descargarPdfHaberCaja }));
 vi.mock("utils/axios", () => ({ default: { post, get } }));
-vi.mock("hooks/useSubscription", () => ({ default: () => ({ subscription: null, hasFeatureLocal: () => true }) }));
+vi.mock("hooks/useSubscription", () => ({ default: () => ({ subscription: plan.subscription, hasFeatureLocal: () => plan.tiene }) }));
 vi.mock("sections/auth/LimitErrorModal", () => ({
 	LimitErrorModal: ({ open, message }: { open: boolean; message: string }) => (open ? <div role="dialog">{message}</div> : null),
 }));
@@ -109,6 +111,9 @@ describe("HaberCajaCalculadora", { timeout: 60000 }, () => {
 		navigate.mockReset();
 		addCalculator.mockReset();
 		updateCalculator.mockReset();
+		descargarPdfHaberCaja.mockReset();
+		plan.subscription = null;
+		plan.tiene = true;
 		get.mockResolvedValue({ data: { success: true, ...CATALOGO_PRUEBA } });
 	});
 
@@ -134,10 +139,13 @@ describe("HaberCajaCalculadora", { timeout: 60000 }, () => {
 			prestacion: "jubilacion",
 			fechas: { fad: "2019-02-28", cese: "2019-02-28", solicitud: "2019-03-11", alta: "2019-06-01" },
 			servicios: { n: { antes: { a: 8, m: 4, d: 0 }, despues: { a: 24, m: 0, d: 0 } } },
+			// cada fila lleva la marca de que su moneda quedó en automática (al reabrir el guardado sigue en automática)
 			remuneraciones: [
-				{ periodo: "2019-01", importe: 40000, moneda: "pesos" },
-				{ periodo: "2019-02", importe: 41001, moneda: "pesos" },
+				{ periodo: "2019-01", importe: 40000, moneda: "pesos", monedaAutomatica: true },
+				{ periodo: "2019-02", importe: 41001, moneda: "pesos", monedaAutomatica: true },
 			],
+			// «¿Considera el haber mínimo garantizado?»: sí por defecto
+			aplicarMinimo: true,
 		});
 		await waitFor(() => expect(screen.getByText("Resultado")).toBeInTheDocument());
 		expect(screen.getByText(/41\.000,50/)).toBeInTheDocument(); // W
@@ -170,9 +178,9 @@ describe("HaberCajaCalculadora", { timeout: 60000 }, () => {
 		await calcular();
 		expect(post.mock.calls[0][1].remuneraciones).toEqual([
 			{ periodo: "1975-01", importe: 60000, moneda: "pesos", hasta: "1975-12" },
-			{ periodo: "1988-06", importe: 4500, moneda: "australes" },
-			{ periodo: "2019-01", importe: 40000, moneda: "pesos" },
-			{ periodo: "2019-02", importe: 41001, moneda: "pesos" },
+			{ periodo: "1988-06", importe: 4500, moneda: "australes", monedaAutomatica: true },
+			{ periodo: "2019-01", importe: 40000, moneda: "pesos", monedaAutomatica: true },
+			{ periodo: "2019-02", importe: 41001, moneda: "pesos", monedaAutomatica: true },
 		]);
 	});
 
@@ -355,9 +363,15 @@ describe("HaberCajaCalculadora", { timeout: 60000 }, () => {
 		await montar({ calculadoraEnEdicion: guardado, onGuardado });
 		expect(screen.getByText(/Estás editando el haber de caja guardado/)).toBeInTheDocument();
 		expect(screen.getByLabelText("Titular")).toHaveValue("Caso de prueba");
-		expect(celda("Período de la fila 1")).toHaveValue("2019-01");
+		// el guardado no repite las remuneraciones en el formulario: se rearman desde la entrada del motor
+		expect(celda("Período de la fila 1")).toHaveValue("01/2019");
 		expect(celda("Importe de la fila 1")).toHaveValue("40000");
+		expect(celda<HTMLSelectElement>("Moneda de la fila 1").value).toBe("");
+		// y se muestra lo guardado sin recalcular
+		expect(screen.getByText(/Este es el resultado guardado/)).toBeInTheDocument();
+		expect(post).not.toHaveBeenCalled();
 		await calcular();
+		expect(screen.queryByText(/Este es el resultado guardado/)).not.toBeInTheDocument();
 		expect(post.mock.calls[0][1]).toMatchObject({
 			programa: "bluecorp",
 			remuneraciones: [{ periodo: "2019-01", importe: 40000, moneda: "pesos" }],
@@ -373,6 +387,9 @@ describe("HaberCajaCalculadora", { timeout: 60000 }, () => {
 				variables: expect.objectContaining({ resultado: expect.objectContaining({ haber: 24795.5 }) }),
 			}),
 		);
+		// el formulario se guarda sin las remuneraciones (están en `input`)
+		expect(updateCalculator.mock.calls[0][1].variables.formulario).not.toHaveProperty("remuneraciones");
+		expect(updateCalculator.mock.calls[0][1].variables.formulario).toMatchObject({ fad: "2019-02-28", programa: "bluecorp" });
 		expect(onGuardado).toHaveBeenCalledWith("actualizado");
 	});
 
@@ -517,6 +534,8 @@ describe("HaberCajaCalculadora", { timeout: 60000 }, () => {
 				resultado: expect.objectContaining({ haber: 24795.5 }),
 				serie: expect.objectContaining({ desde: "2020-01" }),
 				datos: { titular: "Caso de prueba", carpeta: null },
+				// con el código de validación, vinculado al cálculo recién guardado
+				validar: { calculatorId: "hc1", prestacion: "Jubilación ordinaria (PBU, PC y PAP)" },
 			}),
 		);
 
@@ -604,9 +623,313 @@ describe("HaberCajaCalculadora", { timeout: 60000 }, () => {
 
 		// sin servicios ni cese, calcula y muestra el ingreso base y la prestación de referencia
 		await calcular();
-		expect(post.mock.calls[0][1]).toMatchObject({ prestacion: "retiroInvalidez", tipoAfiliado: "irregular", servicios: {} });
+		expect(post.mock.calls[0][1]).toMatchObject({ prestacion: "retiroInvalidez", tipoAfiliado: "irregular" });
+		expect(post.mock.calls[0][1]).not.toHaveProperty("servicios");
 		await waitFor(() => expect(screen.getByText("Ingreso base")).toBeInTheDocument());
 		expect(screen.getByText("Prestación de referencia")).toBeInTheDocument();
 		expect(screen.queryByText("PAP")).not.toBeInTheDocument();
+	});
+
+	it("al reabrir un guardado con serie mensual la muestra con su versión de datos y su fecha, y al recalcular la regenera con el mismo rango", async () => {
+		const filaSerie = (mes: string, haberAlPago: number) => ({
+			mes,
+			PBU: 4500.25,
+			PC: 5125.06,
+			PAP: 15170.19,
+			suplemento: 0,
+			sumaFija: 0,
+			haberPuro: haberAlPago,
+			descuentoMaximo: 0,
+			complementoMinimo: 0,
+			haberAlPago,
+		});
+		const serieGuardada = {
+			desde: "2020-01",
+			hasta: "2020-02",
+			mesParametros: "2019-03",
+			filas: [filaSerie("2020-01", 37000.1), filaSerie("2020-02", 37000.1)],
+			avisos: [],
+			datosVersion: "version-vieja-1",
+			generadaEn: "2026-11-20T15:30:00.000Z",
+			rango: { desde: "2020-01", hasta: "2020-02" },
+		};
+		const input = {
+			programa: "ansesPrpa",
+			prestacion: "jubilacion",
+			fechas: { fad: "2019-02-28", cese: "2019-02-28", solicitud: "2019-03-11", alta: "2019-06-01" },
+			servicios: { n: { antes: { a: 8, m: 4, d: 0 }, despues: { a: 24, m: 0, d: 0 } } },
+			remuneraciones: [{ periodo: "2019-01", importe: 40000, moneda: "pesos", monedaAutomatica: true }],
+		};
+		post.mockImplementation((url: string) =>
+			Promise.resolve({
+				data: url.endsWith("/serie-mensual")
+					? {
+							success: true,
+							datosVersion: "abc123def456",
+							serie: { ...serieGuardada, filas: [filaSerie("2020-01", 39999.9), filaSerie("2020-02", 39999.9)] },
+					  }
+					: { ...RESPUESTA, entrada: input },
+			}),
+		);
+		await montar({
+			calculadoraEnEdicion: {
+				_id: "hc3",
+				date: "2026-11-20",
+				updatedAt: "2026-11-20T15:31:00.000Z",
+				classType: "previsional",
+				subClassType: "haberCaja",
+				user: "Caso de prueba",
+				variables: {
+					input,
+					resultado: RESPUESTA.resultado,
+					datosVersion: "version-vieja-1",
+					programa: "ansesPrpa",
+					serieMensual: serieGuardada,
+					datosExpediente: { reclamante: "Caso de prueba" },
+				},
+			},
+		});
+		// la serie guardada está a la vista sin tocar ningún botón ni llamar al hub
+		const tabla = () => within(screen.getByRole("table", { name: "Serie mensual del haber" }));
+		expect(tabla().getAllByText("37.000,10")).toHaveLength(4);
+		expect(post).not.toHaveBeenCalled();
+		const origen = screen.getByTestId("serie-origen").textContent || "";
+		expect(origen).toMatch(/Serie guardada con el cálculo: generada el \d{2}\/11\/2026 \d{2}:\d{2}/);
+		expect(origen).toMatch(/datos previsionales versión version-vieja-1/);
+		expect(screen.getByText(/Este es el resultado guardado/).textContent).toMatch(/versión version-vieja-1/);
+		// el rango con que se generó queda cargado y el botón la vuelve a generar
+		expect(celda("Serie mensual desde")).toHaveValue("01/2020");
+		expect(celda("Serie mensual hasta")).toHaveValue("02/2020");
+		await act(async () => {
+			fireEvent.click(boton("Volver a generar"));
+		});
+		expect(post).toHaveBeenLastCalledWith("/api/previsional/haber-caja/serie-mensual", {
+			...input,
+			serie: { desde: "2020-01", hasta: "2020-02" },
+		});
+		expect(tabla().getAllByText("39.999,90")).toHaveLength(4);
+		expect(screen.getByTestId("serie-origen").textContent).toMatch(/versión abc123def456/);
+		expect(screen.getByTestId("serie-origen").textContent).not.toMatch(/guardada con el cálculo/);
+
+		// recalcular: el resultado deja de ser el guardado y la serie se genera sola con el mismo rango (no queda la vieja)
+		post.mockClear();
+		await calcular();
+		await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+		expect(post.mock.calls[0][0]).toBe("/api/previsional/haber-caja/calcular");
+		expect(post.mock.calls[1]).toEqual([
+			"/api/previsional/haber-caja/serie-mensual",
+			{ ...input, serie: { desde: "2020-01", hasta: "2020-02" } },
+		]);
+		await waitFor(() => expect(tabla().getAllByText("39.999,90")).toHaveLength(4));
+		expect(screen.queryByText(/Este es el resultado guardado/)).not.toBeInTheDocument();
+	});
+
+	it("guardar sin el plan muestra el aviso de plan, no un error genérico: por la suscripción cargada y por el 403 del hub", async () => {
+		const { enqueueSnackbar } = await import("notistack");
+		post.mockResolvedValue({ data: RESPUESTA });
+		addCalculator.mockReturnValue(
+			Promise.resolve({
+				success: false,
+				status: 403,
+				upgradeRequired: true,
+				error: 'La característica "calculoPrevisional" no está disponible en tu plan actual (free)',
+			}),
+		);
+		await montar();
+		cargarFormulario();
+		await calcular();
+		// el hub rechaza el guardado con 403 y upgradeRequired (el mismo de la ruta de cálculo): aviso de plan
+		await act(async () => {
+			fireEvent.click(boton("Guardar"));
+		});
+		expect(addCalculator).toHaveBeenCalledTimes(1);
+		expect(screen.getByText(/Para guardar un cálculo previsional necesitás un plan pago.*El cálculo no se guardó/)).toBeInTheDocument();
+		expect(vi.mocked(enqueueSnackbar)).not.toHaveBeenCalledWith(
+			expect.stringMatching(/característica|No se pudo guardar/),
+			expect.anything(),
+		);
+		expect(boton("Guardar")).not.toBeDisabled();
+	});
+
+	it("quien bajó de plan reabre su guardado y lo ve, pero guardar cambios muestra el aviso de plan sin pedírselo al hub", async () => {
+		plan.subscription = { plan: "free" };
+		plan.tiene = false;
+		await montar({
+			calculadoraEnEdicion: {
+				_id: "hc5",
+				date: "2026-11-20",
+				classType: "previsional",
+				subClassType: "haberCaja",
+				user: "Caso de prueba",
+				variables: {
+					input: {
+						prestacion: "jubilacion",
+						fechas: { fad: "2019-02-28", cese: "2019-02-28", solicitud: "2019-03-11", alta: "2019-06-01" },
+						servicios: { n: { antes: { a: 8, m: 4, d: 0 }, despues: { a: 24, m: 0, d: 0 } } },
+						remuneraciones: [{ periodo: "2019-01", importe: 40000, moneda: "pesos", monedaAutomatica: true }],
+					},
+					resultado: RESPUESTA.resultado,
+					datosVersion: "abc123def456",
+					datosExpediente: { reclamante: "Caso de prueba" },
+				},
+			},
+		});
+		// lo suyo sigue a la vista
+		expect(screen.getByText(/Este es el resultado guardado/)).toBeInTheDocument();
+		expect(screen.getByText(/4\.500,25/)).toBeInTheDocument();
+		for (const texto of ["Guardar cambios", "Guardar como nuevo"]) {
+			await act(async () => {
+				fireEvent.click(boton(texto));
+			});
+			expect(screen.getByRole("dialog").textContent).toMatch(/Para guardar un cálculo previsional necesitás un plan pago/);
+		}
+		expect(addCalculator).not.toHaveBeenCalled();
+		expect(updateCalculator).not.toHaveBeenCalled();
+	});
+
+	it("un cálculo demasiado grande para guardar muestra el mensaje del hub", async () => {
+		const { enqueueSnackbar } = await import("notistack");
+		post.mockResolvedValue({ data: RESPUESTA });
+		addCalculator.mockReturnValue(
+			Promise.resolve({ success: false, status: 413, error: "El cálculo es demasiado grande para enviarlo (máximo 1 MB)" }),
+		);
+		await montar();
+		cargarFormulario();
+		await calcular();
+		await act(async () => {
+			fireEvent.click(boton("Guardar"));
+		});
+		expect(vi.mocked(enqueueSnackbar)).toHaveBeenCalledWith("El cálculo es demasiado grande para enviarlo (máximo 1 MB)", {
+			variant: "error",
+		});
+	});
+
+	it("pensión directa: sin servicios, con el tipo de afiliado y los datos de los derechohabientes a la vista y deshabilitados", async () => {
+		post.mockResolvedValue({
+			data: {
+				...RESPUESTA,
+				resultado: {
+					...RESPUESTA.resultado,
+					PBU: 0,
+					PC: 0,
+					PAP: 0,
+					anios: undefined,
+					pensionDirecta: {
+						norma: "Ley 24.241 arts. 97 y 98",
+						ingresoBase: 41000.5,
+						pctReferencia: 70,
+						prestacionReferencia: 28700.35,
+						participacionEstatal: 100,
+						haberRetiro: 28700.35,
+						porcentajePension: 70,
+						haberPension: 20090.25,
+					},
+					haberPuro: 20090.25,
+					haber: 20090.25,
+				},
+			},
+		});
+		await montar({
+			calculadoraEnEdicion: {
+				_id: "hc4",
+				classType: "previsional",
+				subClassType: "haberCaja",
+				variables: {
+					input: {
+						prestacion: "pension",
+						tipoAfiliado: "irregular",
+						fechas: { fad: "2019-02-28", solicitud: "2019-03-11", alta: "2019-06-01" },
+						remuneraciones: [{ periodo: "2019-01", importe: 40000, moneda: "pesos", monedaAutomatica: true }],
+					},
+					datosExpediente: { reclamante: "Caso de prueba" },
+				},
+			},
+		});
+		// como BlueCorp: la fecha es la del fallecimiento y no se piden servicios ni excedentes
+		expect(screen.getByLabelText(/Fecha de fallecimiento \(FAD\)/)).toHaveValue("2019-02-28");
+		expect(screen.queryByText("Servicios")).not.toBeInTheDocument();
+		expect(celda("Años de relación de dependencia hasta 6/1994")).toBeNull();
+		expect(celda("Servicios excedentes de 30 años")).toBeNull();
+		expect(screen.getByText("Irregular: aportó al menos 18 de los últimos 36 meses (50 %)")).toBeInTheDocument();
+		// los datos del causante y de los derechohabientes, visibles y deshabilitados con su leyenda
+		for (const etiqueta of [/Nacimiento del causante/, /Cónyuges o convivientes con derecho/, /Hijos menores de 18/, /Hijos incapacitados/])
+			expect(screen.getByLabelText(etiqueta)).toBeDisabled();
+		expect(screen.getByText(/Todavía no intervienen en el cálculo/)).toBeInTheDocument();
+		expect(screen.getByRole("checkbox", { name: "¿Es pensión derivada?" })).toBeDisabled();
+
+		await calcular();
+		const enviado = post.mock.calls[0][1];
+		expect(enviado).toMatchObject({ prestacion: "pension", tipoAfiliado: "irregular", fechas: { fad: "2019-02-28" } });
+		expect(enviado).not.toHaveProperty("servicios");
+		expect(enviado).not.toHaveProperty("aniosPBU");
+		// el porcentaje vacío lo pone el hub (70 %)
+		expect(enviado).not.toHaveProperty("porcentajePension");
+		await waitFor(() => expect(screen.getByText("Ingreso base")).toBeInTheDocument());
+		expect(screen.getByText("Prestación de referencia")).toBeInTheDocument();
+		expect(screen.getByText("Pensión")).toBeInTheDocument();
+		expect(screen.getByText(/70,00 % de la prestación de referencia \(art\. 98\)/)).toBeInTheDocument();
+		expect(screen.queryByText("PAP")).not.toBeInTheDocument();
+	});
+
+	it("las dos preguntas del mínimo: haber mínimo garantizado (sí por defecto) y 82 % del SMVyM, que la moratoria pone en «no»", async () => {
+		post.mockResolvedValue({ data: RESPUESTA });
+		await montar();
+		cargarFormulario();
+		await calcular();
+		// por defecto: mínimo garantizado sí; el 82 % lo decide el cálculo (no viaja)
+		expect(post.mock.calls[0][1]).toMatchObject({ aplicarMinimo: true });
+		expect(post.mock.calls[0][1]).not.toHaveProperty("minimo82");
+		expect(post.mock.calls[0][1]).not.toHaveProperty("moratoria");
+		expect(screen.getByText(/No si se accedió por moratoria \(Ley 24\.476, art\. 6 Ley 25\.994 o Ley 26\.970\)/)).toBeInTheDocument();
+
+		// con moratoria la pregunta queda en «no»
+		fireEvent.click(screen.getByRole("checkbox", { name: "El beneficio se obtuvo con moratoria" }));
+		expect(celda<HTMLInputElement>("¿Aplica el mínimo del 82 % del SMVyM?")).toHaveValue("no");
+		await calcular();
+		expect(post.mock.calls[1][1]).toMatchObject({ moratoria: true, minimo82: false });
+
+		// el usuario puede responder «sí» igual, y «no» al mínimo garantizado
+		fireEvent.change(celda("¿Aplica el mínimo del 82 % del SMVyM?"), { target: { value: "si" } });
+		fireEvent.change(celda("¿Considera el haber mínimo garantizado?"), { target: { value: "no" } });
+		await calcular();
+		expect(post.mock.calls[2][1]).toMatchObject({ moratoria: true, minimo82: true, aplicarMinimo: false });
+
+		// al desmarcar la moratoria vuelve a decidir el cálculo
+		fireEvent.click(screen.getByRole("checkbox", { name: "El beneficio se obtuvo con moratoria" }));
+		await calcular();
+		expect(post.mock.calls[3][1]).not.toHaveProperty("minimo82");
+		expect(post.mock.calls[3][1]).not.toHaveProperty("moratoria");
+	});
+
+	it("grilla larga: se dibuja de a 100 filas con su paginador, y lo pegado limpia el error anterior de la grilla", async () => {
+		post.mockResolvedValue({ data: RESPUESTA });
+		await montar();
+		cargarFormulario();
+		// 250 filas pegadas de una planilla (más las 2 cargadas)
+		const texto = Array.from(
+			{ length: 250 },
+			(_, i) => `${String((i % 12) + 1).padStart(2, "0")}/${1995 + Math.floor(i / 12)}\t${1000 + i}`,
+		).join("\n");
+		fireEvent.paste(celda("Período de la fila 1"), { clipboardData: { getData: () => texto } });
+		await waitFor(() => expect(screen.getByText("252 remuneraciones cargadas")).toBeInTheDocument());
+		expect(document.querySelectorAll('[aria-label^="Período de la fila "]')).toHaveLength(100);
+		expect(screen.getByText("Filas 1 a 100 de 252")).toBeInTheDocument();
+		expect(celda("Período de la fila 101")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Filas siguientes" }));
+		expect(screen.getByText("Filas 101 a 200 de 252")).toBeInTheDocument();
+		expect(celda("Período de la fila 101")).not.toBeNull();
+		expect(celda("Período de la fila 1")).toBeNull();
+		// una fila mal cargada en otro tramo: al calcular se va a ese tramo y se marca
+		fireEvent.click(screen.getByRole("button", { name: "Filas siguientes" }));
+		escribir("Período de la fila 250", "trece/2001");
+		fireEvent.click(screen.getByRole("button", { name: "Filas anteriores" }));
+		fireEvent.click(screen.getByRole("button", { name: "Filas anteriores" }));
+		await calcular();
+		expect(post).not.toHaveBeenCalled();
+		await waitFor(() => expect(screen.getByText("Filas 201 a 252 de 252")).toBeInTheDocument());
+		escribir("Período de la fila 250", "10/2015");
+		await calcular();
+		// se mandan todas, no solo las del tramo a la vista
+		expect(post.mock.calls[0][1].remuneraciones).toHaveLength(252);
 	});
 });

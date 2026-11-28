@@ -696,6 +696,12 @@ export default function SavedPrevisional() {
 						: "Actualización automática desactivada",
 					"success",
 				);
+			} else if (result?.status === 403 && result?.upgradeRequired) {
+				// activar la actualización recalcula el retroactivo: pide el mismo plan que calcularlo
+				avisar(
+					"Para activar la actualización automática de un cálculo previsional necesitás un plan pago (Estándar, Pro o Premium).",
+					"error",
+				);
 			} else {
 				avisar(result?.error || "No se pudo cambiar la actualización automática", "error");
 			}

@@ -32,13 +32,15 @@ export interface PrestacionCatalogo {
 	leyenda?: string;
 	/** Admite la pregunta «¿Es pensión derivada?» sobre esta prestación (la del causante). */
 	pensionDerivada?: boolean;
+	/** No pide los servicios (pensión directa y retiro por invalidez: salen del ingreso base). */
+	sinServicios?: boolean;
 }
 
 /** Respaldo del selector si el catálogo no trae la lista (hub anterior): la misma que publica el hub. */
 export const PRESTACIONES_SELECTOR: PrestacionCatalogo[] = [
 	{ clave: "jubilacion", etiqueta: "Jubilación ordinaria (PBU, PC y PAP)", habilitada: true, pensionDerivada: true },
-	{ clave: "pension", etiqueta: "Pensión por fallecimiento del afiliado (directa)", habilitada: true },
-	{ clave: "retiroInvalidez", etiqueta: "Retiro por invalidez", habilitada: true },
+	{ clave: "pension", etiqueta: "Pensión por fallecimiento del afiliado (directa)", habilitada: true, sinServicios: true },
+	{ clave: "retiroInvalidez", etiqueta: "Retiro por invalidez", habilitada: true, sinServicios: true },
 	{ clave: "edadAvanzada", etiqueta: "Edad avanzada", habilitada: true, pensionDerivada: true },
 	{ clave: "anticipada", etiqueta: "Prestación anticipada por desempleo", habilitada: true, pensionDerivada: true },
 	{ clave: "baseJubilatoria", etiqueta: "Base jubilatoria", habilitada: false, leyenda: "Todavía no disponible" },
@@ -75,7 +77,7 @@ export interface RemuneracionEntrada {
 	moneda?: string;
 	/** Último mes de un renglón de varios meses (AAAA-MM): el importe es el total del renglón. */
 	hasta?: string;
-	/** La puso el hub por el período (no la eligió el usuario). */
+	/** La moneda es la del período por defecto (no la eligió el usuario): al reabrir el cálculo la fila vuelve a «automática». */
 	monedaAutomatica?: boolean;
 }
 
@@ -99,16 +101,20 @@ export interface HaberCajaInput {
 	anticipada?: boolean | { porcentaje: number };
 	/** Pensión derivada sobre la prestación del causante: mes del fallecimiento (AAAA-MM-DD) y porcentaje. */
 	pensionDerivada?: { fallecimiento: string; porcentaje: number };
-	/** Retiro por invalidez: aportante regular (70 % del ingreso base) o irregular con derecho (50 %). */
+	/** Retiro por invalidez y pensión directa: aportante regular (70 % del ingreso base) o irregular con derecho (50 %). */
 	tipoAfiliado?: "regular" | "irregular";
+	/** «¿Aplica el mínimo del 82 % del SMVyM?» (serie mensual). Sin el campo decide el motor: 30 años de servicios sin moratoria. */
+	minimo82?: boolean;
+	/** El beneficio se obtuvo con moratoria: sin la garantía del 82 % salvo `minimo82: true`. */
+	moratoria?: boolean;
 	/** Años de servicios para la bonificación de la PBU (30 más los excedentes, hasta 45). Sin el campo, los calcula el motor. */
 	aniosPBU?: number;
 	/** Fechas en AAAA-MM-DD. */
-	fechas: { fad: string; cese?: string; solicitud?: string; alta?: string; acuerdo?: string };
+	fechas: { fad: string; cese?: string; solicitud?: string; alta?: string; acuerdo?: string; inicialPago?: string };
 	/** «Período Dde/Hasta» del promedio: solo esas remuneraciones entran en la sumatoria. */
 	periodoPromedio?: { desde: string; hasta: string };
 	/** n = relación de dependencia, m = autónomos, p = simultáneos. */
-	servicios: { n?: TramoServicios; m?: TramoServicios; p?: TramoServicios };
+	servicios?: { n?: TramoServicios; m?: TramoServicios; p?: TramoServicios };
 	remuneraciones: RemuneracionEntrada[];
 	/** `equivalencia: false` = computar la categoría efectivamente aportada, sin la equiparación del Dec. 1361/80. */
 	autonomo?: { periodos: PeriodoAutonomo[]; equivalencia?: boolean };
@@ -179,6 +185,19 @@ export interface HaberCajaResultado {
 		participacionEstatal: number;
 		haberRetiro: number;
 	} | null;
+	/** Pensión directa (arts. 97 y 98): la prestación de referencia del causante por el porcentaje de la pensión. Sin PBU, PC ni PAP. */
+	pensionDirecta?: {
+		norma: string;
+		ingresoBase: number;
+		pctReferencia: number;
+		prestacionReferencia: number;
+		participacionEstatal: number;
+		haberRetiro: number;
+		porcentajePension: number;
+		haberPension: number;
+	} | null;
+	/** Prestación que resolvió la ruta cuando no es el cálculo de PBU, PC y PAP. */
+	prestacionCalculada?: string;
 	/** Pensión derivada en el mes del fallecimiento del causante. */
 	pensionDerivada?: {
 		norma: string;
@@ -272,6 +291,11 @@ export interface SerieMensualHaberCaja {
 	pensionDerivada?: { fallecimiento: string; porcentaje: number };
 	filas: FilaSerieMensual[];
 	avisos: string[];
+	/** Con qué versión de los datos previsionales y cuándo se generó (ISO); se guardan con la serie. */
+	datosVersion?: string;
+	generadaEn?: string;
+	/** El rango que pidió el usuario (vacío = del primer haber al último mes con datos), para volver a generarla igual. */
+	rango?: RangoSerie;
 }
 /** Rango de la serie en AAAA-MM. Sin `desde`: el mes del primer haber; sin `hasta`: el último mes con datos. */
 export interface RangoSerie {
@@ -279,21 +303,31 @@ export interface RangoSerie {
 	hasta?: string;
 }
 
-const serieDe = (data: any): SerieMensualHaberCaja => {
+const serieDe = (data: any, rango: RangoSerie): SerieMensualHaberCaja => {
 	if (!data?.success || !Array.isArray(data?.serie?.filas)) throw new Error("El servidor no devolvió la serie mensual del haber de caja");
-	return data.serie;
+	return { ...data.serie, datosVersion: data.datosVersion, generadaEn: new Date().toISOString(), rango };
 };
 
 /** Serie mensual a partir de la entrada del cálculo. */
 export async function serieMensualHaberCaja(input: HaberCajaInput, rango: RangoSerie = {}): Promise<SerieMensualHaberCaja> {
 	const { data } = await axios.post("/api/previsional/haber-caja/serie-mensual", { ...input, serie: rango });
-	return serieDe(data);
+	return serieDe(data, rango);
 }
 
 /** Serie mensual de un haber de caja guardado (el hub la recalcula con la entrada guardada). */
 export async function serieMensualHaberCajaGuardado(calculatorId: string, rango: RangoSerie = {}): Promise<SerieMensualHaberCaja> {
 	const { data } = await axios.post(`/api/previsional/haber-caja/guardados/${calculatorId}/serie-mensual`, rango);
-	return serieDe(data);
+	return serieDe(data, rango);
+}
+
+/**
+ * Un cálculo guardado completo. Los listados traen el haber de caja sin las remuneraciones ni el detalle por fila
+ * (`variables.sinDetalle`): para reabrirlo se pide entero.
+ */
+export async function obtenerCalculoGuardado(calculatorId: string): Promise<any> {
+	const { data } = await axios.get(`/api/calculators/${calculatorId}`);
+	if (!data?.success || !data.calculator) throw new Error("El servidor no devolvió el cálculo guardado");
+	return data.calculator;
 }
 
 /**

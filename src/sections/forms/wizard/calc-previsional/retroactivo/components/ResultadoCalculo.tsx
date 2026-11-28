@@ -34,6 +34,8 @@ interface ResultadoCalculoProps {
 	onGuardado?: (modo: "actualizado" | "nuevo") => void;
 }
 
+export const AVISO_PLAN_GUARDAR = "Para guardar un cálculo previsional necesitás un plan pago (Estándar, Pro o Premium).";
+
 const money = (v: number | null | undefined) =>
 	v === null || v === undefined
 		? "—"
@@ -46,7 +48,11 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 	const navigate = useNavigate();
 	const user = useSelector((state: any) => state.auth.user);
 	const { getRequestHeaders } = useTeam();
-	const { subscription } = useSubscription();
+	const { subscription, hasFeatureLocal } = useSubscription();
+	// Guardar exige el mismo plan que calcular (feature calculoPrevisional): sin él, el aviso de plan en lugar de un error.
+	// Sin suscripción cargada no se bloquea acá: decide el hub (403 con upgradeRequired)
+	const sinAcceso = !!subscription && !hasFeatureLocal("calculoPrevisional");
+	const [planRequerido, setPlanRequerido] = useState<"modal" | "aviso" | null>(null);
 	const [verDetalle, setVerDetalle] = useState(false);
 	const [guardando, setGuardando] = useState<"nuevo" | "cambios" | null>(null);
 	const [guardado, setGuardado] = useState(false);
@@ -138,6 +144,7 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 	const guardar = async () => {
 		const userId = user?._id || user?.id;
 		if (!userId) return enqueueSnackbar("No se encontró el usuario", { variant: "error" });
+		if (sinAcceso) return setPlanRequerido("modal");
 		setGuardando("nuevo");
 		const res: any = await dispatch(
 			addCalculator(
@@ -167,11 +174,13 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 		} else if (res?.status === 403 && res?.limitInfo) {
 			// Límite de cálculos del plan: el hub lo rechaza en el POST
 			setLimite({ message: res.error || "Alcanzaste el límite de cálculos de tu plan.", limitInfo: res.limitInfo });
-		} else enqueueSnackbar(res?.error || "No se pudo guardar el cálculo", { variant: "error" });
+		} else if (res?.status === 403 && res?.upgradeRequired) setPlanRequerido("aviso");
+		else enqueueSnackbar(res?.error || "No se pudo guardar el cálculo", { variant: "error" });
 	};
 
 	const guardarCambios = async () => {
 		if (!enEdicion) return;
+		if (sinAcceso) return setPlanRequerido("modal");
 		setGuardando("cambios");
 		const res: any = await dispatch(
 			updateCalculator(enEdicion.id, {
@@ -190,7 +199,8 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 			setGuardado(true);
 			enqueueSnackbar("Cálculo actualizado", { variant: "success" });
 			onGuardado?.("actualizado");
-		} else enqueueSnackbar(res?.error || "No se pudieron guardar los cambios", { variant: "error" });
+		} else if (res?.status === 403 && res?.upgradeRequired) setPlanRequerido("aviso");
+		else enqueueSnackbar(res?.error || "No se pudieron guardar los cambios", { variant: "error" });
 	};
 
 	const descargarPdf = async () => {
@@ -361,6 +371,22 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 				)}
 			</Stack>
 
+			{planRequerido === "aviso" && (
+				<Alert severity="warning" sx={{ mt: 2 }} onClose={() => setPlanRequerido(null)}>
+					{AVISO_PLAN_GUARDAR} El cálculo no se guardó.
+				</Alert>
+			)}
+			<LimitErrorModal
+				open={planRequerido === "modal"}
+				onClose={() => setPlanRequerido(null)}
+				message={AVISO_PLAN_GUARDAR}
+				featureInfo={{
+					feature: "Retroactivo previsional",
+					plan: subscription?.plan || "free",
+					availableIn: ["standard", "pro", "premium"],
+				}}
+				upgradeRequired={true}
+			/>
 			<LimitErrorModal
 				open={!!limite}
 				onClose={() => setLimite(null)}

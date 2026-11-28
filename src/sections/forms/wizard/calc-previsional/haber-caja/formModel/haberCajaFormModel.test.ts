@@ -21,6 +21,10 @@ import {
 } from "services/haberCajaService";
 import crearValidationSchema from "./validationSchema";
 import {
+	calculoDesdeGuardado,
+	esGuardadoSinDetalle,
+	filasDesdeInput,
+	formularioParaGuardar,
 	precargaRetroactivoDesdeHaberCaja,
 	sePuedeReabrirHaberCaja,
 	valoresDesdeCalculadora,
@@ -133,10 +137,13 @@ describe("haber de caja: entrada del motor", () => {
 			prestacion: "jubilacion",
 			fechas: { fad: "2019-02-28", cese: "2019-02-28", solicitud: "2019-03-11", alta: "2019-06-01" },
 			servicios: { n: { antes: { a: 8, m: 4, d: 0 }, despues: { a: 24, m: 0, d: 0 } } },
+			// la marca de moneda automática viaja con la fila: al reabrir el guardado la fila sigue en automática
 			remuneraciones: [
-				{ periodo: "2019-01", importe: 40000, moneda: "pesos" },
-				{ periodo: "2019-02", importe: 41001, moneda: "pesos" },
+				{ periodo: "2019-01", importe: 40000, moneda: "pesos", monedaAutomatica: true },
+				{ periodo: "2019-02", importe: 41001, moneda: "pesos", monedaAutomatica: true },
 			],
+			// «¿Considera el haber mínimo garantizado?»: por defecto sí, y va explícito
+			aplicarMinimo: true,
 		});
 	});
 
@@ -156,10 +163,11 @@ describe("haber de caja: entrada del motor", () => {
 		);
 		expect(input.remuneraciones).toEqual([
 			// la moneda automática es la convención de BlueCorp que publica el catálogo: pesos argentinos antes de 1985
-			{ periodo: "1969-12", importe: 50000, moneda: "pesosArgentinos" },
-			{ periodo: "1975-01", importe: 60000, moneda: "pesosArgentinos", hasta: "1975-12" },
-			{ periodo: "1984-06", importe: 9000, moneda: "pesosArgentinos" },
-			{ periodo: "1988-06", importe: 4500, moneda: "australes" },
+			{ periodo: "1969-12", importe: 50000, moneda: "pesosArgentinos", monedaAutomatica: true },
+			{ periodo: "1975-01", importe: 60000, moneda: "pesosArgentinos", monedaAutomatica: true, hasta: "1975-12" },
+			{ periodo: "1984-06", importe: 9000, moneda: "pesosArgentinos", monedaAutomatica: true },
+			{ periodo: "1988-06", importe: 4500, moneda: "australes", monedaAutomatica: true },
+			// la que corrigió el usuario va sin la marca
 			{ periodo: "1988-07", importe: 0.45, moneda: "pesos" },
 		]);
 		// sin catálogo las filas automáticas van sin moneda: la pone el hub
@@ -271,6 +279,89 @@ describe("haber de caja: guardados y encadenado con el retroactivo", () => {
 		const v = valoresDesdeInput(delHub, { reclamante: "Caso de prueba" });
 		expect(v.remuneraciones.every((f) => f.moneda === "")).toBe(true);
 		expect(armarEntradaHaberCaja(v, CATALOGO_PRUEBA)).toEqual(input);
+	});
+
+	it("el guardado no repite las remuneraciones en el formulario: al reabrir se rearman desde la entrada, con la moneda automática", () => {
+		const values = completos({
+			remuneraciones: [nuevaFilaRemuneracion("06/1988", "4500"), nuevaFilaRemuneracion("01/1975", "60000", "12/1975", "pesos")],
+			monedasViejas: "pesos",
+		});
+		const formulario = formularioParaGuardar(values);
+		expect(formulario).not.toHaveProperty("remuneraciones");
+		expect(formulario).toMatchObject({ fad: "2019-02-28", monedasViejas: "pesos", reclamante: "Caso de prueba" });
+		const input = armarEntradaHaberCaja(values, CATALOGO_PRUEBA);
+		const calc = guardado({ variables: { input, resultado, formulario } });
+		const v = valoresDesdeCalculadora(calc)!;
+		// ordenadas por período, en MM/AAAA; la automática vuelve vacía y la corregida conserva su moneda
+		expect(v.remuneraciones.map((f) => [f.periodo, f.hasta, f.importe, f.moneda])).toEqual([
+			["01/1975", "12/1975", "60000", "pesos"],
+			["06/1988", "", "4500", ""],
+		]);
+		expect(v.monedasViejas).toBe("pesos");
+		// ida y vuelta: la entrada que sale de lo reabierto es la guardada
+		expect(armarEntradaHaberCaja(v, CATALOGO_PRUEBA)).toEqual(input);
+		expect(filasDesdeInput(null)).toEqual([]);
+	});
+
+	it("resultado guardado para mostrar al reabrir: con su serie, y nada si el guardado viene de un listado", () => {
+		const input = armarEntradaHaberCaja(completos(), CATALOGO_PRUEBA);
+		const serieMensual = {
+			desde: "2019-03",
+			hasta: "2019-04",
+			mesParametros: "2019-03",
+			filas: [{ mes: "2019-03" }],
+			avisos: [],
+			datosVersion: "v1",
+			generadaEn: "2026-11-20T15:30:00.000Z",
+		};
+		const calc = guardado({
+			updatedAt: "2026-11-20T15:31:00.000Z",
+			variables: {
+				input,
+				resultado,
+				datosVersion: "v1",
+				programa: "bluecorp",
+				serieMensual,
+				formulario: formularioParaGuardar(completos()),
+			},
+		});
+		const c = calculoDesdeGuardado(calc, valoresDesdeCalculadora(calc))!;
+		expect(c.respuesta).toMatchObject({ datosVersion: "v1", programa: "bluecorp", entrada: input, resultado: { haber: 24795.5 } });
+		expect(c.guardado).toEqual({ fecha: "2026-11-20T15:31:00.000Z", serie: serieMensual });
+		// sin serie guardada
+		const sinSerie = guardado();
+		expect(calculoDesdeGuardado(sinSerie, valoresDesdeCalculadora(sinSerie))!.guardado.serie).toBeNull();
+		// lo que devuelve un listado (sin las remuneraciones ni el detalle) no se muestra como resultado
+		const deListado = guardado({ variables: { ...calc.variables, sinDetalle: true } });
+		expect(esGuardadoSinDetalle(deListado)).toBe(true);
+		expect(calculoDesdeGuardado(deListado, valoresDesdeCalculadora(deListado))).toBeNull();
+		expect(calculoDesdeGuardado(guardado({ variables: { input } }), completos())).toBeNull();
+	});
+
+	it("pensión directa (art. 97): sin servicios ni excedentes, con el tipo de afiliado; el porcentaje vacío lo pone el hub", async () => {
+		const v = completos({ prestacion: "pension", tipoAfiliado: "irregular", excedentesPBU: "5", cese: "" });
+		const input = armarEntradaHaberCaja(v, CATALOGO_PRUEBA);
+		expect(input).toMatchObject({ prestacion: "pension", tipoAfiliado: "irregular" });
+		expect(input).not.toHaveProperty("servicios");
+		expect(input).not.toHaveProperty("aniosPBU");
+		expect(input).not.toHaveProperty("porcentajePension");
+		expect(armarEntradaHaberCaja({ ...v, porcentajePension: 90 }, CATALOGO_PRUEBA).porcentajePension).toBe(90);
+		// no pide servicios ni cese
+		const sinServicios = { ...v, servicios: valoresIniciales().servicios };
+		expect(await crearValidationSchema(CATALOGO_PRUEBA).isValid(sinServicios)).toBe(true);
+	});
+
+	it("preguntas del mínimo: el mínimo garantizado va siempre explícito; el 82 % y la moratoria, solo si se respondieron", () => {
+		const de = (extra: object) => armarEntradaHaberCaja(completos(extra), CATALOGO_PRUEBA);
+		expect(valoresIniciales()).toMatchObject({ aplicarMinimo: true, minimo82: "", moratoria: false });
+		expect(de({})).toMatchObject({ aplicarMinimo: true });
+		expect(de({})).not.toHaveProperty("minimo82");
+		expect(de({ aplicarMinimo: false }).aplicarMinimo).toBe(false);
+		expect(de({ minimo82: "si" }).minimo82).toBe(true);
+		expect(de({ minimo82: "no", moratoria: true })).toMatchObject({ minimo82: false, moratoria: true });
+		// ida y vuelta por la entrada guardada
+		expect(valoresDesdeInput(de({ minimo82: "no", moratoria: true }))).toMatchObject({ minimo82: "no", moratoria: true });
+		expect(valoresDesdeInput(de({}))).toMatchObject({ minimo82: "", moratoria: false, aplicarMinimo: true });
 	});
 
 	it("precarga del retroactivo: el haber de caja entra como haber pagado por ANSES, con su origen", () => {

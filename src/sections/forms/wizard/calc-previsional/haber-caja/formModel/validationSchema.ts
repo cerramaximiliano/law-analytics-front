@@ -10,6 +10,7 @@ import {
 	filaRemuneracionVacia,
 	admiteDerivada,
 	excedentesCargados,
+	sinServicios,
 	porcentajeDe,
 	tiempoDe,
 	tiempoVacio,
@@ -116,7 +117,7 @@ export default function crearValidationSchema(catalogo?: CatalogoHaberCaja | nul
 			(v) => !v || v.slice(0, 7) >= INICIO_LEY_24241,
 		),
 		cese: fecha().when("prestacion", {
-			is: (p: string) => p === "pension" || p === "retiroInvalidez",
+			is: (p: any) => sinServicios(p),
 			then: (s) => s,
 			otherwise: (s) => s.required("Ingrese la fecha de cese"),
 		}),
@@ -142,8 +143,8 @@ export default function crearValidationSchema(catalogo?: CatalogoHaberCaja | nul
 				return !d || !h || h >= d;
 			}),
 		servicios: Yup.object({ n: tramo, m: tramo, p: tramo }).test("algun-servicio", "Cargue los años de servicios", function (s: any) {
-			// el retiro por invalidez sale del ingreso base: no usa los años de servicios
-			if (this.parent.prestacion === "retiroInvalidez") return true;
+			// la pensión directa y el retiro por invalidez salen del ingreso base: no usan los años de servicios
+			if (sinServicios(this.parent.prestacion)) return true;
 			const tiempos = ["n", "m", "p"].flatMap((k) => [tiempoDe(s?.[k]?.antes), tiempoDe(s?.[k]?.despues)]);
 			// los tiempos inválidos ya tienen su propio error
 			return tiempos.some((t) => t === null) || tiempos.some((t) => !tiempoVacio(t));

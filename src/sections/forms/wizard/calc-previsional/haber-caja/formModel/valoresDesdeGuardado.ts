@@ -22,11 +22,31 @@ export function sePuedeReabrirHaberCaja(calc: any): boolean {
 	return esHaberCajaGuardado(calc) && !!(v && (v.formulario || v.input));
 }
 
+/** Lo que devuelven los listados: el haber de caja sin las remuneraciones ni el detalle por fila (se pide entero al reabrir). */
+export const esGuardadoSinDetalle = (calc: any): boolean => !!calc?.variables?.sinDetalle;
+
 const aTexto = (t?: TiempoAMD | number | null): TiempoTexto => {
 	if (typeof t === "number") return { a: String(Math.floor(t / 12) || ""), m: String(t % 12 || ""), d: "" };
 	return { a: t?.a ? String(t.a) : "", m: t?.m ? String(t.m) : "", d: t?.d ? String(t.d) : "" };
 };
 const importeTexto = (n: number) => String(n).replace(".", ",");
+const mesTexto = (p?: string | null) => (p && /^\d{4}-\d{2}$/.test(p) ? `${p.slice(5, 7)}/${p.slice(0, 4)}` : p || "");
+
+/**
+ * Filas de la grilla a partir de las remuneraciones de la entrada del motor. El guardado no repite las remuneraciones en el
+ * formulario (son las mismas de `input`): al reabrir se rearman acá. La fila cuya moneda quedó en automática vuelve vacía.
+ */
+export const filasDesdeInput = (input?: HaberCajaInput | null) =>
+	(input?.remuneraciones || []).map((r) =>
+		nuevaFilaRemuneracion(mesTexto(r.periodo), importeTexto(r.importe), mesTexto(r.hasta), r.monedaAutomatica ? "" : r.moneda || ""),
+	);
+
+/** El formulario que se guarda: sin las remuneraciones (quedan en `input`; ver `filasDesdeInput`). */
+export function formularioParaGuardar(values: HaberCajaValues): Omit<HaberCajaValues, "remuneraciones"> {
+	const resto: Partial<HaberCajaValues> = { ...values };
+	delete resto.remuneraciones;
+	return resto as Omit<HaberCajaValues, "remuneraciones">;
+}
 
 /** Valores del formulario desde la entrada del motor (guardados sin `formulario`). */
 export function valoresDesdeInput(input: HaberCajaInput, datosExpediente?: any): HaberCajaValues {
@@ -62,9 +82,7 @@ export function valoresDesdeInput(input: HaberCajaInput, datosExpediente?: any):
 			p: { antes: aTexto(input.servicios?.p?.antes), despues: aTexto(input.servicios?.p?.despues) },
 		},
 		excedente35: input.excedente35 || "",
-		remuneraciones: (input.remuneraciones || []).map((r) =>
-			nuevaFilaRemuneracion(r.periodo, importeTexto(r.importe), r.hasta || "", r.monedaAutomatica ? "" : r.moneda || ""),
-		),
+		remuneraciones: filasDesdeInput(input),
 		autonomos: (input.autonomo?.periodos || []).map((p) => nuevaFilaAutonomo(p.desde, p.hasta, p.categoria)),
 		sinEquiparacion: input.autonomo?.equivalencia === false,
 		mesActualizacion: input.mesActualizacion === "acuerdo" ? "acuerdo" : "cesacion",
@@ -73,6 +91,8 @@ export function valoresDesdeInput(input: HaberCajaInput, datosExpediente?: any):
 		divisorW: input.divisorW === 120 ? "120" : input.divisorW === "meses" ? "meses" : "",
 		aplicarMaximo: input.aplicarMaximo !== false,
 		aplicarMinimo: !!input.aplicarMinimo,
+		minimo82: input.minimo82 === true ? "si" : input.minimo82 === false ? "no" : "",
+		moratoria: !!input.moratoria,
 	};
 }
 
@@ -86,8 +106,11 @@ export function valoresDesdeCalculadora(calc: any): HaberCajaValues | null {
 				...inicial,
 				...v.formulario,
 				servicios: { ...inicial.servicios, ...(v.formulario.servicios || {}) },
-				// ids nuevos: los guardados pueden chocar con los de esta sesión
-				remuneraciones: (v.formulario.remuneraciones || []).map((f: any) => nuevaFilaRemuneracion(f.periodo, f.importe, f.hasta, f.moneda)),
+				// ids nuevos: los guardados pueden chocar con los de esta sesión. Los guardados anteriores traen las filas en el
+				// formulario; los nuevos no las repiten y se rearman desde la entrada del motor
+				remuneraciones: Array.isArray(v.formulario.remuneraciones)
+					? v.formulario.remuneraciones.map((f: any) => nuevaFilaRemuneracion(f.periodo, f.importe, f.hasta, f.moneda))
+					: filasDesdeInput(v.input),
 				autonomos: (v.formulario.autonomos || []).map((f: any) => nuevaFilaAutonomo(f.desde, f.hasta, f.categoria)),
 		  }
 		: valoresDesdeInput(v.input, v.datosExpediente);
@@ -104,6 +127,29 @@ export function valoresDesdeCalculadora(calc: any): HaberCajaValues | null {
 		folderId,
 		folderName,
 		reclamante: folderId ? `${CAUSA_VINCULADA}${folderId}` : titularGuardado || v.datosExpediente?.reclamante || calc.user || "",
+	};
+}
+
+/**
+ * El resultado guardado de un haber de caja, para mostrarlo al reabrirlo sin recalcular: la respuesta como la devolvió el
+ * hub (entrada y resultado guardados, con la versión de los datos de entonces), los valores del formulario y la serie
+ * mensual que se guardó con él. null si el guardado no trae el resultado completo (p. ej. viene de un listado).
+ */
+export function calculoDesdeGuardado(calc: any, values: HaberCajaValues | null) {
+	const v = calc?.variables;
+	if (!values || !v || v.sinDetalle || !v.input || !v.resultado || typeof v.resultado.haber !== "number") return null;
+	const serie: SerieMensualHaberCaja | null = Array.isArray(v.serieMensual?.filas) && v.serieMensual.filas.length ? v.serieMensual : null;
+	return {
+		respuesta: {
+			success: true,
+			datosVersion: v.datosVersion || "",
+			programa: v.programa || v.input.programa || "ansesPrpa",
+			entrada: v.input as HaberCajaInput,
+			resultado: { ...v.resultado, avisos: v.resultado.avisos || [] } as HaberCajaResultado,
+		},
+		input: v.input as HaberCajaInput,
+		values,
+		guardado: { fecha: (calc.updatedAt || calc.date || null) as string | null, serie },
 	};
 }
 

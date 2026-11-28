@@ -55,6 +55,7 @@ export default function SavedHaberCaja() {
 	const [vincular, setVincular] = useState<string | null>(null);
 
 	// Mismo listado que los guardados del retroactivo (cálculos previsionales del usuario); acá solo los haberes de caja
+	// (el hub devuelve los haberes de caja sin las remuneraciones ni el detalle por fila: al reabrir se pide el cálculo entero)
 	useEffect(() => {
 		if (userId) dispatch(getCalculatorsByFilter({ userId, type: "Calculado", classType: "previsional" }));
 		return () => {

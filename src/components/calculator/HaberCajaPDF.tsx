@@ -1,12 +1,15 @@
 import React from "react";
 import { Document, Image, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import logoLawAnalytics from "assets/images/large_logo_transparent.png";
+import type { ValidacionPdf } from "components/calculator/PrevisionalRetroactivoPDF";
 
 // Planilla del haber de caja (haber inicial de la Ley 24.241 reconstruido desde la constancia de primeros pagos de ANSES).
 // Mismo formato que la planilla del retroactivo previsional (PrevisionalRetroactivoPDF).
 // Página 1: datos de la prestación, servicios, resultado por componente (con la comparación contra lo impreso, si se
 // cargó) y reglas aplicadas. Páginas siguientes: detalle de remuneraciones por renglón, tal como los imprime ANSES, y
 // detalle de aportes autónomos.
+// Si el hub emitió un código de validación, la página 1 lleva el QR hacia lawanalytics.app/validar/<código> y el pie de cada
+// página repite el código (mismo mecanismo que el retroactivo).
 // Entrada y salida son las de `calcularHaberCaja` (law-analytics-server/services/haberCajaService.js).
 
 type AMD = { a?: number; m?: number; d?: number };
@@ -76,6 +79,16 @@ export interface HaberCajaResultado {
 		participacionEstatal: number;
 		haberRetiro: number;
 	} | null;
+	pensionDirecta?: {
+		norma: string;
+		ingresoBase: number;
+		pctReferencia: number;
+		prestacionReferencia: number;
+		participacionEstatal: number;
+		haberRetiro: number;
+		porcentajePension: number;
+		haberPension: number;
+	} | null;
 	pensionDerivada?: {
 		norma: string;
 		mes: string;
@@ -135,6 +148,7 @@ interface Props {
 	impreso?: HaberCajaImpreso | null;
 	/** Serie mensual, si el usuario la generó. */
 	serie?: SeriePdfHaberCaja | null;
+	validacion?: ValidacionPdf | null;
 }
 
 const money = (n: number | null | undefined) =>
@@ -232,6 +246,13 @@ const s = StyleSheet.create({
 	ok: { color: "#047857" },
 	mal: { color: "#b91c1c" },
 	nota: { fontSize: 8.5, color: "#374151", marginTop: 2, lineHeight: 1.35 },
+	validacion: { flexDirection: "row", marginTop: 12, padding: 8, borderWidth: 0.75, borderColor: "#9ca3af", borderRadius: 3 },
+	validacionQr: { width: 80, height: 80, marginRight: 10 },
+	validacionTexto: { flex: 1, justifyContent: "center" },
+	validacionTitulo: { fontSize: 10, fontFamily: "Helvetica-Bold", marginBottom: 3 },
+	validacionCodigo: { fontSize: 15, fontFamily: "Courier-Bold", letterSpacing: 1, marginBottom: 3 },
+	validacionDato: { fontSize: 8.5, color: "#374151", marginBottom: 1.5 },
+	validacionNota: { fontSize: 8, color: "#4b5563", marginTop: 3, lineHeight: 1.3 },
 	pie: { position: "absolute", bottom: 22, left: 36, right: 36, fontSize: 7.5, color: "#6b7280", textAlign: "center" },
 });
 
@@ -244,9 +265,12 @@ const KV = ({ k, v }: { k: string; v: React.ReactNode }) => (
 
 const TOLERANCIA = 1e-4; // 0,01 %, criterio de cierre del motor
 
-const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie }: Props) => {
+const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion }: Props) => {
 	const anios = r.anios || { pbu: 0, N1: 0, N2: 0 };
-	const invalidez = r.retiroInvalidez || null;
+	// haber único del art. 97: retiro por invalidez o pensión directa (esta, con el porcentaje de la pensión)
+	const invalidez = r.retiroInvalidez || r.pensionDirecta || null;
+	const pension = r.pensionDirecta || null;
+	const sinServicios = !!pension;
 	const derivada = r.pensionDerivada || null;
 	const filasSerie = serie?.filas || [];
 	const serieConUnico = filasSerie.some((x) => x.haberBase);
@@ -307,7 +331,9 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie }: Props) =
 			style={s.pie}
 			fixed
 			render={({ pageNumber, totalPages }) =>
-				`Generado con Law||Analytics · lawanalytics.app · ${datos.emitido} · Página ${pageNumber} de ${totalPages}`
+				`Generado con Law||Analytics · lawanalytics.app · ${datos.emitido}${
+					validacion ? ` · Código de validación ${validacion.codigo}` : ""
+				} · Página ${pageNumber} de ${totalPages}`
 			}
 		/>
 	);
@@ -327,7 +353,7 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie }: Props) =
 				<KV
 					k="Prestación"
 					v={`${PRESTACIONES[entrada.prestacion || "jubilacion"] || entrada.prestacion}${
-						entrada.prestacion === "pension" && entrada.porcentajePension ? ` (${entrada.porcentajePension} %)` : ""
+						pension ? ` (${importe(pension.porcentajePension)} % de la prestación de referencia)` : ""
 					}${r.anticipada ? ` · anticipada al ${r.anticipada.porcentaje} % (${r.anticipada.norma})` : ""}`}
 				/>
 				{derivada ? (
@@ -336,7 +362,7 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie }: Props) =
 						v={`${importe(derivada.porcentaje)} % del haber del causante desde ${mes(derivada.mes)} (${derivada.norma})`}
 					/>
 				) : null}
-				<KV k="Adquisición del derecho (FAD)" v={fecha(f.fad)} />
+				<KV k={pension ? "Fallecimiento del afiliado (FAD)" : "Adquisición del derecho (FAD)"} v={fecha(f.fad)} />
 				<KV k="Cese / cierre de cómputo" v={fecha(f.cese)} />
 				<KV k="Solicitud" v={fecha(f.solicitud)} />
 				{f.inicialPago ? <KV k="Fecha inicial de pago" v={fecha(f.inicialPago)} /> : null}
@@ -348,30 +374,36 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie }: Props) =
 					<KV k="Período del promedio" v={`${mes(entrada.periodoPromedio.desde)} a ${mes(entrada.periodoPromedio.hasta)}`} />
 				) : null}
 
-				<Text style={s.seccion}>Servicios computados</Text>
-				<View style={s.cab}>
-					<Text style={s.celdaAncha}>Tipo</Text>
-					<Text style={s.derecha}>Antes del 7/1994</Text>
-					<Text style={s.derecha}>Después del 7/1994</Text>
-				</View>
-				{[
-					["Relación de dependencia", serv.n],
-					["Aportes autónomos", serv.m],
-					["Aportes simultáneos", serv.p],
-				].map(([label, t]) => (
-					<View style={s.fila} key={label as string}>
-						<Text style={s.celdaAncha}>{label as string}</Text>
-						<Text style={s.derecha}>{amd((t as Tramo | undefined)?.antes)}</Text>
-						<Text style={s.derecha}>{amd((t as Tramo | undefined)?.despues)}</Text>
-					</View>
-				))}
-				<Text style={s.nota}>
-					{invalidez ? "El retiro por invalidez sale del ingreso base: no usa los años de servicios. " : ""}
-					Años computados: PBU {anios.pbu}
-					{anios.pbu > 30 ? ` (${Math.min(anios.pbu - 30, 15)} excedentes de 30)` : ""} · PC {anios.N1}
-					{anios.N1computados !== undefined && anios.N1computados !== anios.N1 ? ` (computados ${anios.N1computados})` : ""} · PAP{" "}
-					{anios.N2}
-				</Text>
+				{sinServicios ? (
+					<Text style={s.nota}>La pensión directa sale del ingreso base del causante (art. 97): no usa los años de servicios.</Text>
+				) : (
+					<>
+						<Text style={s.seccion}>Servicios computados</Text>
+						<View style={s.cab}>
+							<Text style={s.celdaAncha}>Tipo</Text>
+							<Text style={s.derecha}>Antes del 7/1994</Text>
+							<Text style={s.derecha}>Después del 7/1994</Text>
+						</View>
+						{[
+							["Relación de dependencia", serv.n],
+							["Aportes autónomos", serv.m],
+							["Aportes simultáneos", serv.p],
+						].map(([label, t]) => (
+							<View style={s.fila} key={label as string}>
+								<Text style={s.celdaAncha}>{label as string}</Text>
+								<Text style={s.derecha}>{amd((t as Tramo | undefined)?.antes)}</Text>
+								<Text style={s.derecha}>{amd((t as Tramo | undefined)?.despues)}</Text>
+							</View>
+						))}
+						<Text style={s.nota}>
+							{invalidez ? "El retiro por invalidez sale del ingreso base: no usa los años de servicios. " : ""}
+							Años computados: PBU {anios.pbu}
+							{anios.pbu > 30 ? ` (${Math.min(anios.pbu - 30, 15)} excedentes de 30)` : ""} · PC {anios.N1}
+							{anios.N1computados !== undefined && anios.N1computados !== anios.N1 ? ` (computados ${anios.N1computados})` : ""} · PAP{" "}
+							{anios.N2}
+						</Text>
+					</>
+				)}
 
 				<Text style={s.seccion}>Resultado</Text>
 				<View style={s.cab}>
@@ -394,7 +426,11 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie }: Props) =
 				})}
 				<View style={s.totalFila} wrap={false}>
 					<Text style={s.celdaAncha}>
-						{invalidez
+						{pension
+							? `Haber de la pensión (${importe(pension.porcentajePension)} % del ${importe(pension.pctReferencia)} % del ingreso base${
+									r.suplemento ? " + suplemento" : ""
+							  })`
+							: invalidez
 							? `Haber del retiro (${importe(invalidez.pctReferencia)} % del ingreso base${r.suplemento ? " + suplemento" : ""})`
 							: `Haber (PBU + PC + PAP${r.suplemento ? " + suplemento" : ""}${r.zonaAustral ? " + zona austral" : ""})`}
 					</Text>
@@ -431,6 +467,22 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie }: Props) =
 					{r.complementoMinimo ? `; con el complemento al mínimo, ${money(r.haberConMinimo)}` : ""}.
 					{impreso ? ` Comparado con la ${fuente}; cierra si la diferencia es de hasta 0,01 %.` : ""}
 				</Text>
+
+				{validacion && (
+					<View style={s.validacion} wrap={false}>
+						<Image src={validacion.qr} style={s.validacionQr} />
+						<View style={s.validacionTexto}>
+							<Text style={s.validacionTitulo}>Validación del documento</Text>
+							<Text style={s.validacionCodigo}>{validacion.codigo}</Text>
+							<Text style={s.validacionDato}>{validacion.url}</Text>
+							<Text style={s.validacionDato}>Emitido el {validacion.emitidoEn}</Text>
+							<Text style={s.validacionNota}>
+								Escaneá el código o ingresá en lawanalytics.app/validar para comprobar que los promedios, los componentes y el haber de este
+								documento coinciden con los emitidos por Law||Analytics.
+							</Text>
+						</View>
+					</View>
+				)}
 
 				{(r.avisos || []).length > 0 && (
 					<>

@@ -60,8 +60,17 @@ export interface HaberCajaValues {
 	pensionDerivada: boolean;
 	pensionDerivadaPorcentaje: number | string;
 	pensionDerivadaFallecimiento: string;
-	/** Retiro por invalidez: aportante regular (70 %) o irregular con derecho (50 %). */
+	/** Retiro por invalidez y pensión directa: aportante regular (70 %) o irregular con derecho (50 %). */
 	tipoAfiliado: "regular" | "irregular";
+	/**
+	 * Pensión directa, como las pide BlueCorp: datos del causante y de los derechohabientes. Visibles y deshabilitados: el
+	 * haber de la pensión es el porcentaje de la pensión sobre la prestación de referencia y no depende de ellos.
+	 */
+	causanteNacimiento: string;
+	causanteSexo: "" | "F" | "M";
+	conyuges: string;
+	hijosMenores: string;
+	hijosIncapacitados: string;
 	programa: ProgramaHaberCaja;
 	fad: string;
 	cese: string;
@@ -94,7 +103,15 @@ export interface HaberCajaValues {
 	topeArt14: boolean;
 	divisorW: "" | "120" | "meses";
 	aplicarMaximo: boolean;
+	/** «¿Considera el haber mínimo garantizado?»: el haber de caja no baja del haber mínimo. Por defecto sí. */
 	aplicarMinimo: boolean;
+	/**
+	 * «¿Aplica el mínimo del 82 % del SMVyM?» (Ley 24.241 art. 125 bis; Res. SSS 25-E/2017), para la serie mensual. Vacío: lo
+	 * decide el cálculo (sí, salvo moratoria o afiliado irregular del art. 97); «si» / «no»: lo que respondió el usuario.
+	 */
+	minimo82: "" | "si" | "no";
+	/** El beneficio se obtuvo con moratoria: al marcarlo, la pregunta del 82 % queda en «no» (BlueCorp: «en los casos de moratoria, indicar NO»). */
+	moratoria: boolean;
 	/** Vínculo de la cadena previsional guardado con el cálculo (no se edita en la pantalla). */
 	[clave: string]: any;
 }
@@ -131,6 +148,11 @@ export const valoresIniciales = (): HaberCajaValues => ({
 	pensionDerivadaPorcentaje: "",
 	pensionDerivadaFallecimiento: "",
 	tipoAfiliado: "regular",
+	causanteNacimiento: "",
+	causanteSexo: "",
+	conyuges: "",
+	hijosMenores: "",
+	hijosIncapacitados: "",
 	programa: "ansesPrpa",
 	fad: "",
 	cese: "",
@@ -155,7 +177,9 @@ export const valoresIniciales = (): HaberCajaValues => ({
 	topeArt14: true,
 	divisorW: "",
 	aplicarMaximo: true,
-	aplicarMinimo: false,
+	aplicarMinimo: true,
+	minimo82: "",
+	moratoria: false,
 });
 
 // ---- lectura de los campos ----
@@ -193,6 +217,10 @@ export const titularDe = (values: Pick<HaberCajaValues, "reclamante" | "folderNa
 /** Prestación del selector → la que recibe el motor (la anticipada es una jubilación con reducción). */
 export const prestacionDelMotor = (p: PrestacionSelector): PrestacionHaberCaja =>
 	p === "pension" || p === "edadAvanzada" || p === "retiroInvalidez" ? p : "jubilacion";
+/** Prestaciones que no usan los servicios: salen del ingreso base (art. 97). */
+export const sinServicios = (p: PrestacionSelector) => p === "pension" || p === "retiroInvalidez";
+/** Porcentaje de la pensión directa cuando el campo queda vacío (el que liquida BlueCorp). */
+export const PORCENTAJE_PENSION_DIRECTA = 70;
 /** ¿La prestación elegida es la anticipada? (también los guardados anteriores: jubilación con la casilla marcada). */
 export const esAnticipada = (values: Pick<HaberCajaValues, "prestacion" | "anticipada">) =>
 	values.prestacion === "anticipada" || (values.prestacion === "jubilacion" && !!values.anticipada);
@@ -219,7 +247,11 @@ export { excedentesDe30 };
  */
 export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: CatalogoHaberCaja | null): HaberCajaInput {
 	const servicios: HaberCajaInput["servicios"] = {};
+	const esPension = values.prestacion === "pension";
+	const esInvalidez = values.prestacion === "retiroInvalidez";
+	const pideServicios = !sinServicios(values.prestacion);
 	(["n", "m", "p"] as const).forEach((clase) => {
+		if (!pideServicios) return;
 		const antes = tiempoDe(values.servicios?.[clase]?.antes);
 		const despues = tiempoDe(values.servicios?.[clase]?.despues);
 		if (tiempoVacio(antes) && tiempoVacio(despues)) return;
@@ -231,11 +263,14 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 		.map((f) => {
 			const periodo = normalizarPeriodo(f.periodo) as string;
 			const hasta = texto(f.hasta) ? normalizarPeriodo(f.hasta) : null;
+			const automatica = !texto(f.moneda);
 			const moneda = texto(f.moneda) || monedaPorDefectoDelPeriodo(catalogo, periodo)?.clave;
 			return {
 				periodo,
 				importe: leerImporte(f.importe) as number,
 				...(moneda ? { moneda } : {}),
+				// la moneda quedó en automática: se guarda la marca para que al reabrir la fila siga en automática
+				...(automatica && moneda ? { monedaAutomatica: true } : {}),
 				...(hasta && hasta > periodo ? { hasta } : {}),
 			};
 		})
@@ -250,8 +285,6 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 		}))
 		.sort((x, y) => x.desde.localeCompare(y.desde));
 
-	const esPension = values.prestacion === "pension";
-	const esInvalidez = values.prestacion === "retiroInvalidez";
 	const anticipada = esAnticipada(values);
 	const derivada = !!values.pensionDerivada && admiteDerivada(values.prestacion);
 	const pctDerivada = porcentajeDe(values.pensionDerivadaPorcentaje);
@@ -270,8 +303,8 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 		...(derivada && pctDerivada !== undefined
 			? { pensionDerivada: { fallecimiento: values.pensionDerivadaFallecimiento, porcentaje: pctDerivada } }
 			: {}),
-		...(esInvalidez && values.tipoAfiliado === "irregular" ? { tipoAfiliado: "irregular" as const } : {}),
-		...(excedentes !== undefined && !esInvalidez ? { aniosPBU: 30 + excedentes } : {}),
+		...((esInvalidez || esPension) && values.tipoAfiliado === "irregular" ? { tipoAfiliado: "irregular" as const } : {}),
+		...(excedentes !== undefined && pideServicios ? { aniosPBU: 30 + excedentes } : {}),
 		fechas: {
 			fad: values.fad,
 			...(values.cese ? { cese: values.cese } : {}),
@@ -280,7 +313,7 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 			...(values.acuerdo ? { acuerdo: values.acuerdo } : {}),
 		},
 		...(promedioDesde && promedioHasta ? { periodoPromedio: { desde: promedioDesde, hasta: promedioHasta } } : {}),
-		servicios,
+		...(pideServicios ? { servicios } : {}),
 		remuneraciones,
 		...(periodos.length ? { autonomo: { periodos, ...(values.sinEquiparacion ? { equivalencia: false } : {}) } } : {}),
 		...(values.zonaAustral ? { zonaAustral: true } : {}),
@@ -291,6 +324,9 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 		...(values.topeArt14 === false ? { topeArt14: false } : {}),
 		...(values.divisorW === "120" ? { divisorW: 120 as const } : values.divisorW === "meses" ? { divisorW: "meses" as const } : {}),
 		...(values.aplicarMaximo === false ? { aplicarMaximo: false } : {}),
-		...(values.aplicarMinimo ? { aplicarMinimo: true } : {}),
+		// las dos preguntas del mínimo: van explícitas (la del 82 %, solo si el usuario respondió; con moratoria queda en «no»)
+		aplicarMinimo: !!values.aplicarMinimo,
+		...(values.moratoria ? { moratoria: true } : {}),
+		...(values.minimo82 ? { minimo82: values.minimo82 === "si" } : {}),
 	};
 }
