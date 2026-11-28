@@ -31,11 +31,16 @@ import { addCalculator, updateCalculator } from "store/reducers/calculator";
 import { useTeam } from "contexts/TeamContext";
 import useSubscription from "hooks/useSubscription";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
+import DialogoPartePension from "./DialogoPartePension";
 import {
+	ClavePartePension,
 	etiquetaPrestacion,
 	HaberCajaInput,
 	HaberCajaRespuesta,
 	normalizarPeriodo,
+	PartePension,
+	partesDelReparto,
+	repartoDe,
 	RangoSerie,
 	serieMensualHaberCaja,
 	SerieMensualHaberCaja,
@@ -122,7 +127,10 @@ export default function HaberCajaResultado({
 	const rangoInicial = guardado?.serie?.rango || regenerarSerie || {};
 	const [serieDesde, setSerieDesde] = useState(mesDeRango(rangoInicial.desde));
 	const [serieHasta, setSerieHasta] = useState(mesDeRango(rangoInicial.hasta));
-	const [planRequerido, setPlanRequerido] = useState<"modal" | "aviso" | null>(null);
+	const [planRequerido, setPlanRequerido] = useState<"modal" | null>(null);
+	// Pensión directa con derechohabientes: la serie y el retroactivo van por parte (ANSES liquida un beneficio por cada uno)
+	const [parteSerie, setParteSerie] = useState<ClavePartePension | "">(guardado?.serie?.parte?.clave || "");
+	const [eligiendoParte, setEligiendoParte] = useState(false);
 	const [cargandoSerie, setCargandoSerie] = useState(false);
 	const [errorSerie, setErrorSerie] = useState<string | null>(null);
 	const [descargando, setDescargando] = useState(false);
@@ -216,11 +224,9 @@ export default function HaberCajaResultado({
 
 	/** Qué hacer con un guardado que el hub rechazó. Devuelve true si ya se avisó. */
 	const rechazoConAviso = (res: any): boolean => {
-		// Sin el plan: el aviso de plan (el hub responde 403 con upgradeRequired, igual que al calcular)
-		if (res?.status === 403 && res?.upgradeRequired) {
-			setPlanRequerido("aviso");
-			return true;
-		}
+		// Sin el plan (el hub responde 403 con upgradeRequired, igual que al calcular): el aviso de plan ya lo abre el
+		// interceptor global de la sesión (ServerContext) para todo 403 de plan; acá no se suma otro
+		if (res?.status === 403 && res?.upgradeRequired) return true;
 		if (res?.status === 413) {
 			enqueueSnackbar(res?.error || "El cálculo es demasiado grande para guardarlo", { variant: "error" });
 			return true;
@@ -294,11 +300,15 @@ export default function HaberCajaResultado({
 		if (desde && hasta && hasta < desde) return "El hasta es anterior al desde";
 		return { ...(desde ? { desde } : {}), ...(hasta ? { hasta } : {}) };
 	};
+	const reparto = repartoDe(r);
+	const partes = partesDelReparto(reparto);
 	const pedirSerie = async (rango: RangoSerie) => {
+		// con derechohabientes cargados la serie es la de una parte: hay que elegirla
+		if (reparto && !parteSerie) return setErrorSerie("Elegí de qué parte de la pensión querés la serie mensual");
 		setErrorSerie(null);
 		setCargandoSerie(true);
 		try {
-			setSerie(await serieMensualHaberCaja(entradaDelMotor, rango));
+			setSerie(await serieMensualHaberCaja(reparto && parteSerie ? { ...entradaDelMotor, parte: parteSerie } : entradaDelMotor, rango));
 		} catch (e: any) {
 			setErrorSerie(mensajeDeError(e, "No se pudo generar la serie mensual"));
 		} finally {
@@ -312,7 +322,8 @@ export default function HaberCajaResultado({
 	};
 	// Cálculo nuevo con una serie a la vista en el anterior: se genera sola con el mismo rango (no queda la serie vieja)
 	useEffect(() => {
-		if (regenerarSerie) pedirSerie(regenerarSerie);
+		// (con derechohabientes no se regenera sola: la parte se vuelve a elegir)
+		if (regenerarSerie && !reparto) pedirSerie(regenerarSerie);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
@@ -334,11 +345,14 @@ export default function HaberCajaResultado({
 	// guardado, el retroactivo queda vinculado a él. Si la serie no se puede traer, pasa solo el haber, como haber pagado.
 	// (el resultado guardado que se reabrió sin recalcular ya es el del cálculo guardado)
 	const idVinculable = guardadoId || (guardado && enEdicion ? enEdicion.id : null);
-	const irAlRetroactivo = async () => {
+	const irAlRetroactivo = async (parte?: (PartePension & { importe: number }) | null) => {
+		// pensión directa con derechohabientes: primero se elige qué parte se lleva (un retroactivo por parte)
+		if (reparto && !parte) return setEligiendoParte(true);
+		setEligiendoParte(false);
 		setYendoAlRetroactivo(true);
 		let completa: SerieMensualHaberCaja | null = null;
 		try {
-			completa = await serieMensualHaberCaja(entradaDelMotor);
+			completa = await serieMensualHaberCaja(parte ? { ...entradaDelMotor, parte: parte.clave } : entradaDelMotor);
 		} catch (e: any) {
 			enqueueSnackbar(
 				`No se pudo traer la serie mensual (${mensajeDeError(
@@ -349,16 +363,36 @@ export default function HaberCajaResultado({
 			);
 		}
 		setYendoAlRetroactivo(false);
-		const precarga = precargaRetroactivoDesdeHaberCaja(r, values, idVinculable, completa);
+		const precarga = precargaRetroactivoDesdeHaberCaja(r, values, idVinculable, completa, parte || null);
 		navigate(RUTA_RETROACTIVO + (values.folderId ? `?folder=${values.folderId}` : ""), { state: { desdeHaberCaja: precarga } });
 	};
 
+	// art. 97 con autónomos: las dos sumatorias de las últimas 60 mensualidades con aportes, como las imprime BlueCorp
+	const rentasArt97 = art97 && r.rentas && typeof r.rentas.suma === "number" ? r.rentas : null;
 	const tarjetasInvalidez: [string, number, string | null][] = art97
 		? [
+				...(rentasArt97
+					? ([
+							[
+								"Promedio en relación de dependencia",
+								r.W,
+								r.remuneraciones ? `Suma ${numero(r.remuneraciones.suma)} ÷ ${r.remuneraciones.divisor}` : null,
+							],
+							[
+								"Promedio de autónomos",
+								rentasArt97.promedio ?? r.R,
+								`Suma ${numero(rentasArt97.suma)} ÷ ${rentasArt97.divisor} · rentas a ${mesLegible(rentasArt97.mesTabla)}`,
+							],
+					  ] as [string, number, string | null][])
+					: []),
 				[
 					"Ingreso base",
 					art97.ingresoBase,
-					r.remuneraciones ? `Suma ${numero(r.remuneraciones.suma)} ÷ ${r.remuneraciones.divisor}` : null,
+					rentasArt97
+						? `Dependencia más autónomos${r.mensualidades ? ` · ${r.mensualidades.computadas} mensualidades con aportes` : ""}`
+						: r.remuneraciones
+						? `Suma ${numero(r.remuneraciones.suma)} ÷ ${r.remuneraciones.divisor}`
+						: null,
 				],
 				["Prestación de referencia", art97.prestacionReferencia, `${numero(art97.pctReferencia)} % del ingreso base (${art97.norma})`],
 				...(r.pensionDirecta
@@ -431,6 +465,7 @@ export default function HaberCajaResultado({
 				featureInfo={{ feature: "Cálculo previsional", plan: subscription?.plan || "free", availableIn: ["standard", "pro", "premium"] }}
 				upgradeRequired={true}
 			/>
+			<DialogoPartePension open={eligiendoParte} reparto={reparto} onClose={() => setEligiendoParte(false)} onElegir={irAlRetroactivo} />
 			<Typography variant="h5" sx={{ mb: 0.5 }}>
 				Resultado
 			</Typography>
@@ -475,6 +510,12 @@ export default function HaberCajaResultado({
 								<Typography variant="h3">{pesos(r.haber)}</Typography>
 							</Box>
 							<Box sx={{ textAlign: { sm: "right" } }}>
+								{r.pensionPBU && (
+									<Typography variant="body2" color="text.secondary">
+										Pensión: {numero(r.pensionPBU.porcentajePension)} % del haber del causante ({pesos(r.pensionPBU.haberCausante)}),{" "}
+										{r.pensionPBU.norma}
+									</Typography>
+								)}
 								{!!r.suplemento && (
 									<Typography variant="body2" color="text.secondary">
 										Incluye suplemento por movilidad: {pesos(r.suplemento)}
@@ -499,6 +540,51 @@ export default function HaberCajaResultado({
 						</Stack>
 					</Paper>
 				</Grid>
+				{reparto && (
+					<Grid item xs={12}>
+						<Paper variant="outlined" sx={{ p: 2 }}>
+							<Typography variant="subtitle1">Derechohabientes</Typography>
+							<Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
+								Haber de cada parte: su porcentaje sobre{" "}
+								{r.pensionPBU ? "el haber que le correspondía al causante" : "la prestación de referencia del causante"} (
+								{pesos(reparto.prestacionReferencia)}), {reparto.norma}. ANSES liquida un beneficio por cada derechohabiente: la serie
+								mensual y el retroactivo se hacen por parte. Los importes de la tabla van sin el haber mínimo ni el máximo.
+								{reparto.prorrateado ? " Los porcentajes sumaban más del 100 % y se prorratearon." : ""}
+							</Typography>
+							<TableContainer>
+								<Table size="small" aria-label="Reparto entre los derechohabientes">
+									<TableHead>
+										<TableRow>
+											<TableCell>Derechohabiente</TableCell>
+											<TableCell align="right">Porcentaje</TableCell>
+											<TableCell align="right">Importe</TableCell>
+										</TableRow>
+									</TableHead>
+									<TableBody>
+										{reparto.filas.map((f, i) => (
+											<TableRow key={`${f.derechohabiente}-${i}`}>
+												<TableCell>{f.derechohabiente}</TableCell>
+												<TableCell align="right">{numero(f.porcentaje)} %</TableCell>
+												<TableCell align="right">{pesos(f.importe)}</TableCell>
+											</TableRow>
+										))}
+										<TableRow>
+											<TableCell>
+												<strong>Total</strong>
+											</TableCell>
+											<TableCell align="right">
+												<strong>{numero(reparto.porcentajeTotal)} %</strong>
+											</TableCell>
+											<TableCell align="right">
+												<strong>{pesos(reparto.total)}</strong>
+											</TableCell>
+										</TableRow>
+									</TableBody>
+								</Table>
+							</TableContainer>
+						</Paper>
+					</Grid>
+				)}
 				{r.pensionDerivada && (
 					<Grid item xs={12}>
 						<Paper variant="outlined" sx={{ p: 2 }}>
@@ -576,17 +662,12 @@ export default function HaberCajaResultado({
 					variant="outlined"
 					color="secondary"
 					endIcon={<ArrowRight size={18} />}
-					onClick={irAlRetroactivo}
+					onClick={() => irAlRetroactivo()}
 					disabled={!!guardando || yendoAlRetroactivo}
 				>
 					{yendoAlRetroactivo ? "Armando la serie…" : "Usar en el retroactivo"}
 				</Button>
 			</Stack>
-			{planRequerido === "aviso" && (
-				<Alert severity="warning" sx={{ mt: 1.5 }} onClose={() => setPlanRequerido(null)}>
-					{AVISO_PLAN_GUARDAR} El cálculo no se guardó.
-				</Alert>
-			)}
 
 			{/* Serie mensual: el haber evolucionado mes a mes (lo que el retroactivo toma como haber percibido de cada mes) */}
 			<Box sx={{ mt: 3 }}>
@@ -598,6 +679,29 @@ export default function HaberCajaResultado({
 					mes: «Usar en el retroactivo» lleva la serie completa y allá elegís desde y hasta cuándo se reclama.
 				</Typography>
 				<Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ sm: "flex-start" }}>
+					{reparto && (
+						<TextField
+							select
+							size="small"
+							label="Parte de la pensión"
+							value={parteSerie}
+							onChange={(e) => setParteSerie(e.target.value as ClavePartePension)}
+							InputLabelProps={{ shrink: true }}
+							SelectProps={{ native: true }}
+							inputProps={{ "aria-label": "Parte de la pensión para la serie" }}
+							helperText="Un beneficio por derechohabiente"
+							sx={{ minWidth: 260 }}
+						>
+							<option value="" disabled>
+								Elegí la parte
+							</option>
+							{partes.map((p) => (
+								<option key={p.clave} value={p.clave}>
+									{p.etiqueta} ({numero(p.porcentaje)} %)
+								</option>
+							))}
+						</TextField>
+					)}
 					<TextField
 						size="small"
 						label="Desde"
@@ -700,8 +804,15 @@ export default function HaberCajaResultado({
 							</Table>
 						</TableContainer>
 						<Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
+							{serie.parte
+								? `Serie de la parte «${serie.parte.etiqueta}» (${numero(serie.parte.porcentaje)} %). `
+								: reparto && serie.porcentajePension
+								? `Serie de la pensión al ${numero(serie.porcentajePension)} %, sin repartir. `
+								: ""}
 							{serie.filas.length} {serie.filas.length === 1 ? "mes" : "meses"}, de {mesLegible(serie.desde)} a {mesLegible(serie.hasta)}.
-							Haber al pago: bruto del mes con el máximo y el mínimo aplicados, sin el descuento de obra social (lo calcula el retroactivo).
+							{serie.minimoGarantizado === false
+								? " Haber al pago: bruto del mes con el máximo aplicado y sin completar al haber mínimo (se respondió «No» al haber mínimo garantizado), sin el descuento de obra social (lo calcula el retroactivo)."
+								: " Haber al pago: bruto del mes con el máximo y el mínimo aplicados, sin el descuento de obra social (lo calcula el retroactivo)."}
 							{serie.minimo82
 								? " El mínimo incluye la garantía del 82 % del salario mínimo desde 1/2018 (Ley 24.241 art. 125 bis; Res. SSS 25-E/2017)."
 								: ""}

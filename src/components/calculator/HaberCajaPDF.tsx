@@ -31,6 +31,9 @@ export interface SeriePdfHaberCaja {
 	desde: string;
 	hasta: string;
 	minimo82?: boolean;
+	minimoGarantizado?: boolean;
+	/** Pensión directa: la parte de la serie. */
+	parte?: { etiqueta: string; porcentaje: number } | null;
 	filas: {
 		mes: string;
 		PBU: number;
@@ -88,6 +91,28 @@ export interface HaberCajaResultado {
 		haberRetiro: number;
 		porcentajePension: number;
 		haberPension: number;
+		derechohabientes?: {
+			norma: string;
+			prestacionReferencia: number;
+			prorrateado?: boolean;
+			filas: { derechohabiente: string; porcentaje: number; importe: number }[];
+			porcentajeTotal: number;
+			total: number;
+		} | null;
+	} | null;
+	pensionPBU?: {
+		norma: string;
+		haberCausante: number;
+		porcentajePension: number;
+		haberPension: number;
+		derechohabientes?: {
+			norma: string;
+			prestacionReferencia: number;
+			prorrateado?: boolean;
+			filas: { derechohabiente: string; porcentaje: number; importe: number }[];
+			porcentajeTotal: number;
+			total: number;
+		} | null;
 	} | null;
 	pensionDerivada?: {
 		norma: string;
@@ -116,6 +141,10 @@ export interface HaberCajaResultado {
 	rentas?: {
 		mesTabla: string;
 		filas: { desde: string; hasta: string; categoria: string; categoriaComputable?: string; meses: number; renta: number }[];
+		/** Art. 97: suma de las rentas de las últimas 60 mensualidades con aportes, su divisor y el promedio. */
+		suma?: number;
+		divisor?: number;
+		promedio?: number;
 	} | null;
 	reglas?: { id: string; nombre: string; norma: string; valor: unknown; apartaDeNorma?: boolean }[];
 	avisos?: string[];
@@ -130,6 +159,8 @@ export interface HaberCajaImpreso {
 	PBU?: number;
 	PC?: number;
 	PAP?: number;
+	/** Art. 97 con autónomos: el ingreso base impreso (dependencia más autónomos). */
+	ingresoBase?: number;
 	filas?: { desde: string; hasta: string; actualizada: number }[];
 }
 
@@ -312,11 +343,21 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 	const encabezado = [datos.expedienteAdmin && `Expediente ${datos.expedienteAdmin}`, datos.carpeta].filter(Boolean).join(" · ");
 	const tituloDoc = datos.titular ? `Haber de caja - ${datos.titular}` : "Haber de caja";
 
+	// art. 97 con autónomos: las dos sumatorias de las últimas 60 mensualidades con aportes y el ingreso base, como BlueCorp
+	const rentasArt97 = invalidez && r.rentas && typeof r.rentas.suma === "number" ? r.rentas : null;
+	const reparto = pension?.derechohabientes || r.pensionPBU?.derechohabientes || null;
 	const componentes: { k: keyof HaberCajaImpreso; label: string; motor: number }[] = invalidez
-		? [
-				{ k: "sumatoria", label: "Sumatoria de remuneraciones actualizadas", motor: r.remuneraciones?.suma || 0 },
-				{ k: "W", label: "Ingreso base (promedio de las remuneraciones)", motor: invalidez.ingresoBase },
-		  ]
+		? rentasArt97
+			? [
+					{ k: "sumatoria", label: "Sumatoria de remuneraciones actualizadas", motor: r.remuneraciones?.suma || 0 },
+					{ k: "W", label: `Promedio en relación de dependencia (÷ ${r.remuneraciones?.divisor || 60})`, motor: r.W },
+					{ k: "R", label: `Promedio de autónomos (${importe(rentasArt97.suma)} ÷ ${rentasArt97.divisor || 60})`, motor: r.R },
+					{ k: "ingresoBase", label: "Ingreso base (dependencia más autónomos)", motor: invalidez.ingresoBase },
+			  ]
+			: [
+					{ k: "sumatoria", label: "Sumatoria de remuneraciones actualizadas", motor: r.remuneraciones?.suma || 0 },
+					{ k: "W", label: "Ingreso base (promedio de las remuneraciones)", motor: invalidez.ingresoBase },
+			  ]
 		: [
 				{ k: "sumatoria", label: "Sumatoria de remuneraciones actualizadas", motor: r.remuneraciones?.suma || 0 },
 				{ k: "W", label: "Promedio de remuneraciones (W)", motor: r.W },
@@ -442,6 +483,24 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 					) : null}
 					{impreso ? <Text style={s.derecha} /> : null}
 				</View>
+				{reparto
+					? [
+							...reparto.filas.map((x) => ({
+								texto: `${x.derechohabiente}: ${importe(x.porcentaje)} % ${
+									r.pensionPBU ? "del haber del causante" : "de la prestación de referencia"
+								}`,
+								valor: x.importe,
+							})),
+							{ texto: `Total de los derechohabientes (${importe(reparto.porcentajeTotal)} %, ${reparto.norma})`, valor: reparto.total },
+					  ].map((x, i) => (
+							<View style={s.fila} key={`dh-${i}`} wrap={false}>
+								<Text style={s.celdaAncha}>{x.texto}</Text>
+								<Text style={s.derecha}>{importe(x.valor)}</Text>
+								{impreso ? <Text style={s.derecha} /> : null}
+								{impreso ? <Text style={s.derecha} /> : null}
+							</View>
+					  ))
+					: null}
 				{derivada ? (
 					<View style={s.totalFila} wrap={false}>
 						<Text style={s.celdaAncha}>
@@ -608,6 +667,8 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 						El haber de caja evolucionado mes a mes, de {mes(serie.desde)} a {mes(serie.hasta)}, con todas las movilidades desde el primer
 						haber. El haber al pago es el bruto del mes con el haber máximo y el mínimo aplicados (sin el descuento de obra social): es el
 						haber percibido de cada mes en el retroactivo.
+						{serie.parte ? ` Serie de la parte «${serie.parte.etiqueta}» (${importe(serie.parte.porcentaje)} %).` : ""}
+						{serie.minimoGarantizado === false ? " Sin completar al haber mínimo (se respondió «No» al haber mínimo garantizado)." : ""}
 						{serie.minimo82 ? " El mínimo incluye la garantía del 82 % del salario mínimo (Ley 27.426 art. 5)." : ""}
 						{filasSerie.some((x) => x.pensionDerivada) ? " Los meses marcados con * son de la pensión derivada." : ""}
 					</Text>

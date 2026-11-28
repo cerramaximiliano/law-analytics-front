@@ -1,6 +1,6 @@
 // Haber de caja guardado: reabrirlo en el formulario y llevarlo al retroactivo como haber percibido.
 import dayjs from "utils/dayjs-config";
-import { HaberCajaInput, HaberCajaResultado, SerieMensualHaberCaja, TiempoAMD } from "services/haberCajaService";
+import { HaberCajaInput, HaberCajaResultado, PartePension, SerieMensualHaberCaja, TiempoAMD } from "services/haberCajaService";
 import {
 	CAUSA_VINCULADA,
 	HaberCajaValues,
@@ -56,12 +56,20 @@ export function valoresDesdeInput(input: HaberCajaInput, datosExpediente?: any):
 		...base,
 		reclamante: datosExpediente?.reclamante || "",
 		// la anticipada llega al motor como jubilación con reducción: en el selector es una prestación aparte
-		prestacion: anticipada && (input.prestacion || "jubilacion") === "jubilacion" ? "anticipada" : input.prestacion || "jubilacion",
+		prestacion:
+			anticipada && (input.prestacion || "jubilacion") === "jubilacion"
+				? "anticipada"
+				: input.prestacion === "pension" && input.viaPension === "pbu"
+				? "pensionJubilacion"
+				: input.prestacion || "jubilacion",
 		anticipada: false,
 		pensionDerivada: !!input.pensionDerivada,
 		pensionDerivadaPorcentaje: input.pensionDerivada?.porcentaje ?? "",
 		pensionDerivadaFallecimiento: input.pensionDerivada?.fallecimiento || "",
 		tipoAfiliado: input.tipoAfiliado === "irregular" ? "irregular" : "regular",
+		conyuges: input.derechohabientes?.conyuges ? String(input.derechohabientes.conyuges) : "",
+		hijosMenores: input.derechohabientes?.hijosMenores ? String(input.derechohabientes.hijosMenores) : "",
+		hijosIncapacitados: input.derechohabientes?.hijosIncapacitados ? String(input.derechohabientes.hijosIncapacitados) : "",
 		excedentesPBU: typeof input.aniosPBU === "number" && input.aniosPBU >= 30 ? String(Math.min(input.aniosPBU - 30, 15)) : "",
 		anticipadaPorcentaje: anticipada && typeof anticipada === "object" ? anticipada.porcentaje : "",
 		porcentajePension: input.porcentajePension ?? "",
@@ -172,6 +180,11 @@ export interface OrigenCadena {
 	 * Cuando exista el haber de reajuste, su serie ocupará el lugar de los reclamados con este mismo esquema.
 	 */
 	serie?: { desde: string; hasta: string } | null;
+	/**
+	 * Pensión directa: la parte que se llevó al retroactivo (ANSES liquida un beneficio por derechohabiente: un retroactivo
+	 * por parte). Sin esto, el haber al porcentaje de la pensión (70 %).
+	 */
+	parte?: PartePension | null;
 }
 
 export interface PrecargaRetroactivo {
@@ -184,6 +197,7 @@ export interface PrecargaRetroactivo {
 export const PRESTACION_RETROACTIVO: Record<string, string> = {
 	jubilacion: "jubilacion_ordinaria",
 	pension: "pension_directa",
+	pensionJubilacion: "pension_directa",
 	retiroInvalidez: "retiro_invalidez",
 	edadAvanzada: "edad_avanzada",
 	anticipada: "prestacion_anticipada",
@@ -205,11 +219,19 @@ export function precargaRetroactivoDesdeHaberCaja(
 	values: HaberCajaValues,
 	calculatorId: string | null,
 	serie?: SerieMensualHaberCaja | null,
+	parte?: (PartePension & { importe?: number }) | null,
 ): PrecargaRetroactivo {
 	const a = resultado.alAcuerdo;
 	const mes = a ? a.mes : resultado.mesValuacion;
-	const haber = a ? a.haber : resultado.haber;
-	const componentes = a ? { PBU: a.PBU, PC: a.PC, PAP: a.PAP } : { PBU: resultado.PBU, PC: resultado.PC, PAP: resultado.PAP };
+	// con una parte de la pensión, el haber pagado es el de esa parte: el mensual de la serie de la parte en ese mes o, sin
+	// serie, su importe del reparto; los componentes del causante no son los de la parte y no viajan
+	const deLaParte = parte ? serie?.filas.find((f) => f.mes === mes)?.haberAlPago ?? parte.importe : undefined;
+	const haber = deLaParte !== undefined ? deLaParte : a ? a.haber : resultado.haber;
+	const componentes = parte
+		? { PBU: 0, PC: 0, PAP: 0 }
+		: a
+		? { PBU: a.PBU, PC: a.PC, PAP: a.PAP }
+		: { PBU: resultado.PBU, PC: resultado.PC, PAP: resultado.PAP };
 	const fecha = (iso: string, formato: string) =>
 		iso && dayjs(iso, "YYYY-MM-DD", true).isValid() ? dayjs(iso, "YYYY-MM-DD").format(formato) : "";
 	const vinculada = !!values.folderId;
@@ -225,6 +247,7 @@ export function precargaRetroactivoDesdeHaberCaja(
 			componentes,
 			prestacion,
 			serie: percibidos.length && serie ? { desde: serie.desde, hasta: serie.hasta } : null,
+			...(parte ? { parte: { clave: parte.clave, etiqueta: parte.etiqueta, porcentaje: parte.porcentaje } } : {}),
 		},
 		valores: {
 			reclamante: vinculada ? `${CAUSA_VINCULADA}${values.folderId}` : titularDe(values),

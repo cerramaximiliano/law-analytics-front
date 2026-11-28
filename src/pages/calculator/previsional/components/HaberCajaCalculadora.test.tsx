@@ -611,7 +611,8 @@ describe("HaberCajaCalculadora", { timeout: 60000 }, () => {
 		const opciones = within(screen.getByRole("listbox")).getAllByRole("option");
 		expect(opciones.map((o) => [o.textContent, o.getAttribute("aria-disabled") === "true"])).toEqual([
 			["Jubilación ordinaria (PBU, PC y PAP)", false],
-			["Pensión por fallecimiento del afiliado (directa)", false],
+			["Pensión directa (art. 97: ingreso base)", false],
+			["Pensión directa del afiliado con derecho a jubilación (PBU, PC y PAP)", false],
 			["Retiro por invalidez", false],
 			["Edad avanzada", false],
 			["Prestación anticipada por desempleo", false],
@@ -738,12 +739,14 @@ describe("HaberCajaCalculadora", { timeout: 60000 }, () => {
 		await montar();
 		cargarFormulario();
 		await calcular();
-		// el hub rechaza el guardado con 403 y upgradeRequired (el mismo de la ruta de cálculo): aviso de plan
+		// el hub rechaza el guardado con 403 y upgradeRequired (el mismo de la ruta de cálculo): el aviso de plan lo abre el
+		// interceptor global de la sesión (ServerContext); la pantalla no suma un segundo aviso ni un error genérico
 		await act(async () => {
 			fireEvent.click(boton("Guardar"));
 		});
 		expect(addCalculator).toHaveBeenCalledTimes(1);
-		expect(screen.getByText(/Para guardar un cálculo previsional necesitás un plan pago.*El cálculo no se guardó/)).toBeInTheDocument();
+		expect(screen.queryByText(/Para guardar un cálculo previsional necesitás un plan pago/)).not.toBeInTheDocument();
+		expect(screen.queryByText(/El cálculo no se guardó/)).not.toBeInTheDocument();
 		expect(vi.mocked(enqueueSnackbar)).not.toHaveBeenCalledWith(
 			expect.stringMatching(/característica|No se pudo guardar/),
 			expect.anything(),
@@ -804,7 +807,7 @@ describe("HaberCajaCalculadora", { timeout: 60000 }, () => {
 		});
 	});
 
-	it("pensión directa: sin servicios, con el tipo de afiliado y los datos de los derechohabientes a la vista y deshabilitados", async () => {
+	it("pensión directa: sin servicios, con el tipo de afiliado; nacimiento y sexo deshabilitados y los derechohabientes habilitados", async () => {
 		post.mockResolvedValue({
 			data: {
 				...RESPUESTA,
@@ -851,10 +854,11 @@ describe("HaberCajaCalculadora", { timeout: 60000 }, () => {
 		expect(celda("Años de relación de dependencia hasta 6/1994")).toBeNull();
 		expect(celda("Servicios excedentes de 30 años")).toBeNull();
 		expect(screen.getByText("Irregular: aportó al menos 18 de los últimos 36 meses (50 %)")).toBeInTheDocument();
-		// los datos del causante y de los derechohabientes, visibles y deshabilitados con su leyenda
-		for (const etiqueta of [/Nacimiento del causante/, /Cónyuges o convivientes con derecho/, /Hijos menores de 18/, /Hijos incapacitados/])
-			expect(screen.getByLabelText(etiqueta)).toBeDisabled();
-		expect(screen.getByText(/Todavía no intervienen en el cálculo/)).toBeInTheDocument();
+		// el nacimiento y el sexo del causante no intervienen en el cálculo: visibles y deshabilitados; los derechohabientes se cargan
+		expect(screen.getByLabelText(/Nacimiento del causante/)).toBeDisabled();
+		for (const etiqueta of [/Cónyuges o convivientes con derecho/, /Hijos menores de 18/, /Hijos incapacitados/])
+			expect(screen.getByLabelText(etiqueta)).not.toBeDisabled();
+		expect(screen.getByText(/ANSES liquida un beneficio por\s+derechohabiente/)).toBeInTheDocument();
 		expect(screen.getByRole("checkbox", { name: "¿Es pensión derivada?" })).toBeDisabled();
 
 		await calcular();
@@ -862,13 +866,212 @@ describe("HaberCajaCalculadora", { timeout: 60000 }, () => {
 		expect(enviado).toMatchObject({ prestacion: "pension", tipoAfiliado: "irregular", fechas: { fad: "2019-02-28" } });
 		expect(enviado).not.toHaveProperty("servicios");
 		expect(enviado).not.toHaveProperty("aniosPBU");
-		// el porcentaje vacío lo pone el hub (70 %)
+		// el porcentaje vacío lo pone el hub (70 %); sin derechohabientes cargados no viajan
 		expect(enviado).not.toHaveProperty("porcentajePension");
+		expect(enviado).not.toHaveProperty("derechohabientes");
+		expect(enviado).not.toHaveProperty("viaPension");
 		await waitFor(() => expect(screen.getByText("Ingreso base")).toBeInTheDocument());
 		expect(screen.getByText("Prestación de referencia")).toBeInTheDocument();
 		expect(screen.getByText("Pensión")).toBeInTheDocument();
 		expect(screen.getByText(/70,00 % de la prestación de referencia \(art\. 98\)/)).toBeInTheDocument();
 		expect(screen.queryByText("PAP")).not.toBeInTheDocument();
+	});
+
+	it("pensión directa con cónyuge y dos hijos: tabla de las partes con el total, serie por parte y retroactivo de la parte elegida", async () => {
+		const reparto = {
+			norma: "Ley 24.241 art. 98",
+			prestacionReferencia: 1286221.4,
+			conyuges: 1,
+			hijos: 2,
+			prorrateado: false,
+			filas: [
+				{ tipo: "conyuge", derechohabiente: "Cónyuge o conviviente", porcentaje: 50, importe: 643110.7 },
+				{ tipo: "hijo", derechohabiente: "Hijo 1", porcentaje: 20, importe: 257244.28 },
+				{ tipo: "hijo", derechohabiente: "Hijo 2", porcentaje: 20, importe: 257244.28 },
+			],
+			porcentajeTotal: 90,
+			total: 1157599.26,
+		};
+		const resultado = {
+			...RESPUESTA.resultado,
+			PBU: 0,
+			PC: 0,
+			PAP: 0,
+			anios: undefined,
+			mesValuacion: "2024-05",
+			mesParametros: "2024-05",
+			pensionDirecta: {
+				norma: "Ley 24.241 arts. 97 y 98",
+				ingresoBase: 1837459.15,
+				pctReferencia: 70,
+				prestacionReferencia: 1286221.4,
+				participacionEstatal: 100,
+				haberRetiro: 1286221.4,
+				porcentajePension: 70,
+				haberPension: 900354.98,
+				derechohabientes: reparto,
+			},
+			haberPuro: 900354.98,
+			haber: 900354.98,
+		};
+		const filaSerie = (mes: string, haber: number) => ({
+			mes,
+			PBU: 0,
+			PC: 0,
+			PAP: 0,
+			haberBase: haber,
+			suplemento: 0,
+			sumaFija: 0,
+			haberPuro: haber,
+			descuentoMaximo: 0,
+			complementoMinimo: 0,
+			haberAlPago: haber,
+		});
+		const serieDe = (parte: any, haberes: number[]) => ({
+			desde: "2024-05",
+			hasta: "2024-06",
+			mesParametros: "2024-05",
+			porcentajePension: parte.porcentaje,
+			parte,
+			filas: [filaSerie("2024-05", haberes[0]), filaSerie("2024-06", haberes[1])],
+			avisos: [],
+		});
+		post.mockImplementation(async (url: string, body: any) => {
+			if (url.endsWith("/serie-mensual")) {
+				const serie =
+					body.parte === "hijo"
+						? serieDe({ clave: "hijo", etiqueta: "Hijo", porcentaje: 20 }, [257244.28, 363949.21])
+						: serieDe({ clave: "conyuge", etiqueta: "Cónyuge o conviviente", porcentaje: 50 }, [643110.7, 909873.02]);
+				return { data: { success: true, datosVersion: "v1", programa: "bluecorp", serie } };
+			}
+			return { data: { ...RESPUESTA, resultado } };
+		});
+		await montar({
+			calculadoraEnEdicion: {
+				_id: "hc9",
+				classType: "previsional",
+				subClassType: "haberCaja",
+				variables: {
+					input: {
+						prestacion: "pension",
+						programa: "bluecorp",
+						fechas: { fad: "2024-05-15", solicitud: "2024-05-15", alta: "2024-09-01" },
+						remuneraciones: [{ periodo: "1998-07", importe: 180000, moneda: "pesos", monedaAutomatica: true }],
+						derechohabientes: { conyuges: 1, hijosMenores: 2, hijosIncapacitados: 0 },
+					},
+					datosExpediente: { reclamante: "Caso de prueba" },
+				},
+			},
+		});
+		// al reabrir, los derechohabientes guardados vuelven al formulario
+		expect(screen.getByLabelText(/Cónyuges o convivientes con derecho/)).toHaveValue("1");
+		expect(screen.getByLabelText(/Hijos menores de 18/)).toHaveValue("2");
+		await calcular();
+		expect(post.mock.calls[0][1]).toMatchObject({
+			prestacion: "pension",
+			derechohabientes: { conyuges: 1, hijosMenores: 2, hijosIncapacitados: 0 },
+		});
+		expect(post.mock.calls[0][1]).not.toHaveProperty("parte");
+
+		// el haber al 70 % y, aparte, la tabla de las partes con su total
+		await waitFor(() => expect(screen.getByText("Derechohabientes")).toBeInTheDocument());
+		const tabla = within(screen.getByRole("table", { name: "Reparto entre los derechohabientes" }));
+		expect(tabla.getByText("Cónyuge o conviviente")).toBeInTheDocument();
+		expect(tabla.getByText(/643\.110,70/)).toBeInTheDocument();
+		expect(tabla.getAllByText(/257\.244,28/)).toHaveLength(2);
+		expect(tabla.getByText(/1\.157\.599,26/)).toBeInTheDocument();
+		expect(tabla.getByText("90,00 %")).toBeInTheDocument();
+		expect(screen.getAllByText(/900\.354,98/).length).toBeGreaterThan(0);
+
+		// la serie mensual va por parte: sin elegirla no se genera
+		await act(async () => {
+			fireEvent.click(boton("Generar la serie mensual"));
+		});
+		expect(screen.getByText("Elegí de qué parte de la pensión querés la serie mensual")).toBeInTheDocument();
+		expect(post.mock.calls.filter((c) => String(c[0]).endsWith("/serie-mensual"))).toHaveLength(0);
+		fireEvent.change(celda("Parte de la pensión para la serie"), { target: { value: "hijo" } });
+		await act(async () => {
+			fireEvent.click(boton("Generar la serie mensual"));
+		});
+		const pedidos = () => post.mock.calls.filter((c) => String(c[0]).endsWith("/serie-mensual"));
+		expect(pedidos()[0][1]).toMatchObject({ parte: "hijo" });
+		await waitFor(() => expect(screen.getByText(/Serie de la parte «Hijo» \(20,00 %\)/)).toBeInTheDocument());
+
+		// «Usar en el retroactivo» pide elegir la parte; no hay opción por defecto
+		await act(async () => {
+			fireEvent.click(boton("Usar en el retroactivo"));
+		});
+		expect(navigate).not.toHaveBeenCalled();
+		const dialogo = within(screen.getByRole("dialog"));
+		expect(dialogo.getByText("¿Qué parte de la pensión llevás al retroactivo?")).toBeInTheDocument();
+		expect(dialogo.getAllByRole("radio")).toHaveLength(3);
+		expect(dialogo.getByRole("button", { name: "Usar esta parte" })).toBeDisabled();
+		fireEvent.click(dialogo.getByRole("radio", { name: /Cónyuge o conviviente — 50 %/ }));
+		await act(async () => {
+			fireEvent.click(dialogo.getByRole("button", { name: "Usar esta parte" }));
+		});
+		await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+		expect(pedidos()[1][1]).toMatchObject({ parte: "conyuge" });
+		const { desdeHaberCaja } = navigate.mock.calls[0][1].state;
+		// el retroactivo arranca con la serie y el haber de la parte del cónyuge, y el vínculo guarda cuál fue
+		expect(desdeHaberCaja.origen).toMatchObject({
+			etapa: "haberCaja",
+			prestacion: "pension",
+			haber: 643110.7,
+			parte: { clave: "conyuge", etiqueta: "Cónyuge o conviviente", porcentaje: 50 },
+		});
+		expect(desdeHaberCaja.valores).toMatchObject({
+			prestacion: "pension_directa",
+			haberPagadoAnses: 643110.7,
+			percibidoManual: true,
+			percibidosMensuales: [
+				{ periodo: "2024-05", importe: 643110.7 },
+				{ periodo: "2024-06", importe: 909873.02 },
+			],
+		});
+	});
+
+	it("pensión directa del afiliado con derecho a jubilación: pide servicios, viaja como pensión por PBU y muestra PBU, PC y PAP", async () => {
+		post.mockResolvedValue({
+			data: {
+				...RESPUESTA,
+				resultado: {
+					...RESPUESTA.resultado,
+					prestacionCalculada: "pensionJubilacion",
+					pensionPBU: { norma: "Ley 24.241 arts. 53 y 98", haberCausante: 50000, porcentajePension: 70, haberPension: 35000 },
+					haber: 35000,
+				},
+			},
+		});
+		await montar({
+			calculadoraEnEdicion: {
+				_id: "hc10",
+				classType: "previsional",
+				subClassType: "haberCaja",
+				variables: {
+					input: {
+						prestacion: "pension",
+						viaPension: "pbu",
+						fechas: { fad: "2019-02-28", cese: "2019-02-28", solicitud: "2019-03-11", alta: "2019-06-01" },
+						servicios: { n: { antes: { a: 12, m: 0, d: 0 }, despues: { a: 20, m: 0, d: 0 } } },
+						remuneraciones: [{ periodo: "2019-01", importe: 40000, moneda: "pesos", monedaAutomatica: true }],
+					},
+					datosExpediente: { reclamante: "Caso de prueba" },
+				},
+			},
+		});
+		// la entrada guardada vuelve al selector como la segunda pensión directa, con servicios y derechohabientes
+		expect(screen.getByText("Pensión directa del afiliado con derecho a jubilación (PBU, PC y PAP)")).toBeInTheDocument();
+		expect(screen.getByLabelText(/Fecha de fallecimiento \(FAD\)/)).toHaveValue("2019-02-28");
+		expect(screen.getByText("Servicios")).toBeInTheDocument();
+		expect(screen.getByLabelText(/Cónyuges o convivientes con derecho/)).not.toBeDisabled();
+		expect(screen.queryByText(/Irregular: aportó al menos 18/)).not.toBeInTheDocument();
+		await calcular();
+		const enviado = post.mock.calls[0][1];
+		expect(enviado).toMatchObject({ prestacion: "pension", viaPension: "pbu", servicios: { n: { antes: { a: 12 }, despues: { a: 20 } } } });
+		expect(enviado).not.toHaveProperty("tipoAfiliado");
+		await waitFor(() => expect(screen.getByText("PAP")).toBeInTheDocument());
+		expect(screen.getByText(/Pensión: 70,00 % del haber del causante/)).toBeInTheDocument();
 	});
 
 	it("las dos preguntas del mínimo: haber mínimo garantizado (sí por defecto) y 82 % del SMVyM, que la moratoria pone en «no»", async () => {

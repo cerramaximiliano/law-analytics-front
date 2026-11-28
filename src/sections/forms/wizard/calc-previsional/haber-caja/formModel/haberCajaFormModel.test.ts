@@ -464,6 +464,66 @@ describe("haber de caja: guardados y encadenado con el retroactivo", () => {
 			{ ...resultado, pensionDerivada: { mes: "2022-05", porcentaje: 70, PBU: 1, PC: 1, PAP: 1, haber: 3, haberConMinimo: 3 } },
 		);
 		expect(derivada).toMatchObject({ prestacion: "pension_derivada", pensionFecha: "10/05/2022", pensionPorcentaje: 70 });
+		// la pensión directa del afiliado con derecho a jubilación también pasa como pensión directa
+		expect(de({ prestacion: "pensionJubilacion" }).prestacion).toBe("pension_directa");
+	});
+
+	it("pensión directa por parte: el retroactivo lleva la serie y el haber de la parte elegida, y el vínculo guarda cuál fue", () => {
+		const parte = { clave: "conyuge" as const, etiqueta: "Cónyuge o conviviente", porcentaje: 50, importe: 17711.07 };
+		const serieParte = {
+			...serie,
+			porcentajePension: 50,
+			parte,
+			filas: serie.filas.map((f) => ({ ...f, haberAlPago: f.haberAlPago / 2 })),
+		};
+		const p = precargaRetroactivoDesdeHaberCaja(resultado, completos({ prestacion: "pension" }), "calc1", serieParte, parte);
+		expect(p.origen.parte).toEqual({ clave: "conyuge", etiqueta: "Cónyuge o conviviente", porcentaje: 50 });
+		// el haber pagado es el mensual de la parte en el mes del haber, no el haber al 70 %
+		expect(p.valores.haberPagadoAnses).toBe(24795.5 / 2);
+		expect(p.origen.haber).toBe(24795.5 / 2);
+		expect(p.origen.componentes).toEqual({ PBU: 0, PC: 0, PAP: 0 });
+		expect(p.valores.percibidosMensuales[0]).toEqual({ periodo: "2019-02", importe: 24795.5 / 2 });
+		// sin la serie, el importe de la parte en el reparto
+		expect(
+			precargaRetroactivoDesdeHaberCaja(resultado, completos({ prestacion: "pension" }), null, null, parte).valores.haberPagadoAnses,
+		).toBe(17711.07);
+		// sin parte, como siempre
+		expect(precargaRetroactivoDesdeHaberCaja(resultado, completos({ prestacion: "pension" }), "calc1", serie).origen).not.toHaveProperty(
+			"parte",
+		);
+	});
+
+	it("derechohabientes y las dos pensiones directas: validación, entrada del motor y reapertura", async () => {
+		// cantidades enteras de 0 a 20
+		expect(await errores(completos({ prestacion: "pension", conyuges: "1", hijosMenores: "2" }))).toEqual({});
+		const malos = await errores(completos({ prestacion: "pension", conyuges: "1,5", hijosMenores: "-1", hijosIncapacitados: "21" }));
+		expect(Object.keys(malos).sort()).toEqual(["conyuges", "hijosIncapacitados", "hijosMenores"]);
+		// viajan solo en la pensión directa y solo si se cargó alguno
+		const art97 = armarEntradaHaberCaja(completos({ prestacion: "pension", conyuges: "1", hijosMenores: "2" }), CATALOGO_PRUEBA);
+		expect(art97).toMatchObject({ prestacion: "pension", derechohabientes: { conyuges: 1, hijosMenores: 2, hijosIncapacitados: 0 } });
+		expect(art97).not.toHaveProperty("viaPension");
+		expect(art97).not.toHaveProperty("servicios");
+		expect(armarEntradaHaberCaja(completos({ prestacion: "pension" }), CATALOGO_PRUEBA)).not.toHaveProperty("derechohabientes");
+		expect(armarEntradaHaberCaja(completos({ prestacion: "jubilacion", conyuges: "1" }), CATALOGO_PRUEBA)).not.toHaveProperty(
+			"derechohabientes",
+		);
+		// la del afiliado con derecho a jubilación: pensión por PBU, PC y PAP, con servicios y sin tipo de afiliado
+		const pbu = armarEntradaHaberCaja(
+			completos({ prestacion: "pensionJubilacion", hijosIncapacitados: "1", porcentajePension: "70", tipoAfiliado: "irregular" }),
+			CATALOGO_PRUEBA,
+		);
+		expect(pbu).toMatchObject({
+			prestacion: "pension",
+			viaPension: "pbu",
+			porcentajePension: 70,
+			derechohabientes: { conyuges: 0, hijosMenores: 0, hijosIncapacitados: 1 },
+			servicios: { n: { antes: { a: 8, m: 4, d: 0 } } },
+		});
+		expect(pbu).not.toHaveProperty("tipoAfiliado");
+		// al reabrir desde la entrada guardada vuelven la prestación del selector y las cantidades
+		const reabierto = valoresDesdeInput(pbu);
+		expect(reabierto).toMatchObject({ prestacion: "pensionJubilacion", conyuges: "", hijosMenores: "", hijosIncapacitados: "1" });
+		expect(valoresDesdeInput(art97)).toMatchObject({ prestacion: "pension", conyuges: "1", hijosMenores: "2" });
 	});
 });
 

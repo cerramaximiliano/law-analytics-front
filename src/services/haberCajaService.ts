@@ -22,7 +22,24 @@ export type PrestacionHaberCaja = "jubilacion" | "pension" | "edadAvanzada" | "r
  * Prestaciones del selector de la pantalla (la lista del cálculo de haber de BlueCorp). «anticipada» viaja al motor como
  * jubilación con la reducción de la anticipada; las tres últimas se muestran deshabilitadas.
  */
-export type PrestacionSelector = PrestacionHaberCaja | "anticipada" | "baseJubilatoria" | "rentaVitalicia" | "retiroProgramado";
+export type PrestacionSelector =
+	| PrestacionHaberCaja
+	| "pensionJubilacion"
+	| "anticipada"
+	| "baseJubilatoria"
+	| "rentaVitalicia"
+	| "retiroProgramado";
+
+/**
+ * Parte de la pensión directa que se calcula: ANSES liquida un beneficio por derechohabiente. «total» es la suma de las
+ * partes de los derechohabientes cargados. Sin parte, el porcentaje de la pensión (70 %).
+ */
+export type ClavePartePension = "total" | "conyuge" | "hijo";
+export interface PartePension {
+	clave: ClavePartePension;
+	etiqueta: string;
+	porcentaje: number;
+}
 
 export interface PrestacionCatalogo {
 	clave: PrestacionSelector;
@@ -34,12 +51,20 @@ export interface PrestacionCatalogo {
 	pensionDerivada?: boolean;
 	/** No pide los servicios (pensión directa y retiro por invalidez: salen del ingreso base). */
 	sinServicios?: boolean;
+	/** Pensión directa: admite cargar los derechohabientes y calcular por parte. */
+	derechohabientes?: boolean;
 }
 
 /** Respaldo del selector si el catálogo no trae la lista (hub anterior): la misma que publica el hub. */
 export const PRESTACIONES_SELECTOR: PrestacionCatalogo[] = [
 	{ clave: "jubilacion", etiqueta: "Jubilación ordinaria (PBU, PC y PAP)", habilitada: true, pensionDerivada: true },
-	{ clave: "pension", etiqueta: "Pensión por fallecimiento del afiliado (directa)", habilitada: true, sinServicios: true },
+	{ clave: "pension", etiqueta: "Pensión directa (art. 97: ingreso base)", habilitada: true, sinServicios: true, derechohabientes: true },
+	{
+		clave: "pensionJubilacion",
+		etiqueta: "Pensión directa del afiliado con derecho a jubilación (PBU, PC y PAP)",
+		habilitada: true,
+		derechohabientes: true,
+	},
 	{ clave: "retiroInvalidez", etiqueta: "Retiro por invalidez", habilitada: true, sinServicios: true },
 	{ clave: "edadAvanzada", etiqueta: "Edad avanzada", habilitada: true, pensionDerivada: true },
 	{ clave: "anticipada", etiqueta: "Prestación anticipada por desempleo", habilitada: true, pensionDerivada: true },
@@ -131,6 +156,12 @@ export interface HaberCajaInput {
 	divisorW?: 120 | "meses";
 	aplicarMaximo?: boolean;
 	aplicarMinimo?: boolean;
+	/** Pensión directa: cantidades para la tabla del reparto del art. 98 (no cambian el haber de la pensión). */
+	derechohabientes?: { conyuges?: number; hijosMenores?: number; hijosIncapacitados?: number };
+	/** Pensión directa por PBU, PC y PAP (el causante reunía los requisitos de la jubilación); sin esto, la del art. 97. */
+	viaPension?: "pbu";
+	/** Qué parte de la pensión directa se calcula (requiere los derechohabientes); sin esto, el porcentaje de la pensión. */
+	parte?: ClavePartePension;
 }
 
 export interface FilaRemuneracion {
@@ -155,6 +186,18 @@ export interface FilaRenta {
 	mesesReducidos?: number;
 }
 
+export interface RepartoDerechohabientes {
+	norma: string;
+	prestacionReferencia: number;
+	conyuges: number;
+	hijos: number;
+	/** La suma de los porcentajes pasaba del 100 % y se prorrateó. */
+	prorrateado: boolean;
+	filas: { tipo?: "conyuge" | "hijo"; derechohabiente: string; porcentaje: number; importe: number }[];
+	porcentajeTotal: number;
+	total: number;
+}
+
 /** Salida de `calcularHaberCaja` (los campos que muestra la pantalla; el motor devuelve más). */
 export interface HaberCajaResultado {
 	programa: string;
@@ -167,7 +210,20 @@ export interface HaberCajaResultado {
 	W: number;
 	/** Promedio de rentas de autónomos. */
 	R: number;
-	rentas?: { mesTabla: string; filas: FilaRenta[]; meses: number; R: number } | null;
+	/**
+	 * Rentas de autónomos. En el retiro por invalidez y la pensión directa (art. 97) son las de las últimas 60 mensualidades
+	 * con aportes: `suma` ÷ `divisor` = `promedio`.
+	 */
+	rentas?: { mesTabla: string; filas: FilaRenta[]; meses: number; R: number; suma?: number; divisor?: number; promedio?: number } | null;
+	/** Art. 97: las mensualidades con aportes que entraron en el ingreso base (las últimas 60). */
+	mensualidades?: {
+		conAportes: number;
+		computadas: number;
+		desde: string | null;
+		hasta: string | null;
+		dependencia: number;
+		autonomos: number;
+	};
 	PBU: number;
 	pbuDetalle?: string;
 	PC: number;
@@ -195,6 +251,19 @@ export interface HaberCajaResultado {
 		haberRetiro: number;
 		porcentajePension: number;
 		haberPension: number;
+		/** Reparto del art. 98 entre los derechohabientes cargados, sobre la prestación de referencia (BlueCorp lo muestra aparte). */
+		derechohabientes?: RepartoDerechohabientes | null;
+		/** La parte calculada, si se pidió una. */
+		parte?: PartePension | null;
+	} | null;
+	/** Pensión directa por PBU, PC y PAP: el haber del causante por el porcentaje de la pensión (o el de la parte). */
+	pensionPBU?: {
+		norma: string;
+		haberCausante: number;
+		porcentajePension: number;
+		haberPension: number;
+		derechohabientes?: RepartoDerechohabientes | null;
+		parte?: PartePension | null;
 	} | null;
 	/** Prestación que resolvió la ruta cuando no es el cálculo de PBU, PC y PAP. */
 	prestacionCalculada?: string;
@@ -287,6 +356,11 @@ export interface SerieMensualHaberCaja {
 	/** Mes del primer haber. */
 	mesParametros: string;
 	/** La serie garantiza el 82 % del salario mínimo (Ley 27.426): 30 años de servicios o más. */
+	/** false: se respondió «No» a «¿Considera el haber mínimo garantizado?» y la serie no completa al mínimo ni aplica el 82 %. */
+	minimoGarantizado?: boolean;
+	/** Pensión directa: el porcentaje con que se armó la serie y, si se pidió, la parte. */
+	porcentajePension?: number;
+	parte?: PartePension | null;
 	minimo82?: boolean;
 	pensionDerivada?: { fallecimiento: string; porcentaje: number };
 	filas: FilaSerieMensual[];
@@ -315,8 +389,15 @@ export async function serieMensualHaberCaja(input: HaberCajaInput, rango: RangoS
 }
 
 /** Serie mensual de un haber de caja guardado (el hub la recalcula con la entrada guardada). */
-export async function serieMensualHaberCajaGuardado(calculatorId: string, rango: RangoSerie = {}): Promise<SerieMensualHaberCaja> {
-	const { data } = await axios.post(`/api/previsional/haber-caja/guardados/${calculatorId}/serie-mensual`, rango);
+export async function serieMensualHaberCajaGuardado(
+	calculatorId: string,
+	rango: RangoSerie = {},
+	parte?: ClavePartePension | null,
+): Promise<SerieMensualHaberCaja> {
+	const { data } = await axios.post(`/api/previsional/haber-caja/guardados/${calculatorId}/serie-mensual`, {
+		...rango,
+		...(parte ? { parte } : {}),
+	});
 	return serieDe(data, rango);
 }
 
@@ -618,4 +699,34 @@ export function leerFilasPegadas(texto: string): { filas: FilaPegada[]; descarta
 		filas.push({ periodo, importe: String(importe).replace(".", ",") });
 	}
 	return { filas, descartadas };
+}
+
+/** Reparto entre los derechohabientes del resultado de una pensión directa (cualquiera de las dos); null si no se cargaron. */
+export const repartoDe = (r?: Pick<HaberCajaResultado, "pensionDirecta" | "pensionPBU"> | null): RepartoDerechohabientes | null =>
+	r?.pensionDirecta?.derechohabientes || r?.pensionPBU?.derechohabientes || null;
+
+/** Partes que se pueden llevar al retroactivo o desarrollar en la serie: una por tipo de derechohabiente y el total. */
+export function partesDelReparto(reparto?: RepartoDerechohabientes | null): (PartePension & { importe: number })[] {
+	if (!reparto) return [];
+	const conyuge = reparto.filas.find((f) => f.tipo === "conyuge");
+	const hijo = reparto.filas.find((f) => f.tipo === "hijo");
+	const hijos = reparto.filas.filter((f) => f.tipo === "hijo").length;
+	return [
+		...(conyuge
+			? [{ clave: "conyuge" as const, etiqueta: "Cónyuge o conviviente", porcentaje: conyuge.porcentaje, importe: conyuge.importe }]
+			: []),
+		...(hijo
+			? [{ clave: "hijo" as const, etiqueta: hijos > 1 ? "Hijo (cada uno)" : "Hijo", porcentaje: hijo.porcentaje, importe: hijo.importe }]
+			: []),
+		...(reparto.filas.length > 1
+			? [
+					{
+						clave: "total" as const,
+						etiqueta: "Total de los derechohabientes",
+						porcentaje: reparto.porcentajeTotal,
+						importe: reparto.total,
+					},
+			  ]
+			: []),
+	];
 }

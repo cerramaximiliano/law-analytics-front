@@ -63,8 +63,9 @@ export interface HaberCajaValues {
 	/** Retiro por invalidez y pensión directa: aportante regular (70 %) o irregular con derecho (50 %). */
 	tipoAfiliado: "regular" | "irregular";
 	/**
-	 * Pensión directa, como las pide BlueCorp: datos del causante y de los derechohabientes. Visibles y deshabilitados: el
-	 * haber de la pensión es el porcentaje de la pensión sobre la prestación de referencia y no depende de ellos.
+	 * Pensión directa, como las pide BlueCorp: datos del causante y de los derechohabientes. El nacimiento y el sexo del
+	 * causante quedan visibles y deshabilitados (el cálculo no los usa). Las cantidades de derechohabientes arman la tabla del
+	 * reparto del art. 98, que va aparte: el haber de la pensión (70 % de la prestación de referencia) no depende de ellas.
 	 */
 	causanteNacimiento: string;
 	causanteSexo: "" | "F" | "M";
@@ -216,7 +217,9 @@ export const titularDe = (values: Pick<HaberCajaValues, "reclamante" | "folderNa
 
 /** Prestación del selector → la que recibe el motor (la anticipada es una jubilación con reducción). */
 export const prestacionDelMotor = (p: PrestacionSelector): PrestacionHaberCaja =>
-	p === "pension" || p === "edadAvanzada" || p === "retiroInvalidez" ? p : "jubilacion";
+	p === "pensionJubilacion" ? "pension" : p === "pension" || p === "edadAvanzada" || p === "retiroInvalidez" ? p : "jubilacion";
+/** Las dos pensiones directas: la del art. 97 (ingreso base) y la del afiliado con derecho a jubilación (PBU, PC y PAP). */
+export const esPensionDirecta = (p: PrestacionSelector) => p === "pension" || p === "pensionJubilacion";
 /** Prestaciones que no usan los servicios: salen del ingreso base (art. 97). */
 export const sinServicios = (p: PrestacionSelector) => p === "pension" || p === "retiroInvalidez";
 /** Porcentaje de la pensión directa cuando el campo queda vacío (el que liquida BlueCorp). */
@@ -231,6 +234,21 @@ export const admiteDerivada = (p: PrestacionSelector) => p === "jubilacion" || p
 export function aniosPBUCalculados(servicios: HaberCajaValues["servicios"] | undefined): number | null {
 	const tiempos = (["n", "m", "p"] as const).flatMap((c) => [tiempoDe(servicios?.[c]?.antes), tiempoDe(servicios?.[c]?.despues)]);
 	return tiempos.some((t) => t === null) ? null : aniosDeServicios(tiempos);
+}
+/** Cantidad de derechohabientes (entero de 0 a 20); undefined si el campo está vacío, NaN si no es válido. */
+export function cantidadDerechohabientes(v: unknown): number | undefined {
+	if (!texto(v)) return undefined;
+	const n = entero(String(v));
+	return Number.isNaN(n) || n > 20 ? NaN : n;
+}
+/** Derechohabientes de la pensión directa para la entrada del motor; undefined si no se cargó ninguno. */
+export function derechohabientesDe(
+	values: Pick<HaberCajaValues, "conyuges" | "hijosMenores" | "hijosIncapacitados">,
+): HaberCajaInput["derechohabientes"] {
+	const c = cantidadDerechohabientes(values.conyuges) || 0;
+	const m = cantidadDerechohabientes(values.hijosMenores) || 0;
+	const i = cantidadDerechohabientes(values.hijosIncapacitados) || 0;
+	return c + m + i > 0 ? { conyuges: c, hijosMenores: m, hijosIncapacitados: i } : undefined;
 }
 /** Años excedentes de 30 corregidos a mano (0 a 15); undefined si el campo está vacío, NaN si no es válido. */
 export function excedentesCargados(v: unknown): number | undefined {
@@ -247,7 +265,8 @@ export { excedentesDe30 };
  */
 export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: CatalogoHaberCaja | null): HaberCajaInput {
 	const servicios: HaberCajaInput["servicios"] = {};
-	const esPension = values.prestacion === "pension";
+	const esPensionArt97 = values.prestacion === "pension";
+	const esPension = esPensionDirecta(values.prestacion);
 	const esInvalidez = values.prestacion === "retiroInvalidez";
 	const pideServicios = !sinServicios(values.prestacion);
 	(["n", "m", "p"] as const).forEach((clase) => {
@@ -290,6 +309,7 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 	const pctDerivada = porcentajeDe(values.pensionDerivadaPorcentaje);
 	const excedentes = excedentesCargados(values.excedentesPBU);
 	const pctPension = porcentajeDe(values.porcentajePension);
+	const derechohabientes = esPension ? derechohabientesDe(values) : undefined;
 	const pctAnticipada = porcentajeDe(values.anticipadaPorcentaje);
 	const reciprocidad = porcentajeDe(values.reciprocidad);
 	const promedioDesde = texto(values.promedioDesde) ? normalizarPeriodo(values.promedioDesde) : null;
@@ -298,12 +318,14 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 	return {
 		programa: values.programa,
 		prestacion: prestacionDelMotor(values.prestacion),
+		...(values.prestacion === "pensionJubilacion" ? { viaPension: "pbu" as const } : {}),
 		...(esPension && pctPension !== undefined ? { porcentajePension: pctPension } : {}),
+		...(derechohabientes ? { derechohabientes } : {}),
 		...(anticipada ? { anticipada: pctAnticipada !== undefined ? { porcentaje: pctAnticipada } : true } : {}),
 		...(derivada && pctDerivada !== undefined
 			? { pensionDerivada: { fallecimiento: values.pensionDerivadaFallecimiento, porcentaje: pctDerivada } }
 			: {}),
-		...((esInvalidez || esPension) && values.tipoAfiliado === "irregular" ? { tipoAfiliado: "irregular" as const } : {}),
+		...((esInvalidez || esPensionArt97) && values.tipoAfiliado === "irregular" ? { tipoAfiliado: "irregular" as const } : {}),
 		...(excedentes !== undefined && pideServicios ? { aniosPBU: 30 + excedentes } : {}),
 		fechas: {
 			fad: values.fad,

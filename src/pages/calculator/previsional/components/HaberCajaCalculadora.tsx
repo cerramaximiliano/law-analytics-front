@@ -378,10 +378,14 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 		[setFieldError],
 	);
 	const [avisoPegado, setAvisoPegado] = useState<string | null>(null);
-	const esPension = values.prestacion === "pension";
+	// las dos pensiones directas de ANSES: la del art. 97 (ingreso base, la de BlueCorp) y la del afiliado con derecho a
+	// jubilación (PBU, PC y PAP, con servicios)
+	const esPensionArt97 = values.prestacion === "pension";
+	const esPensionPBU = values.prestacion === "pensionJubilacion";
+	const esPension = esPensionArt97 || esPensionPBU;
 	const esInvalidez = values.prestacion === "retiroInvalidez";
-	// la pensión directa no pide servicios (BlueCorp tampoco); el retiro por invalidez los muestra con su nota
-	const ocultaServicios = esPension;
+	// la pensión directa del art. 97 no pide servicios (BlueCorp tampoco); el retiro por invalidez los muestra con su nota
+	const ocultaServicios = esPensionArt97;
 	const anticipada = esAnticipada(values);
 	const puedeDerivada = admiteDerivada(values.prestacion);
 	const prestaciones = prestacionesDelCatalogo(catalogo);
@@ -631,12 +635,14 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 								label="Porcentaje de la pensión"
 								decimalScale={2}
 								placeholder={String(PORCENTAJE_PENSION_DIRECTA)}
-								helperText={`Sobre la prestación de referencia del causante. Vacío: ${PORCENTAJE_PENSION_DIRECTA} %.`}
+								helperText={`Sobre ${
+									esPensionPBU ? "el haber del causante (PBU, PC y PAP)" : "la prestación de referencia del causante"
+								}. Vacío: ${PORCENTAJE_PENSION_DIRECTA} %.`}
 								InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }}
 							/>
 						</Grid>
 					)}
-					{(esInvalidez || esPension) && (
+					{(esInvalidez || esPensionArt97) && (
 						<Grid item xs={12} sm={6} md={4}>
 							<TextField
 								select
@@ -688,7 +694,8 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 				</Grid>
 				{esPension && (
 					<>
-						{/* Datos del causante y de los derechohabientes, como los pide BlueCorp: todavía no cambian el cálculo */}
+						{/* Datos del causante y de los derechohabientes, como los pide BlueCorp. El nacimiento y el sexo no intervienen en
+						    el cálculo (deshabilitados); las cantidades de derechohabientes arman la tabla del reparto del art. 98 */}
 						<Grid container spacing={2} sx={{ mt: 0 }}>
 							<Grid item xs={12} sm={6} md={3}>
 								<InputField
@@ -708,18 +715,24 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 								</TextField>
 							</Grid>
 							<Grid item xs={12} sm={6} md={3}>
-								<InputField fullWidth disabled name="conyuges" label="Cónyuges o convivientes con derecho" />
+								<InputField fullWidth name="conyuges" label="Cónyuges o convivientes con derecho" inputProps={{ inputMode: "numeric" }} />
 							</Grid>
 							<Grid item xs={12} sm={6} md={2}>
-								<InputField fullWidth disabled name="hijosMenores" label="Hijos menores de 18" />
+								<InputField fullWidth name="hijosMenores" label="Hijos menores de 18" inputProps={{ inputMode: "numeric" }} />
 							</Grid>
 							<Grid item xs={12} sm={6} md={2}>
-								<InputField fullWidth disabled name="hijosIncapacitados" label="Hijos incapacitados" />
+								<InputField fullWidth name="hijosIncapacitados" label="Hijos incapacitados" inputProps={{ inputMode: "numeric" }} />
 							</Grid>
 						</Grid>
 						<Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-							Todavía no intervienen en el cálculo: el haber de la pensión es el porcentaje de la pensión sobre la prestación de referencia
-							del causante, cualquiera sea la cantidad de derechohabientes. La pensión directa no usa los años de servicios.
+							Sin derechohabientes cargados, el haber de la pensión es el porcentaje de la pensión (70 %) sobre{" "}
+							{esPensionPBU ? "el haber que le correspondía al causante" : "la prestación de referencia del causante"}. Si cargás cónyuges o
+							hijos, el resultado muestra el haber de cada parte y el total (Ley 24.241 art. 98: cónyuge o conviviente 50 % con hijos y 70 %
+							sin hijos; cada hijo 20 %), y la serie mensual y el retroactivo se hacen por parte, porque ANSES liquida un beneficio por
+							derechohabiente. El nacimiento y el sexo del causante no intervienen en el cálculo.
+							{esPensionPBU
+								? " Esta pensión es la del afiliado que reunía los requisitos de la jubilación: usa los años de servicios."
+								: " La pensión directa del art. 97 no usa los años de servicios."}
 						</Typography>
 					</>
 				)}
@@ -768,7 +781,7 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 					{fecha(
 						"cese",
 						"Cese",
-						esPension ? "Opcional en la pensión directa" : esInvalidez ? "Opcional en el retiro por invalidez" : undefined,
+						esPensionArt97 ? "Opcional en la pensión directa" : esInvalidez ? "Opcional en el retiro por invalidez" : undefined,
 					)}
 					{fecha("solicitud", "Solicitud")}
 					{fecha("alta", "Alta")}

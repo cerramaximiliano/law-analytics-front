@@ -9,6 +9,7 @@ import {
 	FilaRemuneracionForm,
 	filaRemuneracionVacia,
 	admiteDerivada,
+	cantidadDerechohabientes,
 	excedentesCargados,
 	sinServicios,
 	porcentajeDe,
@@ -32,6 +33,12 @@ const porcentaje = (mensaje: string) =>
 	Yup.mixed().test("porcentaje", mensaje, (v) => {
 		const n = porcentajeDe(v);
 		return n === undefined || (Number.isFinite(n) && n > 0 && n <= 100);
+	});
+
+const cantidad = (mensaje: string) =>
+	Yup.mixed().test("cantidad", mensaje, (v) => {
+		const n = cantidadDerechohabientes(v);
+		return n === undefined || !Number.isNaN(n);
 	});
 
 const periodoOpcional = (mensaje: string) => Yup.string().test("periodo", mensaje, (v) => !v || !v.trim() || !!normalizarPeriodo(v));
@@ -107,6 +114,9 @@ export default function crearValidationSchema(catalogo?: CatalogoHaberCaja | nul
 			const n = excedentesCargados(v);
 			return n === undefined || !Number.isNaN(n);
 		}),
+		conyuges: cantidad("Cónyuges o convivientes: un número entero entre 0 y 20"),
+		hijosMenores: cantidad("Hijos menores de 18: un número entero entre 0 y 20"),
+		hijosIncapacitados: cantidad("Hijos incapacitados: un número entero entre 0 y 20"),
 		programa: Yup.string().oneOf(["ansesPrpa", "bluecorp"]).required(),
 		porcentajePension: porcentaje("Entre 0 y 100"),
 		anticipadaPorcentaje: porcentaje("Entre 0 y 100"),

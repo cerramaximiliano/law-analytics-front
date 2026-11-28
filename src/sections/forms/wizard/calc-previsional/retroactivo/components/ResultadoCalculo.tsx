@@ -52,7 +52,7 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 	// Guardar exige el mismo plan que calcular (feature calculoPrevisional): sin él, el aviso de plan en lugar de un error.
 	// Sin suscripción cargada no se bloquea acá: decide el hub (403 con upgradeRequired)
 	const sinAcceso = !!subscription && !hasFeatureLocal("calculoPrevisional");
-	const [planRequerido, setPlanRequerido] = useState<"modal" | "aviso" | null>(null);
+	const [planRequerido, setPlanRequerido] = useState<"modal" | null>(null);
 	const [verDetalle, setVerDetalle] = useState(false);
 	const [guardando, setGuardando] = useState<"nuevo" | "cambios" | null>(null);
 	const [guardado, setGuardado] = useState(false);
@@ -174,8 +174,9 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 		} else if (res?.status === 403 && res?.limitInfo) {
 			// Límite de cálculos del plan: el hub lo rechaza en el POST
 			setLimite({ message: res.error || "Alcanzaste el límite de cálculos de tu plan.", limitInfo: res.limitInfo });
-		} else if (res?.status === 403 && res?.upgradeRequired) setPlanRequerido("aviso");
-		else enqueueSnackbar(res?.error || "No se pudo guardar el cálculo", { variant: "error" });
+		} else if (res?.status === 403 && res?.upgradeRequired) {
+			// sin el plan: el aviso de plan ya lo abre el interceptor global de la sesión (ServerContext); acá no se suma otro
+		} else enqueueSnackbar(res?.error || "No se pudo guardar el cálculo", { variant: "error" });
 	};
 
 	const guardarCambios = async () => {
@@ -199,8 +200,9 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 			setGuardado(true);
 			enqueueSnackbar("Cálculo actualizado", { variant: "success" });
 			onGuardado?.("actualizado");
-		} else if (res?.status === 403 && res?.upgradeRequired) setPlanRequerido("aviso");
-		else enqueueSnackbar(res?.error || "No se pudieron guardar los cambios", { variant: "error" });
+		} else if (res?.status === 403 && res?.upgradeRequired) {
+			// sin el plan: el aviso de plan ya lo abre el interceptor global de la sesión (ServerContext); acá no se suma otro
+		} else enqueueSnackbar(res?.error || "No se pudieron guardar los cambios", { variant: "error" });
 	};
 
 	const descargarPdf = async () => {
@@ -371,11 +373,6 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 				)}
 			</Stack>
 
-			{planRequerido === "aviso" && (
-				<Alert severity="warning" sx={{ mt: 2 }} onClose={() => setPlanRequerido(null)}>
-					{AVISO_PLAN_GUARDAR} El cálculo no se guardó.
-				</Alert>
-			)}
 			<LimitErrorModal
 				open={planRequerido === "modal"}
 				onClose={() => setPlanRequerido(null)}

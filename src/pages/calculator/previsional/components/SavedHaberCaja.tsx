@@ -31,7 +31,14 @@ import {
 	sePuedeReabrirHaberCaja,
 	valoresDesdeCalculadora,
 } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
-import { etiquetaPrestacion, serieMensualHaberCajaGuardado, SerieMensualHaberCaja } from "services/haberCajaService";
+import {
+	etiquetaPrestacion,
+	PartePension,
+	repartoDe,
+	serieMensualHaberCajaGuardado,
+	SerieMensualHaberCaja,
+} from "services/haberCajaService";
+import DialogoPartePension from "./DialogoPartePension";
 import { enqueueSnackbar } from "notistack";
 import { RUTA_RETROACTIVO } from "./HaberCajaResultado";
 
@@ -83,15 +90,19 @@ export default function SavedHaberCaja() {
 	// Encadenar: los percibidos del retroactivo son la serie mensual de este haber de caja (el hub la recalcula con la
 	// entrada guardada) y el retroactivo queda vinculado a este cálculo. Sin la serie, pasa solo el haber como haber pagado.
 	const [armando, setArmando] = useState<string | null>(null);
+	// Pensión directa con derechohabientes: antes de pasar al retroactivo se elige qué parte se lleva
+	const [eligiendoParte, setEligiendoParte] = useState<any | null>(null);
 	const usarEnRetroactivo = useCallback(
-		async (calc: any) => {
+		async (calc: any, parte?: (PartePension & { importe: number }) | null) => {
 			const values = valoresDesdeCalculadora(calc);
 			const resultado = calc.variables?.resultado;
 			if (!values || !resultado) return;
+			if (repartoDe(resultado) && !parte) return setEligiendoParte(calc);
+			setEligiendoParte(null);
 			setArmando(calc._id);
 			let serie: SerieMensualHaberCaja | null = null;
 			try {
-				serie = await serieMensualHaberCajaGuardado(calc._id);
+				serie = await serieMensualHaberCajaGuardado(calc._id, {}, parte?.clave);
 			} catch (e: any) {
 				enqueueSnackbar(
 					`No se pudo traer la serie mensual (${
@@ -101,7 +112,7 @@ export default function SavedHaberCaja() {
 				);
 			}
 			setArmando(null);
-			const precarga = precargaRetroactivoDesdeHaberCaja(resultado, values, calc._id, serie);
+			const precarga = precargaRetroactivoDesdeHaberCaja(resultado, values, calc._id, serie, parte || null);
 			navigate(RUTA_RETROACTIVO + (calc.folderId ? `?folder=${calc.folderId}` : ""), { state: { desdeHaberCaja: precarga } });
 		},
 		[navigate],
@@ -119,6 +130,12 @@ export default function SavedHaberCaja() {
 
 	return (
 		<>
+			<DialogoPartePension
+				open={!!eligiendoParte}
+				reparto={repartoDe(eligiendoParte?.variables?.resultado)}
+				onClose={() => setEligiendoParte(null)}
+				onElegir={(parte) => eligiendoParte && usarEnRetroactivo(eligiendoParte, parte)}
+			/>
 			{guardados.length === 0 ? (
 				<Box sx={{ py: 6, textAlign: "center" }}>
 					<Typography color="text.secondary">Todavía no guardaste ningún haber de caja.</Typography>

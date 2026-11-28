@@ -245,7 +245,8 @@ export default function PercibidosMensuales() {
 		if (!origen?.calculatorId) return;
 		setTrayendo(true);
 		try {
-			const serie = await serieMensualHaberCajaGuardado(origen.calculatorId);
+			// pensión directa: la serie de la misma parte que se llevó al retroactivo
+			const serie = await serieMensualHaberCajaGuardado(origen.calculatorId, {}, origen.parte?.clave);
 			const m = new Map(porMesRef.current);
 			for (const f of serie.filas) if (f.haberAlPago > 0) m.set(f.mes, f.haberAlPago);
 			guardar(m);
@@ -300,7 +301,8 @@ export default function PercibidosMensuales() {
 								</Stack>
 							}
 						>
-							Los percibidos vienen del haber de caja {origen.calculatorId ? "vinculado" : "calculado (sin guardar)"}: es su serie mensual,
+							Los percibidos vienen del haber de caja {origen.calculatorId ? "vinculado" : "calculado (sin guardar)"}
+							{origen.parte ? ` (parte de la pensión: ${origen.parte.etiqueta}, ${origen.parte.porcentaje} %)` : ""}: es su serie mensual,
 							de {mesLegible(origen.serie.desde)} a {mesLegible(origen.serie.hasta)}. Cada mes es el haber de caja evolucionado con las
 							movilidades desde el primer haber. Podés corregir cualquier mes; «Desvincular» vuelve al percibido calculado desde el haber
 							pagado.
