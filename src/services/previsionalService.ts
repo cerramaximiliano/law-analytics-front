@@ -82,6 +82,10 @@ export const INDICES_MOVILIDAD = [
 		value: "aguirre_ipc_trimestral",
 		label: "Aguirre: IPC de octubre-diciembre 2023 en marzo 2024 y de enero-marzo 2024 en junio 2024",
 	},
+	{
+		value: "amayo_art4_dnu_27426_junio_y_diferencia",
+		label: "Amayo: art. 4 DNU 274/24 abr-jun 2024; en junio, además, el 45,88 % de la Ley 27.426 y la diferencia de enero-marzo 2024",
+	},
 	{ value: "aumento_mar_2021_sem2_2020", label: "Aumento Marzo 2021 por segundo semestre 2020 (Cortes)" },
 	{ value: "ipc_trimestral_retrasado_3m", label: "IPC trimestral retrasado 3 meses (Cortes)" },
 	{ value: "badaro_isal", label: "Índice de salarios INDEC (Badaro), anual hasta 12/2006" },

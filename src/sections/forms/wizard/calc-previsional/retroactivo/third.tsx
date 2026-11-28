@@ -221,6 +221,37 @@ const PATRONES: PatronMovilidad[] = [
 		],
 		noInferiorAlPercibido: true, // 4 y 5/2024 quedan por debajo de lo cobrado
 	},
+	{
+		// CFSS Sala II, "Amayo" (27/11/2026, CSS 52680/2025), punto 5° del resolutorio: el empalme del art. 4 del DNU con
+		// la ley 27.426 en junio (apartado III) más la diferencia de enero-marzo de 2024 sobre el haber de marzo (IV).
+		value: "amayo",
+		label: "Precedente Amayo — empalme de junio de 2024 con la diferencia de enero-marzo",
+		descripcion:
+			"Recomposición de enero de 2021 y Ley 27.426 hasta 3/2024; en abril, mayo y junio de 2024 los aumentos del art. 4 del DNU 274/24; en junio, además, el 45,88 % de la Ley 27.426 y la diferencia de enero-marzo de 2024 (49,86 % de la Ley 27.426 contra lo que dio el decreto en abril y mayo), calculada sobre el haber de marzo → aumentos generales desde 7/2024. Toma el haber recompuesto de enero de 2021 como base. Sin contraste con BlueCorp ni con planillas: todavía no hay liquidaciones con esta pauta.",
+		generaTramos: (fechaInicial) => [
+			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: fechaInicial },
+			{ indiceMovilidad: "recomposicion_ley_27426", fechaDesde: "01/01/2021" },
+			{ indiceMovilidad: "ley_27426_diferido_6_meses", fechaDesde: "01/02/2021" },
+			{ indiceMovilidad: "amayo_art4_dnu_27426_junio_y_diferencia", fechaDesde: "01/04/2024" },
+			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: "01/07/2024" },
+		],
+		noInferiorAlPercibido: true, // en haberes bajos, 6 a 11/2022 quedan apenas por debajo de lo cobrado
+	},
+	{
+		// La misma pauta sin incorporar la recomposición de enero y febrero de 2021 al haber: la Ley 27.426 arranca en
+		// 3/2021 sobre el haber oficial. El fallo no define cuál de las dos bases corresponde.
+		value: "amayo_sin_recomposicion",
+		label: "Precedente Amayo — sin incorporar la recomposición de 2021",
+		descripcion:
+			"Aumentos generales hasta 2/2021 y Ley 27.426 de 3/2021 a 3/2024; en abril, mayo y junio de 2024 los aumentos del art. 4 del DNU 274/24; en junio, además, el 45,88 % de la Ley 27.426 y la diferencia de enero-marzo de 2024 sobre el haber de marzo → aumentos generales desde 7/2024. Hasta 5/2024 el haber queda por debajo de lo cobrado: la diferencia aparece en junio de 2024.",
+		generaTramos: (fechaInicial) => [
+			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: fechaInicial },
+			{ indiceMovilidad: "ley_27426_diferido_6_meses", fechaDesde: "01/03/2021" },
+			{ indiceMovilidad: "amayo_art4_dnu_27426_junio_y_diferencia", fechaDesde: "01/04/2024" },
+			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: "01/07/2024" },
+		],
+		noInferiorAlPercibido: true, // de 3/2021 a 5/2024 queda por debajo de lo cobrado
+	},
 ];
 
 // Detecta el patrón a partir de los criterios actuales (solo por estructura de índices, ignorando fechas).
@@ -272,6 +303,8 @@ const detectarPatron = (criterios: MovilidadCriterio[]): string => {
 		[[G, L, "empalme_27426_dnu_70_30_julio_2024", G].join()]: "galletta_empalme_sin_recomposicion",
 		[[G, R, "mayor_27426_o_general", G].join()]: "galletta_piso",
 		[[G, "aguirre_ipc_trimestral", G].join()]: "aguirre",
+		[[G, R, L, "amayo_art4_dnu_27426_junio_y_diferencia", G].join()]: "amayo",
+		[[G, L, "amayo_art4_dnu_27426_junio_y_diferencia", G].join()]: "amayo_sin_recomposicion",
 	};
 	if (porEstructura[indices.join()]) return porEstructura[indices.join()];
 	return "personalizado";
