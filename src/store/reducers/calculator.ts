@@ -209,7 +209,7 @@ export const getCalculatorsByUserId =
 			dispatch({ type: SET_LOADING });
 			// Campos optimizados para listas
 			const fields =
-				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate";
+				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate,cadenaPrevisional";
 			const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/api/calculators/user/${userId}`, {
 				params: { fields },
 			});
@@ -242,7 +242,7 @@ export const getCalculatorsByGroupId =
 			dispatch({ type: SET_LOADING });
 			// Campos optimizados para listas
 			const fields =
-				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate";
+				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate,cadenaPrevisional";
 			const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/api/calculators/group/${groupId}`, {
 				params: { fields },
 			});
@@ -331,7 +331,7 @@ export const getCalculatorsByFilter = (params: FilterParams) => async (dispatch:
 
 				// Descargar TODOS los calculadores del usuario
 				const fields =
-					"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate";
+					"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate,cadenaPrevisional";
 				const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/api/calculators/user/${userId}`, {
 					params: { fields },
 				});
@@ -393,7 +393,7 @@ export const getCalculatorsByFilter = (params: FilterParams) => async (dispatch:
 		dispatch({ type: SET_LOADING });
 
 		const fields =
-			"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate";
+			"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate,cadenaPrevisional";
 		const queryParams = new URLSearchParams({
 			...(folderId && { folderId }),
 			...(type && { type }),
@@ -603,7 +603,7 @@ export const getArchivedCalculatorsByUserId =
 			dispatch({ type: SET_ARCHIVED_LOADING });
 			// Campos optimizados para listas
 			const fields =
-				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate";
+				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate,cadenaPrevisional";
 
 			const params: Record<string, any> = {
 				archived: true,
@@ -647,7 +647,7 @@ export const getArchivedCalculatorsByGroupId =
 			dispatch({ type: SET_ARCHIVED_LOADING });
 			// Campos optimizados para listas
 			const fields =
-				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate";
+				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate,cadenaPrevisional";
 
 			const params: Record<string, any> = {
 				archived: true,
