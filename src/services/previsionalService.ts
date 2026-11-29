@@ -166,6 +166,40 @@ export function descripcionPercibidoManual(percibido: RetroactivoInput["percibid
 	}), sin movilidad`;
 }
 
+/**
+ * De dónde sale el haber percibido, para los parámetros del PDF: la serie del haber de caja calculado, la carga manual
+ * de todos los meses o un haber inicial llevado con los aumentos generales. `desdeHaberCaja` solo vale mientras el
+ * retroactivo sigue vinculado a su haber de caja (`formulario.cadenaOrigen.serie`): al desvincular vuelve al texto común.
+ */
+export function origenPercibido(
+	percibido: RetroactivoInput["percibido"] | undefined,
+	desdeHaberCaja: boolean,
+	money: (n: number) => string,
+	fecha: (f: string) => string,
+): string | null {
+	if (!percibido) return null;
+	const mes = (p?: string) => (p ? `${p.slice(5, 7)}/${p.slice(0, 4)}` : "");
+	if (percibido.modo === "manual") {
+		const l = percibido.manual || [];
+		if (!l.length) return desdeHaberCaja ? "Tomado del haber de caja calculado." : "Carga manual de todos los percibidos, mes a mes.";
+		const pri = l[0];
+		const ult = l[l.length - 1];
+		const meses = `${l.length} ${l.length === 1 ? "mes" : "meses"}`;
+		const rango = l.length === 1 ? mes(pri.periodo) : `${mes(pri.periodo)} a ${mes(ult.periodo)}`;
+		return desdeHaberCaja
+			? `Tomado del haber de caja calculado: serie mes a mes de ${rango} (${meses}), que parte de ${money(pri.importe)} en ${mes(
+					pri.periodo,
+			  )}.`
+			: `Carga manual de todos los percibidos, mes a mes: ${rango} (${meses}), desde ${money(pri.importe)} en ${mes(pri.periodo)}${
+					l.length > 1 ? ` hasta ${money(ult.importe)} en ${mes(ult.periodo)}` : ""
+			  }.`;
+	}
+	const reajustes = percibido.reajustes?.length || percibido.reajuste ? " y los reajustes administrativos informados" : "";
+	return `Haber inicial de ${importeHaber(percibido, money)} al ${fecha(
+		percibido.fecha,
+	)}, llevado mes a mes con los aumentos generales de ANSES por movilidad${reajustes}.`;
+}
+
 export interface RetroactivoInput {
 	desde: string;
 	/** Por defecto true: el interés impago tras un pago devenga intereses (art. 770 inc. c CCyC). */
