@@ -2,6 +2,7 @@ import React from "react";
 import { Document, Image, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import logoLawAnalytics from "assets/images/large_logo_transparent.png";
 import type { ValidacionPdf } from "components/calculator/PrevisionalRetroactivoPDF";
+import { MensualidadesArt97, ventanaFechaAFecha } from "utils/haberCajaVentana";
 
 // Planilla del haber de caja (haber inicial de la Ley 24.241 reconstruido desde la constancia de primeros pagos de ANSES).
 // Mismo formato que la planilla del retroactivo previsional (PrevisionalRetroactivoPDF).
@@ -21,7 +22,7 @@ export interface HaberCajaEntrada {
 	fechas: { fad: string; cese?: string; solicitud?: string; inicialPago?: string; acuerdo?: string; alta?: string };
 	periodoPromedio?: { desde: string; hasta: string } | null;
 	servicios?: { n?: Tramo; m?: Tramo; p?: Tramo };
-	remuneraciones?: { periodo: string; hasta?: string; meses?: number; importe: number; moneda?: string }[];
+	remuneraciones?: { periodo: string; hasta?: string; meses?: number; importe: number; moneda?: string; dias?: number }[];
 	autonomo?: { periodos?: { desde: string; hasta: string; categoria: string }[] };
 	pensionDerivada?: { fallecimiento: string; porcentaje: number };
 }
@@ -146,6 +147,8 @@ export interface HaberCajaResultado {
 		divisor?: number;
 		promedio?: number;
 	} | null;
+	/** Art. 97: mensualidades que entraron en el ingreso base; con meses incompletos, cómo se contó la ventana. */
+	mensualidades?: MensualidadesArt97 | null;
 	reglas?: { id: string; nombre: string; norma: string; valor: unknown; apartaDeNorma?: boolean }[];
 	avisos?: string[];
 }
@@ -330,6 +333,8 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 			desde: x.periodo,
 			hasta: fin,
 			meses,
+			// renglón parcial del art. 97: en la columna «Meses» van sus días
+			dias: invalidez && meses === 1 && x.dias && x.dias < 30 ? x.dias : null,
 			moneda: x.moneda,
 			original: x.importe,
 			actualizada,
@@ -345,6 +350,8 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 
 	// art. 97 con autónomos: las dos sumatorias de las últimas 60 mensualidades con aportes y el ingreso base, como BlueCorp
 	const rentasArt97 = invalidez && r.rentas && typeof r.rentas.suma === "number" ? r.rentas : null;
+	// art. 97 con meses incompletos: cómo se contó la ventana de 60 meses (de fecha a fecha)
+	const ventana = invalidez ? ventanaFechaAFecha(r.mensualidades) : null;
 	const reparto = pension?.derechohabientes || r.pensionPBU?.derechohabientes || null;
 	const componentes: { k: keyof HaberCajaImpreso; label: string; motor: number }[] = invalidez
 		? rentasArt97
@@ -543,6 +550,21 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 					</View>
 				)}
 
+				{ventana && (
+					<>
+						<Text style={s.seccion}>{ventana.titulo}</Text>
+						<Text style={s.notaTabla}>
+							Hay meses con aportes solo por una parte: cada mes vale lo que duran sus aportes (el mes entero, 1; el incompleto, sus días
+							sobre 30), hasta completar 60 meses de tiempo.
+						</Text>
+						{ventana.lineas.map(([rotulo, texto]) => (
+							<Text key={rotulo} style={s.nota}>
+								• {rotulo}: {texto}
+							</Text>
+						))}
+					</>
+				)}
+
 				{(r.avisos || []).length > 0 && (
 					<>
 						<Text style={s.seccion}>Avisos</Text>
@@ -579,7 +601,7 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 							<View style={s.fila} key={x.desde} wrap={false}>
 								<Text style={s.celda}>{mes(x.desde)}</Text>
 								<Text style={s.celda}>{mes(x.hasta)}</Text>
-								<Text style={s.centro}>{x.meses}</Text>
+								<Text style={s.centro}>{x.dias ? `${x.dias} ${x.dias === 1 ? "día" : "días"}` : x.meses}</Text>
 								<Text style={s.celda}>{MONEDAS[x.moneda || ""] || x.moneda || "-"}</Text>
 								<Text style={[s.derecha, { flex: 1.5 }]}>{importe(x.original)}</Text>
 								<Text style={[s.derecha, { flex: 1.3 }]}>{importe(x.actualizada)}</Text>

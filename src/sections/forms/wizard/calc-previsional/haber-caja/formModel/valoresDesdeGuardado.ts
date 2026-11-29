@@ -38,10 +38,16 @@ const mesTexto = (p?: string | null) => (p && /^\d{4}-\d{2}$/.test(p) ? `${p.sli
  */
 export const filasDesdeInput = (input?: HaberCajaInput | null) =>
 	(input?.remuneraciones || []).map((r) =>
-		nuevaFilaRemuneracion(mesTexto(r.periodo), importeTexto(r.importe), mesTexto(r.hasta), r.monedaAutomatica ? "" : r.moneda || ""),
+		nuevaFilaRemuneracion(
+			mesTexto(r.periodo),
+			importeTexto(r.importe),
+			mesTexto(r.hasta),
+			r.monedaAutomatica ? "" : r.moneda || "",
+			r.dias ? String(r.dias) : "",
+		),
 	);
 
-/** El formulario que se guarda: sin las remuneraciones (quedan en `input`; ver `filasDesdeInput`). */
+/** El formulario que se guarda: sin las remuneraciones (quedan en `input`, con sus días; ver `filasDesdeInput`). */
 export function formularioParaGuardar(values: HaberCajaValues): Omit<HaberCajaValues, "remuneraciones"> {
 	const resto: Partial<HaberCajaValues> = { ...values };
 	delete resto.remuneraciones;
@@ -118,7 +124,7 @@ export function valoresDesdeCalculadora(calc: any): HaberCajaValues | null {
 				// ids nuevos: los guardados pueden chocar con los de esta sesión. Los guardados anteriores traen las filas en el
 				// formulario; los nuevos no las repiten y se rearman desde la entrada del motor
 				remuneraciones: Array.isArray(v.formulario.remuneraciones)
-					? v.formulario.remuneraciones.map((f: any) => nuevaFilaRemuneracion(f.periodo, f.importe, f.hasta, f.moneda))
+					? v.formulario.remuneraciones.map((f: any) => nuevaFilaRemuneracion(f.periodo, f.importe, f.hasta, f.moneda, f.dias || ""))
 					: filasDesdeInput(v.input),
 				autonomos: (v.formulario.autonomos || []).map((f: any) => nuevaFilaAutonomo(f.desde, f.hasta, f.categoria)),
 		  }

@@ -9,6 +9,8 @@ import {
 	FilaRemuneracionForm,
 	filaRemuneracionVacia,
 	admiteDerivada,
+	admiteDiasParciales,
+	diasDe,
 	cantidadDerechohabientes,
 	hijosHastaDe,
 	excedentesCargados,
@@ -46,6 +48,13 @@ const periodoOpcional = (mensaje: string) => Yup.string().test("periodo", mensaj
 
 const tiempo = Yup.object().test("tiempo", "Años, meses (0 a 11) y días (0 a 30) en números enteros", (t: any) => tiempoDe(t) !== null);
 const tramo = Yup.object({ antes: tiempo, despues: tiempo });
+
+/** ¿El renglón abarca más de un mes? (el «hasta» es posterior al período) */
+const variosMeses = (f: FilaRemuneracionForm) => {
+	const periodo = normalizarPeriodo(f.periodo);
+	const hasta = f.hasta && f.hasta.trim() ? normalizarPeriodo(f.hasta) : null;
+	return !!periodo && !!hasta && hasta > periodo;
+};
 
 export default function crearValidationSchema(catalogo?: CatalogoHaberCaja | null) {
 	const maxRemuneraciones = catalogo?.limites?.remuneraciones || 1500;
@@ -178,6 +187,23 @@ export default function crearValidationSchema(catalogo?: CatalogoHaberCaja | nul
 				`No más de ${maxRemuneraciones} remuneraciones`,
 				(l) => (l || []).filter((f) => f && !filaRemuneracionVacia(f)).length <= maxRemuneraciones,
 			)
+			// días de los renglones parciales: solo en las prestaciones del art. 97 (en las demás el campo no se muestra ni viaja)
+			.test("dias", "", function (l) {
+				if (!admiteDiasParciales(this.parent.prestacion)) return true;
+				const i = (l || []).findIndex((f) => {
+					if (!f || filaRemuneracionVacia(f)) return false;
+					const dias = diasDe(f.dias);
+					return dias !== undefined && (Number.isNaN(dias) || variosMeses(f));
+				});
+				if (i < 0) return true;
+				const f = (l as FilaRemuneracionForm[])[i];
+				return this.createError({
+					path: `${this.path}[${i}].dias`,
+					message: Number.isNaN(diasDe(f.dias))
+						? "Días: un número entero de 1 a 30 (vacío = mes entero)"
+						: "Los días van en renglones de un solo mes: dejá el «hasta» vacío",
+				});
+			})
 			.test("algun-ingreso", "Cargue al menos una remuneración o un período de autónomos", function (l) {
 				const hayRemuneraciones = (l || []).some((f) => f && !filaRemuneracionVacia(f));
 				const hayAutonomos = (this.parent.autonomos || []).some((f: FilaAutonomoForm) => f && !filaAutonomoVacia(f));

@@ -70,6 +70,8 @@ import {
 	CAUSA_VINCULADA,
 	esAnticipada,
 	sinServicios,
+	admiteDiasParciales,
+	diasDe,
 	PORCENTAJE_PENSION_DIRECTA,
 	ClaseServicio,
 	FilaAutonomoForm,
@@ -143,6 +145,8 @@ interface FilaRemuneracionProps {
 	indice: number;
 	error: any;
 	catalogo: CatalogoHaberCaja | null;
+	/** Muestra la columna «Días» (renglones parciales del art. 97). */
+	conDias: boolean;
 	onCambiar: (indice: number, campo: keyof FilaRemuneracionForm, valor: string) => void;
 	onQuitar: (id: number) => void;
 }
@@ -152,6 +156,7 @@ const FilaRemuneracionGrilla = memo(function FilaRemuneracionGrilla({
 	indice: i,
 	error,
 	catalogo,
+	conDias,
 	onCambiar,
 	onQuitar,
 }: FilaRemuneracionProps) {
@@ -189,6 +194,19 @@ const FilaRemuneracionGrilla = memo(function FilaRemuneracionGrilla({
 					inputProps={{ "aria-label": `Hasta de la fila ${i + 1}` }}
 				/>
 			</TableCell>
+			{conDias && (
+				<TableCell>
+					<TextField
+						fullWidth
+						size="small"
+						placeholder="Mes entero"
+						value={f.dias || ""}
+						onChange={(e) => onCambiar(i, "dias", e.target.value)}
+						error={!!error?.dias || Number.isNaN(diasDe(f.dias))}
+						inputProps={{ inputMode: "numeric", maxLength: 2, "aria-label": `Días de la fila ${i + 1}` }}
+					/>
+				</TableCell>
+			)}
 			<TableCell>
 				<TextField
 					fullWidth
@@ -542,6 +560,11 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 	);
 
 	const errorRemuneraciones = typeof errors.remuneraciones === "string" ? errors.remuneraciones : null;
+	// renglones parciales: solo en el retiro por invalidez y la pensión directa del art. 97 (ventana de fecha a fecha)
+	const conDias = admiteDiasParciales(values.prestacion);
+	const errorDias = Array.isArray(errors.remuneraciones)
+		? (errors.remuneraciones as any[]).find((e) => e && typeof e === "object" && e.dias)?.dias || null
+		: null;
 	const errorAutonomos = typeof errors.autonomos === "string" ? errors.autonomos : null;
 	const errorServicios = errors.servicios ? mensajesDe(errors.servicios)[0] : null;
 	const mensajes = submitCount > 0 ? mensajesDe(errors) : [];
@@ -935,6 +958,8 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 					Una fila por mes; para un renglón de varios meses cargá también el «hasta» y el importe total. Varias filas del mismo mes son
 					empleadores distintos. La moneda se asigna sola según el período, como lo hace BlueCorp, y se puede corregir. Podés copiar dos
 					columnas de una planilla (período e importe) y pegarlas sobre la grilla.
+					{conDias &&
+						" Si un mes tiene aportes solo por una parte (el del alta o el de la baja), cargá en «Días» cuántos fueron, de 1 a 30: la ventana de 60 meses del ingreso base se cuenta de fecha a fecha y ese mes vale sus días sobre 30; el importe va entero, sin prorratear. Vacío, el mes cuenta entero. Las filas pegadas entran sin días: completalos después en la grilla."}
 				</Typography>
 				{avisoPegado && (
 					<Alert severity="info" onClose={() => setAvisoPegado(null)} sx={{ mb: 1.5 }}>
@@ -983,6 +1008,7 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 								<TableCell sx={{ width: 48 }}>#</TableCell>
 								<TableCell sx={{ minWidth: 110 }}>Período</TableCell>
 								<TableCell sx={{ minWidth: 110 }}>Hasta</TableCell>
+								{conDias && <TableCell sx={{ minWidth: 110 }}>Días</TableCell>}
 								<TableCell sx={{ minWidth: 150 }}>Importe</TableCell>
 								<TableCell sx={{ minWidth: 220 }}>Moneda</TableCell>
 								<TableCell sx={{ width: 48 }} />
@@ -996,6 +1022,7 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 									indice={desdeFila + k}
 									error={Array.isArray(errors.remuneraciones) ? errors.remuneraciones[desdeFila + k] : undefined}
 									catalogo={catalogo}
+									conDias={conDias}
 									onCambiar={cambiarRemuneracion}
 									onQuitar={quitarRemuneracion}
 								/>
@@ -1015,8 +1042,15 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 						getItemAriaLabel={(tipo) => (tipo === "next" ? "Filas siguientes" : tipo === "previous" ? "Filas anteriores" : `Ir al ${tipo}`)}
 					/>
 				)}
-				<Typography variant="caption" color={errorRemuneraciones ? "error" : "text.secondary"} sx={{ display: "block", mt: 1 }}>
-					{errorRemuneraciones || `${cargadas} ${cargadas === 1 ? "remuneración cargada" : "remuneraciones cargadas"}`}
+				<Typography
+					variant="caption"
+					color={errorRemuneraciones || (conDias && errorDias) ? "error" : "text.secondary"}
+					sx={{ display: "block", mt: 1 }}
+					data-testid="estado-remuneraciones"
+				>
+					{errorRemuneraciones ||
+						(conDias && errorDias) ||
+						`${cargadas} ${cargadas === 1 ? "remuneración cargada" : "remuneraciones cargadas"}`}
 				</Typography>
 				<Grid container spacing={2} sx={{ mt: 0.5 }}>
 					<Grid item xs={12} sm={6} md={3}>

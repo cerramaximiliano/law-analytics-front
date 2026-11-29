@@ -111,6 +111,29 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 				),
 			),
 		).toBe(true);
+		// con meses incompletos: la planilla suma el bloque de la ventana contada de fecha a fecha y los días del renglón
+		const conVentana = {
+			...invalidez,
+			mensualidades: {
+				conAportes: 2,
+				computadas: 2,
+				desde: "1975-03",
+				hasta: "2019-01",
+				criterio: "fechaAFecha",
+				tiempo: 1.9,
+				parciales: [{ periodo: "2019-01", dias: 27 }],
+				prorrateo: { periodo: "1975-03", dias: 29, de: 30 },
+			},
+		};
+		const entradaDias = {
+			...entrada,
+			prestacion: "retiroInvalidez",
+			remuneraciones: [{ periodo: "2019-01", importe: 40000, moneda: "pesos", dias: 27 }, entrada.remuneraciones[1]],
+		};
+		const sinVentana = await renderToBuffer(<HaberCajaPDF entrada={entradaDias} resultado={invalidez} datos={datos} />);
+		const pdfVentana = await renderToBuffer(<HaberCajaPDF entrada={entradaDias} resultado={conVentana} datos={datos} />);
+		expect(esPdf(pdfVentana)).toBe(true);
+		expect(pdfVentana.length).toBeGreaterThan(sinVentana.length);
 		const derivada = {
 			...resultado,
 			pensionDerivada: {

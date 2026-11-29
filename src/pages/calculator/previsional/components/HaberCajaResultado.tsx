@@ -46,6 +46,7 @@ import {
 	SerieMensualHaberCaja,
 } from "services/haberCajaService";
 import { descargarPdfHaberCaja } from "utils/haberCajaPdf";
+import { ventanaFechaAFecha } from "utils/haberCajaVentana";
 import { HaberCajaValues, titularDe } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/haberCajaFormModel";
 import {
 	formularioParaGuardar,
@@ -407,6 +408,9 @@ export default function HaberCajaResultado({
 		  ]
 		: [];
 
+	// art. 97 con meses incompletos: cómo contó el motor la ventana de 60 meses (de fecha a fecha)
+	const ventana = art97 ? ventanaFechaAFecha(r.mensualidades) : null;
+
 	const tarjetasHaber: [string, number, string | null][] = [
 		[
 			"Promedio de remuneraciones (W)",
@@ -617,6 +621,24 @@ export default function HaberCajaResultado({
 					</Grid>
 				)}
 			</Grid>
+
+			{ventana && (
+				<Paper variant="outlined" sx={{ p: 2, mt: 2 }} data-testid="ventana-fecha-a-fecha">
+					<Typography variant="subtitle1">{ventana.titulo}</Typography>
+					<Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
+						Hay meses con aportes solo por una parte: la ventana del ingreso base se cuenta hacia atrás desde el último mes con aportes y
+						cada mes vale lo que duran sus aportes (el mes entero, 1; el incompleto, sus días sobre 30), hasta completar 60 meses de tiempo.
+						El detalle está también en los avisos del cálculo.
+					</Typography>
+					<Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+						{ventana.lineas.map(([rotulo, texto]) => (
+							<Typography component="li" variant="body2" key={rotulo}>
+								<strong>{rotulo}:</strong> {texto}
+							</Typography>
+						))}
+					</Box>
+				</Paper>
+			)}
 
 			{r.avisos?.length > 0 && (
 				<Alert severity="warning" sx={{ mt: 2 }}>
