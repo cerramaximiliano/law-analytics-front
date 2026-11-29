@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+	alTildar,
 	armarTramos,
 	CRITERIOS_POR_PERIODO,
 	motivoNoElegible,
@@ -68,14 +69,18 @@ describe("criterios judiciales con período fijo", () => {
 	});
 
 	it("no se ofrece lo que trasladaría dos veces la misma inflación", () => {
-		// el 45,88 % de junio de 2024 mide octubre-diciembre de 2023: solo sobre la ley 27.426 hasta 3/2024 (o el piso trimestral)
-		expect(motivoNoElegible("amayo", [], "2019-12")).toMatch(/^Requiere/);
-		expect(motivoNoElegible("galletta_art4", ["cortes_trimestral"], "2019-12")).toMatch(/^Requiere/);
-		expect(motivoNoElegible("amayo", ["galletta_piso"], "2019-12")).toBeNull();
-		expect(motivoNoElegible("ley27426_junio_2024", [], "2019-12")).toMatch(/^Requiere/);
-		// el empalme de julio mide enero-abril de 2024: solo si de abril a junio rigió la ley 27.426
-		expect(motivoNoElegible("empalme_julio_2024", ["ley27426_2021_2024", "amayo"], "2019-12")).toMatch(/^Requiere/);
-		expect(motivoNoElegible("empalme_julio_2024", ["aguirre"], "2019-12")).toMatch(/^Requiere/);
+		// Amayo resuelve el empalme de la ley 27.426: al tildarlo trae la ley 27.426 hasta 3/2024
+		expect(motivoNoElegible("amayo", [], "2019-12")).toBeNull();
+		expect(alTildar("amayo", [])).toEqual(["ley27426_2021_2024", "amayo"]);
+		expect(alTildar("amayo", ["torelli", "ley27426_2021_2024"])).toEqual(["torelli", "ley27426_2021_2024", "amayo"]);
+		expect(alTildar("galletta_art4", ["galletta_piso"])).toEqual(["galletta_piso", "galletta_art4"]);
+		// si la ley 27.426 no se puede elegir, tampoco lo que va sobre ella (Cortés ya ocupa 2021-2024; Amayo no va con el piso)
+		expect(motivoNoElegible("amayo", ["cortes_trimestral"], "2019-12")).toMatch(/^Va junto con .*se pisa con/);
+		expect(motivoNoElegible("amayo", ["galletta_piso"], "2019-12")).toMatch(/^Va junto con/);
+		// el empalme de julio trae la ley 27.426 hasta junio, y no va con Amayo ni con Aguirre
+		expect(alTildar("empalme_julio_2024", [])).toEqual(["ley27426_2021_2024", "ley27426_junio_2024", "empalme_julio_2024"]);
+		expect(motivoNoElegible("empalme_julio_2024", ["ley27426_2021_2024", "amayo"], "2019-12")).toMatch(/^Va junto con/);
+		expect(motivoNoElegible("empalme_julio_2024", ["aguirre"], "2019-12")).toMatch(/^Va junto con/);
 		expect(motivoNoElegible("empalme_julio_2024", ["ley27426_2021_2024", "ley27426_junio_2024"], "2019-12")).toBeNull();
 		// al destildar la base cae lo que dependía de ella
 		expect(indices(armarTramos(["amayo"], "01/12/2019"))).toEqual([G]);
