@@ -5,7 +5,7 @@
  */
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import HaberCajaCalculadora from "./HaberCajaCalculadora";
 import { CATALOGO_PRUEBA } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/catalogoPrueba";
 
@@ -875,6 +875,108 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		expect(screen.getByText("Pensión")).toBeInTheDocument();
 		expect(screen.getByText(/70,00 % de la prestación de referencia \(art\. 98\)/)).toBeInTheDocument();
 		expect(screen.queryByText("PAP")).not.toBeInTheDocument();
+	});
+
+	it("renglones parciales: «Días» solo en las prestaciones del art. 97; viajan como `dias`, vuelven al reabrir y el resultado dice cómo se contó la ventana", async () => {
+		const aviso =
+			"Ingreso base: ventana de 60 meses contada de fecha a fecha: 61 meses calendario con aportes (2004-12: 3 días; 2009-12: 27 días) suman 60 meses de tiempo.";
+		post.mockResolvedValue({
+			data: {
+				...RESPUESTA,
+				resultado: {
+					...RESPUESTA.resultado,
+					PBU: 0,
+					PC: 0,
+					PAP: 0,
+					anios: undefined,
+					mensualidades: {
+						conAportes: 61,
+						computadas: 61,
+						desde: "2004-12",
+						hasta: "2009-12",
+						dependencia: 61,
+						autonomos: 0,
+						criterio: "fechaAFecha",
+						tiempo: 60,
+						parciales: [
+							{ periodo: "2004-12", dias: 3 },
+							{ periodo: "2009-12", dias: 27 },
+						],
+						prorrateo: null,
+					},
+					retiroInvalidez: {
+						norma: "Ley 24.241 arts. 27, 95 y 97",
+						ingresoBase: 6910.71,
+						pctReferencia: 70,
+						prestacionReferencia: 4837.5,
+						participacionEstatal: 100,
+						haberRetiro: 4837.5,
+					},
+					haberPuro: 4837.5,
+					haber: 4837.5,
+					avisos: [aviso],
+				},
+			},
+		});
+		// la jubilación no tiene la columna
+		await montar();
+		expect(celda("Días de la fila 1")).toBeNull();
+		cleanup();
+
+		await montar({
+			calculadoraEnEdicion: {
+				_id: "hc-dias",
+				classType: "previsional",
+				subClassType: "haberCaja",
+				variables: {
+					input: {
+						prestacion: "retiroInvalidez",
+						fechas: { fad: "2009-12-28", solicitud: "2010-01-11", alta: "2010-03-01" },
+						remuneraciones: [
+							{ periodo: "2004-12", importe: 100, moneda: "pesos", monedaAutomatica: true, dias: 3 },
+							{ periodo: "2005-01", hasta: "2009-11", importe: 59000, moneda: "pesos", monedaAutomatica: true },
+							{ periodo: "2009-12", importe: 1000, moneda: "pesos", monedaAutomatica: true },
+						],
+					},
+					datosExpediente: { reclamante: "Caso de prueba" },
+				},
+			},
+		});
+		// al reabrir, los días guardados vuelven a la grilla; vacío es el mes entero
+		expect(celda("Días de la fila 1")).toHaveValue("3");
+		expect(celda("Días de la fila 2")).toHaveValue("");
+		expect(celda("Días de la fila 3")).toHaveValue("");
+		expect(screen.getByText(/cargá en «Días» cuántos fueron, de 1 a 30/)).toBeInTheDocument();
+
+		// fuera de rango: no llama al hub y lo dice bajo la grilla
+		escribir("Días de la fila 3", "31");
+		await calcular();
+		expect(post).not.toHaveBeenCalled();
+		await waitFor(() =>
+			expect(document.querySelector('[data-testid="estado-remuneraciones"]')).toHaveTextContent(
+				"Días: un número entero de 1 a 30 (vacío = mes entero)",
+			),
+		);
+
+		escribir("Días de la fila 3", "27");
+		await calcular();
+		const enviado = post.mock.calls[0][1];
+		expect(enviado.prestacion).toBe("retiroInvalidez");
+		expect(enviado.remuneraciones.map((r: any) => [r.periodo, r.dias])).toEqual([
+			["2004-12", 3],
+			["2005-01", undefined],
+			["2009-12", 27],
+		]);
+
+		// el resultado explica cómo se contó la ventana, y el aviso del motor sigue entre los avisos
+		await waitFor(() => expect(document.querySelector('[data-testid="ventana-fecha-a-fecha"]')).not.toBeNull());
+		const ventana = document.querySelector('[data-testid="ventana-fecha-a-fecha"]') as HTMLElement;
+		expect(ventana).toHaveTextContent("Ventana de 60 meses contada de fecha a fecha");
+		expect(ventana).toHaveTextContent("Meses calendario que entran: 61 meses con aportes, de 12/2004 a 12/2009");
+		expect(ventana).toHaveTextContent("Tiempo total: 60 meses de tiempo con aportes");
+		expect(ventana).toHaveTextContent("Meses incompletos: 2: 12/2004 (3 días) y 12/2009 (27 días)");
+		expect(ventana).toHaveTextContent("Prorrateo: no hubo");
+		expect(screen.getByText(aviso)).toBeInTheDocument();
 	});
 
 	it("pensión directa con cónyuge y dos hijos: tabla de las partes con el total, serie por parte y retroactivo de la parte elegida", async () => {

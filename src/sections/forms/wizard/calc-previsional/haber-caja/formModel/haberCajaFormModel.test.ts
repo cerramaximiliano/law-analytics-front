@@ -552,6 +552,70 @@ describe("haber de caja: guardados y encadenado con el retroactivo", () => {
 	});
 });
 
+describe("haber de caja: renglones parciales (días) del art. 97", () => {
+	const filas = () => [
+		nuevaFilaRemuneracion("12/2004", "100", "", "", "3"),
+		nuevaFilaRemuneracion("01/2005", "1000"),
+		nuevaFilaRemuneracion("12/2009", "1000", "", "", "27"),
+	];
+
+	it("los días viajan como `dias` en el retiro por invalidez y la pensión directa del art. 97; vacío, el mes entero", () => {
+		for (const prestacion of ["retiroInvalidez", "pension"] as const) {
+			const input = armarEntradaHaberCaja(completos({ prestacion, remuneraciones: filas() }), CATALOGO_PRUEBA);
+			expect(input.remuneraciones.map((r) => [r.periodo, r.dias])).toEqual([
+				["2004-12", 3],
+				["2005-01", undefined],
+				["2009-12", 27],
+			]);
+			expect(input.remuneraciones[1]).not.toHaveProperty("dias");
+		}
+	});
+
+	it("en las demás prestaciones el campo no se muestra y los días no viajan ni se validan", async () => {
+		for (const prestacion of ["jubilacion", "edadAvanzada", "anticipada", "pensionJubilacion"] as const) {
+			const v = completos({ prestacion, remuneraciones: [nuevaFilaRemuneracion("12/2004", "100", "", "", "99"), ...filas()] });
+			expect(Object.keys(await errores(v)).filter((k) => k.includes("dias"))).toEqual([]);
+			for (const r of armarEntradaHaberCaja(v, CATALOGO_PRUEBA).remuneraciones) expect(r).not.toHaveProperty("dias");
+		}
+	});
+
+	it("validación: entero de 1 a 30, y solo en renglones de un mes", async () => {
+		const con = (dias: string, hasta = "") =>
+			errores(
+				completos({ prestacion: "retiroInvalidez", cese: "", remuneraciones: [nuevaFilaRemuneracion("01/2019", "1000", hasta, "", dias)] }),
+			);
+		for (const ok of ["", " ", "1", "27", "30"]) expect(await con(ok)).toEqual({});
+		for (const mal of ["0", "31", "2,5", "-3", "abc"])
+			expect((await con(mal))["remuneraciones[0].dias"]).toBe("Días: un número entero de 1 a 30 (vacío = mes entero)");
+		expect((await con("15", "03/2019"))["remuneraciones[0].dias"]).toBe("Los días van en renglones de un solo mes: dejá el «hasta» vacío");
+		// el «hasta» igual al período es un renglón de un mes
+		expect(await con("15", "01/2019")).toEqual({});
+	});
+
+	it("se guardan con la entrada del motor y vuelven a la grilla al reabrir (también los guardados sin días)", () => {
+		const values = completos({ prestacion: "pension", cese: "", remuneraciones: filas() });
+		const input = armarEntradaHaberCaja(values, CATALOGO_PRUEBA);
+		expect(formularioParaGuardar(values)).not.toHaveProperty("remuneraciones");
+		expect(filasDesdeInput(input).map((f) => [f.periodo, f.dias])).toEqual([
+			["12/2004", "3"],
+			["01/2005", ""],
+			["12/2009", "27"],
+		]);
+		const reabierto = valoresDesdeCalculadora({
+			_id: "hc-dias",
+			classType: "previsional",
+			subClassType: "haberCaja",
+			variables: { input, formulario: formularioParaGuardar(values), datosExpediente: { reclamante: "Caso de prueba" } },
+		})!;
+		expect(reabierto.remuneraciones.map((f) => f.dias)).toEqual(["3", "", "27"]);
+		// ida y vuelta: lo reabierto arma la misma entrada
+		expect(armarEntradaHaberCaja(reabierto, CATALOGO_PRUEBA).remuneraciones).toEqual(input.remuneraciones);
+		// guardado anterior a los días: las filas vuelven con el campo vacío
+		const viejo = filasDesdeInput({ ...input, remuneraciones: input.remuneraciones.map(({ dias: _d, ...r }) => r) });
+		expect(viejo.map((f) => f.dias)).toEqual(["", "", ""]);
+	});
+});
+
 describe("haber de caja: prestaciones del selector, excedentes de 30 y monedas anteriores a 1992", () => {
 	it("la anticipada viaja como jubilación con reducción; el retiro por invalidez, con el tipo de aportante", () => {
 		const anticipada = armarEntradaHaberCaja(completos({ prestacion: "anticipada" }), CATALOGO_PRUEBA);

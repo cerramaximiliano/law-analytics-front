@@ -121,6 +121,11 @@ export interface RemuneracionEntrada {
 	hasta?: string;
 	/** La moneda es la del período por defecto (no la eligió el usuario): al reabrir el cálculo la fila vuelve a «automática». */
 	monedaAutomatica?: boolean;
+	/**
+	 * Días con aportes del mes incompleto (1 a 30; mes comercial de 30 días). Solo el retiro por invalidez y la pensión
+	 * directa (art. 97): la ventana de 60 meses se cuenta de fecha a fecha y ese mes vale días / 30. Sin días, el mes entero.
+	 */
+	dias?: number;
 }
 
 export interface PeriodoAutonomo {
@@ -243,6 +248,14 @@ export interface HaberCajaResultado {
 		hasta: string | null;
 		dependencia: number;
 		autonomos: number;
+		/** Solo con meses incompletos: la ventana se contó de fecha a fecha (cada mes vale sus días / 30). */
+		criterio?: "fechaAFecha";
+		/** Tiempo con aportes que suma la ventana, en meses (hasta 60). */
+		tiempo?: number;
+		/** Meses incompletos que entraron, con sus días. */
+		parciales?: { periodo: string; dias: number }[];
+		/** El mes más viejo, cuando entra solo por los días que faltaban para los 60 meses. */
+		prorrateo?: { periodo: string; dias: number; de: number } | null;
 	};
 	PBU: number;
 	pbuDetalle?: string;

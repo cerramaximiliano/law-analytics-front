@@ -36,6 +36,11 @@ export interface FilaRemuneracionForm {
 	importe: string;
 	/** Vacío = automática (la moneda por defecto del período: convención de BlueCorp); con valor, la que corrigió el usuario. */
 	moneda: string;
+	/**
+	 * Días con aportes del mes incompleto (1 a 30; vacío = mes entero). Solo se muestra y viaja en el retiro por invalidez y
+	 * la pensión directa (art. 97), donde la ventana de 60 meses se cuenta de fecha a fecha.
+	 */
+	dias: string;
 }
 export interface FilaAutonomoForm {
 	id: number;
@@ -124,12 +129,13 @@ const tramoVacio = () => ({ antes: { ...TIEMPO_VACIO }, despues: { ...TIEMPO_VAC
 export const FILAS_INICIALES = 3;
 
 let siguienteId = 1;
-export const nuevaFilaRemuneracion = (periodo = "", importe = "", hasta = "", moneda = ""): FilaRemuneracionForm => ({
+export const nuevaFilaRemuneracion = (periodo = "", importe = "", hasta = "", moneda = "", dias = ""): FilaRemuneracionForm => ({
 	id: siguienteId++,
 	periodo,
 	hasta,
 	importe,
 	moneda,
+	dias,
 });
 export const nuevaFilaAutonomo = (desde = "", hasta = "", categoria = ""): FilaAutonomoForm => ({
 	id: siguienteId++,
@@ -225,6 +231,19 @@ export const prestacionDelMotor = (p: PrestacionSelector): PrestacionHaberCaja =
 export const esPensionDirecta = (p: PrestacionSelector) => p === "pension" || p === "pensionJubilacion";
 /** Prestaciones que no usan los servicios: salen del ingreso base (art. 97). */
 export const sinServicios = (p: PrestacionSelector) => p === "pension" || p === "retiroInvalidez";
+/**
+ * Prestaciones que admiten renglones parciales («Días»): las del art. 97, cuya ventana de 60 meses se cuenta de fecha a
+ * fecha (retiro por invalidez y pensión directa por el ingreso base).
+ */
+export const admiteDiasParciales = sinServicios;
+/** Días de un renglón: entero de 1 a 30; undefined si está vacío y NaN si no es válido. */
+export function diasDe(v: unknown): number | undefined {
+	const t = texto(v);
+	if (!t) return undefined;
+	if (!/^\d{1,2}$/.test(t)) return NaN;
+	const n = Number(t);
+	return n >= 1 && n <= 30 ? n : NaN;
+}
 /** Porcentaje de la pensión directa cuando el campo queda vacío (el que liquida BlueCorp). */
 export const PORCENTAJE_PENSION_DIRECTA = 70;
 /** ¿La prestación elegida es la anticipada? (también los guardados anteriores: jubilación con la casilla marcada). */
@@ -296,9 +315,12 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 		servicios[clase] = { antes: antes || { a: 0, m: 0, d: 0 }, despues: despues || { a: 0, m: 0, d: 0 } };
 	});
 
+	const conDias = admiteDiasParciales(values.prestacion);
 	const remuneraciones = (values.remuneraciones || [])
 		.filter((f) => !filaRemuneracionVacia(f))
 		.map((f) => {
+			// los días solo viajan en las prestaciones del art. 97 (en las demás el campo no se muestra)
+			const dias = conDias ? diasDe(f.dias) : undefined;
 			const periodo = normalizarPeriodo(f.periodo) as string;
 			const hasta = texto(f.hasta) ? normalizarPeriodo(f.hasta) : null;
 			const automatica = !texto(f.moneda);
@@ -310,6 +332,7 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 				// la moneda quedó en automática: se guarda la marca para que al reabrir la fila siga en automática
 				...(automatica && moneda ? { monedaAutomatica: true } : {}),
 				...(hasta && hasta > periodo ? { hasta } : {}),
+				...(dias ? { dias } : {}),
 			};
 		})
 		.sort((x, y) => x.periodo.localeCompare(y.periodo));
