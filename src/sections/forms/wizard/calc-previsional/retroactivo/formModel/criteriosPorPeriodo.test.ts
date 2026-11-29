@@ -22,19 +22,19 @@ describe("criterios judiciales con período fijo", () => {
 	});
 
 	it("cada criterio entra completo en su período y los huecos quedan con aumentos generales", () => {
-		const t = armarTramos(["torelli", "amayo"], "01/12/2019");
+		const t = armarTramos(["torelli", "aguirre"], "01/12/2019");
 		expect(t).toEqual([
 			{ indiceMovilidad: G, fechaDesde: "01/12/2019" },
 			{ indiceMovilidad: "recomposicion_ley_27426", fechaDesde: "01/01/2021" },
 			{ indiceMovilidad: G, fechaDesde: "01/02/2021" },
-			{ indiceMovilidad: "amayo_art4_dnu_27426_junio_y_diferencia", fechaDesde: "01/04/2024" },
+			{ indiceMovilidad: "aguirre_ipc_trimestral", fechaDesde: "01/03/2024" },
 			{ indiceMovilidad: G, fechaDesde: "01/07/2024" },
 		]);
 		expect(resumenDeTramos(t).map((r) => r.rango)).toEqual([
 			"12/2019 a 12/2020",
 			"1/2021",
-			"2/2021 a 3/2024",
-			"4/2024 a 6/2024",
+			"2/2021 a 2/2024",
+			"3/2024 a 6/2024",
 			"desde 7/2024",
 		]);
 	});
@@ -51,8 +51,8 @@ describe("criterios judiciales con período fijo", () => {
 		expect(motivoNoElegible("cortes_trimestral", ["ley27426_2021_2024"], "2019-12")).toMatch(/^Se pisa con/);
 		expect(motivoNoElegible("aguirre", ["ley27426_2021_2024"], "2019-12")).toMatch(/^Se pisa con/);
 		// períodos distintos: se pueden combinar
-		expect(motivoNoElegible("amayo", ["cortes_trimestral", "torelli"], "2019-12")).toBeNull();
-		expect(motivoNoElegible("empalme_julio_2024", ["amayo"], "2019-12")).toBeNull();
+		expect(motivoNoElegible("amayo", ["torelli", "ley27426_2021_2024"], "2019-12")).toBeNull();
+		expect(motivoNoElegible("cortes_trimestral", ["torelli", "cortes_marzo_2021"], "2019-12")).toBeNull();
 		expect(motivoNoElegible("badaro", ["sanchez"], "1993-01")).toBeNull();
 	});
 
@@ -67,9 +67,19 @@ describe("criterios judiciales con período fijo", () => {
 		]);
 	});
 
-	it("la ley 27.426 hasta junio de 2024 requiere la de 2021-2024 y cae con ella", () => {
+	it("no se ofrece lo que trasladaría dos veces la misma inflación", () => {
+		// el 45,88 % de junio de 2024 mide octubre-diciembre de 2023: solo sobre la ley 27.426 hasta 3/2024 (o el piso trimestral)
+		expect(motivoNoElegible("amayo", [], "2019-12")).toMatch(/^Requiere/);
+		expect(motivoNoElegible("galletta_art4", ["cortes_trimestral"], "2019-12")).toMatch(/^Requiere/);
+		expect(motivoNoElegible("amayo", ["galletta_piso"], "2019-12")).toBeNull();
 		expect(motivoNoElegible("ley27426_junio_2024", [], "2019-12")).toMatch(/^Requiere/);
-		expect(indices(armarTramos(["ley27426_junio_2024"], "01/12/2019"))).toEqual([G]);
+		// el empalme de julio mide enero-abril de 2024: solo si de abril a junio rigió la ley 27.426
+		expect(motivoNoElegible("empalme_julio_2024", ["ley27426_2021_2024", "amayo"], "2019-12")).toMatch(/^Requiere/);
+		expect(motivoNoElegible("empalme_julio_2024", ["aguirre"], "2019-12")).toMatch(/^Requiere/);
+		expect(motivoNoElegible("empalme_julio_2024", ["ley27426_2021_2024", "ley27426_junio_2024"], "2019-12")).toBeNull();
+		// al destildar la base cae lo que dependía de ella
+		expect(indices(armarTramos(["amayo"], "01/12/2019"))).toEqual([G]);
+		expect(indices(armarTramos(["ley27426_junio_2024", "empalme_julio_2024"], "01/12/2019"))).toEqual([G]);
 	});
 
 	it("todos los patrones se expresan como una selección de criterios, para varias fechas de haber inicial", () => {
