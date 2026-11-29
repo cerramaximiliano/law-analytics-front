@@ -667,7 +667,11 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 						El haber de caja evolucionado mes a mes, de {mes(serie.desde)} a {mes(serie.hasta)}, con todas las movilidades desde el primer
 						haber. El haber al pago es el bruto del mes con el haber máximo y el mínimo aplicados (sin el descuento de obra social): es el
 						haber percibido de cada mes en el retroactivo.
-						{serie.parte ? ` Serie de la parte «${serie.parte.etiqueta}» (${importe(serie.parte.porcentaje)} %).` : ""}
+						{serie.parte
+							? ` Serie de la parte «${serie.parte.etiqueta}» (${importe(
+									serie.parte.porcentaje,
+							  )} % al inicio): el haber mínimo y el máximo se aplican una sola vez sobre la pensión entera de cada mes y la parte es su proporción.`
+							: ""}
 						{serie.minimoGarantizado === false ? " Sin completar al haber mínimo (se respondió «No» al haber mínimo garantizado)." : ""}
 						{serie.minimo82 ? " El mínimo incluye la garantía del 82 % del salario mínimo (Ley 27.426 art. 5)." : ""}
 						{filasSerie.some((x) => x.pensionDerivada) ? " Los meses marcados con * son de la pensión derivada." : ""}

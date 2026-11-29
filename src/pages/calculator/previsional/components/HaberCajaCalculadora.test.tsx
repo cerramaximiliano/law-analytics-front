@@ -957,7 +957,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 						programa: "bluecorp",
 						fechas: { fad: "2024-05-15", solicitud: "2024-05-15", alta: "2024-09-01" },
 						remuneraciones: [{ periodo: "1998-07", importe: 180000, moneda: "pesos", monedaAutomatica: true }],
-						derechohabientes: { conyuges: 1, hijosMenores: 2, hijosIncapacitados: 0 },
+						derechohabientes: { conyuges: 1, hijosMenores: 2, hijosIncapacitados: 0, hijosHasta: ["2025-03"] },
 					},
 					datosExpediente: { reclamante: "Caso de prueba" },
 				},
@@ -966,10 +966,13 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		// al reabrir, los derechohabientes guardados vuelven al formulario
 		expect(screen.getByLabelText(/Cónyuges o convivientes con derecho/)).toHaveValue("1");
 		expect(screen.getByLabelText(/Hijos menores de 18/)).toHaveValue("2");
+		// con hijos menores aparece el último mes con derecho del que lo pierde, y vuelve como se escribe (MM/AAAA)
+		expect(screen.getByLabelText(/Hijos menores: último mes con derecho/)).toHaveValue("03/2025");
+		expect(screen.getByText(/El haber mínimo y el máximo se aplican una sola vez sobre la pensión entera/)).toBeInTheDocument();
 		await calcular();
 		expect(post.mock.calls[0][1]).toMatchObject({
 			prestacion: "pension",
-			derechohabientes: { conyuges: 1, hijosMenores: 2, hijosIncapacitados: 0 },
+			derechohabientes: { conyuges: 1, hijosMenores: 2, hijosIncapacitados: 0, hijosHasta: ["2025-03"] },
 		});
 		expect(post.mock.calls[0][1]).not.toHaveProperty("parte");
 
@@ -995,7 +998,13 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		});
 		const pedidos = () => post.mock.calls.filter((c) => String(c[0]).endsWith("/serie-mensual"));
 		expect(pedidos()[0][1]).toMatchObject({ parte: "hijo" });
-		await waitFor(() => expect(screen.getByText(/Serie de la parte «Hijo» \(20,00 %\)/)).toBeInTheDocument());
+		await waitFor(() =>
+			expect(
+				screen.getByText(
+					/Serie de la parte «Hijo» \(20,00 % al inicio\): el haber mínimo y el máximo se aplican una sola vez sobre la pensión entera/,
+				),
+			).toBeInTheDocument(),
+		);
 
 		// «Usar en el retroactivo» pide elegir la parte; no hay opción por defecto
 		await act(async () => {

@@ -32,13 +32,30 @@ export type PrestacionSelector =
 
 /**
  * Parte de la pensión directa que se calcula: ANSES liquida un beneficio por derechohabiente. «total» es la suma de las
- * partes de los derechohabientes cargados. Sin parte, el porcentaje de la pensión (70 %).
+ * partes de los derechohabientes con derecho en cada mes. Sin parte, el porcentaje de la pensión (70 %).
+ * El haber mínimo y el máximo van una sola vez sobre la pensión entera y el resultado se reparte en proporción a los
+ * porcentajes vigentes: cada parte sale de ese reparto (`conjunto`).
  */
 export type ClavePartePension = "total" | "conyuge" | "hijo";
+/** La pensión entera del mes de la que sale una parte: porcentaje vigente, participación de la parte e importes del total. */
+export interface ConjuntoPension {
+	/** Porcentaje vigente de la pensión entera (p. ej. 90 con cónyuge y dos hijos; 70 cuando queda uno). */
+	porcentaje: number;
+	hijosConDerecho?: number;
+	/** Fracción de la pensión entera que le toca a la parte. */
+	participacion: number;
+	haberPuro?: number;
+	descuentoMaximo?: number;
+	complementoMinimo?: number;
+	haber?: number;
+	haberConMinimo?: number;
+	haberAlPago?: number;
+}
 export interface PartePension {
 	clave: ClavePartePension;
 	etiqueta: string;
 	porcentaje: number;
+	conjunto?: ConjuntoPension;
 }
 
 export interface PrestacionCatalogo {
@@ -156,8 +173,11 @@ export interface HaberCajaInput {
 	divisorW?: 120 | "meses";
 	aplicarMaximo?: boolean;
 	aplicarMinimo?: boolean;
-	/** Pensión directa: cantidades para la tabla del reparto del art. 98 (no cambian el haber de la pensión). */
-	derechohabientes?: { conyuges?: number; hijosMenores?: number; hijosIncapacitados?: number };
+	/**
+	 * Pensión directa: cantidades para la tabla del reparto del art. 98 y para el reparto de la pensión por parte.
+	 * `hijosHasta`: el último mes con derecho (AAAA-MM) de cada hijo menor que lo pierde; los demás lo conservan.
+	 */
+	derechohabientes?: { conyuges?: number; hijosMenores?: number; hijosIncapacitados?: number; hijosHasta?: string[] };
 	/** Pensión directa por PBU, PC y PAP (el causante reunía los requisitos de la jubilación); sin esto, la del art. 97. */
 	viaPension?: "pbu";
 	/** Qué parte de la pensión directa se calcula (requiere los derechohabientes); sin esto, el porcentaje de la pensión. */
@@ -347,8 +367,10 @@ export interface FilaSerieMensual {
 	haberAlPago: number;
 	/** Desde el fallecimiento del causante la fila es la pensión derivada. */
 	pensionDerivada?: boolean;
-	/** Qué cambió respecto del mes anterior (movilidad, integración de la suma fija…). */
+	/** Qué cambió respecto del mes anterior (movilidad, integración de la suma fija, cambio en los copartícipes…). */
 	cambio?: string;
+	/** Parte de una pensión directa: la pensión entera del mes, de la que sale la fila. */
+	conjunto?: ConjuntoPension;
 }
 export interface SerieMensualHaberCaja {
 	desde: string;

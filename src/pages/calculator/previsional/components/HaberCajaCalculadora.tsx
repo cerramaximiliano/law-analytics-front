@@ -723,13 +723,27 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 							<Grid item xs={12} sm={6} md={2}>
 								<InputField fullWidth name="hijosIncapacitados" label="Hijos incapacitados" inputProps={{ inputMode: "numeric" }} />
 							</Grid>
+							{Number(values.hijosMenores) > 0 && (
+								<Grid item xs={12} sm={6} md={5}>
+									<InputField
+										fullWidth
+										name="hijosHasta"
+										label="Hijos menores: último mes con derecho (opcional)"
+										placeholder="MM/AAAA; varios separados por coma"
+										InputLabelProps={{ shrink: true }}
+									/>
+								</Grid>
+							)}
 						</Grid>
 						<Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
 							Sin derechohabientes cargados, el haber de la pensión es el porcentaje de la pensión (70 %) sobre{" "}
 							{esPensionPBU ? "el haber que le correspondía al causante" : "la prestación de referencia del causante"}. Si cargás cónyuges o
 							hijos, el resultado muestra el haber de cada parte y el total (Ley 24.241 art. 98: cónyuge o conviviente 50 % con hijos y 70 %
 							sin hijos; cada hijo 20 %), y la serie mensual y el retroactivo se hacen por parte, porque ANSES liquida un beneficio por
-							derechohabiente. El nacimiento y el sexo del causante no intervienen en el cálculo.
+							derechohabiente. El haber mínimo y el máximo se aplican una sola vez sobre la pensión entera (la suma de las partes con
+							derecho en cada mes) y el resultado se reparte en proporción a los porcentajes. Si un hijo menor pierde el derecho, cargá su
+							último mes con derecho: desde el mes siguiente los porcentajes se recalculan con los que quedan. El nacimiento y el sexo del
+							causante no intervienen en el cálculo.
 							{esPensionPBU
 								? " Esta pensión es la del afiliado que reunía los requisitos de la jubilación: usa los años de servicios."
 								: " La pensión directa del art. 97 no usa los años de servicios."}

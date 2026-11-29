@@ -10,6 +10,7 @@ import {
 	filaRemuneracionVacia,
 	admiteDerivada,
 	cantidadDerechohabientes,
+	hijosHastaDe,
 	excedentesCargados,
 	sinServicios,
 	porcentajeDe,
@@ -117,6 +118,17 @@ export default function crearValidationSchema(catalogo?: CatalogoHaberCaja | nul
 		conyuges: cantidad("Cónyuges o convivientes: un número entero entre 0 y 20"),
 		hijosMenores: cantidad("Hijos menores de 18: un número entero entre 0 y 20"),
 		hijosIncapacitados: cantidad("Hijos incapacitados: un número entero entre 0 y 20"),
+		hijosHasta: Yup.string()
+			.test("meses", "Meses en MM/AAAA, separados por coma", (v) => hijosHastaDe(v) !== null)
+			.test("cantidad", "No puede haber más fechas que hijos menores de 18", function (v) {
+				const meses = hijosHastaDe(v);
+				return !meses || meses.length <= (cantidadDerechohabientes(this.parent.hijosMenores) || 0);
+			})
+			.test("posterior", "El último mes con derecho no puede ser anterior al fallecimiento", function (v) {
+				const meses = hijosHastaDe(v);
+				const fad = this.parent.fad ? String(this.parent.fad).slice(0, 7) : "";
+				return !meses || !fad || meses.every((m) => m >= fad);
+			}),
 		programa: Yup.string().oneOf(["ansesPrpa", "bluecorp"]).required(),
 		porcentajePension: porcentaje("Entre 0 y 100"),
 		anticipadaPorcentaje: porcentaje("Entre 0 y 100"),
