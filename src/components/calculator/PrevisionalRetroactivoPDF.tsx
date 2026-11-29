@@ -2,7 +2,7 @@ import React from "react";
 import { Document, Image, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import logoLawAnalytics from "assets/images/large_logo_transparent.png";
 import type { FilaRetroactivo, RetroactivoInput, RetroactivoResultado } from "services/previsionalService";
-import { descripcionPercibidoManual, importeHaber, pisoNormalizado } from "services/previsionalService";
+import { importeHaber, origenPercibido, pisoNormalizado } from "services/previsionalService";
 import { armarBloquesTramos, labelTipoPago, TramoBloque } from "utils/previsionalTramos";
 
 // Planilla del retroactivo previsional (diferencias de haberes mes a mes con intereses).
@@ -20,6 +20,8 @@ export interface DatosPdfRetroactivo {
 	prestacion?: string | null;
 	/** Fecha de adquisición del derecho ya formateada (DD/MM/AAAA). */
 	fechaAdquisicion?: string | null;
+	/** Los percibidos mes a mes salen de la serie de un haber de caja calculado (retroactivo encadenado). */
+	percibidoDesdeHaberCaja?: boolean;
 	carpeta?: string | null;
 	/** indiceMovilidad → texto legible. */
 	criteriosLabels?: Record<string, string>;
@@ -316,13 +318,15 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 
 				<Text style={s.seccion}>Datos del reclamo</Text>
 				{datos.fechaAdquisicion ? <KV k="Adquisición del derecho" v={datos.fechaAdquisicion} /> : null}
-				<KV
-					k="Haber percibido"
-					v={
-						descripcionPercibidoManual(input.percibido) ||
-						`${importeHaber(input.percibido, money)} al ${fecha(input.percibido.fecha)} (${PISOS[pisoNormalizado(input.percibido.piso)]})`
-					}
-				/>
+				{input.percibido.modo !== "manual" && (
+					<KV
+						k="Haber percibido"
+						v={`${importeHaber(input.percibido, money)} al ${fecha(input.percibido.fecha)} (${
+							PISOS[pisoNormalizado(input.percibido.piso)]
+						})`}
+					/>
+				)}
+				<KV k="Origen del haber percibido" v={origenPercibido(input.percibido, !!datos.percibidoDesdeHaberCaja, money, fecha) || "-"} />
 				{reajustes.length > 0 && (
 					<KV
 						k="Reajustes administrativos"
