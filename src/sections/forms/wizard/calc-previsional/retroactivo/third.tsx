@@ -377,7 +377,7 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 					<Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
 						La base son los aumentos generales de ANSES. Cada criterio rige completo en su período; los meses que ninguno cubre quedan con
 						los aumentos generales. Dos criterios cuyos períodos se pisan no se pueden elegir juntos. Los que resuelven el empalme de 2024
-						(Galletta con art. 4, Amayo, empalme de julio) traen tildada la ley 27.426, porque van sobre ella.
+						(art. 4 del DNU, con o sin la diferencia de Amayo, y empalme de julio) traen tildada la ley 27.426, porque van sobre ella.
 					</Typography>
 					{!inicio && (
 						<Alert severity="info" sx={{ mb: 2 }}>
