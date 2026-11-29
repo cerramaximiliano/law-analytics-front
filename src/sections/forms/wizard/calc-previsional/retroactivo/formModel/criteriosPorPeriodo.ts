@@ -114,7 +114,8 @@ export const CRITERIOS_POR_PERIODO: CriterioPeriodo[] = [
 		label: "Aumentos del art. 4 del DNU 274/24 y, en junio, además el 45,88 % y la diferencia de enero-marzo de 2024 de la ley 27.426",
 		fallo: "Amayo (CFSS Sala II, 27/11/2026)",
 		segmentos: [{ indice: "amayo_art4_dnu_27426_junio_y_diferencia", desde: "2024-04", hasta: "2024-06" }],
-		requiere: ["ley27426_2021_2024", "galletta_piso"],
+		// el fallo resuelve el empalme de la ley 27.426, que ordena aplicar hasta 3/2024 (punto 5° II): no va suelto
+		requiere: ["ley27426_2021_2024"],
 	},
 	{
 		id: "empalme_julio_2024",
@@ -172,9 +173,27 @@ export function motivoNoElegible(id: string, seleccion: string[], inicio: string
 		const otro = POR_ID.get(otroId);
 		if (otro && otroId !== id && sePisan(c, otro, inicio)) return `Se pisa con «${otro.label}» (${periodoDelCriterio(otro, inicio)})`;
 	}
-	if (c.requiere && !c.requiere.some((r) => seleccion.includes(r)))
-		return `Requiere ${c.requiere.map((r) => `«${POR_ID.get(r)?.label}»`).join(" o ")}`;
+	// lo que el criterio necesita se tilda con él (ver `alTildar`); solo se bloquea si eso tampoco se puede elegir
+	if (c.requiere && !c.requiere.some((r) => seleccion.includes(r))) {
+		const base = c.requiere[0];
+		const motivoBase = motivoNoElegible(base, seleccion, inicio);
+		if (motivoBase)
+			return `Va junto con «${POR_ID.get(base)?.label}», que no se puede elegir: ${motivoBase.charAt(0).toLowerCase()}${motivoBase.slice(
+				1,
+			)}`;
+	}
 	return null;
+}
+
+/**
+ * Selección al tildar un criterio: suma lo que necesita para no quedar suelto (Amayo y Galletta con art. 4 traen la ley
+ * 27.426 hasta 3/2024; el empalme de julio, la ley 27.426 hasta junio). Solo llamar si `motivoNoElegible` dio null.
+ */
+export function alTildar(id: string, seleccion: string[]): string[] {
+	const c = POR_ID.get(id);
+	if (!c || seleccion.includes(id)) return seleccion;
+	const conBase = c.requiere && !c.requiere.some((r) => seleccion.includes(r)) ? alTildar(c.requiere[0], seleccion) : seleccion;
+	return [...conBase, id];
 }
 
 /** Quita de la selección lo que quedó sin sustento (criterios que requerían a uno que se destildó). */

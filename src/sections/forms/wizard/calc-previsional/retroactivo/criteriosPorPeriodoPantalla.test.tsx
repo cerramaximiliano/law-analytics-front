@@ -37,10 +37,9 @@ describe("paso de movilidad: criterios con período fijo", { timeout: 60000 }, (
 	it("tildar un criterio arma los tramos con aumentos generales alrededor, y bloquea los que se pisan", () => {
 		montar([{ indiceMovilidad: G, fechaDesde: "01/12/2019" }]);
 		fireEvent.click(screen.getByRole("button", { name: /la combinación criterio por criterio/ }));
-		// Amayo no se ofrece sin la ley 27.426 hasta 3/2024
-		expect(casilla(/y la diferencia de enero-marzo/).disabled).toBe(true);
-		fireEvent.click(casilla(/Ley 27.426 \(70 % IPC/));
+		// Amayo va sobre la ley 27.426: al tildarlo, la trae
 		fireEvent.click(casilla(/y la diferencia de enero-marzo/));
+		expect(casilla(/Ley 27.426 \(70 % IPC/).checked).toBe(true);
 		expect(valores.criteriosMovilidad).toEqual([
 			{ indiceMovilidad: G, fechaDesde: "01/12/2019" },
 			{ indiceMovilidad: "ley_27426_diferido_6_meses", fechaDesde: "01/02/2021" },

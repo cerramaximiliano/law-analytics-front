@@ -21,6 +21,7 @@ import { Setting2 } from "iconsax-react";
 import { useFormikContext } from "formik";
 import DateInputField from "components/UI/DateInputField";
 import {
+	alTildar,
 	armarTramos,
 	CRITERIOS_POR_PERIODO,
 	motivoNoElegible,
@@ -370,7 +371,7 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 	const { seleccion, heredado } = seleccionDeTramos(criterios, fechaInicialTramos);
 
 	const handleToggleCriterio = (id: string) => {
-		const nueva = seleccion.includes(id) ? seleccion.filter((x) => x !== id) : [...seleccion, id];
+		const nueva = seleccion.includes(id) ? seleccion.filter((x) => x !== id) : alTildar(id, seleccion);
 		setFieldValue(criteriosMovilidad.name, armarTramos(nueva, fechaInicialTramos));
 	};
 
@@ -451,7 +452,8 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 					)}
 					<Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
 						La base son los aumentos generales de ANSES. Cada criterio rige completo en su período; los meses que ninguno cubre quedan con
-						los aumentos generales. Dos criterios cuyos períodos se pisan no se pueden elegir juntos.
+						los aumentos generales. Dos criterios cuyos períodos se pisan no se pueden elegir juntos. Los que resuelven el empalme de 2024
+						(Galletta con art. 4, Amayo, empalme de julio) traen tildada la ley 27.426, porque van sobre ella.
 					</Typography>
 					{!inicio && (
 						<Alert severity="info" sx={{ mb: 2 }}>
