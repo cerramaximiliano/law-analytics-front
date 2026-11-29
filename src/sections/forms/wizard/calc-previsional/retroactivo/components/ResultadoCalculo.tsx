@@ -34,7 +34,7 @@ interface ResultadoCalculoProps {
 	onGuardado?: (modo: "actualizado" | "nuevo") => void;
 }
 
-export const AVISO_PLAN_GUARDAR = "Para guardar un cálculo previsional necesitás un plan pago (Estándar, Pro o Premium).";
+export const AVISO_PLAN_GUARDAR = "Para guardar el cálculo necesitás un plan Estándar, Pro o Premium.";
 
 const money = (v: number | null | undefined) =>
 	v === null || v === undefined

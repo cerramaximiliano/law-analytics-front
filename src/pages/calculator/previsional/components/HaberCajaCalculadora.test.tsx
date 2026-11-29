@@ -262,7 +262,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		await montar();
 		cargarFormulario();
 		await calcular();
-		await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("necesitás un plan pago"));
+		await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("necesitás un plan Estándar, Pro o Premium"));
 	});
 
 	it("pega dos columnas de una planilla como filas de la grilla", async () => {
@@ -745,7 +745,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 			fireEvent.click(boton("Guardar"));
 		});
 		expect(addCalculator).toHaveBeenCalledTimes(1);
-		expect(screen.queryByText(/Para guardar un cálculo previsional necesitás un plan pago/)).not.toBeInTheDocument();
+		expect(screen.queryByText(/Para guardar el cálculo necesitás un plan Estándar, Pro o Premium/)).not.toBeInTheDocument();
 		expect(screen.queryByText(/El cálculo no se guardó/)).not.toBeInTheDocument();
 		expect(vi.mocked(enqueueSnackbar)).not.toHaveBeenCalledWith(
 			expect.stringMatching(/característica|No se pudo guardar/),
@@ -784,7 +784,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 			await act(async () => {
 				fireEvent.click(boton(texto));
 			});
-			expect(screen.getByRole("dialog").textContent).toMatch(/Para guardar un cálculo previsional necesitás un plan pago/);
+			expect(screen.getByRole("dialog").textContent).toMatch(/Para guardar el cálculo necesitás un plan Estándar, Pro o Premium/);
 		}
 		expect(addCalculator).not.toHaveBeenCalled();
 		expect(updateCalculator).not.toHaveBeenCalled();

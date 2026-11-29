@@ -1396,7 +1396,7 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 			<LimitErrorModal
 				open={mejorarPlan}
 				onClose={() => setMejorarPlan(false)}
-				message="Para calcular el haber de caja necesitás un plan pago."
+				message="Para calcular el haber de caja necesitás un plan Estándar, Pro o Premium."
 				featureInfo={{ feature: "Haber de caja", plan: subscription?.plan || "free", availableIn: ["standard", "pro", "premium"] }}
 				upgradeRequired={true}
 			/>
