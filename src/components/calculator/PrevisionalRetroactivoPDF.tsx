@@ -18,6 +18,8 @@ export interface DatosPdfRetroactivo {
 	expedienteAdmin?: string | null;
 	/** Ya resuelta a texto legible ("Jubilación Ordinaria"). */
 	prestacion?: string | null;
+	/** Fecha de adquisición del derecho ya formateada (DD/MM/AAAA). */
+	fechaAdquisicion?: string | null;
 	carpeta?: string | null;
 	/** indiceMovilidad → texto legible. */
 	criteriosLabels?: Record<string, string>;
@@ -306,6 +308,7 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 				</Text>
 
 				<Text style={s.seccion}>Datos del reclamo</Text>
+				{datos.fechaAdquisicion ? <KV k="Adquisición del derecho" v={datos.fechaAdquisicion} /> : null}
 				<KV
 					k="Haber percibido"
 					v={
@@ -346,6 +349,7 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 							.join("; ")}
 					/>
 				)}
+				{!tope && <KV k="Tope (art. 9 ley 24.463)" v="No se aplica" />}
 				{tope && (
 					<KV
 						k="Tope (art. 9 ley 24.463)"
@@ -370,6 +374,7 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 				)}
 				<KV k="SAC" v={input.sac === false ? "No se liquida" : "Se liquida sobre las diferencias"} />
 				<KV k="Obra social" v={input.obraSocialPct ? `Descuento INSSJyP (PAMI) del ${numero(input.obraSocialPct)} %` : "Sin descuento"} />
+				{!bono && <KV k="Refuerzos previsionales" v="No considerados" />}
 				{bono && (
 					<KV
 						k="Refuerzos previsionales"

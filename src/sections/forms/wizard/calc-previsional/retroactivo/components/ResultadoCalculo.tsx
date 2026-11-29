@@ -215,6 +215,7 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 				titular: reclamante,
 				expedienteAdmin: values.expedienteAdmin,
 				prestacion: values.prestacion,
+				fechaAdquisicion: values.fechaAdquisicion || null,
 				carpeta: values.folderName,
 				tasaLabel: rates.find((t: any) => t.value === input.tasa)?.label,
 			},
