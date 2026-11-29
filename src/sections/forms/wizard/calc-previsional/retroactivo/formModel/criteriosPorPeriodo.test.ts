@@ -104,12 +104,26 @@ describe("criterios judiciales con período fijo", () => {
 		expect(sel("sanchez_badaro", "01/06/1993")).toEqual(["sanchez", "badaro"]);
 		expect(sel("torelli")).toEqual(["torelli"]);
 		expect(sel("galletta")).toEqual(["torelli", "ley27426_2021_2024", "ley27426_junio_2024"]);
-		expect(sel("galletta_sin_recomposicion")).toEqual(["ley27426_2021_2024", "ley27426_junio_2024"]);
 		expect(sel("cortes")).toEqual(["torelli", "cortes_marzo_2021", "cortes_trimestral"]);
 		expect(sel("aguirre")).toEqual(["aguirre"]);
 		expect(sel("amayo")).toEqual(["torelli", "ley27426_2021_2024", "amayo"]);
 		expect(sel("amayo_sin_recomposicion")).toEqual(["ley27426_2021_2024", "amayo"]);
-		expect(sel("galletta_empalme")).toEqual(["torelli", "ley27426_2021_2024", "ley27426_junio_2024", "empalme_julio_2024"]);
+	});
+
+	it("las variantes de Galletta que ya no son patrón se arman tildando criterios", () => {
+		const armar = (s: string[]) => indices(armarTramos(s, "01/12/2019"));
+		const R = "recomposicion_ley_27426";
+		expect(PATRONES.filter((p) => p.value.startsWith("galletta")).map((p) => p.value)).toEqual(["galletta"]);
+		expect(armar(["ley27426_2021_2024", "ley27426_junio_2024"])).toEqual([G, L, G]);
+		expect(armar(["torelli", "ley27426_2021_2024", "galletta_art4"])).toEqual([G, R, L, "art4_dnu_274_24_con_27426_junio", G]);
+		expect(armar(["torelli", "ley27426_2021_2024", "ley27426_junio_2024", "empalme_julio_2024"])).toEqual([
+			G,
+			R,
+			L,
+			"empalme_27426_dnu_70_30_julio_2024",
+			G,
+		]);
+		expect(armar(["torelli", "galletta_piso"])).toEqual([G, R, "mayor_27426_o_general", G]);
 	});
 
 	it("tramos con fechas a mano o índices que ya no se ofrecen quedan como heredados", () => {
