@@ -22,8 +22,13 @@ export interface CriterioPeriodo {
 	label: string;
 	fallo: string;
 	segmentos: Segmento[];
-	/** Solo tiene sentido si también está elegido este otro criterio. */
-	requiere?: string;
+	/**
+	 * Solo se puede elegir si está tildado alguno de estos. Evita trasladar dos veces la misma inflación: sin la ley
+	 * 27.426 hasta 3/2024, el aumento general de marzo de 2024 ya trasladó octubre-diciembre de 2023 (lo que el 45,88 %
+	 * vuelve a dar en junio); sin la ley 27.426 hasta junio, los aumentos de abril a junio ya trasladaron enero-abril
+	 * de 2024 (lo que el empalme vuelve a dar en julio).
+	 */
+	requiere?: string[];
 }
 
 const G = "aumentos_generales_anses";
@@ -95,25 +100,28 @@ export const CRITERIOS_POR_PERIODO: CriterioPeriodo[] = [
 		label: "Ley 27.426 hasta junio de 2024: sin aumento en abril y mayo, 45,88 % en junio",
 		fallo: "Galletta, texto literal",
 		segmentos: [{ indice: L, desde: "2024-04", hasta: "2024-06" }],
-		requiere: "ley27426_2021_2024",
+		requiere: ["ley27426_2021_2024"],
 	},
 	{
 		id: "galletta_art4",
 		label: "Aumentos del art. 4 del DNU 274/24 y, en junio, además el 45,88 % de la ley 27.426",
 		fallo: "Galletta (CFSS Sala II, 13/11/2026)",
 		segmentos: [{ indice: "art4_dnu_274_24_con_27426_junio", desde: "2024-04", hasta: "2024-06" }],
+		requiere: ["ley27426_2021_2024", "galletta_piso"],
 	},
 	{
 		id: "amayo",
-		label: "Lo anterior y, en junio, además la diferencia de la ley 27.426 de enero-marzo de 2024",
+		label: "Aumentos del art. 4 del DNU 274/24 y, en junio, además el 45,88 % y la diferencia de enero-marzo de 2024 de la ley 27.426",
 		fallo: "Amayo (CFSS Sala II, 27/11/2026)",
 		segmentos: [{ indice: "amayo_art4_dnu_27426_junio_y_diferencia", desde: "2024-04", hasta: "2024-06" }],
+		requiere: ["ley27426_2021_2024", "galletta_piso"],
 	},
 	{
 		id: "empalme_julio_2024",
 		label: "Empalme en julio de 2024: 70 % IPC y 30 % RIPTE de enero-abril de 2024",
 		fallo: "Galletta con empalme de julio",
 		segmentos: [{ indice: "empalme_27426_dnu_70_30_julio_2024", desde: "2024-07", hasta: "2024-07" }],
+		requiere: ["ley27426_junio_2024"],
 	},
 ];
 
@@ -164,7 +172,8 @@ export function motivoNoElegible(id: string, seleccion: string[], inicio: string
 		const otro = POR_ID.get(otroId);
 		if (otro && otroId !== id && sePisan(c, otro, inicio)) return `Se pisa con «${otro.label}» (${periodoDelCriterio(otro, inicio)})`;
 	}
-	if (c.requiere && !seleccion.includes(c.requiere)) return `Requiere «${POR_ID.get(c.requiere)?.label}»`;
+	if (c.requiere && !c.requiere.some((r) => seleccion.includes(r)))
+		return `Requiere ${c.requiere.map((r) => `«${POR_ID.get(r)?.label}»`).join(" o ")}`;
 	return null;
 }
 
@@ -173,7 +182,7 @@ export function seleccionCoherente(seleccion: string[]): string[] {
 	const validos = seleccion.filter((id) => POR_ID.has(id));
 	const sostenidos = validos.filter((id) => {
 		const r = POR_ID.get(id)?.requiere;
-		return !r || validos.includes(r);
+		return !r || r.some((x) => validos.includes(x));
 	});
 	return sostenidos.length === validos.length ? sostenidos : seleccionCoherente(sostenidos);
 }
