@@ -1,0 +1,109 @@
+import { describe, expect, it, vi } from "vitest";
+
+import {
+	armarTramos,
+	CRITERIOS_POR_PERIODO,
+	motivoNoElegible,
+	periodoDelCriterio,
+	resumenDeTramos,
+	seleccionDeTramos,
+} from "sections/forms/wizard/calc-previsional/retroactivo/formModel/criteriosPorPeriodo";
+import { PATRONES } from "sections/forms/wizard/calc-previsional/retroactivo/third";
+
+vi.mock("utils/axios", () => ({ default: { post: vi.fn(), get: vi.fn() } }));
+
+const G = "aumentos_generales_anses";
+const L = "ley_27426_diferido_6_meses";
+const indices = (t: { indiceMovilidad: string }[]) => t.map((x) => x.indiceMovilidad);
+
+describe("criterios judiciales con período fijo", () => {
+	it("sin criterios elegidos todo el período queda con aumentos generales", () => {
+		expect(armarTramos([], "01/12/2019")).toEqual([{ indiceMovilidad: G, fechaDesde: "01/12/2019" }]);
+	});
+
+	it("cada criterio entra completo en su período y los huecos quedan con aumentos generales", () => {
+		const t = armarTramos(["torelli", "amayo"], "01/12/2019");
+		expect(t).toEqual([
+			{ indiceMovilidad: G, fechaDesde: "01/12/2019" },
+			{ indiceMovilidad: "recomposicion_ley_27426", fechaDesde: "01/01/2021" },
+			{ indiceMovilidad: G, fechaDesde: "01/02/2021" },
+			{ indiceMovilidad: "amayo_art4_dnu_27426_junio_y_diferencia", fechaDesde: "01/04/2024" },
+			{ indiceMovilidad: G, fechaDesde: "01/07/2024" },
+		]);
+		expect(resumenDeTramos(t).map((r) => r.rango)).toEqual([
+			"12/2019 a 12/2020",
+			"1/2021",
+			"2/2021 a 3/2024",
+			"4/2024 a 6/2024",
+			"desde 7/2024",
+		]);
+	});
+
+	it("dos tramos contiguos del mismo índice se funden: ley 27.426 de 2/2021 a 6/2024 (Galletta literal)", () => {
+		const t = armarTramos(["torelli", "ley27426_2021_2024", "ley27426_junio_2024"], "01/12/2019");
+		expect(indices(t)).toEqual([G, "recomposicion_ley_27426", L, G]);
+		expect(t[3].fechaDesde).toBe("01/07/2024");
+	});
+
+	it("no se pueden elegir juntos dos criterios cuyos períodos se pisan", () => {
+		expect(motivoNoElegible("aguirre", ["amayo"], "2019-12")).toMatch(/^Se pisa con/);
+		expect(motivoNoElegible("amayo", ["galletta_art4"], "2019-12")).toMatch(/^Se pisa con/);
+		expect(motivoNoElegible("cortes_trimestral", ["ley27426_2021_2024"], "2019-12")).toMatch(/^Se pisa con/);
+		expect(motivoNoElegible("aguirre", ["ley27426_2021_2024"], "2019-12")).toMatch(/^Se pisa con/);
+		// períodos distintos: se pueden combinar
+		expect(motivoNoElegible("amayo", ["cortes_trimestral", "torelli"], "2019-12")).toBeNull();
+		expect(motivoNoElegible("empalme_julio_2024", ["amayo"], "2019-12")).toBeNull();
+		expect(motivoNoElegible("badaro", ["sanchez"], "1993-01")).toBeNull();
+	});
+
+	it("un criterio anterior al haber inicial no se ofrece, y uno que empieza antes arranca en el haber inicial", () => {
+		expect(motivoNoElegible("badaro", [], "2019-12")).toBe("Su período es anterior al haber inicial");
+		expect(motivoNoElegible("sanchez", [], "1995-04")).toBe("Su período es anterior al haber inicial");
+		const badaro = CRITERIOS_POR_PERIODO.find((c) => c.id === "badaro")!;
+		expect(periodoDelCriterio(badaro, "2004-08")).toBe("8/2004 a 12/2006");
+		expect(armarTramos(["badaro"], "01/08/2004")).toEqual([
+			{ indiceMovilidad: "badaro_isal", fechaDesde: "01/08/2004" },
+			{ indiceMovilidad: G, fechaDesde: "01/01/2007" },
+		]);
+	});
+
+	it("la ley 27.426 hasta junio de 2024 requiere la de 2021-2024 y cae con ella", () => {
+		expect(motivoNoElegible("ley27426_junio_2024", [], "2019-12")).toMatch(/^Requiere/);
+		expect(indices(armarTramos(["ley27426_junio_2024"], "01/12/2019"))).toEqual([G]);
+	});
+
+	it("todos los patrones se expresan como una selección de criterios, para varias fechas de haber inicial", () => {
+		for (const fecha of ["01/06/1993", "01/08/1998", "01/08/2004", "01/12/2019", "01/05/2021"])
+			for (const p of PATRONES) {
+				const tramos = p.generaTramos(fecha);
+				const { seleccion, heredado } = seleccionDeTramos(tramos, fecha);
+				expect(heredado, `${p.value} ${fecha}`).toBe(false);
+				expect(seleccionDeTramos(armarTramos(seleccion, fecha), fecha), `${p.value} ${fecha}`).toEqual({ seleccion, heredado: false });
+			}
+	});
+
+	it("la selección de cada patrón es la esperada", () => {
+		const sel = (patron: string, fecha = "01/12/2019") =>
+			seleccionDeTramos(PATRONES.find((p) => p.value === patron)!.generaTramos(fecha), fecha).seleccion;
+		expect(sel("aumentos_generales")).toEqual([]);
+		expect(sel("sanchez_badaro", "01/06/1993")).toEqual(["sanchez", "badaro"]);
+		expect(sel("torelli")).toEqual(["torelli"]);
+		expect(sel("galletta")).toEqual(["torelli", "ley27426_2021_2024", "ley27426_junio_2024"]);
+		expect(sel("galletta_sin_recomposicion")).toEqual(["ley27426_2021_2024", "ley27426_junio_2024"]);
+		expect(sel("cortes")).toEqual(["torelli", "cortes_marzo_2021", "cortes_trimestral"]);
+		expect(sel("aguirre")).toEqual(["aguirre"]);
+		expect(sel("amayo")).toEqual(["torelli", "ley27426_2021_2024", "amayo"]);
+		expect(sel("amayo_sin_recomposicion")).toEqual(["ley27426_2021_2024", "amayo"]);
+		expect(sel("galletta_empalme")).toEqual(["torelli", "ley27426_2021_2024", "ley27426_junio_2024", "empalme_julio_2024"]);
+	});
+
+	it("tramos con fechas a mano o índices que ya no se ofrecen quedan como heredados", () => {
+		const aMano = [
+			{ indiceMovilidad: G, fechaDesde: "01/12/2019" },
+			{ indiceMovilidad: L, fechaDesde: "01/06/2022" },
+			{ indiceMovilidad: G, fechaDesde: "01/01/2023" },
+		];
+		expect(seleccionDeTramos(aMano, "01/12/2019").heredado).toBe(true);
+		expect(seleccionDeTramos([{ indiceMovilidad: "aumentos_porcentuales", fechaDesde: "01/12/2019" }], "01/12/2019").heredado).toBe(true);
+	});
+});
