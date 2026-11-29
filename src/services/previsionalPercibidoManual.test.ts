@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { armarInputRetroactivo, descripcionPercibidoManual, mesesDelPeriodo, mesesSinPercibido } from "services/previsionalService";
+import {
+	armarInputRetroactivo,
+	descripcionPercibidoManual,
+	mesesDelPeriodo,
+	mesesSinPercibido,
+	origenPercibido,
+} from "services/previsionalService";
 import { leerImporte, leerPegado, leerPeriodo } from "sections/forms/wizard/calc-previsional/retroactivo/components/PercibidosMensuales";
 import { puedeMantenerActualizado } from "utils/previsionalKeepUpdated";
 
@@ -132,5 +138,44 @@ describe("piso del haber mínimo", () => {
 		const input = armarInputRetroactivo({ ...base, pisoPercibido: "minimo82", pisoReclamado: "sinGarantia" });
 		expect(input.percibido.piso).toBe("minimo82");
 		expect(input.reclamado.piso).toBe("sinGarantia");
+	});
+});
+
+describe("origen del haber percibido en el PDF", () => {
+	const money = (n: number) => `$ ${n}`;
+	const fecha = (f: string) => f.split("-").reverse().join("/");
+	const manual = {
+		importe: 1000,
+		fecha: "2024-01-01",
+		modo: "manual" as const,
+		manual: [
+			{ periodo: "2024-03", importe: 100 },
+			{ periodo: "2024-04", importe: 120 },
+			{ periodo: "2024-05", importe: 150 },
+		],
+	};
+
+	it("encadenado: dice que sale del haber de caja, con el importe y el mes del que parte", () => {
+		expect(origenPercibido(manual, true, money, fecha)).toBe(
+			"Tomado del haber de caja calculado: serie mes a mes de 03/2024 a 05/2024 (3 meses), que parte de $ 100 en 03/2024.",
+		);
+	});
+
+	it("desvinculado o cargado a mano: carga manual de todos los meses, con el primero y el último", () => {
+		expect(origenPercibido(manual, false, money, fecha)).toBe(
+			"Carga manual de todos los percibidos, mes a mes: 03/2024 a 05/2024 (3 meses), desde $ 100 en 03/2024 hasta $ 150 en 05/2024.",
+		);
+	});
+
+	it("haber inicial: importe, fecha y aumentos generales; nombra los reajustes si los hay", () => {
+		expect(origenPercibido({ importe: 1000, fecha: "2024-01-01" }, false, money, fecha)).toBe(
+			"Haber inicial de $ 1000 al 01/01/2024, llevado mes a mes con los aumentos generales de ANSES por movilidad.",
+		);
+		// la marca de haber de caja no cambia nada si el percibido no es manual
+		expect(
+			origenPercibido({ importe: 1000, fecha: "2024-01-01", reajustes: [{ fecha: "2024-04-01", importe: 5000 }] }, true, money, fecha),
+		).toBe(
+			"Haber inicial de $ 1000 al 01/01/2024, llevado mes a mes con los aumentos generales de ANSES por movilidad y los reajustes administrativos informados.",
+		);
 	});
 });
