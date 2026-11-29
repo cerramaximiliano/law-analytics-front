@@ -6,12 +6,8 @@ import {
 	Box,
 	alpha,
 	useTheme,
-	FormControl,
-	Select,
-	MenuItem,
 	FormHelperText,
 	Button,
-	IconButton,
 	Stack,
 	Alert,
 	Paper,
@@ -21,11 +17,20 @@ import {
 	FormControlLabel,
 	Divider,
 } from "@mui/material";
-import { Add, Trash, Setting2 } from "iconsax-react";
+import { Setting2 } from "iconsax-react";
 import { useFormikContext } from "formik";
 import DateInputField from "components/UI/DateInputField";
+import {
+	armarTramos,
+	CRITERIOS_POR_PERIODO,
+	motivoNoElegible,
+	periodoDeFecha,
+	periodoDelCriterio,
+	resumenDeTramos,
+	seleccionDeTramos,
+} from "./formModel/criteriosPorPeriodo";
 import NumberField from "components/UI/NumberField";
-import { INDICES_MOVILIDAD } from "services/previsionalService";
+import { nombreIndiceMovilidad } from "services/previsionalService";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 
@@ -41,7 +46,7 @@ interface PatronMovilidad {
 	noInferiorAlPercibido?: boolean;
 }
 
-const PATRONES: PatronMovilidad[] = [
+export const PATRONES: PatronMovilidad[] = [
 	{
 		value: "aumentos_generales",
 		label: "Solo aumentos generales ANSES",
@@ -323,7 +328,7 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 	const { criteriosMovilidad } = formField;
 
 	const theme = useTheme();
-	const { values, setFieldValue, errors, touched, submitCount } = useFormikContext<any>();
+	const { values, setFieldValue, errors } = useFormikContext<any>();
 
 	const criterios: MovilidadCriterio[] = values[criteriosMovilidad.name] || [];
 	const detectado = detectarPatron(criterios);
@@ -359,22 +364,16 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 		setFieldValue("noInferiorAlPercibido", !!patronDef.noInferiorAlPercibido);
 	};
 
-	const handleAddCriterio = () => {
-		setFieldValue(criteriosMovilidad.name, [...criterios, { indiceMovilidad: "", fechaDesde: "" }]);
+	// Selección de criterios que corresponde a los tramos actuales; `heredado` = tramos de antes que no se pueden expresar así
+	const fechaInicialTramos = values.haberReclamadoAl || values.haberPagadoAl || criterios[0]?.fechaDesde || "";
+	const inicio = periodoDeFecha(fechaInicialTramos);
+	const { seleccion, heredado } = seleccionDeTramos(criterios, fechaInicialTramos);
+
+	const handleToggleCriterio = (id: string) => {
+		const nueva = seleccion.includes(id) ? seleccion.filter((x) => x !== id) : [...seleccion, id];
+		setFieldValue(criteriosMovilidad.name, armarTramos(nueva, fechaInicialTramos));
 	};
 
-	const handleRemoveCriterio = (index: number) => {
-		const updated = criterios.filter((_, i) => i !== index);
-		setFieldValue(criteriosMovilidad.name, updated);
-	};
-
-	const handleCriterioChange = (index: number, field: keyof MovilidadCriterio, value: string) => {
-		const updated = criterios.map((c, i) => (i === index ? { ...c, [field]: value } : c));
-		setFieldValue(criteriosMovilidad.name, updated);
-	};
-
-	const criterioErrors = (errors[criteriosMovilidad.name] as any[]) || [];
-	const criterioTouched = (touched[criteriosMovilidad.name] as any[]) || [];
 	const rootError = typeof errors[criteriosMovilidad.name] === "string" ? errors[criteriosMovilidad.name] : null;
 
 	return (
@@ -383,8 +382,8 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 				Criterios Aplicables a la Movilidad
 			</Typography>
 			<Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
-				Elegí el patrón legal que aplica al reclamo. Si tu caso requiere algo no contemplado, podés ajustar los tramos en "Configuración
-				avanzada".
+				Elegí el patrón legal que aplica al reclamo. Si tu caso combina criterios de otra manera, armá la combinación criterio por criterio:
+				cada uno rige en su período y el resto queda con los aumentos generales de ANSES.
 			</Typography>
 
 			{/* Selector visual de patrones */}
@@ -424,14 +423,7 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 				})}
 			</Stack>
 
-			{isPersonalizado && (
-				<Alert severity="info" sx={{ mb: 2 }}>
-					Configuración personalizada — los tramos definidos no coinciden con ningún patrón predefinido. Editalos abajo en configuración
-					avanzada.
-				</Alert>
-			)}
-
-			{/* Toggle de configuración avanzada */}
+			{/* Criterios judiciales con período fijo: la base son los aumentos generales y los períodos no se pueden pisar */}
 			<Box sx={{ mb: 2 }}>
 				<Button
 					variant="text"
@@ -440,124 +432,89 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 					onClick={() => setAvanzado(!avanzado)}
 					disabled={isPersonalizado}
 				>
-					{avanzado ? "Ocultar" : "Mostrar"} configuración avanzada
+					{avanzado ? "Ocultar" : "Armar"} la combinación criterio por criterio
 				</Button>
 			</Box>
 
 			<Collapse in={avanzado || isPersonalizado}>
 				<Box>
-					{(rootError || (submitCount > 0 && typeof errors[criteriosMovilidad.name] === "string")) && (
+					{rootError && (
 						<Alert severity="error" sx={{ mb: 2 }}>
 							{rootError as string}
 						</Alert>
 					)}
-
-					<Stack spacing={2}>
-						{criterios.map((criterio, index) => {
-							const errIndice = criterioErrors[index]?.indiceMovilidad;
-							const errFecha = criterioErrors[index]?.fechaDesde;
-							const touchedIndice = criterioTouched[index]?.indiceMovilidad;
-							const touchedFecha = criterioTouched[index]?.fechaDesde;
-
-							return (
-								<Paper
-									key={index}
-									elevation={0}
-									sx={{
-										p: 2,
-										border: `1px solid ${theme.palette.divider}`,
-										borderRadius: 1,
-										bgcolor: index % 2 === 0 ? theme.palette.background.paper : alpha(theme.palette.primary.main, 0.02),
-									}}
-								>
-									<Stack direction="row" alignItems="flex-start" spacing={1}>
-										<Box sx={{ flex: 1 }}>
-											<Grid container spacing={2} alignItems="flex-start">
-												{/* Número de período */}
-												<Grid item xs={12}>
-													<Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-														<Box
-															sx={{
-																width: 24,
-																height: 24,
-																borderRadius: "50%",
-																bgcolor: "primary.main",
-																color: "primary.contrastText",
-																display: "flex",
-																alignItems: "center",
-																justifyContent: "center",
-																fontSize: "0.75rem",
-																fontWeight: 700,
-																flexShrink: 0,
-															}}
-														>
-															{index + 1}
-														</Box>
-														<Typography variant="subtitle2" color="text.secondary">
-															{index === 0 ? "Período inicial" : `Período ${index + 1}`}
-														</Typography>
-													</Stack>
-												</Grid>
-
-												{/* Índice de movilidad */}
-												<Grid item xs={12} md={6}>
-													<InputLabel>Índice de Movilidad *</InputLabel>
-													<FormControl fullWidth error={!!(touchedIndice && errIndice)}>
-														<Select
-															value={criterio.indiceMovilidad}
-															onChange={(e) => handleCriterioChange(index, "indiceMovilidad", e.target.value)}
-															displayEmpty
-														>
-															<MenuItem value="" disabled>
-																<Typography color="text.secondary">Seleccione un índice</Typography>
-															</MenuItem>
-															{INDICES_MOVILIDAD.map((idx) => (
-																<MenuItem key={idx.value} value={idx.value}>
-																	{idx.label}
-																</MenuItem>
-															))}
-														</Select>
-														{touchedIndice && errIndice && <FormHelperText>{errIndice}</FormHelperText>}
-													</FormControl>
-												</Grid>
-
-												{/* Fecha desde */}
-												<Grid item xs={12} md={6}>
-													<InputLabel>Fecha de inicio *</InputLabel>
-													<Box>
-														<DateInputField name={`${criteriosMovilidad.name}[${index}].fechaDesde`} />
-													</Box>
-													{index > 0 && criterios[index - 1]?.fechaDesde && (
-														<Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: "block" }}>
-															Debe ser posterior a {criterios[index - 1].fechaDesde}
-														</Typography>
-													)}
-													{touchedFecha && errFecha && (
-														<Typography variant="caption" color="error" sx={{ mt: 0.5, display: "block" }}>
-															{errFecha}
-														</Typography>
-													)}
-												</Grid>
-											</Grid>
-										</Box>
-
-										{/* Botón eliminar */}
-										{criterios.length > 1 && (
-											<IconButton onClick={() => handleRemoveCriterio(index)} size="small" color="error" sx={{ mt: 3.5, flexShrink: 0 }}>
-												<Trash size={18} />
-											</IconButton>
-										)}
-									</Stack>
-								</Paper>
-							);
-						})}
+					{heredado && (
+						<Alert severity="warning" sx={{ mb: 2 }}>
+							Este cálculo trae tramos cargados con fechas a mano o con índices que ya no se ofrecen. Se conservan tal cual; si elegís un
+							patrón o tildás un criterio, se rearman con los períodos fijos.
+						</Alert>
+					)}
+					<Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+						La base son los aumentos generales de ANSES. Cada criterio rige completo en su período; los meses que ninguno cubre quedan con
+						los aumentos generales. Dos criterios cuyos períodos se pisan no se pueden elegir juntos.
+					</Typography>
+					{!inicio && (
+						<Alert severity="info" sx={{ mb: 2 }}>
+							Cargá primero la fecha del haber reclamado para ver qué criterios aplican.
+						</Alert>
+					)}
+					<Stack spacing={0.5}>
+						{inicio &&
+							CRITERIOS_POR_PERIODO.map((c) => {
+								const elegido = seleccion.includes(c.id);
+								const motivo = elegido ? null : motivoNoElegible(c.id, seleccion, inicio);
+								const periodo = periodoDelCriterio(c, inicio);
+								return (
+									<Paper
+										key={c.id}
+										elevation={0}
+										sx={{
+											px: 1.5,
+											py: 0.75,
+											border: `1px solid ${elegido ? theme.palette.primary.main : theme.palette.divider}`,
+											bgcolor: elegido ? alpha(theme.palette.primary.main, 0.04) : "background.paper",
+											borderRadius: 1,
+											opacity: motivo ? 0.6 : 1,
+										}}
+									>
+										<FormControlLabel
+											sx={{ alignItems: "flex-start", m: 0, width: "100%" }}
+											control={
+												<Checkbox
+													size="small"
+													sx={{ p: 0.5, mr: 1 }}
+													checked={elegido}
+													disabled={!!motivo}
+													onChange={() => handleToggleCriterio(c.id)}
+													inputProps={{ "aria-label": c.label }}
+												/>
+											}
+											label={
+												<Box>
+													<Typography variant="subtitle2" fontWeight={elegido ? 600 : 500}>
+														{periodo ? `${periodo} · ` : ""}
+														{c.label}
+													</Typography>
+													<Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+														{c.fallo}
+														{motivo ? ` — ${motivo}` : ""}
+													</Typography>
+												</Box>
+											}
+										/>
+									</Paper>
+								);
+							})}
 					</Stack>
 
-					<Box sx={{ mt: 2 }}>
-						<Button variant="outlined" startIcon={<Add size={16} />} onClick={handleAddCriterio} size="small">
-							Agregar criterio
-						</Button>
-					</Box>
+					<Typography variant="subtitle2" sx={{ mt: 2, mb: 0.5 }}>
+						Cómo queda la movilidad del haber reclamado
+					</Typography>
+					{resumenDeTramos(criterios).map((t, i) => (
+						<Typography key={i} variant="body2" color="text.secondary">
+							{t.rango}: {nombreIndiceMovilidad(t.indice)}
+						</Typography>
+					))}
 				</Box>
 			</Collapse>
 
