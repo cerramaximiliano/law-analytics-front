@@ -260,6 +260,15 @@ export interface TramoRetroactivo {
 	saldoInteres?: number;
 }
 
+/** Tramo de la descripción de la movilidad: períodos AAAA-MM, criterio elegido, regla aplicada y texto para imprimir. */
+export interface TramoMovilidad {
+	desde: string;
+	hasta: string;
+	criterio: string;
+	aplicado: string;
+	texto: string;
+}
+
 export interface RetroactivoResultado {
 	success: boolean;
 	capitalizarInteresImpago?: boolean;
@@ -277,6 +286,8 @@ export interface RetroactivoResultado {
 	/** El percibido salió de la grilla cargada a mano (sin movilidad). */
 	percibidoManual?: boolean;
 	avisos: string[];
+	/** Movilidad de punta a punta de cada serie: tramos con la regla aplicada y su texto (motores anteriores no lo traen). */
+	movilidad?: { percibido: TramoMovilidad[] | null; reclamado: TramoMovilidad[] | null };
 }
 
 /** DD/MM/YYYY (o MM/YYYY) → YYYY-MM-DD; deja pasar fechas ya ISO. */

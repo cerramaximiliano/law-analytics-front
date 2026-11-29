@@ -72,6 +72,7 @@ const s = StyleSheet.create({
 	pageLandscape: { padding: 36, paddingBottom: 48, fontSize: 7.5, fontFamily: "Helvetica", color: "#1f2937" },
 	logo: { width: 110, marginBottom: 10 },
 	titulo: { fontSize: 15, fontFamily: "Helvetica-Bold", marginBottom: 2 },
+	subseccion: { fontSize: 9.5, fontFamily: "Helvetica-Bold", marginTop: 6, marginBottom: 2 },
 	sub: { fontSize: 9, color: "#4b5563", marginBottom: 10 },
 	seccion: { fontSize: 10.5, fontFamily: "Helvetica-Bold", marginTop: 12, marginBottom: 4 },
 	seccionTabla: { fontSize: 9.5, fontFamily: "Helvetica-Bold", marginTop: 10, marginBottom: 4 },
@@ -194,6 +195,12 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 	const sumaInteres = filas.reduce((acc, f) => acc + (f.interes || 0), 0);
 	const tasaTexto = r.tasa?.descripcion || datos.tasaLabel || r.tasa?.tipo || "-";
 	const criterios = input.reclamado?.criterios || [];
+	// Descripción del motor, de punta a punta de cada serie; los cálculos guardados antes de que existiera no la traen
+	const movReclamado = r.movilidad?.reclamado || [];
+	const movPercibido = r.movilidad?.percibido || [];
+	const periodoCorto = (p: string) => `${Number(p.slice(5))}/${p.slice(0, 4)}`;
+	const rangoTramo = (t: { desde: string; hasta: string }) =>
+		t.desde === t.hasta ? periodoCorto(t.desde) : `${periodoCorto(t.desde)} a ${periodoCorto(t.hasta)}`;
 	const reajustes = input.percibido?.reajustes || (input.percibido?.reajuste ? [input.percibido.reajuste] : []);
 	const tope = input.tope && input.tope.tipo && input.tope.tipo !== "no" ? input.tope : null;
 	const pension = input.reclamado?.pension;
@@ -341,13 +348,29 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 				<KV k="Período de diferencias" v={`${fecha(r.desde)} - ${mes(ultimoPeriodo)}`} />
 				<KV k="Fecha de cierre" v={fecha(r.consolidacion)} />
 				<KV k="Tasa de interés" v={tasaTexto} />
-				{criterios.length > 0 && (
+				{movReclamado.length === 0 && criterios.length > 0 && (
 					<KV
 						k="Criterios de movilidad"
 						v={criterios
 							.map((c) => `${(datos.criteriosLabels || {})[c.indiceMovilidad] || c.indiceMovilidad} desde el ${fecha(c.fechaDesde)}`)
 							.join("; ")}
 					/>
+				)}
+				{movPercibido.length > 0 && (
+					<>
+						<Text style={s.subseccion}>Movilidad del haber percibido</Text>
+						{movPercibido.map((tr, i) => (
+							<KV key={`mp${i}`} k={rangoTramo(tr)} v={tr.texto} />
+						))}
+					</>
+				)}
+				{movReclamado.length > 0 && (
+					<>
+						<Text style={s.subseccion}>Movilidad del haber reclamado</Text>
+						{movReclamado.map((tr, i) => (
+							<KV key={`mr${i}`} k={rangoTramo(tr)} v={tr.texto} />
+						))}
+					</>
 				)}
 				{!tope && <KV k="Tope (art. 9 ley 24.463)" v="No se aplica" />}
 				{tope && (
