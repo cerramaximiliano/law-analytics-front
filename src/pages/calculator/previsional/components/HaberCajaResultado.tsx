@@ -548,7 +548,8 @@ export default function HaberCajaResultado({
 								Haber de cada parte: su porcentaje sobre{" "}
 								{r.pensionPBU ? "el haber que le correspondía al causante" : "la prestación de referencia del causante"} (
 								{pesos(reparto.prestacionReferencia)}), {reparto.norma}. ANSES liquida un beneficio por cada derechohabiente: la serie
-								mensual y el retroactivo se hacen por parte. Los importes de la tabla van sin el haber mínimo ni el máximo.
+								mensual y el retroactivo se hacen por parte. Los importes de la tabla son los del mes del fallecimiento y van sin el haber
+								mínimo ni el máximo, que se aplican una sola vez sobre la pensión entera y se reparten en proporción a los porcentajes.
 								{reparto.prorrateado ? " Los porcentajes sumaban más del 100 % y se prorratearon." : ""}
 							</Typography>
 							<TableContainer>
@@ -689,7 +690,7 @@ export default function HaberCajaResultado({
 							InputLabelProps={{ shrink: true }}
 							SelectProps={{ native: true }}
 							inputProps={{ "aria-label": "Parte de la pensión para la serie" }}
-							helperText="Un beneficio por derechohabiente"
+							helperText="Un beneficio por derechohabiente; el mínimo y el máximo, sobre la pensión entera"
 							sx={{ minWidth: 260 }}
 						>
 							<option value="" disabled>
@@ -805,7 +806,9 @@ export default function HaberCajaResultado({
 						</TableContainer>
 						<Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
 							{serie.parte
-								? `Serie de la parte «${serie.parte.etiqueta}» (${numero(serie.parte.porcentaje)} %). `
+								? `Serie de la parte «${serie.parte.etiqueta}» (${numero(
+										serie.parte.porcentaje,
+								  )} % al inicio): el haber mínimo y el máximo se aplican una sola vez sobre la pensión entera de cada mes y la parte es su proporción. `
 								: reparto && serie.porcentajePension
 								? `Serie de la pensión al ${numero(serie.porcentajePension)} %, sin repartir. `
 								: ""}

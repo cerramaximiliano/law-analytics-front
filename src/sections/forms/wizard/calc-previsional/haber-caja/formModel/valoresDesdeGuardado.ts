@@ -70,6 +70,7 @@ export function valoresDesdeInput(input: HaberCajaInput, datosExpediente?: any):
 		conyuges: input.derechohabientes?.conyuges ? String(input.derechohabientes.conyuges) : "",
 		hijosMenores: input.derechohabientes?.hijosMenores ? String(input.derechohabientes.hijosMenores) : "",
 		hijosIncapacitados: input.derechohabientes?.hijosIncapacitados ? String(input.derechohabientes.hijosIncapacitados) : "",
+		hijosHasta: (input.derechohabientes?.hijosHasta || []).map((m) => mesTexto(m)).join(", "),
 		excedentesPBU: typeof input.aniosPBU === "number" && input.aniosPBU >= 30 ? String(Math.min(input.aniosPBU - 30, 15)) : "",
 		anticipadaPorcentaje: anticipada && typeof anticipada === "object" ? anticipada.porcentaje : "",
 		porcentajePension: input.porcentajePension ?? "",

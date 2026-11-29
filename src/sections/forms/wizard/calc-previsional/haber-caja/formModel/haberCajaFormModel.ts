@@ -72,6 +72,8 @@ export interface HaberCajaValues {
 	conyuges: string;
 	hijosMenores: string;
 	hijosIncapacitados: string;
+	/** Último mes con derecho de cada hijo menor que lo pierde (MM/AAAA, separados por coma); vacío = lo conservan todos. */
+	hijosHasta: string;
 	programa: ProgramaHaberCaja;
 	fad: string;
 	cese: string;
@@ -154,6 +156,7 @@ export const valoresIniciales = (): HaberCajaValues => ({
 	conyuges: "",
 	hijosMenores: "",
 	hijosIncapacitados: "",
+	hijosHasta: "",
 	programa: "ansesPrpa",
 	fad: "",
 	cese: "",
@@ -241,14 +244,30 @@ export function cantidadDerechohabientes(v: unknown): number | undefined {
 	const n = entero(String(v));
 	return Number.isNaN(n) || n > 20 ? NaN : n;
 }
+/**
+ * Últimos meses con derecho de los hijos menores que lo pierden: «08/2018, 03/2021» → ["2018-08", "2021-03"].
+ * [] si el campo está vacío; null si algún mes no se entiende.
+ */
+export function hijosHastaDe(v: unknown): string[] | null {
+	if (!texto(v)) return [];
+	const meses = String(v)
+		.split(/[,;]/)
+		.map((x) => x.trim())
+		.filter(Boolean)
+		.map((x) => normalizarPeriodo(x));
+	return meses.some((x) => !x) ? null : (meses as string[]);
+}
 /** Derechohabientes de la pensión directa para la entrada del motor; undefined si no se cargó ninguno. */
 export function derechohabientesDe(
-	values: Pick<HaberCajaValues, "conyuges" | "hijosMenores" | "hijosIncapacitados">,
+	values: Pick<HaberCajaValues, "conyuges" | "hijosMenores" | "hijosIncapacitados"> & Partial<Pick<HaberCajaValues, "hijosHasta">>,
 ): HaberCajaInput["derechohabientes"] {
 	const c = cantidadDerechohabientes(values.conyuges) || 0;
 	const m = cantidadDerechohabientes(values.hijosMenores) || 0;
 	const i = cantidadDerechohabientes(values.hijosIncapacitados) || 0;
-	return c + m + i > 0 ? { conyuges: c, hijosMenores: m, hijosIncapacitados: i } : undefined;
+	const hasta = m > 0 ? hijosHastaDe(values.hijosHasta) || [] : [];
+	return c + m + i > 0
+		? { conyuges: c, hijosMenores: m, hijosIncapacitados: i, ...(hasta.length ? { hijosHasta: hasta } : {}) }
+		: undefined;
 }
 /** Años excedentes de 30 corregidos a mano (0 a 15); undefined si el campo está vacío, NaN si no es válido. */
 export function excedentesCargados(v: unknown): number | undefined {

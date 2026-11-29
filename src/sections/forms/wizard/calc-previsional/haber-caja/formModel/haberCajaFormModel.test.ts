@@ -7,6 +7,7 @@ import {
 	aniosPBUCalculados,
 	armarEntradaHaberCaja,
 	HaberCajaValues,
+	hijosHastaDe,
 	nuevaFilaAutonomo,
 	nuevaFilaRemuneracion,
 	valoresIniciales,
@@ -523,7 +524,31 @@ describe("haber de caja: guardados y encadenado con el retroactivo", () => {
 		// al reabrir desde la entrada guardada vuelven la prestación del selector y las cantidades
 		const reabierto = valoresDesdeInput(pbu);
 		expect(reabierto).toMatchObject({ prestacion: "pensionJubilacion", conyuges: "", hijosMenores: "", hijosIncapacitados: "1" });
-		expect(valoresDesdeInput(art97)).toMatchObject({ prestacion: "pension", conyuges: "1", hijosMenores: "2" });
+		expect(valoresDesdeInput(art97)).toMatchObject({ prestacion: "pension", conyuges: "1", hijosMenores: "2", hijosHasta: "" });
+	});
+
+	it("hijos menores que pierden el derecho: el último mes con derecho viaja en AAAA-MM y vuelve en MM/AAAA", async () => {
+		const con = (extra: Partial<HaberCajaValues>) => completos({ prestacion: "pension", conyuges: "1", hijosMenores: "2", ...extra });
+		expect(hijosHastaDe("")).toEqual([]);
+		expect(hijosHastaDe("08/2018, 2021-03")).toEqual(["2018-08", "2021-03"]);
+		expect(hijosHastaDe("agosto")).toBeNull();
+		expect(await errores(con({ hijosHasta: "08/2030, 03/2031" }))).toEqual({});
+		expect(Object.keys(await errores(con({ hijosHasta: "agosto de 2030" })))).toEqual(["hijosHasta"]);
+		// no más fechas que hijos menores, ni anteriores al fallecimiento
+		expect((await errores(con({ hijosHasta: "08/2030, 03/2031, 04/2032" }))).hijosHasta).toMatch(/más fechas que hijos menores/);
+		expect((await errores(con({ hijosHasta: "01/1990" }))).hijosHasta).toMatch(/anterior al fallecimiento/);
+		const entrada = armarEntradaHaberCaja(con({ hijosHasta: "08/2030" }), CATALOGO_PRUEBA);
+		expect(entrada.derechohabientes).toEqual({ conyuges: 1, hijosMenores: 2, hijosIncapacitados: 0, hijosHasta: ["2030-08"] });
+		expect(valoresDesdeInput(entrada)).toMatchObject({ hijosMenores: "2", hijosHasta: "08/2030" });
+		// sin hijos menores la fecha no viaja; vacía, tampoco
+		expect(
+			armarEntradaHaberCaja(con({ hijosMenores: "", hijosIncapacitados: "1", hijosHasta: "08/2030" }), CATALOGO_PRUEBA).derechohabientes,
+		).toEqual({
+			conyuges: 1,
+			hijosMenores: 0,
+			hijosIncapacitados: 1,
+		});
+		expect(armarEntradaHaberCaja(con({}), CATALOGO_PRUEBA).derechohabientes).not.toHaveProperty("hijosHasta");
 	});
 });
 
