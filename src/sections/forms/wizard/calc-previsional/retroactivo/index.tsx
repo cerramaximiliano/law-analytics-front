@@ -241,7 +241,7 @@ const PrevisionalRetroactivoWizard = ({
 			<LimitErrorModal
 				open={mejorarPlan}
 				onClose={() => setMejorarPlan(false)}
-				message="Para calcular retroactivos previsionales necesitás un plan pago."
+				message="Para calcular retroactivos previsionales necesitás un plan Estándar, Pro o Premium."
 				featureInfo={{
 					feature: "Retroactivo previsional",
 					plan: subscription?.plan || "free",

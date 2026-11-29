@@ -101,7 +101,7 @@ const mensajeDeError = (e: any, respaldo: string) => e?.response?.data?.mensaje 
 /** Ruta de la calculadora de retroactivo; la precarga viaja en el `state` de la navegación. */
 export const RUTA_RETROACTIVO = "/apps/calc/previsional";
 
-export const AVISO_PLAN_GUARDAR = "Para guardar un cálculo previsional necesitás un plan pago (Estándar, Pro o Premium).";
+export const AVISO_PLAN_GUARDAR = "Para guardar el cálculo necesitás un plan Estándar, Pro o Premium.";
 
 export default function HaberCajaResultado({
 	respuesta,
