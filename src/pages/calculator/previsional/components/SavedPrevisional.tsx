@@ -176,6 +176,8 @@ const descargarPdfGuardado = (calc: any, rates: InterestRate[]) => {
 			titular: datos.reclamante || variablesDe(calc).reclamante || calc.user,
 			expedienteAdmin: datos.expedienteAdmin || form.expedienteAdmin || raw.expedienteAdmin,
 			prestacion: datos.prestacion || form.prestacion || raw.prestacion,
+			fechaAdquisicion: datos.fechaAdquisicion || form.fechaAdquisicion || null,
+			percibidoDesdeHaberCaja: !!form.cadenaOrigen?.serie && raw.input?.percibido?.modo === "manual",
 			carpeta: calc.folderName,
 			tasaLabel: rates.find((r) => r.value === tasa)?.label || TASA_FALLBACK_LABELS[tasa],
 		},

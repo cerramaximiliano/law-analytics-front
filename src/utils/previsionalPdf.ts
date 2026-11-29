@@ -50,6 +50,10 @@ export interface DatosDescargaRetroactivo {
 	expedienteAdmin?: string | null;
 	/** Código del formulario ("jubilacion_ordinaria") o texto ya legible. */
 	prestacion?: string | null;
+	/** Fecha de adquisición del derecho, como la carga el formulario (DD/MM/AAAA). */
+	fechaAdquisicion?: string | null;
+	/** Los percibidos mes a mes vienen de un haber de caja calculado y el retroactivo sigue vinculado a él. */
+	percibidoDesdeHaberCaja?: boolean;
 	carpeta?: string | null;
 	/** Sobrescribe o completa los textos por defecto de los criterios de movilidad. */
 	criteriosLabels?: Record<string, string>;
@@ -146,6 +150,8 @@ export async function descargarPdfRetroactivo({
 					titular: datos.titular || null,
 					expedienteAdmin: datos.expedienteAdmin || null,
 					prestacion,
+					fechaAdquisicion: datos.fechaAdquisicion || null,
+					percibidoDesdeHaberCaja: !!datos.percibidoDesdeHaberCaja,
 					carpeta: datos.carpeta || null,
 					criteriosLabels: { ...CRITERIOS_MOVILIDAD_LABELS, ...(datos.criteriosLabels || {}) },
 					topeLabels: TOPE_LABELS,
