@@ -105,7 +105,7 @@ export const CRITERIOS_POR_PERIODO: CriterioPeriodo[] = [
 	{
 		id: "galletta_art4",
 		label: "Aumentos del art. 4 del DNU 274/24 y, en junio, además el 45,88 % de la ley 27.426",
-		fallo: "Galletta (CFSS Sala II, 13/11/2026)",
+		fallo: "Amayo, punto 5°, apartado III (CFSS Sala II, 27/11/2026), sin la diferencia de enero-marzo de 2024",
 		segmentos: [{ indice: "art4_dnu_274_24_con_27426_junio", desde: "2024-04", hasta: "2024-06" }],
 		requiere: ["ley27426_2021_2024", "galletta_piso"],
 	},
