@@ -1258,6 +1258,8 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 					<Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
 						Por defecto el cálculo sigue la norma. Estas opciones reproducen lo que a veces hace ANSES al liquidar, para validar la
 						correspondencia con la constancia.
+						{admitePbuAmpoAl(values) &&
+							" La excepción es el módulo de la PBU: viene como lo liquidó ANSES y la opción permite volver a la regla general."}
 					</Typography>
 					<Grid container spacing={2}>
 						<Grid item xs={12} sm={6}>
