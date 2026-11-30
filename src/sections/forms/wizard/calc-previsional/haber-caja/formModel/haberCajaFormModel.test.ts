@@ -5,7 +5,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
 	aniosPBUCalculados,
+	admitePbuAmpoAl,
 	armarEntradaHaberCaja,
+	pbuAmpoAlPorDefecto,
 	HaberCajaValues,
 	hijosHastaDe,
 	nuevaFilaAutonomo,
@@ -350,6 +352,34 @@ describe("haber de caja: guardados y encadenado con el retroactivo", () => {
 		// no pide servicios ni cese
 		const sinServicios = { ...v, servicios: valoresIniciales().servicios };
 		expect(await crearValidationSchema(CATALOGO_PRUEBA).isValid(sinServicios)).toBe(true);
+	});
+
+	it("módulo de la PBU: se ofrece con adquisición anterior a 11/2006 y cese anterior, y viaja solo si el usuario lo eligió", () => {
+		const caso = { fad: "2005-02-17", cese: "1996-09-02", solicitud: "2005-02-17" };
+		const de = (extra: object) => armarEntradaHaberCaja(completos({ ...caso, ...extra }), CATALOGO_PRUEBA);
+		expect(valoresIniciales().pbuAmpoAl).toBe("");
+		// cuándo aplica
+		expect(admitePbuAmpoAl(completos(caso))).toBe(true);
+		expect(admitePbuAmpoAl(completos({ ...caso, cese: "2005-02-01" }))).toBe(false); // cese en el mes de la adquisición
+		expect(admitePbuAmpoAl(completos({ ...caso, cese: "2005-02-01", solicitud: "2005-06-10" }))).toBe(true); // parámetros a la solicitud
+		expect(admitePbuAmpoAl(completos({ ...caso, cese: "" }))).toBe(false);
+		expect(admitePbuAmpoAl(completos({ ...caso, fad: "2006-10-31", solicitud: "" }))).toBe(true);
+		expect(admitePbuAmpoAl(completos({ ...caso, fad: "2006-11-01", solicitud: "" }))).toBe(false);
+		expect(admitePbuAmpoAl(completos({ ...caso, solicitud: "2009-03-02" }))).toBe(false); // la PBU ya no depende del AMPO
+		expect(admitePbuAmpoAl(completos({ ...caso, prestacion: "retiroInvalidez" }))).toBe(false);
+		expect(admitePbuAmpoAl(completos())).toBe(false);
+		// por defecto no viaja (decide el motor); la elección viaja tal cual
+		expect(de({})).not.toHaveProperty("pbuAmpoAl");
+		expect(de({ pbuAmpoAl: "adquisicion" }).pbuAmpoAl).toBe("adquisicion");
+		expect(de({ pbuAmpoAl: "cese" }).pbuAmpoAl).toBe("cese");
+		// una elección que quedó de antes no viaja si el caso ya no la admite
+		expect(armarEntradaHaberCaja(completos({ pbuAmpoAl: "adquisicion" }), CATALOGO_PRUEBA)).not.toHaveProperty("pbuAmpoAl");
+		expect(pbuAmpoAlPorDefecto("ansesPrpa")).toBe("cese");
+		expect(pbuAmpoAlPorDefecto("bluecorp")).toBe("adquisicion");
+		// ida y vuelta por la entrada guardada
+		expect(valoresDesdeInput(de({ pbuAmpoAl: "adquisicion" })).pbuAmpoAl).toBe("adquisicion");
+		expect(valoresDesdeInput(de({})).pbuAmpoAl).toBe("");
+		expect(valoresDesdeInput({ ...de({}), pbuAmpoAl: "otro" } as any).pbuAmpoAl).toBe("");
 	});
 
 	it("preguntas del mínimo: el mínimo garantizado va siempre explícito; el 82 % y la moratoria, solo si se respondieron", () => {

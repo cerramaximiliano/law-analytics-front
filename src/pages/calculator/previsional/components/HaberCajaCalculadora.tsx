@@ -71,6 +71,8 @@ import {
 	esAnticipada,
 	sinServicios,
 	admiteDiasParciales,
+	admitePbuAmpoAl,
+	pbuAmpoAlPorDefecto,
 	diasDe,
 	PORCENTAJE_PENSION_DIRECTA,
 	ClaseServicio,
@@ -1286,7 +1288,24 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 								<MenuItem value="ninguno">No quitar ninguno</MenuItem>
 							</TextField>
 						</Grid>
-						<Grid item xs={12} sm={6} />
+						<Grid item xs={12} sm={6}>
+							{admitePbuAmpoAl(values) && (
+								<TextField
+									select
+									fullWidth
+									label="Módulo de la PBU"
+									value={values.pbuAmpoAl || pbuAmpoAlPorDefecto(values.programa)}
+									onChange={(e) => setFieldValue("pbuAmpoAl", e.target.value)}
+									SelectProps={{ native: true }}
+									InputLabelProps={{ shrink: true }}
+									helperText="ANSES liquidó la PBU de las prestaciones adquiridas hasta 2006 con el AMPO vigente al cese. La regla general toma la fecha de solicitud: con esta opción podés calcularla de la otra manera."
+									inputProps={{ "aria-label": "Módulo de la PBU" }}
+								>
+									<option value="cese">AMPO del mes de cese (como liquidó ANSES)</option>
+									<option value="adquisicion">AMPO de la adquisición (regla general)</option>
+								</TextField>
+							)}
+						</Grid>
 						<Grid item xs={12} sm={6}>
 							{casilla("topeArt9", "Tope del art. 9 sobre la remuneración del mes")}
 						</Grid>

@@ -108,6 +108,7 @@ export function valoresDesdeInput(input: HaberCajaInput, datosExpediente?: any):
 		aplicarMinimo: !!input.aplicarMinimo,
 		minimo82: input.minimo82 === true ? "si" : input.minimo82 === false ? "no" : "",
 		moratoria: !!input.moratoria,
+		pbuAmpoAl: input.pbuAmpoAl === "cese" || input.pbuAmpoAl === "adquisicion" ? input.pbuAmpoAl : "",
 	};
 }
 
