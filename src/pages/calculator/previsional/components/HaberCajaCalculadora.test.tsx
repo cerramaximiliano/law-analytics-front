@@ -1185,6 +1185,27 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		expect(screen.getByText(/Pensión: 70,00 % del haber del causante/)).toBeInTheDocument();
 	});
 
+	it("módulo de la PBU: aparece con adquisición anterior a 11/2006 y cese anterior, y manda la opción contraria si se la elige", async () => {
+		post.mockResolvedValue({ data: RESPUESTA });
+		await montar();
+		cargarFormulario();
+		// con las fechas de 2019 no se ofrece
+		expect(celda("Módulo de la PBU")).toBeNull();
+		escribir(/Adquisición del derecho/, "2005-02-17");
+		escribir(/^Cese/, "1996-09-02");
+		escribir(/^Solicitud/, "2005-02-17");
+		expect(celda<HTMLSelectElement>("Módulo de la PBU")).toHaveValue("cese");
+		expect(screen.getByText(/ANSES liquidó la PBU de las prestaciones adquiridas hasta 2006 con el AMPO vigente al cese/)).toBeInTheDocument();
+		fireEvent.change(celda("Módulo de la PBU"), { target: { value: "adquisicion" } });
+		await calcular();
+		expect(post.mock.calls[0][1]).toMatchObject({ pbuAmpoAl: "adquisicion", fechas: { fad: "2005-02-17", cese: "1996-09-02" } });
+		// si el cese deja de ser anterior, la opción desaparece y no viaja
+		escribir(/^Cese/, "2005-02-10");
+		expect(celda("Módulo de la PBU")).toBeNull();
+		await calcular();
+		expect(post.mock.calls[1][1]).not.toHaveProperty("pbuAmpoAl");
+	});
+
 	it("las dos preguntas del mínimo: haber mínimo garantizado (sí por defecto) y 82 % del SMVyM, que la moratoria pone en «no»", async () => {
 		post.mockResolvedValue({ data: RESPUESTA });
 		await montar();

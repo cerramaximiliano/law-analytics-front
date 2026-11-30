@@ -139,6 +139,8 @@ export interface PeriodoAutonomo {
 /** Criterio para quitar los meses que exceden los 35 años de la PC (Dec. 679/95 regl. art. 24 ap. 5.d). */
 export type Excedente35 = "menosFavorable" | "autonomos" | "dependencia" | "ninguno";
 
+export type PbuAmpoAl = "cese" | "adquisicion";
+
 /** Entrada de `calcularHaberCaja` (los campos que carga la pantalla; ver el JSDoc del motor en el hub). */
 export interface HaberCajaInput {
 	programa?: ProgramaHaberCaja;
@@ -154,6 +156,11 @@ export interface HaberCajaInput {
 	minimo82?: boolean;
 	/** El beneficio se obtuvo con moratoria: sin la garantía del 82 % salvo `minimo82: true`. */
 	moratoria?: boolean;
+	/**
+	 * Módulo de la PBU anterior a 3/2009 cuando el cese es anterior a la adquisición: AMPO del mes de cese o el de la
+	 * adquisición. Sin el campo decide el motor (ANSES: el del cese en las adquisiciones hasta 10/2006).
+	 */
+	pbuAmpoAl?: PbuAmpoAl;
 	/** Años de servicios para la bonificación de la PBU (30 más los excedentes, hasta 45). Sin el campo, los calcula el motor. */
 	aniosPBU?: number;
 	/** Fechas en AAAA-MM-DD. */

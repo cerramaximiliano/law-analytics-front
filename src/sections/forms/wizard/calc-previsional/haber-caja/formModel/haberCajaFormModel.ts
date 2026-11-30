@@ -10,6 +10,7 @@ import {
 	leerImporte,
 	monedaPorDefectoDelPeriodo,
 	normalizarPeriodo,
+	PbuAmpoAl,
 	PrestacionHaberCaja,
 	PrestacionSelector,
 	ProgramaHaberCaja,
@@ -120,6 +121,11 @@ export interface HaberCajaValues {
 	minimo82: "" | "si" | "no";
 	/** El beneficio se obtuvo con moratoria: al marcarlo, la pregunta del 82 % queda en «no» (BlueCorp: «en los casos de moratoria, indicar NO»). */
 	moratoria: boolean;
+	/**
+	 * Módulo de la PBU anterior a 3/2009 cuando el cese es anterior a la adquisición (ver `admitePbuAmpoAl`). Vacío: el del
+	 * criterio de cálculo (ANSES: AMPO del mes de cese en las adquisiciones hasta 10/2006); con valor, lo que eligió el usuario.
+	 */
+	pbuAmpoAl: "" | PbuAmpoAl;
 	/** Vínculo de la cadena previsional guardado con el cálculo (no se edita en la pantalla). */
 	[clave: string]: any;
 }
@@ -190,6 +196,7 @@ export const valoresIniciales = (): HaberCajaValues => ({
 	aplicarMinimo: true,
 	minimo82: "",
 	moratoria: false,
+	pbuAmpoAl: "",
 });
 
 // ---- lectura de los campos ----
@@ -251,6 +258,27 @@ export const esAnticipada = (values: Pick<HaberCajaValues, "prestacion" | "antic
 	values.prestacion === "anticipada" || (values.prestacion === "jubilacion" && !!values.anticipada);
 /** Prestaciones sobre las que se puede preguntar «¿Es pensión derivada?» (la del causante). */
 export const admiteDerivada = (p: PrestacionSelector) => p === "jubilacion" || p === "edadAvanzada" || p === "anticipada";
+
+const FECHA_ISO = /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/;
+const mesDe = (fecha: unknown) => (FECHA_ISO.test(texto(fecha)) ? texto(fecha).slice(0, 7) : "");
+
+/**
+ * La PBU puede calcularse con el AMPO del mes de cese o con el de la adquisición: solo en las prestaciones con PBU, con
+ * adquisición anterior a 11/2006 y cese en un mes anterior al de los parámetros del cálculo (la adquisición o, si es
+ * posterior, la solicitud), que a su vez es anterior a 3/2009 (desde entonces la PBU no depende del AMPO).
+ */
+export function admitePbuAmpoAl(values: Pick<HaberCajaValues, "prestacion" | "fad" | "cese" | "solicitud">): boolean {
+	if (sinServicios(values.prestacion)) return false;
+	const fad = mesDe(values.fad);
+	const cese = mesDe(values.cese);
+	if (!fad || !cese || fad >= "2006-11") return false;
+	const solicitud = mesDe(values.solicitud);
+	const parametros = solicitud > fad ? solicitud : fad;
+	return parametros < "2009-03" && cese < parametros;
+}
+
+/** El módulo de la PBU que rige si el usuario no elige: el perfil BlueCorp toma el de la adquisición; el de ANSES, el del cese. */
+export const pbuAmpoAlPorDefecto = (programa: unknown): PbuAmpoAl => (programa === "bluecorp" ? "adquisicion" : "cese");
 
 /** Años de servicios de la PBU que salen de los tiempos cargados (lo que calcularía el motor); null si hay un tiempo inválido. */
 export function aniosPBUCalculados(servicios: HaberCajaValues["servicios"] | undefined): number | null {
@@ -392,5 +420,7 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 		aplicarMinimo: !!values.aplicarMinimo,
 		...(values.moratoria ? { moratoria: true } : {}),
 		...(values.minimo82 ? { minimo82: values.minimo82 === "si" } : {}),
+		// el módulo de la PBU viaja solo si el usuario lo eligió y el caso lo admite; sin el campo decide el motor
+		...((values.pbuAmpoAl === "cese" || values.pbuAmpoAl === "adquisicion") && admitePbuAmpoAl(values) ? { pbuAmpoAl: values.pbuAmpoAl } : {}),
 	};
 }
