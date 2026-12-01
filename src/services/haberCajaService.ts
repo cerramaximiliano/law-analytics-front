@@ -201,6 +201,8 @@ export interface FilaRemuneracion {
 	importe: number;
 	/** Importe topeado por el máximo imponible del mes (art. 9), si se superó. */
 	topeArt9: number | null;
+	/** Coeficiente de actualización del período al mes del ancla. */
+	coeficiente?: number;
 	actualizada: number;
 	/** Remuneración actualizada topeada al cese (art. 14), si se superó. */
 	topeArt14: number | null;
@@ -323,7 +325,19 @@ export interface HaberCajaResultado {
 		complementoMinimo?: number;
 		haberConMinimo: number;
 	} | null;
-	meses?: { antes: { n: number; m: number; p: number; excedente35?: number } };
+	/** Meses de servicios computados por clase (n dependencia, m autónomos, p simultáneos), antes y después de 7/1994. */
+	meses?: { antes: { n: number; m: number; p: number; excedente35?: number }; despues?: { n: number; m: number; p: number } };
+	/** Promedio ponderado de W y R con los meses de cada tramo: base de la PC (antes) y de la PAP (después). */
+	promedios?: { antes: number; despues: number };
+	/** Tope de la PC del art. 26 en el mes de los parámetros. */
+	topePC?: number | null;
+	/** Movilidad acumulada entre el mes de los parámetros y el de la valuación (1 si coinciden). */
+	factorMovilidad?: number;
+	reciprocidadAlcance?: "pbu" | "todas" | null;
+	suplementoDetalle?: string | null;
+	zonaAustralPct?: number | null;
+	/** Reglas del cálculo con su norma; `apartaDeNorma` marca una opción distinta de la norma. */
+	reglas?: { id: string; nombre: string; norma: string; valor: unknown; apartaDeNorma?: boolean }[];
 	anticipada?: { porcentaje: number; norma: string } | null;
 	edadAvanzada?: { pbuPct: number; norma: string } | null;
 	prorrataReciprocidad?: number;
@@ -382,6 +396,8 @@ export interface FilaSerieMensual {
 	haberMaximo?: number | null;
 	descuentoMaximo: number;
 	haberMinimo?: number | null;
+	/** Piso del mes cuando rige la garantía del 82 % del SMVM. */
+	garantia82?: number | null;
 	complementoMinimo: number;
 	/** Haber bruto del mes, con el máximo y el mínimo aplicados: es el percibido de ese mes. */
 	haberAlPago: number;

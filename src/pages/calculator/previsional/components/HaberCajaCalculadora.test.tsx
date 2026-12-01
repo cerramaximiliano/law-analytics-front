@@ -103,6 +103,9 @@ function cargarFormulario() {
 	escribir("Importe de la fila 2", "40000");
 }
 
+/** Las llamadas al cálculo (la serie mensual se pide sola después de cada una). */
+const calculos = () => post.mock.calls.filter((c: any[]) => String(c[0]).endsWith("/calcular"));
+
 describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 	// con llaves: vitest toma lo que devuelve beforeEach como función de limpieza y mockReset devuelve el mock
 	beforeEach(() => {
@@ -176,7 +179,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		// la constancia ya la trae convertida: se corrige a pesos
 		fireEvent.change(celda("Moneda de la fila 4"), { target: { value: "pesos" } });
 		await calcular();
-		expect(post.mock.calls[0][1].remuneraciones).toEqual([
+		expect(calculos()[0][1].remuneraciones).toEqual([
 			{ periodo: "1975-01", importe: 60000, moneda: "pesos", hasta: "1975-12" },
 			{ periodo: "1988-06", importe: 4500, moneda: "australes", monedaAutomatica: true },
 			{ periodo: "2019-01", importe: 40000, moneda: "pesos", monedaAutomatica: true },
@@ -227,7 +230,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		fireEvent.click(screen.getByLabelText(/Computar la categoría efectivamente aportada/));
 		expect(screen.queryByText("Se computa C → A por el Dec. 1361/80.")).not.toBeInTheDocument();
 		await calcular();
-		expect(post.mock.calls[0][1]).toMatchObject({
+		expect(calculos()[0][1]).toMatchObject({
 			servicios: { m: { antes: { a: 6, m: 0, d: 0 } } },
 			autonomo: { equivalencia: false, periodos: [{ desde: "1975-01", hasta: "1980-06", categoria: "C" }] },
 		});
@@ -242,7 +245,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		expect(celda("Moneda de la fila 1")).toBeDisabled();
 		cargarFormulario();
 		await calcular();
-		expect(post.mock.calls[0][1].remuneraciones).toEqual([
+		expect(calculos()[0][1].remuneraciones).toEqual([
 			{ periodo: "2019-01", importe: 40000 },
 			{ periodo: "2019-02", importe: 41001 },
 		]);
@@ -372,7 +375,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		expect(post).not.toHaveBeenCalled();
 		await calcular();
 		expect(screen.queryByText(/Este es el resultado guardado/)).not.toBeInTheDocument();
-		expect(post.mock.calls[0][1]).toMatchObject({
+		expect(calculos()[0][1]).toMatchObject({
 			programa: "bluecorp",
 			remuneraciones: [{ periodo: "2019-01", importe: 40000, moneda: "pesos" }],
 		});
@@ -403,11 +406,11 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		expect(screen.getByText("De los servicios cargados salen 33 años: 3 excedentes de 30. Podés corregirlos.")).toBeInTheDocument();
 		// sin tocar el campo no viaja: los calcula el motor
 		await calcular();
-		expect(post.mock.calls[0][1]).not.toHaveProperty("aniosPBU");
+		expect(calculos()[0][1]).not.toHaveProperty("aniosPBU");
 		escribir("Servicios excedentes de 30 años", "8");
 		expect(screen.getByText(/Corregido a mano: 8 sobre 30 \(de los servicios salen 3\)/)).toBeInTheDocument();
 		await calcular();
-		expect(post.mock.calls[1][1]).toMatchObject({ aniosPBU: 38 });
+		expect(calculos()[1][1]).toMatchObject({ aniosPBU: 38 });
 		// la opción de los 35 años de la PC ya no está entre los servicios: quedó en las opciones de cálculo, con su rótulo
 		expect(screen.queryByText("Servicios excedentes de 35 años (PC)")).not.toBeInTheDocument();
 		expect(screen.getAllByText("Meses anteriores a 7/1994 que pasan de 35 años (PC)").length).toBeGreaterThan(0);
@@ -432,7 +435,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		expect(celda<HTMLSelectElement>("Moneda de la fila 3").value).toBe("");
 		expect(celda<HTMLSelectElement>("Moneda de la fila 3").options[0].textContent).toBe("Pesos argentinos (automática)");
 		await calcular();
-		expect(post.mock.calls[0][1].remuneraciones[0]).toMatchObject({ periodo: "1975-03", moneda: "pesosArgentinos" });
+		expect(calculos()[0][1].remuneraciones[0]).toMatchObject({ periodo: "1975-03", moneda: "pesosArgentinos" });
 
 		fireEvent.change(selector(), { target: { value: "pesos" } });
 		expect(celda<HTMLSelectElement>("Moneda de la fila 3").value).toBe("pesos");
@@ -442,13 +445,13 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		fireEvent.change(selector(), { target: { value: "epoca" } });
 		expect(celda<HTMLSelectElement>("Moneda de la fila 3").value).toBe("pesosLey");
 		await calcular();
-		expect(post.mock.calls[1][1].remuneraciones[0]).toMatchObject({ periodo: "1975-03", moneda: "pesosLey" });
+		expect(calculos()[1][1].remuneraciones[0]).toMatchObject({ periodo: "1975-03", moneda: "pesosLey" });
 		fireEvent.change(selector(), { target: { value: "bluecorp" } });
 		expect(celda<HTMLSelectElement>("Moneda de la fila 3").value).toBe("");
 		// y cada fila se sigue pudiendo corregir a mano
 		fireEvent.change(celda("Moneda de la fila 3"), { target: { value: "australes" } });
 		await calcular();
-		expect(post.mock.calls[2][1].remuneraciones[0]).toMatchObject({ periodo: "1975-03", moneda: "australes" });
+		expect(calculos()[2][1].remuneraciones[0]).toMatchObject({ periodo: "1975-03", moneda: "australes" });
 	});
 
 	it("serie mensual: se genera con el rango, se guarda con el cálculo, sale en el PDF y va al retroactivo como percibidos", async () => {
@@ -498,18 +501,22 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		await calcular();
 		await waitFor(() => expect(screen.getByText("Serie mensual del haber")).toBeInTheDocument());
 
+		// la serie sale sola con el resultado, del primer haber al último mes con datos
+		await waitFor(() => expect(post).toHaveBeenLastCalledWith("/api/previsional/haber-caja/serie-mensual", { ...entrada, serie: {} }));
+		await waitFor(() => expect(screen.getByText(/3 meses, de 03\/2019 a 05\/2019/)).toBeInTheDocument());
+
 		// mes mal escrito: no llama al hub
 		escribir("Serie mensual desde", "enero");
 		await act(async () => {
-			fireEvent.click(boton("Generar la serie mensual"));
+			fireEvent.click(boton("Volver a generar"));
 		});
 		expect(screen.getByText("Escribí los meses como MM/AAAA")).toBeInTheDocument();
-		expect(post).toHaveBeenCalledTimes(1);
+		expect(post).toHaveBeenCalledTimes(2);
 
 		escribir("Serie mensual desde", "01/2020");
 		escribir("Serie mensual hasta", "02/2020");
 		await act(async () => {
-			fireEvent.click(boton("Generar la serie mensual"));
+			fireEvent.click(boton("Volver a generar"));
 		});
 		expect(post).toHaveBeenLastCalledWith("/api/previsional/haber-caja/serie-mensual", {
 			...entrada,
@@ -624,8 +631,8 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 
 		// sin servicios ni cese, calcula y muestra el ingreso base y la prestación de referencia
 		await calcular();
-		expect(post.mock.calls[0][1]).toMatchObject({ prestacion: "retiroInvalidez", tipoAfiliado: "irregular" });
-		expect(post.mock.calls[0][1]).not.toHaveProperty("servicios");
+		expect(calculos()[0][1]).toMatchObject({ prestacion: "retiroInvalidez", tipoAfiliado: "irregular" });
+		expect(calculos()[0][1]).not.toHaveProperty("servicios");
 		await waitFor(() => expect(screen.getByText("Ingreso base")).toBeInTheDocument());
 		expect(screen.getByText("Prestación de referencia")).toBeInTheDocument();
 		expect(screen.queryByText("PAP")).not.toBeInTheDocument();
@@ -862,7 +869,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		expect(screen.getByRole("checkbox", { name: "¿Es pensión derivada?" })).toBeDisabled();
 
 		await calcular();
-		const enviado = post.mock.calls[0][1];
+		const enviado = calculos()[0][1];
 		expect(enviado).toMatchObject({ prestacion: "pension", tipoAfiliado: "irregular", fechas: { fad: "2019-02-28" } });
 		expect(enviado).not.toHaveProperty("servicios");
 		expect(enviado).not.toHaveProperty("aniosPBU");
@@ -960,7 +967,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 
 		escribir("Días de la fila 3", "27");
 		await calcular();
-		const enviado = post.mock.calls[0][1];
+		const enviado = calculos()[0][1];
 		expect(enviado.prestacion).toBe("retiroInvalidez");
 		expect(enviado.remuneraciones.map((r: any) => [r.periodo, r.dias])).toEqual([
 			["2004-12", 3],
@@ -1072,11 +1079,11 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		expect(screen.getByLabelText(/Hijos menores: último mes con derecho/)).toHaveValue("03/2025");
 		expect(screen.getByText(/El haber mínimo y el máximo se aplican una sola vez sobre la pensión entera/)).toBeInTheDocument();
 		await calcular();
-		expect(post.mock.calls[0][1]).toMatchObject({
+		expect(calculos()[0][1]).toMatchObject({
 			prestacion: "pension",
 			derechohabientes: { conyuges: 1, hijosMenores: 2, hijosIncapacitados: 0, hijosHasta: ["2025-03"] },
 		});
-		expect(post.mock.calls[0][1]).not.toHaveProperty("parte");
+		expect(calculos()[0][1]).not.toHaveProperty("parte");
 
 		// el haber al 70 % y, aparte, la tabla de las partes con su total
 		await waitFor(() => expect(screen.getByText("Derechohabientes")).toBeInTheDocument());
@@ -1178,7 +1185,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		expect(screen.getByLabelText(/Cónyuges o convivientes con derecho/)).not.toBeDisabled();
 		expect(screen.queryByText(/Irregular: aportó al menos 18/)).not.toBeInTheDocument();
 		await calcular();
-		const enviado = post.mock.calls[0][1];
+		const enviado = calculos()[0][1];
 		expect(enviado).toMatchObject({ prestacion: "pension", viaPension: "pbu", servicios: { n: { antes: { a: 12 }, despues: { a: 20 } } } });
 		expect(enviado).not.toHaveProperty("tipoAfiliado");
 		await waitFor(() => expect(screen.getByText("PAP")).toBeInTheDocument());
@@ -1195,15 +1202,17 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		escribir(/^Cese/, "1996-09-02");
 		escribir(/^Solicitud/, "2005-02-17");
 		expect(celda<HTMLSelectElement>("Módulo de la PBU")).toHaveValue("cese");
-		expect(screen.getByText(/ANSES liquidó la PBU de las prestaciones adquiridas hasta 2006 con el AMPO vigente al cese/)).toBeInTheDocument();
+		expect(
+			screen.getByText(/ANSES liquidó la PBU de las prestaciones adquiridas hasta 2006 con el AMPO vigente al cese/),
+		).toBeInTheDocument();
 		fireEvent.change(celda("Módulo de la PBU"), { target: { value: "adquisicion" } });
 		await calcular();
-		expect(post.mock.calls[0][1]).toMatchObject({ pbuAmpoAl: "adquisicion", fechas: { fad: "2005-02-17", cese: "1996-09-02" } });
+		expect(calculos()[0][1]).toMatchObject({ pbuAmpoAl: "adquisicion", fechas: { fad: "2005-02-17", cese: "1996-09-02" } });
 		// si el cese deja de ser anterior, la opción desaparece y no viaja
 		escribir(/^Cese/, "2005-02-10");
 		expect(celda("Módulo de la PBU")).toBeNull();
 		await calcular();
-		expect(post.mock.calls[1][1]).not.toHaveProperty("pbuAmpoAl");
+		expect(calculos()[1][1]).not.toHaveProperty("pbuAmpoAl");
 	});
 
 	it("las dos preguntas del mínimo: haber mínimo garantizado (sí por defecto) y 82 % del SMVyM, que la moratoria pone en «no»", async () => {
@@ -1212,28 +1221,28 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		cargarFormulario();
 		await calcular();
 		// por defecto: mínimo garantizado sí; el 82 % lo decide el cálculo (no viaja)
-		expect(post.mock.calls[0][1]).toMatchObject({ aplicarMinimo: true });
-		expect(post.mock.calls[0][1]).not.toHaveProperty("minimo82");
-		expect(post.mock.calls[0][1]).not.toHaveProperty("moratoria");
+		expect(calculos()[0][1]).toMatchObject({ aplicarMinimo: true });
+		expect(calculos()[0][1]).not.toHaveProperty("minimo82");
+		expect(calculos()[0][1]).not.toHaveProperty("moratoria");
 		expect(screen.getByText(/No si se accedió por moratoria \(Ley 24\.476, art\. 6 Ley 25\.994 o Ley 26\.970\)/)).toBeInTheDocument();
 
 		// con moratoria la pregunta queda en «no»
 		fireEvent.click(screen.getByRole("checkbox", { name: "El beneficio se obtuvo con moratoria" }));
 		expect(celda<HTMLInputElement>("¿Aplica el mínimo del 82 % del SMVyM?")).toHaveValue("no");
 		await calcular();
-		expect(post.mock.calls[1][1]).toMatchObject({ moratoria: true, minimo82: false });
+		expect(calculos()[1][1]).toMatchObject({ moratoria: true, minimo82: false });
 
 		// el usuario puede responder «sí» igual, y «no» al mínimo garantizado
 		fireEvent.change(celda("¿Aplica el mínimo del 82 % del SMVyM?"), { target: { value: "si" } });
 		fireEvent.change(celda("¿Considera el haber mínimo garantizado?"), { target: { value: "no" } });
 		await calcular();
-		expect(post.mock.calls[2][1]).toMatchObject({ moratoria: true, minimo82: true, aplicarMinimo: false });
+		expect(calculos()[2][1]).toMatchObject({ moratoria: true, minimo82: true, aplicarMinimo: false });
 
 		// al desmarcar la moratoria vuelve a decidir el cálculo
 		fireEvent.click(screen.getByRole("checkbox", { name: "El beneficio se obtuvo con moratoria" }));
 		await calcular();
-		expect(post.mock.calls[3][1]).not.toHaveProperty("minimo82");
-		expect(post.mock.calls[3][1]).not.toHaveProperty("moratoria");
+		expect(calculos()[3][1]).not.toHaveProperty("minimo82");
+		expect(calculos()[3][1]).not.toHaveProperty("moratoria");
 	});
 
 	it("grilla larga: se dibuja de a 100 filas con su paginador, y lo pegado limpia el error anterior de la grilla", async () => {
@@ -1265,6 +1274,6 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		escribir("Período de la fila 250", "10/2015");
 		await calcular();
 		// se mandan todas, no solo las del tramo a la vista
-		expect(post.mock.calls[0][1].remuneraciones).toHaveLength(252);
+		expect(calculos()[0][1].remuneraciones).toHaveLength(252);
 	});
 });
