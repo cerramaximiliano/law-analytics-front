@@ -459,6 +459,7 @@ export default function HaberCajaResultado({
 	const serieConUnico = !!serie?.filas.some((f) => f.haberBase);
 	const serieConZona = !!serie?.filas.some((f) => f.zonaAustral);
 	const serieConObraSocial = !!serie?.filas.some((f) => typeof f.descuentoObraSocial === "number");
+	const serieConAguinaldo = !!serie?.filas.some((f) => f.aguinaldo);
 
 	return (
 		<Box>
@@ -551,7 +552,14 @@ export default function HaberCajaResultado({
 								)}
 								{typeof r.descuentoObraSocial === "number" && (
 									<Typography variant="body2" color="text.secondary" data-testid="obra-social">
-										Obra social (3 % hasta el mínimo y 6 % sobre el resto): {pesos(-r.descuentoObraSocial)} · Neto: {pesos(r.haberNeto)}
+										Obra social (3 % hasta el mínimo y 6 % sobre el resto): {pesos(-r.descuentoObraSocial)}
+										{!!r.aguinaldo?.importe && (
+											<Typography variant="body2" color="text.secondary" data-testid="aguinaldo">
+												Aguinaldo de {mesLegible(r.aguinaldo.mes)}: {pesos(r.aguinaldo.importe)}
+												{r.aguinaldo.dias < 180 ? ` (proporcional a ${r.aguinaldo.dias} días de 180)` : ""}
+											</Typography>
+										)}{" "}
+										· Neto: {pesos(r.haberNeto)}
 									</Typography>
 								)}
 							</Box>
@@ -816,6 +824,7 @@ export default function HaberCajaResultado({
 										<TableCell align="right">Haber al pago</TableCell>
 										{serieConObraSocial && <TableCell align="right">Obra social</TableCell>}
 										{serieConObraSocial && <TableCell align="right">Neto</TableCell>}
+										{serieConAguinaldo && <TableCell align="right">Aguinaldo</TableCell>}
 										<TableCell>Qué cambió</TableCell>
 									</TableRow>
 								</TableHead>
@@ -850,6 +859,11 @@ export default function HaberCajaResultado({
 											)}
 											{serieConObraSocial && (
 												<TableCell align="right">{typeof f.haberNeto === "number" ? numero(f.haberNeto) : "-"}</TableCell>
+											)}
+											{serieConAguinaldo && (
+												<TableCell align="right" title={f.aguinaldoDias ? `Proporcional a ${f.aguinaldoDias} días de 180` : undefined}>
+													{f.aguinaldo ? numero(f.aguinaldo) : "-"}
+												</TableCell>
 											)}
 											<TableCell sx={{ color: "text.secondary", minWidth: 180 }}>{f.cambio || ""}</TableCell>
 										</TableRow>

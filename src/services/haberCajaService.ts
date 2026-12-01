@@ -353,6 +353,8 @@ export interface HaberCajaResultado {
 	/** Descuento de obra social (INSSJP) sobre el haber que se paga y haber neto. */
 	descuentoObraSocial?: number;
 	haberNeto?: number;
+	/** Aguinaldo, si el haber se valúa en junio o diciembre (proporcional a los días del semestre). */
+	aguinaldo?: { mes: string; importe: number; dias: number } | null;
 	/** PBU, PC y PAP del mensual de la fecha de acuerdo (lo que imprime la constancia de ANSES). */
 	alAcuerdo?: { mes: string; PBU: number; PC: number; PAP: number; haberPuro: number; suplemento?: number; haber: number } | null;
 	remuneraciones?: {
@@ -408,6 +410,12 @@ export interface FilaSerieMensual {
 	descuentoObraSocial?: number;
 	/** Haber al pago menos el descuento de obra social. */
 	haberNeto?: number;
+	/** Aguinaldo de junio y diciembre: la mitad del mayor haber del semestre (el primero, proporcional a los días). */
+	aguinaldo?: number;
+	/** Días del semestre que cuenta el primer aguinaldo (sobre 180). */
+	aguinaldoDias?: number;
+	/** Neto del mes más el aguinaldo. */
+	totalNeto?: number;
 	/** Desde el fallecimiento del causante la fila es la pensión derivada. */
 	pensionDerivada?: boolean;
 	/** Qué cambió respecto del mes anterior (movilidad, integración de la suma fija, cambio en los copartícipes…). */

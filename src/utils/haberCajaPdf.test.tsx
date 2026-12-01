@@ -94,6 +94,7 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 			factorMovilidad: 1,
 			descuentoObraSocial: 1110,
 			haberNeto: 23685.5,
+			aguinaldo: { mes: "2019-06", importe: 4132.58, dias: 60 },
 			remuneraciones: {
 				...resultado.remuneraciones,
 				filas: [{ ...resultado.remuneraciones.filas[0], coeficiente: 1.025 }],
@@ -106,6 +107,7 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 				zonaAustral: 100,
 				descuentoObraSocial: 900,
 				haberNeto: x.haberAlPago - 900,
+				...(i % 6 === 5 ? { aguinaldo: x.haberAlPago / 2 } : {}),
 				...(i % 3 === 0 ? { cambio: "movilidad 11,83 %" } : {}),
 			})),
 		};
