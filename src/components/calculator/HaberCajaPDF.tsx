@@ -3,7 +3,7 @@ import { Document, Image, Page, Text, View, StyleSheet } from "@react-pdf/render
 import logoLawAnalytics from "assets/images/large_logo_transparent.png";
 import type { ValidacionPdf } from "components/calculator/PrevisionalRetroactivoPDF";
 import { MensualidadesArt97, ventanaFechaAFecha } from "utils/haberCajaVentana";
-import { valorDeRegla } from "utils/haberCajaAritmetica";
+import { aritmeticaComponentes, valorDeRegla } from "utils/haberCajaAritmetica";
 
 // Planilla del haber de caja (haber inicial de la Ley 24.241 reconstruido desde la constancia de primeros pagos de ANSES).
 // Mismo formato que la planilla del retroactivo previsional (PrevisionalRetroactivoPDF).
@@ -48,6 +48,11 @@ export interface SeriePdfHaberCaja {
 		descuentoMaximo: number;
 		complementoMinimo: number;
 		haberAlPago: number;
+		zonaAustral?: number;
+		descuentoObraSocial?: number;
+		haberNeto?: number;
+		/** Qué cambió respecto del mes anterior (movilidad, integración de la suma fija…). */
+		cambio?: string;
 		pensionDerivada?: boolean;
 	}[];
 }
@@ -74,6 +79,15 @@ export interface HaberCajaResultado {
 	haberMaximo?: number;
 	haberConMinimo?: number;
 	complementoMinimo?: number;
+	descuentoObraSocial?: number;
+	haberNeto?: number;
+	/** Ingredientes de la cuenta de la PC y la PAP (ver utils/haberCajaAritmetica). */
+	promedios?: { antes: number; despues: number };
+	meses?: { antes: { n: number; m: number; p: number; excedente35?: number }; despues?: { n: number; m: number; p: number } };
+	factorMovilidad?: number;
+	mesValuacion?: string;
+	prorrataReciprocidad?: number;
+	reciprocidadAlcance?: "pbu" | "todas" | null;
 	anticipada?: { porcentaje: number; norma: string } | null;
 	anios?: { pbu: number; N1: number; N1computados?: number; N2: number };
 	retiroInvalidez?: {
@@ -132,6 +146,7 @@ export interface HaberCajaResultado {
 			periodo: string;
 			importe: number;
 			topeArt9: number | null;
+			coeficiente?: number;
 			actualizada: number;
 			topeArt14: number | null;
 			topeSimultaneo: number | null;
@@ -236,6 +251,7 @@ const s = StyleSheet.create({
 	sub: { fontSize: 9, color: "#4b5563", marginBottom: 10 },
 	seccion: { fontSize: 10.5, fontFamily: "Helvetica-Bold", marginTop: 12, marginBottom: 4 },
 	seccionTabla: { fontSize: 9.5, fontFamily: "Helvetica-Bold", marginTop: 4, marginBottom: 4 },
+	cambio: { fontSize: 6.5, color: "#6b7280", marginTop: 2 },
 	notaTabla: { fontSize: 7, color: "#6b7280", marginBottom: 4, lineHeight: 1.3 },
 	kv: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: "#e5e7eb", paddingVertical: 3 },
 	k: { flex: 1.3, color: "#4b5563", paddingRight: 6 },
@@ -307,6 +323,9 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 			x.periodo;
 		const delRenglon = filasMes.filter((m) => m.periodo >= x.periodo && m.periodo <= fin);
 		const actualizada = delRenglon.reduce((a, m) => a + (m.actualizada || 0), 0);
+		// coeficiente de actualización: el del mes o, en un renglón de varios meses, el promedio de los suyos
+		const coefs = delRenglon.map((m) => m.coeficiente).filter((c): c is number => typeof c === "number");
+		const coeficiente = coefs.length ? coefs.reduce((a, c) => a + c, 0) / coefs.length : null;
 		const topes = [
 			delRenglon.some((m) => m.topeArt9 !== null) && "art. 9",
 			delRenglon.some((m) => m.topeArt14 !== null) && "art. 14",
@@ -321,11 +340,17 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 			dias: invalidez && meses === 1 && x.dias && x.dias < 30 ? x.dias : null,
 			moneda: x.moneda,
 			original: x.importe,
+			coeficiente,
 			actualizada,
 			topes: topes.join(", "),
 			impreso: imp?.actualizada,
 		};
 	});
+	// la cuenta de la PBU, la PC y la PAP, como en la pantalla («Detalle del cálculo»)
+	const cuentas = aritmeticaComponentes(r as any);
+	const conCoeficiente = renglones.some((x) => x.coeficiente !== null);
+	const serieConZona = filasSerie.some((x) => x.zonaAustral);
+	const serieConObraSocial = filasSerie.some((x) => typeof x.descuentoObraSocial === "number");
 	const conImpresoFilas = renglones.some((x) => x.impreso !== undefined);
 	const sumaImpresaFilas = renglones.reduce((a, x) => a + (x.impreso || 0), 0);
 	const fuente = impreso?.fuente || "constancia de ANSES";
@@ -518,6 +543,32 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 					{impreso ? ` Comparado con la ${fuente}; cierra si la diferencia es de hasta 0,01 %.` : ""}
 				</Text>
 
+				{typeof r.descuentoObraSocial === "number" && (
+					<Text style={s.nota}>
+						Obra social (3 % hasta el haber mínimo y 6 % sobre el resto): {money(-r.descuentoObraSocial)}. Haber neto: {money(r.haberNeto)}.
+					</Text>
+				)}
+
+				{cuentas.length > 0 && (
+					<>
+						<Text style={s.seccion}>Detalle del cálculo</Text>
+						{cuentas.map((c) => (
+							<View key={c.componente} wrap={false} style={{ marginBottom: 4 }}>
+								<View style={s.fila}>
+									<Text style={[s.celdaAncha, { fontFamily: "Helvetica-Bold" }]}>{c.componente}</Text>
+									<Text style={[s.derecha, { fontFamily: "Helvetica-Bold" }]}>{importe(c.valor)}</Text>
+								</View>
+								{c.pasos.map((paso, i) => (
+									<Text key={i} style={s.nota}>
+										• {paso}
+									</Text>
+								))}
+								{c.nota ? <Text style={[s.nota, { color: "#6b7280" }]}>{c.nota}</Text> : null}
+							</View>
+						))}
+					</>
+				)}
+
 				{validacion && (
 					<View style={s.validacion} wrap={false}>
 						<Image src={validacion.qr} style={s.validacionQr} />
@@ -575,6 +626,7 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 						<Text style={s.centro}>Meses</Text>
 						<Text style={s.celda}>Moneda</Text>
 						<Text style={[s.derecha, { flex: 1.5 }]}>Importe original</Text>
+						{conCoeficiente ? <Text style={s.derecha}>Coeficiente</Text> : null}
 						<Text style={[s.derecha, { flex: 1.3 }]}>Actualizado</Text>
 						{conImpresoFilas ? <Text style={[s.derecha, { flex: 1.3 }]}>Impreso</Text> : null}
 						<Text style={[s.celda, { paddingLeft: 8 }]}>Topes</Text>
@@ -588,6 +640,7 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 								<Text style={s.centro}>{x.dias ? `${x.dias} ${x.dias === 1 ? "día" : "días"}` : x.meses}</Text>
 								<Text style={s.celda}>{MONEDAS[x.moneda || ""] || x.moneda || "-"}</Text>
 								<Text style={[s.derecha, { flex: 1.5 }]}>{importe(x.original)}</Text>
+								{conCoeficiente ? <Text style={s.derecha}>{x.coeficiente === null ? "-" : importe(x.coeficiente, 4)}</Text> : null}
 								<Text style={[s.derecha, { flex: 1.3 }]}>{importe(x.actualizada)}</Text>
 								{conImpresoFilas ? (
 									<Text style={[s.derecha, { flex: 1.3 }, x.impreso === undefined ? {} : cierra ? s.ok : s.mal]}>{importe(x.impreso)}</Text>
@@ -602,6 +655,7 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 						<Text style={s.centro}>{r.remuneraciones?.meses}</Text>
 						<Text style={s.celda} />
 						<Text style={[s.derecha, { flex: 1.5 }]} />
+						{conCoeficiente ? <Text style={s.derecha} /> : null}
 						<Text style={[s.derecha, { flex: 1.3 }]}>{importe(r.remuneraciones?.suma)}</Text>
 						{conImpresoFilas ? <Text style={[s.derecha, { flex: 1.3 }]}>{importe(sumaImpresaFilas)}</Text> : null}
 						<Text style={s.celda} />
@@ -690,25 +744,38 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 						{!serieConUnico ? <Text style={s.derecha}>PAP</Text> : null}
 						<Text style={s.derecha}>Suplementos</Text>
 						<Text style={s.derecha}>Haber puro</Text>
+						{serieConZona ? <Text style={s.derecha}>Zona austral</Text> : null}
 						<Text style={s.derecha}>Tope máx.</Text>
 						<Text style={s.derecha}>Compl. mín.</Text>
 						<Text style={[s.derecha, { flex: 1.2 }]}>Haber al pago</Text>
+						{serieConObraSocial ? <Text style={s.derecha}>Obra social</Text> : null}
+						{serieConObraSocial ? <Text style={[s.derecha, { flex: 1.2 }]}>Neto</Text> : null}
 					</View>
 					{filasSerie.map((x) => (
-						<View style={s.fila} key={x.mes} wrap={false}>
-							<Text style={s.celda}>
-								{mes(x.mes)}
-								{x.pensionDerivada ? " *" : ""}
-							</Text>
-							{serieConUnico ? <Text style={s.derecha}>{importe(x.haberBase)}</Text> : null}
-							{!serieConUnico ? <Text style={s.derecha}>{importe(x.PBU)}</Text> : null}
-							{!serieConUnico ? <Text style={s.derecha}>{importe(x.PC)}</Text> : null}
-							{!serieConUnico ? <Text style={s.derecha}>{importe(x.PAP)}</Text> : null}
-							<Text style={s.derecha}>{importe((x.suplemento || 0) + (x.sumaFija || 0))}</Text>
-							<Text style={s.derecha}>{importe(x.haberPuro)}</Text>
-							<Text style={s.derecha}>{x.descuentoMaximo ? importe(-x.descuentoMaximo) : "-"}</Text>
-							<Text style={s.derecha}>{x.complementoMinimo ? importe(x.complementoMinimo) : "-"}</Text>
-							<Text style={[s.derecha, { flex: 1.2 }]}>{importe(x.haberAlPago)}</Text>
+						<View key={x.mes} wrap={false}>
+							{x.cambio ? <Text style={s.cambio}>{x.cambio}</Text> : null}
+							<View style={s.fila}>
+								<Text style={s.celda}>
+									{mes(x.mes)}
+									{x.pensionDerivada ? " *" : ""}
+								</Text>
+								{serieConUnico ? <Text style={s.derecha}>{importe(x.haberBase)}</Text> : null}
+								{!serieConUnico ? <Text style={s.derecha}>{importe(x.PBU)}</Text> : null}
+								{!serieConUnico ? <Text style={s.derecha}>{importe(x.PC)}</Text> : null}
+								{!serieConUnico ? <Text style={s.derecha}>{importe(x.PAP)}</Text> : null}
+								<Text style={s.derecha}>{importe((x.suplemento || 0) + (x.sumaFija || 0))}</Text>
+								<Text style={s.derecha}>{importe(x.haberPuro)}</Text>
+								{serieConZona ? <Text style={s.derecha}>{x.zonaAustral ? importe(x.zonaAustral) : "-"}</Text> : null}
+								<Text style={s.derecha}>{x.descuentoMaximo ? importe(-x.descuentoMaximo) : "-"}</Text>
+								<Text style={s.derecha}>{x.complementoMinimo ? importe(x.complementoMinimo) : "-"}</Text>
+								<Text style={[s.derecha, { flex: 1.2 }]}>{importe(x.haberAlPago)}</Text>
+								{serieConObraSocial ? (
+									<Text style={s.derecha}>{typeof x.descuentoObraSocial === "number" ? importe(-x.descuentoObraSocial) : "-"}</Text>
+								) : null}
+								{serieConObraSocial ? (
+									<Text style={[s.derecha, { flex: 1.2 }]}>{typeof x.haberNeto === "number" ? importe(x.haberNeto) : "-"}</Text>
+								) : null}
+							</View>
 						</View>
 					))}
 					<Pie />
