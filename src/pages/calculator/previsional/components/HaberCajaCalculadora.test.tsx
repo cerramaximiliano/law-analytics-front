@@ -456,6 +456,8 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 
 	it("serie mensual: se genera con el rango, se guarda con el cálculo, sale en el PDF y va al retroactivo como percibidos", async () => {
 		const fila = (mes: string, haberAlPago: number) => ({
+			descuentoObraSocial: 1110,
+			haberNeto: haberAlPago - 1110,
 			mes,
 			PBU: 4500.25,
 			PC: 5125.06,
@@ -525,6 +527,10 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		const tabla = within(screen.getByRole("table", { name: "Serie mensual del haber" }));
 		expect(tabla.getByText("01/2020")).toBeInTheDocument();
 		expect(tabla.getAllByText("37.000,10")).toHaveLength(4);
+		// el descuento de obra social y el neto de cada mes
+		expect(tabla.getByText("Obra social")).toBeInTheDocument();
+		expect(tabla.getAllByText("-1.110,00")).toHaveLength(2);
+		expect(tabla.getAllByText("35.890,10")).toHaveLength(2);
 		expect(screen.getByText(/2 meses, de 01\/2020 a 02\/2020/)).toBeInTheDocument();
 
 		// la serie generada se guarda con el cálculo y sale en el PDF

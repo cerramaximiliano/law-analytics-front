@@ -350,6 +350,9 @@ export interface HaberCajaResultado {
 	descuentoMaximo?: number;
 	complementoMinimo?: number;
 	haberConMinimo?: number;
+	/** Descuento de obra social (INSSJP) sobre el haber que se paga y haber neto. */
+	descuentoObraSocial?: number;
+	haberNeto?: number;
 	/** PBU, PC y PAP del mensual de la fecha de acuerdo (lo que imprime la constancia de ANSES). */
 	alAcuerdo?: { mes: string; PBU: number; PC: number; PAP: number; haberPuro: number; suplemento?: number; haber: number } | null;
 	remuneraciones?: {
@@ -401,6 +404,10 @@ export interface FilaSerieMensual {
 	complementoMinimo: number;
 	/** Haber bruto del mes, con el máximo y el mínimo aplicados: es el percibido de ese mes. */
 	haberAlPago: number;
+	/** Descuento de obra social (INSSJP): 3 % hasta el haber mínimo y 6 % sobre el excedente. */
+	descuentoObraSocial?: number;
+	/** Haber al pago menos el descuento de obra social. */
+	haberNeto?: number;
 	/** Desde el fallecimiento del causante la fila es la pensión derivada. */
 	pensionDerivada?: boolean;
 	/** Qué cambió respecto del mes anterior (movilidad, integración de la suma fija, cambio en los copartícipes…). */
