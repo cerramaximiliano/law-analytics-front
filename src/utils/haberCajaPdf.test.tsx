@@ -83,6 +83,39 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 		expect(paginas(con)).toBe(paginas(sin) + 1);
 	});
 
+	it("arma el detalle del cálculo: cuenta de los componentes, coeficiente, obra social y neto", async () => {
+		const detallado = {
+			...resultado,
+			mesValuacion: "2019-02",
+			porcentajes: { pc: 1.5, pap: 1.5 },
+			promedios: { antes: 42708.83, despues: 42139.42 },
+			meses: { antes: { n: 100, m: 0, p: 0 }, despues: { n: 288, m: 0, p: 0 } },
+			topePC: 80000,
+			factorMovilidad: 1,
+			descuentoObraSocial: 1110,
+			haberNeto: 23685.5,
+			remuneraciones: {
+				...resultado.remuneraciones,
+				filas: [{ ...resultado.remuneraciones.filas[0], coeficiente: 1.025 }],
+			},
+		};
+		const serieDetallada = {
+			...serie,
+			filas: serie.filas.map((x: any, i: number) => ({
+				...x,
+				zonaAustral: 100,
+				descuentoObraSocial: 900,
+				haberNeto: x.haberAlPago - 900,
+				...(i % 3 === 0 ? { cambio: "movilidad 11,83 %" } : {}),
+			})),
+		};
+		const simple = await renderToBuffer(<HaberCajaPDF entrada={entrada} resultado={resultado} datos={datos} serie={serie} />);
+		const completo = await renderToBuffer(<HaberCajaPDF entrada={entrada} resultado={detallado} datos={datos} serie={serieDetallada} />);
+		expect(esPdf(completo)).toBe(true);
+		// el detalle agrega contenido al mismo documento
+		expect(completo.length).toBeGreaterThan(simple.length);
+	});
+
 	it("arma el retiro por invalidez (sin PBU, PC ni PAP ni años) y la pensión derivada", async () => {
 		const invalidez = {
 			...resultado,
