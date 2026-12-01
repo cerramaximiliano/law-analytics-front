@@ -32,6 +32,7 @@ import { useTeam } from "contexts/TeamContext";
 import useSubscription from "hooks/useSubscription";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
 import DialogoPartePension from "./DialogoPartePension";
+import HaberCajaDetalle from "./HaberCajaDetalle";
 import {
 	ClavePartePension,
 	etiquetaPrestacion,
@@ -90,6 +91,8 @@ const numero = (n: number | null | undefined) =>
 	n === null || n === undefined || Number.isNaN(n)
 		? "-"
 		: new Intl.NumberFormat("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+const coeficiente = (n: number | null | undefined) =>
+	typeof n === "number" ? new Intl.NumberFormat("es-AR", { minimumFractionDigits: 4, maximumFractionDigits: 6 }).format(n) : "-";
 const mesLegible = (p?: string | null) => (p && /^\d{4}-\d{2}/.test(p) ? `${p.slice(5, 7)}/${p.slice(0, 4)}` : p || "-");
 const mesDeRango = (p?: string | null) => (p && /^\d{4}-\d{2}$/.test(p) ? `${p.slice(5, 7)}/${p.slice(0, 4)}` : "");
 /** ISO con hora → DD/MM/AAAA HH:mm en hora local. */
@@ -122,7 +125,7 @@ export default function HaberCajaResultado({
 	const [guardando, setGuardando] = useState<"nuevo" | "cambios" | null>(null);
 	const [guardadoId, setGuardadoId] = useState<string | null>(null);
 	const [limite, setLimite] = useState<{ message: string; limitInfo?: any } | null>(null);
-	// Serie mensual: el haber evolucionado mes a mes (anexo «Movilidad del haber mensual»); la genera el usuario con su rango
+	// Serie mensual: el haber evolucionado mes a mes (anexo «Movilidad del haber mensual»); sale sola con el resultado y el usuario la acota con su rango
 	// Al reabrir un guardado se muestra la serie que se guardó con él (con qué datos y cuándo se generó)
 	const [serie, setSerie] = useState<SerieMensualHaberCaja | null>(guardado?.serie?.filas?.length ? guardado.serie : null);
 	const rangoInicial = guardado?.serie?.rango || regenerarSerie || {};
@@ -147,6 +150,7 @@ export default function HaberCajaResultado({
 	// haber único del art. 97: retiro por invalidez o pensión directa
 	const art97 = r.retiroInvalidez || r.pensionDirecta || null;
 	const hayTopes = filas.some((f) => f.topeArt9 !== null || f.topeArt14 !== null || f.topeSimultaneo !== null);
+	const hayCoeficiente = filas.some((f) => typeof f.coeficiente === "number");
 	const haySimultaneos = filas.some((f) => f.topeSimultaneo !== null && f.topeSimultaneo !== undefined);
 
 	// formato de `calculationResult` que leen el listado general de cálculos y las variables calculo.*
@@ -325,6 +329,9 @@ export default function HaberCajaResultado({
 	useEffect(() => {
 		// (con derechohabientes no se regenera sola: la parte se vuelve a elegir)
 		if (regenerarSerie && !reparto) pedirSerie(regenerarSerie);
+		// cálculo nuevo: el tiraje de la movilidad sale con el resultado, del primer haber al último mes con datos (un guardado
+		// muestra la serie que se guardó con él, y con derechohabientes hay que elegir antes la parte)
+		else if (!serie && !guardado && !reparto) pedirSerie({});
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
@@ -450,6 +457,7 @@ export default function HaberCajaResultado({
 	const serieGeneradaEn = fechaHora(serie?.generadaEn);
 	const esSerieGuardada = !!serie && !!guardado?.serie && serie === guardado.serie;
 	const serieConUnico = !!serie?.filas.some((f) => f.haberBase);
+	const serieConZona = !!serie?.filas.some((f) => f.zonaAustral);
 
 	return (
 		<Box>
@@ -692,6 +700,8 @@ export default function HaberCajaResultado({
 				</Button>
 			</Stack>
 
+			<HaberCajaDetalle resultado={r} />
+
 			{/* Serie mensual: el haber evolucionado mes a mes (lo que el retroactivo toma como haber percibido de cada mes) */}
 			<Box sx={{ mt: 3 }}>
 				<Typography variant="h5" sx={{ mb: 0.5 }}>
@@ -699,7 +709,8 @@ export default function HaberCajaResultado({
 				</Typography>
 				<Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
 					El haber de caja evolucionado mes a mes con todas las movilidades desde el primer haber. Cada mensual es el haber percibido de ese
-					mes: «Usar en el retroactivo» lleva la serie completa y allá elegís desde y hasta cuándo se reclama.
+					mes: «Usar en el retroactivo» lleva la serie completa y allá elegís desde y hasta cuándo se reclama. Sale sola con el resultado;
+					con «Desde» y «Hasta» la acotás a un período.
 				</Typography>
 				<Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ sm: "flex-start" }}>
 					{reparto && (
@@ -793,14 +804,16 @@ export default function HaberCajaResultado({
 										)}
 										<TableCell align="right">Suplementos</TableCell>
 										<TableCell align="right">Haber puro</TableCell>
+										{serieConZona && <TableCell align="right">Zona austral</TableCell>}
 										<TableCell align="right">Tope máximo</TableCell>
 										<TableCell align="right">Compl. mínimo</TableCell>
 										<TableCell align="right">Haber al pago</TableCell>
+										<TableCell>Qué cambió</TableCell>
 									</TableRow>
 								</TableHead>
 								<TableBody>
 									{serie.filas.map((f) => (
-										<TableRow key={f.mes} hover title={f.cambio || undefined}>
+										<TableRow key={f.mes} hover>
 											<TableCell sx={{ whiteSpace: "nowrap" }}>
 												{mesLegible(f.mes)}
 												{f.pensionDerivada ? " · pensión" : ""}
@@ -816,11 +829,13 @@ export default function HaberCajaResultado({
 											)}
 											<TableCell align="right">{numero((f.suplemento || 0) + (f.sumaFija || 0))}</TableCell>
 											<TableCell align="right">{numero(f.haberPuro)}</TableCell>
+											{serieConZona && <TableCell align="right">{f.zonaAustral ? numero(f.zonaAustral) : "-"}</TableCell>}
 											<TableCell align="right">{f.descuentoMaximo ? numero(-f.descuentoMaximo) : "-"}</TableCell>
 											<TableCell align="right">{f.complementoMinimo ? numero(f.complementoMinimo) : "-"}</TableCell>
 											<TableCell align="right">
 												<strong>{numero(f.haberAlPago)}</strong>
 											</TableCell>
+											<TableCell sx={{ color: "text.secondary", minWidth: 180 }}>{f.cambio || ""}</TableCell>
 										</TableRow>
 									))}
 								</TableBody>
@@ -893,6 +908,7 @@ export default function HaberCajaResultado({
 									<TableCell>Período</TableCell>
 									<TableCell align="right">Importe en pesos</TableCell>
 									{hayTopes && <TableCell align="right">Tope art. 9</TableCell>}
+									{hayCoeficiente && <TableCell align="right">Coeficiente</TableCell>}
 									<TableCell align="right">Actualizada</TableCell>
 									{hayTopes && <TableCell align="right">Tope art. 14</TableCell>}
 									{haySimultaneos && <TableCell align="right">Tope simultáneos</TableCell>}
@@ -904,6 +920,7 @@ export default function HaberCajaResultado({
 										<TableCell>{mesLegible(f.periodo)}</TableCell>
 										<TableCell align="right">{numero(f.importe)}</TableCell>
 										{hayTopes && <TableCell align="right">{numero(f.topeArt9)}</TableCell>}
+										{hayCoeficiente && <TableCell align="right">{coeficiente(f.coeficiente)}</TableCell>}
 										<TableCell align="right">{numero(f.actualizada)}</TableCell>
 										{hayTopes && <TableCell align="right">{numero(f.topeArt14)}</TableCell>}
 										{haySimultaneos && <TableCell align="right">{numero(f.topeSimultaneo)}</TableCell>}

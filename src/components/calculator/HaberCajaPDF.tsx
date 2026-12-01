@@ -3,6 +3,7 @@ import { Document, Image, Page, Text, View, StyleSheet } from "@react-pdf/render
 import logoLawAnalytics from "assets/images/large_logo_transparent.png";
 import type { ValidacionPdf } from "components/calculator/PrevisionalRetroactivoPDF";
 import { MensualidadesArt97, ventanaFechaAFecha } from "utils/haberCajaVentana";
+import { valorDeRegla } from "utils/haberCajaAritmetica";
 
 // Planilla del haber de caja (haber inicial de la Ley 24.241 reconstruido desde la constancia de primeros pagos de ANSES).
 // Mismo formato que la planilla del retroactivo previsional (PrevisionalRetroactivoPDF).
@@ -225,24 +226,7 @@ const MONEDAS: Record<string, string> = {
 	pesosMonedaNacional: "Moneda nacional",
 };
 
-const VALORES_REGLA: Record<string, string> = {
-	empleador: "Por empleador",
-	mes: "Por mes",
-	meses: "Meses con remuneración (hasta 120)",
-	periodo: "Período impreso por ANSES",
-	ultimos120: "Últimos 120 meses",
-	todas: "Todas las filas",
-	promedioIndice: "Promedio del índice del renglón",
-	partesIguales: "Partes iguales",
-	proporcional: "Proporcional",
-	solicitud: "Fecha de solicitud",
-	alta: "Fecha de alta",
-	cesacion: "Mes de la cesación",
-	acuerdo: "Mes del acuerdo",
-	mesSiguiente: "Mes siguiente a la cesación",
-	"420": "420 meses",
-};
-const valorRegla = (v: unknown) => (v === true ? "Sí" : v === false ? "No" : VALORES_REGLA[String(v)] || String(v));
+const valorRegla = valorDeRegla;
 
 const s = StyleSheet.create({
 	page: { padding: 36, paddingBottom: 48, fontSize: 9.5, fontFamily: "Helvetica", color: "#1f2937" },
