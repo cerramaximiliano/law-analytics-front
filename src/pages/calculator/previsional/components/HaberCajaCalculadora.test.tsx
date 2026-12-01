@@ -458,6 +458,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		const fila = (mes: string, haberAlPago: number) => ({
 			descuentoObraSocial: 1110,
 			haberNeto: haberAlPago - 1110,
+			...(mes === "2020-02" ? { aguinaldo: 18500.05, aguinaldoDias: 60 } : {}),
 			mes,
 			PBU: 4500.25,
 			PC: 5125.06,
@@ -531,6 +532,9 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		expect(tabla.getByText("Obra social")).toBeInTheDocument();
 		expect(tabla.getAllByText("-1.110,00")).toHaveLength(2);
 		expect(tabla.getAllByText("35.890,10")).toHaveLength(2);
+		// y el aguinaldo, en su columna
+		expect(tabla.getByText("Aguinaldo")).toBeInTheDocument();
+		expect(tabla.getByText("18.500,05")).toBeInTheDocument();
 		expect(screen.getByText(/2 meses, de 01\/2020 a 02\/2020/)).toBeInTheDocument();
 
 		// la serie generada se guarda con el cálculo y sale en el PDF

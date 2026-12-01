@@ -51,6 +51,7 @@ export interface SeriePdfHaberCaja {
 		zonaAustral?: number;
 		descuentoObraSocial?: number;
 		haberNeto?: number;
+		aguinaldo?: number;
 		/** Qué cambió respecto del mes anterior (movilidad, integración de la suma fija…). */
 		cambio?: string;
 		pensionDerivada?: boolean;
@@ -81,6 +82,7 @@ export interface HaberCajaResultado {
 	complementoMinimo?: number;
 	descuentoObraSocial?: number;
 	haberNeto?: number;
+	aguinaldo?: { mes: string; importe: number; dias: number } | null;
 	/** Ingredientes de la cuenta de la PC y la PAP (ver utils/haberCajaAritmetica). */
 	promedios?: { antes: number; despues: number };
 	meses?: { antes: { n: number; m: number; p: number; excedente35?: number }; despues?: { n: number; m: number; p: number } };
@@ -351,6 +353,7 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 	const conCoeficiente = renglones.some((x) => x.coeficiente !== null);
 	const serieConZona = filasSerie.some((x) => x.zonaAustral);
 	const serieConObraSocial = filasSerie.some((x) => typeof x.descuentoObraSocial === "number");
+	const serieConAguinaldo = filasSerie.some((x) => x.aguinaldo);
 	const conImpresoFilas = renglones.some((x) => x.impreso !== undefined);
 	const sumaImpresaFilas = renglones.reduce((a, x) => a + (x.impreso || 0), 0);
 	const fuente = impreso?.fuente || "constancia de ANSES";
@@ -545,7 +548,14 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 
 				{typeof r.descuentoObraSocial === "number" && (
 					<Text style={s.nota}>
-						Obra social (3 % hasta el haber mínimo y 6 % sobre el resto): {money(-r.descuentoObraSocial)}. Haber neto: {money(r.haberNeto)}.
+						Obra social (3 % hasta el haber mínimo y 6 % sobre el resto): {money(-r.descuentoObraSocial)}. Haber neto: {money(r.haberNeto)}
+						{r.aguinaldo?.importe ? (
+							<Text style={s.nota}>
+								Aguinaldo de {mes(r.aguinaldo.mes)}: {money(r.aguinaldo.importe)}
+								{r.aguinaldo.dias < 180 ? ` (proporcional a ${r.aguinaldo.dias} días de 180)` : ""}.
+							</Text>
+						) : null}
+						.
 					</Text>
 				)}
 
@@ -750,6 +760,7 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 						<Text style={[s.derecha, { flex: 1.2 }]}>Haber al pago</Text>
 						{serieConObraSocial ? <Text style={s.derecha}>Obra social</Text> : null}
 						{serieConObraSocial ? <Text style={[s.derecha, { flex: 1.2 }]}>Neto</Text> : null}
+						{serieConAguinaldo ? <Text style={s.derecha}>Aguinaldo</Text> : null}
 					</View>
 					{filasSerie.map((x) => (
 						<View key={x.mes} wrap={false}>
@@ -775,6 +786,7 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 								{serieConObraSocial ? (
 									<Text style={[s.derecha, { flex: 1.2 }]}>{typeof x.haberNeto === "number" ? importe(x.haberNeto) : "-"}</Text>
 								) : null}
+								{serieConAguinaldo ? <Text style={s.derecha}>{x.aguinaldo ? importe(x.aguinaldo) : "-"}</Text> : null}
 							</View>
 						</View>
 					))}
