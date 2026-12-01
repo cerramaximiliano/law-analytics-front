@@ -458,6 +458,7 @@ export default function HaberCajaResultado({
 	const esSerieGuardada = !!serie && !!guardado?.serie && serie === guardado.serie;
 	const serieConUnico = !!serie?.filas.some((f) => f.haberBase);
 	const serieConZona = !!serie?.filas.some((f) => f.zonaAustral);
+	const serieConObraSocial = !!serie?.filas.some((f) => typeof f.descuentoObraSocial === "number");
 
 	return (
 		<Box>
@@ -546,6 +547,11 @@ export default function HaberCajaResultado({
 								{!!r.complementoMinimo && (
 									<Typography variant="body2" color="text.secondary">
 										Con el complemento al haber mínimo: {pesos(r.haberConMinimo)}
+									</Typography>
+								)}
+								{typeof r.descuentoObraSocial === "number" && (
+									<Typography variant="body2" color="text.secondary" data-testid="obra-social">
+										Obra social (3 % hasta el mínimo y 6 % sobre el resto): {pesos(-r.descuentoObraSocial)} · Neto: {pesos(r.haberNeto)}
 									</Typography>
 								)}
 							</Box>
@@ -808,6 +814,8 @@ export default function HaberCajaResultado({
 										<TableCell align="right">Tope máximo</TableCell>
 										<TableCell align="right">Compl. mínimo</TableCell>
 										<TableCell align="right">Haber al pago</TableCell>
+										{serieConObraSocial && <TableCell align="right">Obra social</TableCell>}
+										{serieConObraSocial && <TableCell align="right">Neto</TableCell>}
 										<TableCell>Qué cambió</TableCell>
 									</TableRow>
 								</TableHead>
@@ -835,6 +843,14 @@ export default function HaberCajaResultado({
 											<TableCell align="right">
 												<strong>{numero(f.haberAlPago)}</strong>
 											</TableCell>
+											{serieConObraSocial && (
+												<TableCell align="right">
+													{typeof f.descuentoObraSocial === "number" ? numero(-f.descuentoObraSocial) : "-"}
+												</TableCell>
+											)}
+											{serieConObraSocial && (
+												<TableCell align="right">{typeof f.haberNeto === "number" ? numero(f.haberNeto) : "-"}</TableCell>
+											)}
 											<TableCell sx={{ color: "text.secondary", minWidth: 180 }}>{f.cambio || ""}</TableCell>
 										</TableRow>
 									))}
