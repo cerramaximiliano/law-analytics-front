@@ -1,7 +1,7 @@
 /**
  * /validar y /validar/:codigo — Validación PÚBLICA de un documento emitido por Law||Analytics.
  *
- * Es el destino del QR que llevan los PDF del retroactivo previsional y de la planilla del haber de caja. Sin login: muestra los totales registrados
+ * Es el destino del QR que llevan los PDF del retroactivo previsional. Sin login: muestra los totales registrados
  * al emitir el documento para que quien tiene el papel los compare. El hub devuelve el titular con iniciales y el
  * expediente con sus últimos dígitos (law-analytics-server, GET /api/public/validaciones/:codigo).
  */
@@ -14,15 +14,7 @@ import { TickCircle } from "iconsax-react";
 
 import SEO from "components/SEO/SEO";
 import { TIPO_PAGO_LABELS, TipoPago } from "services/previsionalService";
-import {
-	codigoCompleto,
-	consultarValidacion,
-	DocumentoValidado,
-	esHaberCajaValidado,
-	HaberCajaValidado,
-	normalizarCodigo,
-	ResultadoConsulta,
-} from "services/validacionService";
+import { codigoCompleto, consultarValidacion, normalizarCodigo, ResultadoConsulta } from "services/validacionService";
 
 const money = (n: number | null | undefined) =>
 	n === null || n === undefined || Number.isNaN(n)
@@ -81,60 +73,6 @@ const FilaImporte = ({ label, monto, destacado }: { label: string; monto: number
 		</Typography>
 	</Stack>
 );
-
-const mesLegible = (p?: string | null) => (p && /^\d{4}-\d{2}/.test(p) ? `${p.slice(5, 7)}/${p.slice(0, 4)}` : p || "-");
-const CRITERIOS: Record<string, string> = { ansesPrpa: "ANSES (primeros pagos)", bluecorp: "BlueCorp" };
-
-/** Cuerpo de la validación de una planilla del haber de caja: los promedios, los componentes y el haber registrados. */
-const DetalleHaberCaja = ({ d }: { d: HaberCajaValidado }) => {
-	const h = d.haberCaja;
-	return (
-		<>
-			<Box>
-				<Dato k="Titular" v={d.titular || "-"} />
-				{d.expediente && <Dato k="Expediente" v={d.expediente} />}
-				<Dato k="Prestación" v={d.prestacion || "-"} />
-				<Dato k="Adquisición del derecho" v={fecha(d.fad)} />
-				<Dato k="Haber valuado en" v={mesLegible(d.mesValuacion)} />
-				<Dato k="Criterio de cálculo" v={(d.criterio && CRITERIOS[d.criterio]) || d.criterio || "-"} />
-			</Box>
-			<Box>
-				<Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
-					Haber de caja
-				</Typography>
-				<FilaImporte label={d.art97 ? "Ingreso base" : "Promedio de remuneraciones (W)"} monto={h.W} />
-				{!d.art97 && <FilaImporte label="Promedio de rentas de autónomos (R)" monto={h.R} />}
-				{d.art97 && <FilaImporte label={`Prestación de referencia (${d.art97.pctReferencia} %)`} monto={d.art97.prestacionReferencia} />}
-				{d.tipoCalculo === "haber" && (
-					<>
-						<FilaImporte label="PBU" monto={h.PBU} />
-						<FilaImporte label="PC" monto={h.PC} />
-						<FilaImporte label="PAP" monto={h.PAP} />
-					</>
-				)}
-				{!!h.suplemento && <FilaImporte label="Suplemento por movilidad" monto={h.suplemento} />}
-				{!!h.zonaAustral && <FilaImporte label="Bonificación por zona austral" monto={h.zonaAustral} />}
-				<FilaImporte
-					label={
-						d.art97?.porcentajePension
-							? `Haber de la pensión (${d.art97.porcentajePension} %) a ${mesLegible(d.mesValuacion)}`
-							: `Haber de caja a ${mesLegible(d.mesValuacion)}`
-					}
-					monto={h.haber}
-					destacado
-				/>
-				{d.pensionDerivada && (
-					<Box sx={{ mt: 1 }}>
-						<FilaImporte
-							label={`Pensión derivada (${d.pensionDerivada.porcentaje} %) a ${mesLegible(d.pensionDerivada.mes)}`}
-							monto={d.pensionDerivada.haberConMinimo}
-						/>
-					</Box>
-				)}
-			</Box>
-		</>
-	);
-};
 
 const FormularioCodigo = ({ inicial = "" }: { inicial?: string }) => {
 	const navigate = useNavigate();
@@ -211,9 +149,7 @@ const ResultadoValidacion = ({ codigo }: { codigo: string }) => {
 		);
 	}
 
-	const documento = resultado.documento;
-	const deHaberCaja = esHaberCajaValidado(documento);
-	const d = documento as DocumentoValidado;
+	const d = resultado.documento;
 	return (
 		<Stack spacing={3}>
 			<Box>
@@ -224,64 +160,58 @@ const ResultadoValidacion = ({ codigo }: { codigo: string }) => {
 					sx={{ fontWeight: 600, mb: 1.5 }}
 				/>
 				<Typography variant="h4" component="h1">
-					{deHaberCaja ? "Haber de caja" : "Retroactivo previsional"}
+					Retroactivo previsional
 				</Typography>
 				<Typography variant="body2" color="text.secondary" sx={{ fontFamily: "monospace", letterSpacing: 1, mt: 0.5 }}>
 					{d.codigo}
 				</Typography>
 			</Box>
 
-			{deHaberCaja ? (
-				<DetalleHaberCaja d={documento} />
-			) : (
-				<>
-					<Box>
-						<Dato k="Titular" v={d.titular || "-"} />
-						<Dato k="Expediente" v={d.expediente || "-"} />
-						<Dato k="Prestación" v={d.prestacion || "-"} />
-						<Dato k="Período" v={`${fecha(d.desde)} – ${fecha(d.cierre)}`} />
-						<Dato k="Tasa de interés" v={d.tasa || "-"} />
-						{d.haberReajustado && <Dato k="Haber reajustado" v={`${money(d.haberReajustado.reclamado)} (${d.haberReajustado.periodo})`} />}
-					</Box>
+			<Box>
+				<Dato k="Titular" v={d.titular || "-"} />
+				<Dato k="Expediente" v={d.expediente || "-"} />
+				<Dato k="Prestación" v={d.prestacion || "-"} />
+				<Dato k="Período" v={`${fecha(d.desde)} – ${fecha(d.cierre)}`} />
+				<Dato k="Tasa de interés" v={d.tasa || "-"} />
+				{d.haberReajustado && <Dato k="Haber reajustado" v={`${money(d.haberReajustado.reclamado)} (${d.haberReajustado.periodo})`} />}
+			</Box>
 
-					<Box>
-						<Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
-							Totales
-						</Typography>
-						<FilaImporte label="Capital" monto={d.totales.capital} />
-						<FilaImporte label="Intereses" monto={d.totales.intereses} />
-						<FilaImporte label="Total" monto={d.totales.total} />
-						<FilaImporte label="Pagos a cuenta" monto={d.totales.pagado ? -d.totales.pagado : 0} />
-						<FilaImporte label={`Saldo al ${fecha(d.cierre)}`} monto={d.totales.saldo} destacado />
-					</Box>
+			<Box>
+				<Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
+					Totales
+				</Typography>
+				<FilaImporte label="Capital" monto={d.totales.capital} />
+				<FilaImporte label="Intereses" monto={d.totales.intereses} />
+				<FilaImporte label="Total" monto={d.totales.total} />
+				<FilaImporte label="Pagos a cuenta" monto={d.totales.pagado ? -d.totales.pagado : 0} />
+				<FilaImporte label={`Saldo al ${fecha(d.cierre)}`} monto={d.totales.saldo} destacado />
+			</Box>
 
-					{d.pagos && d.pagos.length > 0 && (
-						<Box>
-							<Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
-								Pagos a cuenta
+			{d.pagos && d.pagos.length > 0 && (
+				<Box>
+					<Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
+						Pagos a cuenta
+					</Typography>
+					{d.pagos.map((p, i) => (
+						<Stack
+							key={`${p.fecha}-${i}`}
+							direction="row"
+							justifyContent="space-between"
+							spacing={2}
+							sx={{ py: 0.75, borderBottom: "1px solid", borderColor: "divider" }}
+						>
+							<Box sx={{ minWidth: 0 }}>
+								<Typography variant="body2">{fecha(p.fecha)}</Typography>
+								<Typography variant="caption" color="text.secondary">
+									{labelPago(p.tipo)}
+								</Typography>
+							</Box>
+							<Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+								{money(p.importe)}
 							</Typography>
-							{d.pagos.map((p, i) => (
-								<Stack
-									key={`${p.fecha}-${i}`}
-									direction="row"
-									justifyContent="space-between"
-									spacing={2}
-									sx={{ py: 0.75, borderBottom: "1px solid", borderColor: "divider" }}
-								>
-									<Box sx={{ minWidth: 0 }}>
-										<Typography variant="body2">{fecha(p.fecha)}</Typography>
-										<Typography variant="caption" color="text.secondary">
-											{labelPago(p.tipo)}
-										</Typography>
-									</Box>
-									<Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
-										{money(p.importe)}
-									</Typography>
-								</Stack>
-							))}
-						</Box>
-					)}
-				</>
+						</Stack>
+					))}
+				</Box>
 			)}
 
 			<Divider />
@@ -298,7 +228,7 @@ const ResultadoValidacion = ({ codigo }: { codigo: string }) => {
 			</Stack>
 			<Alert severity="info" variant="outlined">
 				Por privacidad, el titular se muestra con iniciales y el expediente con sus últimos dígitos. Compará estos importes con los del
-				documento que tenés.{deHaberCaja && documento.datosVersion ? ` Datos previsionales versión ${documento.datosVersion}.` : ""}
+				documento que tenés.
 			</Alert>
 			<Button component={RouterLink} to="/validar" variant="text" sx={{ alignSelf: "flex-start" }}>
 				Validar otro código
