@@ -35,14 +35,9 @@ export const TOPE_LABELS: Record<string, string> = {
 	actis_caporale_menor_15_sino_descuenta: '"Actis Caporale": se aplica si la quita es menor al 15 %, si no se descuenta el 15 %',
 };
 
-/** Prestaciones del retroactivo (selector del paso 1 y PDF). Las mismas que calcula el haber de caja, más la pensión derivada. */
 export const PRESTACION_LABELS: Record<string, string> = {
 	jubilacion_ordinaria: "Jubilación Ordinaria",
 	pension_derivada: "Pensión derivada",
-	pension_directa: "Pensión por fallecimiento del afiliado (directa)",
-	retiro_invalidez: "Retiro por invalidez",
-	edad_avanzada: "Edad avanzada",
-	prestacion_anticipada: "Prestación anticipada por desempleo",
 };
 
 export interface DatosDescargaRetroactivo {
@@ -50,6 +45,10 @@ export interface DatosDescargaRetroactivo {
 	expedienteAdmin?: string | null;
 	/** Código del formulario ("jubilacion_ordinaria") o texto ya legible. */
 	prestacion?: string | null;
+	/** Fecha de adquisición del derecho, como la carga el formulario (DD/MM/AAAA). */
+	fechaAdquisicion?: string | null;
+	/** Los percibidos mes a mes vienen de un haber de caja calculado y el retroactivo sigue vinculado a él. */
+	percibidoDesdeHaberCaja?: boolean;
 	carpeta?: string | null;
 	/** Sobrescribe o completa los textos por defecto de los criterios de movilidad. */
 	criteriosLabels?: Record<string, string>;
@@ -146,6 +145,8 @@ export async function descargarPdfRetroactivo({
 					titular: datos.titular || null,
 					expedienteAdmin: datos.expedienteAdmin || null,
 					prestacion,
+					fechaAdquisicion: datos.fechaAdquisicion || null,
+					percibidoDesdeHaberCaja: !!datos.percibidoDesdeHaberCaja,
 					carpeta: datos.carpeta || null,
 					criteriosLabels: { ...CRITERIOS_MOVILIDAD_LABELS, ...(datos.criteriosLabels || {}) },
 					topeLabels: TOPE_LABELS,

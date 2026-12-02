@@ -55,7 +55,6 @@ import { InterestRate } from "store/reducers/interestRates";
 import TablaRetroactivo, { flagsDeFilas } from "components/calculator/TablaRetroactivo";
 import LiquidacionPorTramos from "components/calculator/LiquidacionPorTramos";
 import { sePuedeReabrir } from "sections/forms/wizard/calc-previsional/retroactivo/formModel/valoresDesdeGuardado";
-import { esHaberCajaGuardado } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
 import { descargarPdfRetroactivo, tieneDetalleParaPdf } from "utils/previsionalPdf";
 import { etiquetaVersion, fechaActualizadoAl, puedeMantenerActualizado, tienePercibidoManual } from "utils/previsionalKeepUpdated";
 import { AVISO_PERCIBIDO_MANUAL_SIN_ACTUALIZACION, descripcionRefuerzos, nombreIndiceMovilidad } from "services/previsionalService";
@@ -176,6 +175,8 @@ const descargarPdfGuardado = (calc: any, rates: InterestRate[]) => {
 			titular: datos.reclamante || variablesDe(calc).reclamante || calc.user,
 			expedienteAdmin: datos.expedienteAdmin || form.expedienteAdmin || raw.expedienteAdmin,
 			prestacion: datos.prestacion || form.prestacion || raw.prestacion,
+			fechaAdquisicion: datos.fechaAdquisicion || form.fechaAdquisicion || null,
+			percibidoDesdeHaberCaja: !!form.cadenaOrigen?.serie && raw.input?.percibido?.modo === "manual",
 			carpeta: calc.folderName,
 			tasaLabel: rates.find((r) => r.value === tasa)?.label || TASA_FALLBACK_LABELS[tasa],
 		},
@@ -696,12 +697,6 @@ export default function SavedPrevisional() {
 						: "Actualización automática desactivada",
 					"success",
 				);
-			} else if (result?.status === 403 && result?.upgradeRequired) {
-				// activar la actualización recalcula el retroactivo: pide el mismo plan que calcularlo
-				avisar(
-					"Para activar la actualización automática de un cálculo previsional necesitás un plan Estándar, Pro o Premium.",
-					"error",
-				);
 			} else {
 				avisar(result?.error || "No se pudo cambiar la actualización automática", "error");
 			}
@@ -711,9 +706,6 @@ export default function SavedPrevisional() {
 			setKeepUpdatedLoading(null);
 		}
 	}, []);
-
-	// Los haberes de caja guardados comparten classType con el retroactivo y tienen su propio listado
-	const retroactivos = useMemo(() => (selectedCalculators || []).filter((c: any) => !esHaberCajaGuardado(c)), [selectedCalculators]);
 
 	const columns: Column[] = useMemo(
 		() => [
@@ -931,7 +923,7 @@ export default function SavedPrevisional() {
 			<MainCard content={false}>
 				<ReactTable
 					columns={columns}
-					data={retroactivos}
+					data={selectedCalculators}
 					renderRowSubComponent={({ row }: { row: Row<any> }) => <ExpandedRow row={row} rates={rates} />}
 					isLoading={isLoader && !keepUpdatedLoading}
 					expandedRowId={expandedRowId}
