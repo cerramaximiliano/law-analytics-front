@@ -10,6 +10,7 @@ import {
 	pjnCredErrorCopy,
 	pjnFailedCopy,
 	PJN_PROFILE_PATH,
+	PjnCredErrorOpt,
 } from "utils/pjnBindingState";
 import { getScbaBindingState, SCBA_BINDING_COPY, SCBA_BINDING_LABEL, SCBA_PROFILE_PATH } from "utils/scbaBindingState";
 import { MEV_CRED_LABEL, MEV_CRED_MESSAGE, MEV_PROFILE_PATH, mevCredIssue } from "utils/mevCredential";
@@ -43,7 +44,7 @@ export function FolderSourceBadge({
 	onActivate,
 }: {
 	folder: any;
-	pjnCredErrorActive: boolean;
+	pjnCredErrorActive: PjnCredErrorOpt;
 	scbaCredErrorActive: boolean;
 	/** Detalle de carpeta: etiqueta corta a la izquierda del badge cuando el estado requiere atención. */
 	showLabel?: boolean;
