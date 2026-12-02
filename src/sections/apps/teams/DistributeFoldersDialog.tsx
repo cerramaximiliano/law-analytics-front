@@ -62,7 +62,8 @@ import {
 	initialWizardState,
 	isMapCriteria,
 	joinRadicacion,
-	juzgadoRows,
+	juzgadoCriteriaRows,
+	splitJuzgadoKey,
 	MAP_LABELS,
 	MAX_DISTRIBUTE_FOLDERS,
 	newSeed,
@@ -180,8 +181,9 @@ export default function DistributeFoldersDialog({ open, onClose, folderIds = [],
 
 	// Filas de criterio acotadas por los filtros del alcance
 	const rowsJuzgado = useMemo(() => {
-		const rows = juzgadoRows(summary, s.archived, s.fueros);
-		return s.juzgados.length ? rows.filter((r) => s.juzgados.includes(r.key)) : rows;
+		// Una fila por fuero y juzgado (clave calificada por fuero, 2/12/2026); el filtro del alcance trae el juzgado solo.
+		const rows = juzgadoCriteriaRows(summary, s.archived, s.fueros);
+		return s.juzgados.length ? rows.filter((r) => s.juzgados.includes(splitJuzgadoKey(r.key).radicacion)) : rows;
 	}, [summary, s.archived, s.fueros, s.juzgados]);
 	const rowsFuero = useMemo(() => {
 		const rows = fueroRows(summary, s.archived);

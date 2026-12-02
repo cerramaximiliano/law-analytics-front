@@ -4,6 +4,10 @@ import {
 	fueroRows,
 	initialWizardState,
 	juzgadoRows,
+	juzgadoCriteriaRows,
+	juzgadoKey,
+	juzgadoLabel,
+	splitJuzgadoKey,
 	previewRows,
 	autoSplit,
 	radicacionFilterOptions,
@@ -44,6 +48,25 @@ const summary: RadicacionSummary = {
 		{ key: "no-pjn", ubicacion: "Otras jurisdicciones (sin ubicación del PJN)", activas: 2, archivadas: 0, sinResponsable: 2 },
 	],
 };
+
+describe("juzgadoCriteriaRows: clave calificada por fuero", () => {
+	it("una fila por fuero y juzgado, sin unir el mismo número entre fueros", () => {
+		const rows = juzgadoCriteriaRows(summary, "all");
+		const siete = rows.filter((r) => splitJuzgadoKey(r.key).radicacion === "7");
+		expect(siete.map((r) => r.key).sort()).toEqual(["Civil|7", "Seguridad Social|7"]);
+		expect(siete.every((r) => r.label === "Juz. 7" && r.fueros.length === 1)).toBe(true);
+		expect(rows.reduce((n, r) => n + r.count, 0)).toBe(juzgadoRows(summary, "all").reduce((n, r) => n + r.count, 0));
+		expect(juzgadoCriteriaRows(summary, "all", ["Civil"]).every((r) => r.key.startsWith("Civil|"))).toBe(true);
+	});
+	it("etiquetas y partes de la clave", () => {
+		expect(juzgadoLabel("Seguridad Social|7")).toBe("Juz. 7 · Seguridad Social");
+		expect(juzgadoLabel("Civil|sala:D")).toBe("Sala D · instancia originaria · Civil");
+		expect(juzgadoLabel("Civil|")).toBe("Sin juzgado · Civil");
+		expect(juzgadoLabel("7")).toBe("Juz. 7");
+		expect(juzgadoKey("", "7")).toBe("7");
+		expect(splitJuzgadoKey("sala:D")).toEqual({ fuero: "", radicacion: "sala:D" });
+	});
+});
 
 describe("juzgadoRows / fueroRows", () => {
 	it("une el mismo número de juzgado entre fueros, respeta el alcance y ordena por número", () => {
