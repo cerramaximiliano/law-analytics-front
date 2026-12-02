@@ -57,6 +57,7 @@ import { trackActivity } from "utils/productAnalytics";
 import { useState, useEffect, useRef } from "react";
 import mevWorkersService, { NavigationCode } from "api/workersMev";
 import mevCredentialsService from "api/mevCredentials";
+import MevUsageNotice from "components/MevUsageNotice";
 import ejeWorkersService from "api/workersEje";
 import pjsaltaWorkersService from "api/workersPjSalta";
 import pjcatamarcaWorkersService from "api/workersPjCatamarca";
@@ -2405,6 +2406,9 @@ const AutomaticStep = () => {
 													"Con tu cuenta del portal MEV (mev.scba.gov.ar) consultamos esta y todas tus causas de Buenos Aires. La guardamos como la credencial de tu cuenta (una sola, para todas). Tu contraseña se almacena encriptada (AES-256).",
 													"info",
 												)}
+												<Box sx={{ mt: 1 }}>
+													<MevUsageNotice compact />
+												</Box>
 											</Grid>
 											<Grid item xs={12} sm={6}>
 												<Stack spacing={0.625}>
