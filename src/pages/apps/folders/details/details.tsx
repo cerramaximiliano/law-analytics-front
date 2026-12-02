@@ -43,7 +43,7 @@ import { LimitErrorModal } from "sections/auth/LimitErrorModal";
 import { formatFolderName } from "utils/formatFolderName";
 import { isMevCredLoginFailure } from "utils/mevCredential";
 import { BRAND_BLUE, STALE_AMBER } from "themes/dashboardTokens";
-import { getPjnBindingState, PJN_PROFILE_PATH, formatPjnAccessCutoff } from "utils/pjnBindingState";
+import { getPjnBindingState, PJN_PROFILE_PATH, formatPjnAccessCutoff, pjnCredErrorAffects } from "utils/pjnBindingState";
 import { getScbaBindingState, SCBA_BINDING_LABEL, SCBA_BINDING_COPY, SCBA_PROFILE_PATH } from "utils/scbaBindingState";
 
 // Components
@@ -562,7 +562,7 @@ const Details = () => {
 	// Cred PJN del user en error: misma señal que usa la lista (F14). Es por user, no por folder.
 	const pjnCredError = usePjnCredentialError();
 	// Estado PJN: predicados y copy compartidos con la lista y la fila expandida (F10).
-	const pjnState = getPjnBindingState(folder, { credError: pjnCredError.requiresAction });
+	const pjnState = getPjnBindingState(folder, { credError: pjnCredError.credErrorScope });
 	const isListRemovedMev = isMevFromMisCausas && folder?.listRemoved === true && folder?.listRemovedSource === "mev";
 
 	const isDark = theme.palette.mode === "dark";
@@ -596,7 +596,7 @@ const Details = () => {
 			return (
 				<FolderSourceBadge
 					folder={folder}
-					pjnCredErrorActive={!!pjnCredError.requiresAction}
+					pjnCredErrorActive={pjnCredError.credErrorScope}
 					scbaCredErrorActive={!!scbaCredError.hasError}
 					showLabel
 					onActivate={unlinkable ? () => setOpenUnlink(true) : undefined}
@@ -999,7 +999,7 @@ const Details = () => {
 
 			{/* Credencial PJN rechazada (2026-09-28): los avisos siguen para las causas
 			    públicas; las reservadas esperan la contraseña nueva. CTA al perfil. */}
-			{folder?.pjn === true && pjnCredError.requiresAction && <PjnCredErrorBanner to={PJN_PROFILE_PATH} folderId={id} sx={{ mb: 1.5 }} />}
+			{pjnCredErrorAffects(folder, pjnCredError.credErrorScope) && <PjnCredErrorBanner to={PJN_PROFILE_PATH} folderId={id} sx={{ mb: 1.5 }} />}
 
 			<MainCard
 				content={false}

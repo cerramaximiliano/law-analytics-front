@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
 	getPjnBindingState,
+	pjnCredErrorAffects,
 	PJN_BINDING_COPY,
 	PJN_BINDING_LABEL,
 	PJN_CRED_ERROR_PUBLIC_COPY,
@@ -32,8 +33,8 @@ describe("getPjnBindingState — credencial PJN que requiere acción (2026-09-28
 		expect(getPjnBindingState({ ...publica, causaAssociationStatus: "pending_selection" })).toBe("pending_selection");
 	});
 
-	it("alcance: con credError aplica a TODAS las carpetas PJN, no solo a las de Mis Causas", () => {
-		expect(getPjnBindingState(publica, { credError: true })).toBe("cred_error");
+	it("alcance: con credError aplica a las carpetas de Mis Causas; una manual pública no lleva el aviso", () => {
+		expect(getPjnBindingState(publica, { credError: true })).toBe("ok");
 		expect(getPjnBindingState(misCausas, { credError: true })).toBe("cred_error");
 		// No PJN: nunca.
 		expect(getPjnBindingState({ pjn: false, mev: true } as any, { credError: true })).toBeNull();
@@ -43,7 +44,8 @@ describe("getPjnBindingState — credencial PJN que requiere acción (2026-09-28
 	it("orden: cred_error gana sobre revoked / reserved_covered / reserved / list_removed (no sobre pending)", () => {
 		expect(getPjnBindingState({ ...misCausas, causaCredentialCovered: false }, { credError: true })).toBe("cred_error");
 		expect(getPjnBindingState({ ...publica, causaIsPrivate: true, causaCredentialCovered: true }, { credError: true })).toBe("cred_error");
-		expect(getPjnBindingState({ ...publica, causaIsPrivate: true }, { credError: true })).toBe("cred_error");
+		// Manual reservada sin acceso: no depende de la credencial, conserva su estado propio.
+		expect(getPjnBindingState({ ...publica, causaIsPrivate: true }, { credError: true })).toBe("reserved");
 		expect(getPjnBindingState({ ...misCausas, listRemoved: true, listRemovedSource: "pjn" }, { credError: true })).toBe("cred_error");
 		// Una carpeta aún no verificada no puede decir "se sigue actualizando": pending gana.
 		expect(getPjnBindingState({ ...publica, causaVerified: false, causaAssociationStatus: "pending" }, { credError: true })).toBe(
@@ -121,5 +123,42 @@ describe("pjnStatusNotice — credencial que requiere acción", () => {
 		expect(pjnStatusNotice({ statusReason: "portal_maintenance" })).not.toContain(PJN_CRED_ERROR_NOTICE_SUFFIX);
 		expect(pjnStatusNotice({ statusReason: "sync_error" })).not.toContain(PJN_CRED_ERROR_NOTICE_SUFFIX);
 		expect(pjnStatusNotice({ statusReason: "ok" })).toBeNull();
+	});
+});
+
+describe("cred_error por carpeta (varias credenciales por cuenta)", () => {
+	const mis = (credentialIds: string[] | undefined, extra: object = {}) =>
+		({ pjn: true, source: "pjn-login", causaVerified: true, causaIsValid: true, credentialIds, ...extra } as any);
+	const manual = (extra: object = {}) => ({ pjn: true, source: "manual", causaVerified: true, causaIsValid: true, ...extra } as any);
+	const unaCaida = { ids: ["B"], all: false };
+	const todas = { ids: ["A", "B"], all: true };
+
+	it("una credencial caída y otra sana: solo las carpetas que cubre únicamente la caída", () => {
+		expect(getPjnBindingState(mis(["A"]), { credError: unaCaida })).toBe("ok");
+		expect(getPjnBindingState(mis(["B"]), { credError: unaCaida })).toBe("cred_error");
+		expect(getPjnBindingState(mis(["A", "B"]), { credError: unaCaida })).toBe("ok");
+		// Sin dato de cobertura no se puede atribuir a la caída: no se marca mientras quede una sana.
+		expect(getPjnBindingState(mis(undefined), { credError: unaCaida })).toBe("ok");
+		expect(getPjnBindingState(mis([]), { credError: unaCaida })).toBe("ok");
+	});
+
+	it("todas caídas: todas las de Mis Causas, con o sin dato de cobertura", () => {
+		expect(getPjnBindingState(mis(["A"]), { credError: todas })).toBe("cred_error");
+		expect(getPjnBindingState(mis(undefined), { credError: todas })).toBe("cred_error");
+	});
+
+	it("carpeta manual: nunca por ser pública; solo si es reservada con acceso por la credencial caída", () => {
+		expect(getPjnBindingState(manual(), { credError: todas })).toBe("ok");
+		expect(getPjnBindingState(manual({ credentialIds: ["B"] }), { credError: unaCaida })).toBe("ok");
+		const reservadaConAcceso = { causaIsPrivate: true, causaCredentialCovered: true };
+		expect(getPjnBindingState(manual({ ...reservadaConAcceso, credentialIds: ["B"] }), { credError: unaCaida })).toBe("cred_error");
+		expect(getPjnBindingState(manual({ ...reservadaConAcceso, credentialIds: ["A"] }), { credError: unaCaida })).toBe("reserved_covered");
+		expect(getPjnBindingState(manual(reservadaConAcceso), { credError: todas })).toBe("cred_error");
+	});
+
+	it("sin caída o alcance vacío: nada", () => {
+		expect(pjnCredErrorAffects(mis(["B"]), false)).toBe(false);
+		expect(pjnCredErrorAffects(mis(["B"]), { ids: [], all: false })).toBe(false);
+		expect(pjnCredErrorAffects({ pjn: false } as any, todas)).toBe(false);
 	});
 });

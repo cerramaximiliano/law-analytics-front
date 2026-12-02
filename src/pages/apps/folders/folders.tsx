@@ -2105,7 +2105,7 @@ function ReactTable({
 						const sourceBadge = (
 							<FolderSourceBadge
 								folder={folder}
-								pjnCredErrorActive={!!pjnCredError.requiresAction}
+								pjnCredErrorActive={pjnCredError.credErrorScope}
 								scbaCredErrorActive={!!scbaCredError.hasError}
 							/>
 						);
@@ -4355,7 +4355,7 @@ const FoldersLayout = () => {
 						// Predicados y copy compartidos con la fila expandida y el detalle (F10).
 						// Misma señal de credencial que la card mobile y el ícono de la celda (2026-09-28):
 						// antes la fila se calculaba sin `credError` y podía mostrar otro estado.
-						const pjnState = getPjnBindingState(folder, { credError: pjnCredError.requiresAction });
+						const pjnState = getPjnBindingState(folder, { credError: pjnCredError.credErrorScope });
 						const isPjnRevoked = pjnState === "revoked";
 						const isPjnReservedCovered = pjnState === "reserved_covered";
 						const isPjnPrivateRestricted = pjnState === "reserved";
@@ -4763,7 +4763,7 @@ const FoldersLayout = () => {
 						<Stack direction="row" alignItems="center" spacing={1} width="100%" sx={{ minWidth: 160 }}>
 							<FolderSourceBadge
 								folder={row.original}
-								pjnCredErrorActive={!!pjnCredError.requiresAction}
+								pjnCredErrorActive={pjnCredError.credErrorScope}
 								scbaCredErrorActive={!!scbaCredError.hasError}
 							/>
 							<Box sx={{ flex: 1, minWidth: 0 }}>{base}</Box>
@@ -5440,6 +5440,7 @@ const FoldersLayout = () => {
 			// actualiza al desmontar/montar (navegar a otra ruta y volver).
 			scbaCredError.hasError,
 			pjnCredError.requiresAction,
+			pjnCredError.credErrorScope,
 			isTeamMode,
 			avisoEscritos,
 		],
