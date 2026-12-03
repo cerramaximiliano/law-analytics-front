@@ -717,7 +717,9 @@ const ArchivedItemsModal = ({
 					</Stack>
 				)}
 
-				<Box sx={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, position: "relative" }}>
+				{/* Piso de alto: en celular el aviso + filtros + paginación se comían todo y la tabla
+				    quedaba sin filas visibles. Con el piso, el que scrollea es el contenido del modal. */}
+				<Box sx={{ flex: 1, display: "flex", flexDirection: "column", minHeight: isPhone ? 440 : 280, position: "relative" }}>
 					{fetching && (
 						<Box
 							sx={{
