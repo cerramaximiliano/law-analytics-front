@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 
 // material-ui
 import { useTheme } from "@mui/material/styles";
-import { Divider, Grid, Typography, useMediaQuery } from "@mui/material";
+import { Box, Divider, Grid, Typography, useMediaQuery } from "@mui/material";
 import MuiBreadcrumbs from "@mui/material/Breadcrumbs";
 
 // project-imports
@@ -55,7 +55,7 @@ const Breadcrumbs = ({
 }: Props) => {
 	const theme = useTheme();
 	const location = useLocation();
-	const { customLabels } = useBreadcrumb();
+	const { customLabels, customSuffixes } = useBreadcrumb();
 	const [main, setMain] = useState<NavItemType | undefined>();
 	const [item, setItem] = useState<NavItemType>();
 	const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
@@ -270,6 +270,39 @@ const Breadcrumbs = ({
 		);
 	}
 
+	// Título grande. El sufijo (ej. número de expediente en el detalle de carpeta) va
+	// aparte y no se recorta: la carátula es la que cede con "…". Dos carátulas
+	// iguales (reajuste de jubilación / de pensión) se distinguen solo por el número.
+	const titleSuffix = customSuffixes[location.pathname.startsWith("/") ? location.pathname.substring(1) : location.pathname];
+	const renderBigTitle = () => {
+		const titleText = typeof itemTitle === "string" ? itemTitle : "";
+		const bigTitleSx = {
+			fontWeight: 700,
+			whiteSpace: "nowrap" as const,
+			fontSize: isMobile ? "1.125rem" : isTablet ? "1.5rem" : undefined,
+		};
+		return (
+			<Box sx={{ display: "flex", alignItems: "baseline", gap: { xs: 1, md: 1.5 }, minWidth: 0, width: "100%" }}>
+				<Typography
+					variant={isMobile ? "h4" : isTablet ? "h3" : "h2"}
+					sx={{ ...bigTitleSx, overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}
+					title={titleSuffix ? `${titleText} — ${titleSuffix}` : titleText}
+				>
+					{itemTitle}
+				</Typography>
+				{titleSuffix && (
+					<Typography
+						variant={isMobile ? "h4" : isTablet ? "h3" : "h2"}
+						component="span"
+						sx={{ ...bigTitleSx, flexShrink: 0, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}
+					>
+						{titleSuffix}
+					</Typography>
+				)}
+			</Box>
+		);
+	};
+
 	// main
 	if ((item && item.type === "item" && item.breadcrumbs !== false) || location.pathname.includes("/apps/folders/details/")) {
 		breadcrumbContent = (
@@ -289,19 +322,7 @@ const Breadcrumbs = ({
 				>
 					{title && !titleBottom && (
 						<Grid item sx={{ maxWidth: "100%", overflow: "hidden" }}>
-							<Typography
-								variant={isMobile ? "h4" : isTablet ? "h3" : "h2"}
-								sx={{
-									fontWeight: 700,
-									overflow: "hidden",
-									textOverflow: "ellipsis",
-									whiteSpace: "nowrap",
-									fontSize: isMobile ? "1.125rem" : isTablet ? "1.5rem" : undefined,
-								}}
-								title={typeof itemTitle === "string" ? itemTitle : ""}
-							>
-								{itemTitle}
-							</Typography>
+							{renderBigTitle()}
 						</Grid>
 					)}
 					<Grid
@@ -388,21 +409,7 @@ const Breadcrumbs = ({
 					</Grid>
 					{title && titleBottom && (
 						<Grid item sx={{ mt: card === false ? 0 : 1, width: "100%", overflow: "hidden" }}>
-							<Typography
-								variant={isMobile ? "h4" : isTablet ? "h3" : "h2"}
-								sx={{
-									fontWeight: 700,
-									overflow: "hidden",
-									textOverflow: "ellipsis",
-									whiteSpace: "nowrap",
-									width: "100%",
-									display: "block",
-									fontSize: isMobile ? "1.125rem" : isTablet ? "1.5rem" : undefined,
-								}}
-								title={typeof itemTitle === "string" ? itemTitle : ""}
-							>
-								{itemTitle}
-							</Typography>
+							{renderBigTitle()}
 						</Grid>
 					)}
 				</Grid>

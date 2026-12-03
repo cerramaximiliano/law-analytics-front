@@ -172,7 +172,7 @@ const Details = () => {
 	const [folderNotFound, setFolderNotFound] = useState(false);
 	const [searchParams, setSearchParams] = useSearchParams();
 	// const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false); // Removed: Using icon tabs instead
-	const { setCustomLabel, clearCustomLabel } = useBreadcrumb();
+	const { setCustomLabel, clearCustomLabel, setCustomSuffix } = useBreadcrumb();
 
 	// Media queries for responsive design
 	const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
@@ -362,6 +362,17 @@ const Details = () => {
 		prevFolderNameRef.current = folder.folderName;
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [folder?.folderName, id, isLoader]);
+
+	// Número de expediente al lado de la carátula en el título grande: dos carátulas
+	// pueden ser idénticas (ej. reajuste de jubilación y de pensión del mismo actor).
+	// Mismo criterio que la columna "Expediente" del listado (CUIJ en IOL/EJE, número en el resto).
+	const expedienteTitulo = folder?.judFolder?.cuij || folder?.judFolder?.numberJudFolder || null;
+	useEffect(() => {
+		if (!id) return;
+		const path = `apps/folders/details/${id}`;
+		setCustomSuffix(path, isLoader ? null : expedienteTitulo);
+		return () => setCustomSuffix(path, null);
+	}, [id, isLoader, expedienteTitulo, setCustomSuffix]);
 
 	const handleOpenLinkJudicial = useCallback(() => {
 		// Verificar si el usuario tiene acceso a la característica de vincular carpetas
