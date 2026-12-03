@@ -27,7 +27,11 @@ export interface ReajusteInput {
 	ampoFechaCaja?: boolean;
 	desagregaMismoIndice?: boolean;
 	movilidad?: { fallo?: string; tramos?: TramoIndice[]; piso?: PisoReajuste; refuerzos?: "reclamado" | "percibido" | "ambos" };
+	/** Autónomos por Volonté: el hub toma los períodos de autónomos cargados en el haber de caja. */
+	autonomos?: { volonte: true; anios?: AniosAutonomos };
 }
+
+export type AniosAutonomos = "total" | "ultimos180" | "necesarios";
 
 export interface HaberReajustadoResultado extends HaberCajaResultado {
 	reajuste?: {
@@ -65,6 +69,8 @@ export interface CatalogoReajuste {
 	pbu: { id: string; nombre: string; criterio: string }[];
 	confiscatoriedad: { id: string; nombre: string }[];
 	fallosRemuneraciones: FalloCatalogo[];
+	/** Índices con que se puede armar a mano la cadena de actualización de las remuneraciones. */
+	indicesRemuneraciones: { value: string; label: string }[];
 }
 
 let catalogoCache: Promise<CatalogoReajuste> | null = null;
@@ -78,6 +84,7 @@ export function obtenerCatalogoReajuste(): Promise<CatalogoReajuste> {
 				pbu: data.pbu || [],
 				confiscatoriedad: data.confiscatoriedad || [],
 				fallosRemuneraciones: data.fallosRemuneraciones || [],
+				indicesRemuneraciones: data.indicesRemuneraciones || [],
 			}))
 			.catch((e) => {
 				catalogoCache = null;
@@ -99,6 +106,11 @@ export const INDICES_PBU: { value: string; label: string; tramos: TramoIndice[] 
 /** Opciones de la pantalla del reajuste, con los valores por defecto de BlueCorp. */
 export interface OpcionesReajuste {
 	falloRemuneraciones: string;
+	/** Cadena de índices armada a mano (manda sobre el fallo): cada tramo rige hasta su mes (MM/AAAA); el último, abierto. */
+	cadenaRemuneraciones: { indice: string; hasta: string }[];
+	/** Aportes autónomos anteriores a 7/1994 por Volonté. */
+	volonte: boolean;
+	aniosAutonomos: AniosAutonomos;
 	pbu: "no" | CriterioPbu;
 	pbuIndice: string;
 	pbu364: boolean;
@@ -119,6 +131,9 @@ export interface OpcionesReajuste {
 
 export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
 	falloRemuneraciones: "",
+	cadenaRemuneraciones: [],
+	volonte: false,
+	aniosAutonomos: "total",
 	pbu: "no",
 	pbuIndice: "isbic",
 	pbu364: false,
@@ -146,8 +161,16 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 		...(o.sinTopeArt26 ? { art26: false } : {}),
 	};
 	const indicePbu = INDICES_PBU.find((i) => i.value === o.pbuIndice) || INDICES_PBU[0];
+	// «MM/AAAA» → «AAAA-MM»; el último tramo va abierto aunque traiga fecha
+	const cadena = (o.cadenaRemuneraciones || [])
+		.filter((t) => t && t.indice)
+		.map((t, i, l) => {
+			const m = /^(\d{2})\/(\d{4})$/.exec(String(t.hasta || "").trim());
+			return { indice: t.indice, ...(m && i < l.length - 1 ? { hasta: `${m[2]}-${m[1]}` } : {}) };
+		});
 	return {
-		...(o.falloRemuneraciones ? { falloRemuneraciones: o.falloRemuneraciones } : {}),
+		...(cadena.length ? { indiceRemuneraciones: cadena } : o.falloRemuneraciones ? { falloRemuneraciones: o.falloRemuneraciones } : {}),
+		...(o.volonte ? { autonomos: { volonte: true as const, ...(o.aniosAutonomos !== "total" ? { anios: o.aniosAutonomos } : {}) } } : {}),
 		...(o.pbu !== "no" ? { pbu: { tramos: indicePbu.tramos, criterio: o.pbu }, pbu364: o.pbu364 } : {}),
 		...(Object.keys(topes).length ? { topes } : {}),
 		...(o.todasLasRemuneraciones ? { promedio: { ventana: "todas" as const } } : {}),
@@ -166,7 +189,12 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 /** Los parámetros del reajuste en palabras, para la planilla (solo lo que se aparta del haber de caja). */
 export function parametrosDelReajuste(
 	o: OpcionesReajuste,
-	nombres: { falloRemuneraciones?: string | null; falloMovilidad?: string | null; confiscatoriedad?: string | null } = {},
+	nombres: {
+		falloRemuneraciones?: string | null;
+		falloMovilidad?: string | null;
+		confiscatoriedad?: string | null;
+		cadenaRemuneraciones?: string[] | null;
+	} = {},
 ): { k: string; v: string }[] {
 	const PBU: Record<string, string> = {
 		siempre: "Sí",
@@ -197,8 +225,20 @@ export function parametrosDelReajuste(
 	return [
 		{
 			k: "Actualización de las remuneraciones",
-			v: nombres.falloRemuneraciones || (o.falloRemuneraciones ? o.falloRemuneraciones : "Como ANSES (sin reajustar)"),
+			v: (o.cadenaRemuneraciones || []).some((t) => t.indice)
+				? (nombres.cadenaRemuneraciones || o.cadenaRemuneraciones.map((t) => t.indice)).join(" → ")
+				: nombres.falloRemuneraciones || (o.falloRemuneraciones ? o.falloRemuneraciones : "Como ANSES (sin reajustar)"),
 		},
+		...(o.volonte
+			? [
+					{
+						k: "Aportes autónomos",
+						v: `Volonté (anteriores a 7/1994)${
+							o.aniosAutonomos === "ultimos180" ? ", últimos 180 meses" : o.aniosAutonomos === "necesarios" ? ", años necesarios" : ""
+						}`,
+					},
+			  ]
+			: []),
 		{
 			k: "Reajuste de la PBU",
 			v: o.pbu === "no" ? "No" : `${PBU[o.pbu]} · ${indicePbu.label}${o.pbu364 ? " · PBU de tabla desde 3/2009" : ""}`,

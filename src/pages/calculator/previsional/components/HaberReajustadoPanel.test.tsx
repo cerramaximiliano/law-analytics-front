@@ -22,6 +22,10 @@ vi.mock("utils/axios", () => ({
 								{ id: "sin-confiscatoriedad", nombre: "sin confiscatoriedad" },
 								{ id: "descontar-el-15-de-la-diferencia", nombre: "descontar el 15% de la diferencia" },
 							],
+							indicesRemuneraciones: [
+								{ value: "isbic", label: "ISBIC" },
+								{ value: "ripte", label: "RIPTE" },
+							],
 							fallosRemuneraciones: [
 								{ id: "elliff", nombre: "Elliff", tribunal: "CSJN", soportado: true },
 								{ id: "otro", nombre: "Sin soporte", tribunal: null, soportado: false },
@@ -90,6 +94,28 @@ describe("haber reajustado: opciones → bloque `reajuste`", () => {
 			ampoFechaCaja: true,
 			desagregaMismoIndice: true,
 			movilidad: { fallo: "badaro", piso: "sinGarantia", refuerzos: "ambos" },
+		});
+	});
+});
+
+describe("haber reajustado: cadena de índices a mano y Volonté", () => {
+	it("la cadena manda sobre el fallo, pasa las fechas a AAAA-MM y deja abierto el último tramo; Volonté viaja como opción", () => {
+		expect(
+			armarReajuste({
+				...OPCIONES_REAJUSTE_INICIALES,
+				falloRemuneraciones: "elliff",
+				cadenaRemuneraciones: [
+					{ indice: "isbic", hasta: "02/2009" },
+					{ indice: "", hasta: "" },
+					{ indice: "ripte", hasta: "12/2015" },
+				],
+				volonte: true,
+				aniosAutonomos: "ultimos180",
+			}),
+		).toEqual({
+			indiceRemuneraciones: [{ indice: "isbic", hasta: "2009-02" }, { indice: "ripte" }],
+			autonomos: { volonte: true, anios: "ultimos180" },
+			movilidad: { piso: "minimo" },
 		});
 	});
 });
@@ -172,6 +198,24 @@ describe("haber reajustado: panel", { timeout: 60000 }, () => {
 		fireEvent.click(screen.getByRole("checkbox", { name: /Fallo Betancur/ }));
 		await waitFor(() => expect(alCambiar).toHaveBeenLastCalledWith(null));
 		expect(reajusteGuardado({ reajuste: { opciones: {} } })).toBeNull();
+	});
+
+	it("la cadena a mano reemplaza al buscador de fallos; Volonté solo se ofrece si el haber de caja tiene autónomos", async () => {
+		const { rerender } = render(<HaberReajustadoPanel entrada={{} as any} caja={caja} onIrAlRetroactivo={vi.fn()} />);
+		expect(screen.queryByRole("checkbox", { name: /por Volonté/ })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: /Armar la cadena de índices a mano/ }));
+		expect(await screen.findByRole("button", { name: /Agregar un tramo/ })).toBeTruthy();
+		expect((screen.getByPlaceholderText(/Como ANSES/) as HTMLInputElement).disabled).toBe(true);
+		fireEvent.click(screen.getByRole("button", { name: /Volver a elegir un fallo/ }));
+		expect(screen.queryByRole("button", { name: /Agregar un tramo/ })).toBeNull();
+		rerender(
+			<HaberReajustadoPanel
+				entrada={{ autonomo: { periodos: [{ desde: "1980-01", hasta: "1990-12", categoria: "A" }] } } as any}
+				caja={caja}
+				onIrAlRetroactivo={vi.fn()}
+			/>,
+		);
+		expect(screen.getByRole("checkbox", { name: /por Volonté/ })).toBeTruthy();
 	});
 
 	it("un error del hub se muestra con su mensaje", async () => {

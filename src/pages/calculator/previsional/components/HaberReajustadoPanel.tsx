@@ -164,6 +164,11 @@ export default function HaberReajustadoPanel({
 	};
 
 	const fallosRem = (catalogo?.fallosRemuneraciones || []).filter((f) => f.soportado);
+	const cadenaActiva = (o.cadenaRemuneraciones || []).length > 0;
+	const cambiarTramo = (i: number, cambio: Partial<{ indice: string; hasta: string }>) =>
+		cambiar({ cadenaRemuneraciones: o.cadenaRemuneraciones.map((t, j) => (j === i ? { ...t, ...cambio } : t)) });
+	const quitarTramo = (i: number) => cambiar({ cadenaRemuneraciones: o.cadenaRemuneraciones.filter((_, j) => j !== i) });
+	const tieneAutonomos = !!entrada?.autonomo?.periodos?.length;
 	const nombreFallo = (f: { nombre: string; tribunal: string | null }) => (f.tribunal ? `${f.nombre} — ${f.tribunal}` : f.nombre);
 	const hr = respuesta?.reajustado;
 	const filas: [string, number | undefined, number | undefined][] = hr
@@ -203,7 +208,90 @@ export default function HaberReajustadoPanel({
 						isOptionEqualToValue={(a, b) => a.id === b.id}
 						renderInput={(params) => <TextField {...params} placeholder="Como ANSES (sin reajustar)" />}
 						noOptionsText="Sin fallos con ese nombre"
+						disabled={cadenaActiva}
 					/>
+					<Button
+						variant="text"
+						size="small"
+						sx={{ mt: 0.5, textTransform: "none" }}
+						onClick={() => cambiar({ cadenaRemuneraciones: cadenaActiva ? [] : [{ indice: "", hasta: "" }] })}
+					>
+						{cadenaActiva ? "Volver a elegir un fallo" : "Armar la cadena de índices a mano"}
+					</Button>
+					{cadenaActiva && (
+						<Stack spacing={1} sx={{ mt: 0.5 }}>
+							{o.cadenaRemuneraciones.map((t, i) => (
+								<Stack key={i} direction="row" spacing={1} alignItems="center">
+									<TextField
+										select
+										size="small"
+										sx={{ flex: 1 }}
+										value={t.indice}
+										onChange={(e) => cambiarTramo(i, { indice: e.target.value })}
+										inputProps={{ "aria-label": `Índice del tramo ${i + 1}` }}
+									>
+										{(catalogo?.indicesRemuneraciones || []).map((x) => (
+											<MenuItem key={x.value} value={x.value}>
+												{x.label}
+											</MenuItem>
+										))}
+									</TextField>
+									<TextField
+										size="small"
+										sx={{ width: 130 }}
+										placeholder={i === o.cadenaRemuneraciones.length - 1 ? "hasta el final" : "hasta MM/AAAA"}
+										value={i === o.cadenaRemuneraciones.length - 1 ? "" : t.hasta}
+										disabled={i === o.cadenaRemuneraciones.length - 1}
+										onChange={(e) => cambiarTramo(i, { hasta: e.target.value })}
+										inputProps={{ "aria-label": `Hasta del tramo ${i + 1}` }}
+									/>
+									<Button
+										size="small"
+										sx={{ minWidth: 0, textTransform: "none" }}
+										onClick={() => quitarTramo(i)}
+										aria-label={`Quitar el tramo ${i + 1}`}
+									>
+										Quitar
+									</Button>
+								</Stack>
+							))}
+							<Box>
+								<Button
+									size="small"
+									sx={{ textTransform: "none" }}
+									onClick={() => cambiar({ cadenaRemuneraciones: [...o.cadenaRemuneraciones, { indice: "", hasta: "" }] })}
+								>
+									Agregar un tramo
+								</Button>
+							</Box>
+							<Typography variant="caption" color="text.secondary">
+								Cada índice rige hasta el mes indicado y el siguiente continúa desde ahí; el último llega a la adquisición del derecho.
+							</Typography>
+						</Stack>
+					)}
+					{tieneAutonomos && (
+						<Box sx={{ mt: 1 }}>
+							{casilla(
+								"volonte",
+								"Aportes autónomos anteriores a 7/1994 por Volonté",
+								"Toma los períodos de autónomos del haber de caja; los posteriores se actualizan como rentas.",
+							)}
+							{o.volonte && (
+								<TextField
+									select
+									size="small"
+									sx={{ mt: 0.5, ml: 3.5, minWidth: 240 }}
+									value={o.aniosAutonomos}
+									onChange={(e) => cambiar({ aniosAutonomos: e.target.value as OpcionesReajuste["aniosAutonomos"] })}
+									inputProps={{ "aria-label": "Años de autónomos que se toman" }}
+								>
+									<MenuItem value="total">Todos los años aportados</MenuItem>
+									<MenuItem value="ultimos180">Los últimos 180 meses</MenuItem>
+									<MenuItem value="necesarios">Los años necesarios (Makler)</MenuItem>
+								</TextField>
+							)}
+						</Box>
+					)}
 				</Grid>
 				<Grid item xs={12} md={6}>
 					<InputLabel sx={{ mb: 0.5 }}>Movilidad del haber reajustado</InputLabel>
@@ -416,6 +504,15 @@ export default function HaberReajustadoPanel({
 											respuesta,
 											parametrosDelReajuste(o, {
 												falloRemuneraciones: nombre(catalogo?.fallosRemuneraciones || [], o.falloRemuneraciones),
+												cadenaRemuneraciones: cadenaActiva
+													? o.cadenaRemuneraciones
+															.filter((t) => t.indice)
+															.map(
+																(t, i, l) =>
+																	((catalogo?.indicesRemuneraciones || []).find((x) => x.value === t.indice)?.label || t.indice) +
+																	(i < l.length - 1 && t.hasta ? ` hasta ${t.hasta}` : ""),
+															)
+													: null,
 												falloMovilidad: nombre(fallosMovilidad, o.falloMovilidad),
 												confiscatoriedad: nombre(catalogo?.confiscatoriedad || [], o.confiscatoriedad),
 											}),
