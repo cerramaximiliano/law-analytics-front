@@ -227,6 +227,9 @@ const PrevisionalRetroactivoWizard = ({
 								precarga.origen.serie.hasta,
 						  )}. En el paso 2 elegís desde y hasta cuándo se reclama y podés corregirlos o desvincularlos.`
 						: `El haber pagado por ANSES viene del haber de caja calculado (${mesLegible(precarga.origen.mes)}). Podés corregirlo.`}{" "}
+					{precarga.origen.etapa === "haberReajuste"
+						? "El haber reclamado y su movilidad vienen del haber reajustado; los podés revisar en los pasos 2 y 3. "
+						: ""}
 					{precarga.origen.calculatorId
 						? "Al guardar, este retroactivo queda vinculado a ese haber de caja."
 						: "El haber de caja no está guardado: este retroactivo no queda vinculado a él."}
