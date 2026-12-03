@@ -46,6 +46,16 @@ interface Props {
 	yendoAlRetroactivo?: boolean;
 	sinAcceso?: boolean;
 	onSinAcceso?: () => void;
+	/** Reajuste guardado con el haber de caja: el panel arranca con sus opciones y su resultado, sin recalcular. */
+	inicial?: ReajusteGuardado | null;
+	/** Avisa el reajuste calculado que queda a la vista (o null), para guardarlo junto al haber de caja. */
+	onCambio?: (reajuste: ReajusteGuardado | null) => void;
+}
+
+/** Lo que se guarda del haber reajustado dentro del haber de caja (`variables.reajuste`). */
+export interface ReajusteGuardado {
+	opciones: OpcionesReajuste;
+	respuesta: HaberReajustadoRespuesta;
 }
 
 const pesos = (n: number | null | undefined) =>
@@ -67,14 +77,29 @@ const REFUERZOS: { value: OpcionesReajuste["refuerzos"]; label: string }[] = [
 	{ value: "ambos", label: "Sí, en los dos" },
 ];
 
-export default function HaberReajustadoPanel({ entrada, caja, onIrAlRetroactivo, yendoAlRetroactivo, sinAcceso, onSinAcceso }: Props) {
-	const [o, setO] = useState<OpcionesReajuste>(OPCIONES_REAJUSTE_INICIALES);
+export default function HaberReajustadoPanel({
+	entrada,
+	caja,
+	onIrAlRetroactivo,
+	yendoAlRetroactivo,
+	sinAcceso,
+	onSinAcceso,
+	inicial,
+	onCambio,
+}: Props) {
+	const [o, setO] = useState<OpcionesReajuste>({ ...OPCIONES_REAJUSTE_INICIALES, ...(inicial?.opciones || {}) });
 	const [catalogo, setCatalogo] = useState<CatalogoReajuste | null>(null);
 	const [fallosMovilidad, setFallosMovilidad] = useState<FalloMovilidad[]>([]);
 	const [errorCatalogo, setErrorCatalogo] = useState(false);
 	const [calculando, setCalculando] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [respuesta, setRespuesta] = useState<HaberReajustadoRespuesta | null>(null);
+	const [respuesta, setRespuesta] = useState<HaberReajustadoRespuesta | null>(inicial?.respuesta?.reajustado ? inicial.respuesta : null);
+
+	// el reajuste a la vista se avisa hacia arriba: se guarda junto al haber de caja
+	useEffect(() => {
+		onCambio?.(respuesta ? { opciones: o, respuesta } : null);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [respuesta]);
 
 	useEffect(() => {
 		let vivo = true;

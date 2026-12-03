@@ -1362,7 +1362,7 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 		input: HaberCajaInput;
 		values: HaberCajaValues;
 		/** El resultado es el guardado (cálculo reabierto, todavía sin recalcular). */
-		guardado?: { fecha: string | null; serie: SerieMensualHaberCaja | null } | null;
+		guardado?: { fecha: string | null; serie: SerieMensualHaberCaja | null; reajuste?: any } | null;
 		/** Cuántas veces se calculó en esta pantalla: cada cálculo monta el resultado de cero. */
 		n: number;
 	} | null>(() => {

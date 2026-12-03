@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import HaberReajustadoPanel from "./HaberReajustadoPanel";
 import { armarReajuste, OPCIONES_REAJUSTE_INICIALES } from "services/haberReajustadoService";
-import { precargaConReajustado } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
+import { precargaConReajustado, reajusteGuardado } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
 
 const { post } = vi.hoisted(() => ({ post: vi.fn() }));
 vi.mock("utils/axios", () => ({
@@ -147,6 +147,31 @@ describe("haber reajustado: panel", { timeout: 60000 }, () => {
 		// cambiar una opción deja viejo el resultado
 		fireEvent.click(screen.getByRole("checkbox", { name: /Fallo Betancur/ }));
 		expect(screen.queryByRole("button", { name: /Llevar los dos haberes/ })).toBeNull();
+	});
+
+	it("un reajuste guardado se muestra sin recalcular y avisa hacia arriba lo que queda a la vista", async () => {
+		const alCambiar = vi.fn();
+		const g = reajusteGuardado({
+			programa: "bluecorp",
+			input: { prestacion: "jubilacion" },
+			resultado: caja,
+			reajuste: {
+				opciones: { ...OPCIONES_REAJUSTE_INICIALES, betancur: true },
+				entrada: { betancur: true },
+				resultado: respuesta.reajustado,
+				entradaRetroactivo: respuesta.entradaRetroactivo,
+			},
+		});
+		expect(g?.respuesta.caja).toBe(caja);
+		render(<HaberReajustadoPanel entrada={{} as any} caja={caja} onIrAlRetroactivo={vi.fn()} inicial={g as any} onCambio={alCambiar} />);
+		expect((screen.getByRole("checkbox", { name: /Fallo Betancur/ }) as HTMLInputElement).checked).toBe(true);
+		expect(screen.getByRole("button", { name: /Llevar los dos haberes al retroactivo/ })).toBeTruthy();
+		expect(post).not.toHaveBeenCalled();
+		expect(alCambiar.mock.calls[0][0].opciones.betancur).toBe(true);
+		// al cambiar una opción el resultado deja de valer y ya no se guarda
+		fireEvent.click(screen.getByRole("checkbox", { name: /Fallo Betancur/ }));
+		await waitFor(() => expect(alCambiar).toHaveBeenLastCalledWith(null));
+		expect(reajusteGuardado({ reajuste: { opciones: {} } })).toBeNull();
 	});
 
 	it("un error del hub se muestra con su mensaje", async () => {

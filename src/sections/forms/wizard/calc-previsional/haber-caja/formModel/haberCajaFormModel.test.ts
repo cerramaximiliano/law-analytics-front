@@ -330,7 +330,7 @@ describe("haber de caja: guardados y encadenado con el retroactivo", () => {
 		});
 		const c = calculoDesdeGuardado(calc, valoresDesdeCalculadora(calc))!;
 		expect(c.respuesta).toMatchObject({ datosVersion: "v1", programa: "bluecorp", entrada: input, resultado: { haber: 24795.5 } });
-		expect(c.guardado).toEqual({ fecha: "2026-11-20T15:31:00.000Z", serie: serieMensual });
+		expect(c.guardado).toEqual({ fecha: "2026-11-20T15:31:00.000Z", serie: serieMensual, reajuste: null });
 		// sin serie guardada
 		const sinSerie = guardado();
 		expect(calculoDesdeGuardado(sinSerie, valoresDesdeCalculadora(sinSerie))!.guardado.serie).toBeNull();

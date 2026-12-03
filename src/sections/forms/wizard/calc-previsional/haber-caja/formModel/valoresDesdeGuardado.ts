@@ -147,6 +147,29 @@ export function valoresDesdeCalculadora(calc: any): HaberCajaValues | null {
 }
 
 /**
+ * El haber reajustado guardado con el haber de caja (`variables.reajuste`), en la forma que usa el panel: las opciones de
+ * la pantalla y la respuesta del hub rearmada con la entrada y el resultado del haber de caja. null si no hay o está incompleto.
+ */
+export function reajusteGuardado(v: any) {
+	const g = v?.reajuste;
+	if (!g || !g.opciones || !g.resultado || typeof g.resultado.haberPuro !== "number" || !g.entradaRetroactivo?.reclamado) return null;
+	return {
+		opciones: g.opciones,
+		respuesta: {
+			success: true,
+			datosVersion: g.datosVersion || "",
+			seriesVersion: g.seriesVersion || "",
+			programa: v.programa || "",
+			entrada: v.input,
+			reajuste: g.entrada || {},
+			caja: v.resultado,
+			reajustado: g.resultado,
+			entradaRetroactivo: g.entradaRetroactivo,
+		},
+	};
+}
+
+/**
  * El resultado guardado de un haber de caja, para mostrarlo al reabrirlo sin recalcular: la respuesta como la devolvió el
  * hub (entrada y resultado guardados, con la versión de los datos de entonces), los valores del formulario y la serie
  * mensual que se guardó con él. null si el guardado no trae el resultado completo (p. ej. viene de un listado).
@@ -165,7 +188,7 @@ export function calculoDesdeGuardado(calc: any, values: HaberCajaValues | null) 
 		},
 		input: v.input as HaberCajaInput,
 		values,
-		guardado: { fecha: (calc.updatedAt || calc.date || null) as string | null, serie },
+		guardado: { fecha: (calc.updatedAt || calc.date || null) as string | null, serie, reajuste: reajusteGuardado(v) },
 	};
 }
 

@@ -32,7 +32,7 @@ import { useTeam } from "contexts/TeamContext";
 import useSubscription from "hooks/useSubscription";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
 import DialogoPartePension from "./DialogoPartePension";
-import HaberReajustadoPanel from "./HaberReajustadoPanel";
+import HaberReajustadoPanel, { ReajusteGuardado } from "./HaberReajustadoPanel";
 import HaberCajaDetalle from "./HaberCajaDetalle";
 import {
 	ClavePartePension,
@@ -77,7 +77,7 @@ interface Props {
 	enEdicion?: HaberCajaEnEdicion | null;
 	onGuardado?: (modo: "actualizado" | "nuevo") => void;
 	/** El resultado que se muestra es el guardado (cálculo reabierto, sin recalcular): cuándo se guardó y su serie mensual. */
-	guardado?: { fecha?: string | null; serie?: SerieMensualHaberCaja | null } | null;
+	guardado?: { fecha?: string | null; serie?: SerieMensualHaberCaja | null; reajuste?: ReajusteGuardado | null } | null;
 	/** Tras recalcular, volver a generar la serie que se estaba mostrando, con el mismo rango. */
 	regenerarSerie?: RangoSerie | null;
 	/** Avisa la serie que queda a la vista (o null), para regenerarla en el próximo cálculo. */
@@ -149,6 +149,8 @@ export default function HaberCajaResultado({
 	const rentas = r.rentas?.filas || [];
 	const entradaDelMotor = respuesta.entrada || input;
 	// el haber reajustado se calcula por ahora para la jubilación ordinaria (sin anticipada, derivada ni reparto de pensión)
+	// el haber reajustado que queda a la vista se guarda con el haber de caja (`variables.reajuste`)
+	const [reajuste, setReajuste] = useState<ReajusteGuardado | null>(guardado?.reajuste || null);
 	const reajustable = values.prestacion === "jubilacion" && !values.anticipada && !r.pensionDerivada && !r.pensionDirecta;
 	const prestacion = values.prestacion === "jubilacion" && values.anticipada ? "anticipada" : values.prestacion;
 	const nombrePrestacion = etiquetaPrestacion(prestacion) + (r.pensionDerivada ? " · pensión derivada" : "");
@@ -220,6 +222,20 @@ export default function HaberCajaResultado({
 		resultado: r,
 		// la serie mensual, si el usuario la generó (el retroactivo encadenado guarda además los percibidos que tomó de ella)
 		...(serie ? { serieMensual: serie } : {}),
+		// el haber reajustado, si se calculó: opciones de la pantalla, bloque enviado al motor, resultado y la entrada del
+		// retroactivo que sale de él (sin repetir la entrada ni el haber de caja, que ya van arriba)
+		...(reajuste && reajustable
+			? {
+					reajuste: {
+						opciones: reajuste.opciones,
+						entrada: reajuste.respuesta.reajuste,
+						resultado: reajuste.respuesta.reajustado,
+						entradaRetroactivo: reajuste.respuesta.entradaRetroactivo,
+						datosVersion: reajuste.respuesta.datosVersion,
+						seriesVersion: reajuste.respuesta.seriesVersion,
+					},
+			  }
+			: {}),
 		datosVersion: respuesta.datosVersion,
 		programa: respuesta.programa,
 		datosExpediente: {
@@ -728,6 +744,8 @@ export default function HaberCajaResultado({
 				<HaberReajustadoPanel
 					entrada={entradaDelMotor}
 					caja={r}
+					inicial={guardado?.reajuste || null}
+					onCambio={setReajuste}
 					sinAcceso={sinAcceso}
 					onSinAcceso={() => setPlanRequerido("modal")}
 					yendoAlRetroactivo={yendoAlRetroactivo}
