@@ -118,6 +118,36 @@ export const conSituacionComoNovedad = <T extends Record<string, any>>(folder: T
 		...folder,
 		lastMovementDate: `${diaSit}T00:00:00.000Z`,
 		lastMovementDateReal: folder.lastMovementDate ?? null,
+		// La hora de detección es la del movimiento, no la del cambio de situación: no desempata ese día.
+		lastMovementSeenAt: null,
 		novedadSituacion: true,
 	};
+};
+
+const ms = (v: unknown): number | null => {
+	if (!v) return null;
+	const t = new Date(v as any).getTime();
+	return Number.isNaN(t) ? null : t;
+};
+
+/**
+ * Orden de la columna «Último movimiento» (3/12/2026, pedido de Silvia). El PJN da el movimiento solo con día, así que
+ * las carpetas movidas el mismo día empataban y quedaban en orden alfabético: si una tenía un segundo movimiento en el
+ * día no subía. Dentro del mismo día manda la hora en que detectamos el movimiento (`lastMovementSeenAt`); sin ese dato,
+ * al final del día. Sin fecha, por debajo de todas. Ascendente (react-table invierte para el descendente).
+ */
+export const compararUltimoMovimiento = (a: Record<string, any> | undefined, b: Record<string, any> | undefined): number => {
+	const fa = ms(a?.lastMovementDate);
+	const fb = ms(b?.lastMovementDate);
+	if (fa !== fb) {
+		if (fa === null) return -1;
+		if (fb === null) return 1;
+		return fa - fb;
+	}
+	const sa = ms(a?.lastMovementSeenAt);
+	const sb = ms(b?.lastMovementSeenAt);
+	if (sa === sb) return 0;
+	if (sa === null) return -1;
+	if (sb === null) return 1;
+	return sa - sb;
 };
