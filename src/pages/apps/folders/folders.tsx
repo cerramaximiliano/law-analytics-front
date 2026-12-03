@@ -4629,7 +4629,7 @@ const FoldersLayout = () => {
 														textOverflow: "ellipsis",
 													}}
 												>
-													{formatFolderName(caratula, 50)}
+													<CaratulaLink folder={folder}>{formatFolderName(caratula, 50)}</CaratulaLink>
 												</span>
 											</Tooltip>
 										) : searched ? (
