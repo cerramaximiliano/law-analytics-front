@@ -10,6 +10,8 @@ dayjs.extend(customParseFormat);
 export interface CriterioMovilidad {
 	indiceMovilidad: string;
 	fechaDesde: string;
+	/** Porcentaje del criterio cuando lo lleva (aumento de marzo de 2018). */
+	porcentaje?: number;
 }
 
 /** Tipo descriptivo del pago a cuenta: no cambia la imputación, sólo cómo se muestra en el resultado y el PDF. */
@@ -95,6 +97,47 @@ export const INDICES_MOVILIDAD = [
 ];
 
 const NOMBRE_INDICE_MOVILIDAD: Record<string, string> = Object.fromEntries(INDICES_MOVILIDAD.map((i) => [i.value, i.label]));
+
+/** Tramo de un fallo de movilidad del catálogo: criterio del motor y mes en que termina (AAAA-MM; sin `hasta`, abierto). */
+export interface TramoFalloMovilidad {
+	indiceMovilidad: string;
+	hasta?: string;
+	porcentaje?: number;
+}
+
+/** Fallo de movilidad del catálogo (los de BlueCorp, comunes al retroactivo y al haber reajustado). */
+export interface FalloMovilidad {
+	id: string;
+	nombre: string;
+	tribunal: string | null;
+	soportado: boolean;
+	tramos: TramoFalloMovilidad[];
+}
+
+export interface CatalogoMovilidad {
+	criterios: { value: string; label: string }[];
+	fallos: FalloMovilidad[];
+}
+
+let catalogoMovilidadCache: Promise<CatalogoMovilidad> | null = null;
+
+/** Criterios y fallos de movilidad del hub (GET /api/previsional/movilidad/catalogo); se pide una vez por sesión. */
+export function obtenerCatalogoMovilidad(): Promise<CatalogoMovilidad> {
+	if (!catalogoMovilidadCache)
+		catalogoMovilidadCache = Promise.resolve()
+			.then(() => axios.get("/api/previsional/movilidad/catalogo"))
+			.then(({ data }) => {
+				const c: CatalogoMovilidad = { criterios: data.criterios || [], fallos: data.fallos || [] };
+				// los criterios que la lista fija no nombra toman el nombre del motor (pantalla y PDF)
+				for (const x of c.criterios) if (!NOMBRE_INDICE_MOVILIDAD[x.value]) NOMBRE_INDICE_MOVILIDAD[x.value] = x.label;
+				return c;
+			})
+			.catch((e) => {
+				catalogoMovilidadCache = null;
+				throw e;
+			});
+	return catalogoMovilidadCache;
+}
 
 /** Nombre de un índice de movilidad; si el código no se conoce, se devuelve tal cual. */
 export const nombreIndiceMovilidad = (codigo?: string): string => (codigo && NOMBRE_INDICE_MOVILIDAD[codigo]) || codigo || "-";
@@ -387,7 +430,11 @@ export function armarInputRetroactivo(values: any): RetroactivoInput {
 			moneda: monedaMotor(values.monedaReclamado),
 			criterios: (values.criteriosMovilidad || [])
 				.filter((c: CriterioMovilidad) => c && c.indiceMovilidad && c.fechaDesde)
-				.map((c: CriterioMovilidad) => ({ indiceMovilidad: c.indiceMovilidad, fechaDesde: aISO(c.fechaDesde) })),
+				.map((c: CriterioMovilidad) => ({
+					indiceMovilidad: c.indiceMovilidad,
+					fechaDesde: aISO(c.fechaDesde),
+					...(c.porcentaje !== undefined && c.porcentaje !== null ? { porcentaje: Number(c.porcentaje) } : {}),
+				})),
 			pension: values.pensionFecha && pct > 0 ? { fecha: aISO(values.pensionFecha), porcentaje: pct } : null,
 			piso: pisoNormalizado(values.pisoReclamado),
 		},
