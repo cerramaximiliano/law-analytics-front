@@ -745,6 +745,14 @@ export default function HaberCajaResultado({
 					entrada={entradaDelMotor}
 					caja={r}
 					inicial={guardado?.reajuste || null}
+					onDescargarPdf={async (resp, parametros) => {
+						await descargarPdfHaberCaja({
+							entrada: entradaDelMotor as any,
+							resultado: resp.reajustado as any,
+							datos: { titular: titular || null, carpeta: values.folderId ? values.folderName || null : null },
+							reajuste: { parametros, caja: { W: r.W, PBU: r.PBU, PC: r.PC, PAP: r.PAP, haberPuro: r.haberPuro } },
+						});
+					}}
 					onCambio={setReajuste}
 					sinAcceso={sinAcceso}
 					onSinAcceso={() => setPlanRequerido("modal")}

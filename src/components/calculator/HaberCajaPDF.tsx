@@ -201,6 +201,13 @@ interface Props {
 	/** Serie mensual, si el usuario la generó. */
 	serie?: SeriePdfHaberCaja | null;
 	validacion?: ValidacionPdf | null;
+	/** Planilla del haber reajustado: `resultado` es el reajustado; acá van los parámetros de la sentencia y el haber de caja. */
+	reajuste?: ReajustePdf | null;
+}
+
+export interface ReajustePdf {
+	parametros: { k: string; v: string }[];
+	caja: { W: number; PBU: number; PC: number; PAP: number; haberPuro: number };
 }
 
 const money = (n: number | null | undefined) =>
@@ -301,7 +308,7 @@ const KV = ({ k, v }: { k: string; v: React.ReactNode }) => (
 
 const TOLERANCIA = 1e-4; // 0,01 %, criterio de cierre del motor
 
-const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion }: Props) => {
+const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion, reajuste }: Props) => {
 	const anios = r.anios || { pbu: 0, N1: 0, N2: 0 };
 	// haber único del art. 97: retiro por invalidez o pensión directa (esta, con el porcentaje de la pensión)
 	const invalidez = r.retiroInvalidez || r.pensionDirecta || null;
@@ -358,7 +365,19 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 	const sumaImpresaFilas = renglones.reduce((a, x) => a + (x.impreso || 0), 0);
 	const fuente = impreso?.fuente || "constancia de ANSES";
 	const encabezado = [datos.expedienteAdmin && `Expediente ${datos.expedienteAdmin}`, datos.carpeta].filter(Boolean).join(" · ");
-	const tituloDoc = datos.titular ? `Haber de caja - ${datos.titular}` : "Haber de caja";
+	const titulo = reajuste ? "Haber reajustado" : "Haber de caja";
+	const tituloDoc = datos.titular ? `${titulo} - ${datos.titular}` : titulo;
+	const variacion = (a: number, b: number) =>
+		b > 0 ? `${a >= b ? "+" : ""}${(((a - b) / b) * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })} %` : "-";
+	const comparacion: [string, number, number][] = reajuste
+		? [
+				["Promedio de remuneraciones", reajuste.caja.W, r.W],
+				["PBU", reajuste.caja.PBU, r.PBU],
+				["PC", reajuste.caja.PC, r.PC],
+				["PAP", reajuste.caja.PAP, r.PAP],
+				["Haber (PBU + PC + PAP)", reajuste.caja.haberPuro, (r as any).haberPuro ?? r.PBU + r.PC + r.PAP],
+		  ]
+		: [];
 
 	// art. 97 con autónomos: las dos sumatorias de las últimas 60 mensualidades con aportes y el ingreso base, como BlueCorp
 	const rentasArt97 = invalidez && r.rentas && typeof r.rentas.suma === "number" ? r.rentas : null;
@@ -402,12 +421,39 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 		<Document title={tituloDoc} author="Law||Analytics">
 			<Page size="A4" style={s.page}>
 				<Image src={logoLawAnalytics} style={s.logo} />
-				<Text style={s.titulo}>Haber de caja</Text>
+				<Text style={s.titulo}>{titulo}</Text>
 				{datos.titular ? <Text style={{ fontSize: 11, marginBottom: 2 }}>{datos.titular}</Text> : null}
 				<Text style={s.sub}>
-					{encabezado ? `${encabezado} · ` : ""}Haber inicial de la Ley 24.241 reconstruido desde la constancia de primeros pagos · Emitido
-					el {datos.emitido}
+					{encabezado ? `${encabezado} · ` : ""}
+					{reajuste
+						? "Haber inicial de la Ley 24.241 recalculado con los parámetros de la sentencia"
+						: "Haber inicial de la Ley 24.241 reconstruido desde la constancia de primeros pagos"}{" "}
+					· Emitido el {datos.emitido}
 				</Text>
+
+				{reajuste ? (
+					<>
+						<Text style={s.seccion}>Parámetros del reajuste</Text>
+						{reajuste.parametros.map((x) => (
+							<KV key={x.k} k={x.k} v={x.v} />
+						))}
+						<Text style={s.seccion}>Haber de caja y haber reajustado</Text>
+						<View style={s.cab}>
+							<Text style={s.celdaAncha}>Componente</Text>
+							<Text style={s.derecha}>Haber de caja</Text>
+							<Text style={s.derecha}>Reajustado</Text>
+							<Text style={s.derecha}>Diferencia</Text>
+						</View>
+						{comparacion.map(([nombre, a, b]) => (
+							<View key={nombre} style={s.fila} wrap={false}>
+								<Text style={s.celdaAncha}>{nombre}</Text>
+								<Text style={s.derecha}>{money(a)}</Text>
+								<Text style={s.derecha}>{money(b)}</Text>
+								<Text style={s.derecha}>{variacion(b, a)}</Text>
+							</View>
+						))}
+					</>
+				) : null}
 
 				<Text style={s.seccion}>Datos de la prestación</Text>
 				<KV

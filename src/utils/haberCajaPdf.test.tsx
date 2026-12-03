@@ -8,6 +8,7 @@ import { pdf } from "@react-pdf/renderer";
 import HaberCajaPDF from "components/calculator/HaberCajaPDF";
 import { descargarPdfHaberCaja, nombreArchivoHaberCaja } from "./haberCajaPdf";
 import { enqueueSnackbar } from "notistack";
+import { OPCIONES_REAJUSTE_INICIALES, parametrosDelReajuste } from "services/haberReajustadoService";
 
 const { post } = vi.hoisted(() => ({ post: vi.fn() }));
 vi.mock("utils/axios", () => ({ default: { post, get: vi.fn() } }));
@@ -81,6 +82,32 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 		expect(esPdf(con)).toBe(true);
 		const paginas = (b: string) => (b.match(/\/Type\s*\/Page[^s]/g) || []).length;
 		expect(paginas(con)).toBe(paginas(sin) + 1);
+	});
+
+	it("arma la planilla del haber reajustado: parámetros de la sentencia y comparación con el haber de caja", async () => {
+		const reajuste = {
+			parametros: parametrosDelReajuste(
+				{ ...OPCIONES_REAJUSTE_INICIALES, pbu: "siempre", sinTopeArt9: true, betancur: true },
+				{ falloMovilidad: "Badaro — CSJN" },
+			),
+			caja: { W: 30000, PBU: 4500.25, PC: 4000, PAP: 11000, haberPuro: 19500.25 },
+		};
+		expect(reajuste.parametros).toEqual([
+			{ k: "Actualización de las remuneraciones", v: "Como ANSES (sin reajustar)" },
+			{ k: "Reajuste de la PBU", v: "Sí · ISBIC (salario básico de la industria y la construcción)" },
+			{ k: "Topes que se quitan", v: "art. 9" },
+			{ k: "Otras decisiones", v: "fallo Betancur (70 % del promedio)" },
+			{ k: "Movilidad", v: "Badaro — CSJN" },
+			{ k: "Haber mínimo garantizado", v: "Sí" },
+			{ k: "Refuerzos previsionales", v: "No" },
+			{ k: "Confiscatoriedad admitida", v: "Sin confiscatoriedad" },
+		]);
+		const sin = await renderToBuffer(<HaberCajaPDF entrada={entrada} resultado={resultado} datos={datos} />);
+		const con = await renderToBuffer(<HaberCajaPDF entrada={entrada} resultado={resultado} datos={datos} reajuste={reajuste} />);
+		expect(esPdf(con)).toBe(true);
+		expect(con).toContain("Haber reajustado - Caso de prueba");
+		expect(sin).toContain("Haber de caja - Caso de prueba");
+		expect(con.length).toBeGreaterThan(sin.length);
 	});
 
 	it("arma el detalle del cálculo: cuenta de los componentes, coeficiente, obra social y neto", async () => {

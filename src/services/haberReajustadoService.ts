@@ -162,3 +162,52 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 		},
 	};
 }
+
+/** Los parámetros del reajuste en palabras, para la planilla (solo lo que se aparta del haber de caja). */
+export function parametrosDelReajuste(
+	o: OpcionesReajuste,
+	nombres: { falloRemuneraciones?: string | null; falloMovilidad?: string | null; confiscatoriedad?: string | null } = {},
+): { k: string; v: string }[] {
+	const PBU: Record<string, string> = {
+		siempre: "Sí",
+		quirogaSinReajustar: "Si la diferencia supera el 15 % (Quiroga)",
+		quirogaReajustado: "Si la diferencia supera el 15 % del haber reajustado (Quiroga)",
+		soule: "Fallo Soule (descuenta el 15 %)",
+		vargas: "Fallo Vargas, Aníbal",
+		marinati: "Fallo Marinati, Nilda Ana",
+	};
+	const topes = [
+		o.sinTopeArt9 && "art. 9",
+		o.sinTopeArt14 && "art. 14 Res. SSS 6/09",
+		o.sinTopeArt24 && "art. 24",
+		o.sinTopeArt26 && "art. 26",
+	].filter(Boolean);
+	const otras = [
+		o.todasLasRemuneraciones && "promedio con todas las remuneraciones",
+		o.pap15 && "PAP al 1,5 % desde el inicio",
+		o.betancur && "fallo Betancur (70 % del promedio)",
+		o.ampoFechaCaja && "AMPO a la misma fecha que el haber de caja",
+		o.desagregaMismoIndice && "remuneraciones anuales desagregadas con el mismo índice",
+	].filter(Boolean);
+	const indicePbu = INDICES_PBU.find((i) => i.value === o.pbuIndice) || INDICES_PBU[0];
+	const refuerzos = { no: "No", reclamado: "En el haber reclamado", percibido: "En el haber percibido", ambos: "En los dos haberes" }[
+		o.refuerzos
+	];
+	const piso = { minimo: "Sí", minimo82: "Sí, con el 82 % del salario mínimo", sinGarantia: "No" }[o.piso];
+	return [
+		{
+			k: "Actualización de las remuneraciones",
+			v: nombres.falloRemuneraciones || (o.falloRemuneraciones ? o.falloRemuneraciones : "Como ANSES (sin reajustar)"),
+		},
+		{
+			k: "Reajuste de la PBU",
+			v: o.pbu === "no" ? "No" : `${PBU[o.pbu]} · ${indicePbu.label}${o.pbu364 ? " · PBU de tabla desde 3/2009" : ""}`,
+		},
+		{ k: "Topes que se quitan", v: topes.length ? topes.join(", ") : "Ninguno" },
+		...(otras.length ? [{ k: "Otras decisiones", v: otras.join("; ") }] : []),
+		{ k: "Movilidad", v: nombres.falloMovilidad || (o.falloMovilidad ? o.falloMovilidad : "Aumentos generales de ANSES") },
+		{ k: "Haber mínimo garantizado", v: piso },
+		{ k: "Refuerzos previsionales", v: refuerzos },
+		{ k: "Confiscatoriedad admitida", v: nombres.confiscatoriedad || (o.confiscatoriedad ? o.confiscatoriedad : "Sin confiscatoriedad") },
+	];
+}

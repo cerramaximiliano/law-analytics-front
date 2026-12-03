@@ -24,13 +24,14 @@ import {
 	TextField,
 	Typography,
 } from "@mui/material";
-import { ArrowRight, Calculator } from "iconsax-react";
+import { ArrowRight, Calculator, DocumentDownload } from "iconsax-react";
 import type { HaberCajaInput, HaberCajaResultado } from "services/haberCajaService";
 import { obtenerCatalogoMovilidad } from "services/previsionalService";
 import type { FalloMovilidad } from "services/previsionalService";
 import {
 	armarReajuste,
 	calcularHaberReajustado,
+	parametrosDelReajuste,
 	INDICES_PBU,
 	obtenerCatalogoReajuste,
 	OPCIONES_REAJUSTE_INICIALES,
@@ -46,6 +47,8 @@ interface Props {
 	yendoAlRetroactivo?: boolean;
 	sinAcceso?: boolean;
 	onSinAcceso?: () => void;
+	/** Descarga la planilla del haber reajustado (el contenedor conoce al titular y la carpeta). */
+	onDescargarPdf?: (respuesta: HaberReajustadoRespuesta, parametros: { k: string; v: string }[]) => Promise<void> | void;
 	/** Reajuste guardado con el haber de caja: el panel arranca con sus opciones y su resultado, sin recalcular. */
 	inicial?: ReajusteGuardado | null;
 	/** Avisa el reajuste calculado que queda a la vista (o null), para guardarlo junto al haber de caja. */
@@ -86,7 +89,9 @@ export default function HaberReajustadoPanel({
 	onSinAcceso,
 	inicial,
 	onCambio,
+	onDescargarPdf,
 }: Props) {
+	const [descargando, setDescargando] = useState(false);
 	const [o, setO] = useState<OpcionesReajuste>({ ...OPCIONES_REAJUSTE_INICIALES, ...(inicial?.opciones || {}) });
 	const [catalogo, setCatalogo] = useState<CatalogoReajuste | null>(null);
 	const [fallosMovilidad, setFallosMovilidad] = useState<FalloMovilidad[]>([]);
@@ -392,16 +397,48 @@ export default function HaberReajustadoPanel({
 							))}
 						</Alert>
 					)}
-					<Button
-						variant="outlined"
-						color="secondary"
-						endIcon={<ArrowRight size={18} />}
-						sx={{ mt: 2, textTransform: "none" }}
-						onClick={() => onIrAlRetroactivo(respuesta, o)}
-						disabled={!!yendoAlRetroactivo}
-					>
-						{yendoAlRetroactivo ? "Armando la serie…" : "Llevar los dos haberes al retroactivo"}
-					</Button>
+					<Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mt: 2 }}>
+						{onDescargarPdf && (
+							<Button
+								variant="outlined"
+								color="secondary"
+								startIcon={<DocumentDownload size={18} />}
+								sx={{ textTransform: "none" }}
+								disabled={descargando}
+								onClick={async () => {
+									setDescargando(true);
+									const nombre = (lista: { id: string; nombre: string; tribunal?: string | null }[], id: string) => {
+										const f = lista.find((x) => x.id === id);
+										return f ? (f.tribunal ? `${f.nombre} — ${f.tribunal}` : f.nombre) : null;
+									};
+									try {
+										await onDescargarPdf(
+											respuesta,
+											parametrosDelReajuste(o, {
+												falloRemuneraciones: nombre(catalogo?.fallosRemuneraciones || [], o.falloRemuneraciones),
+												falloMovilidad: nombre(fallosMovilidad, o.falloMovilidad),
+												confiscatoriedad: nombre(catalogo?.confiscatoriedad || [], o.confiscatoriedad),
+											}),
+										);
+									} finally {
+										setDescargando(false);
+									}
+								}}
+							>
+								{descargando ? "Generando PDF…" : "Descargar PDF del reajustado"}
+							</Button>
+						)}
+						<Button
+							variant="outlined"
+							color="secondary"
+							endIcon={<ArrowRight size={18} />}
+							sx={{ textTransform: "none" }}
+							onClick={() => onIrAlRetroactivo(respuesta, o)}
+							disabled={!!yendoAlRetroactivo}
+						>
+							{yendoAlRetroactivo ? "Armando la serie…" : "Llevar los dos haberes al retroactivo"}
+						</Button>
+					</Stack>
 				</Box>
 			)}
 		</Paper>
