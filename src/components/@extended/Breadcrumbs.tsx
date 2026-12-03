@@ -294,8 +294,11 @@ const Breadcrumbs = ({
 					<Typography
 						variant={isMobile ? "h4" : isTablet ? "h3" : "h2"}
 						component="span"
-						sx={{ ...bigTitleSx, flexShrink: 0, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}
+						sx={{ ...bigTitleSx, flexShrink: 0, fontVariantNumeric: "tabular-nums" }}
 					>
+						<Box component="span" aria-hidden sx={{ color: "text.secondary", fontWeight: 400, mr: { xs: 1, md: 1.5 } }}>
+							·
+						</Box>
 						{titleSuffix}
 					</Typography>
 				)}
