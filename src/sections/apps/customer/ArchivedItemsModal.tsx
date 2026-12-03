@@ -27,6 +27,7 @@ import {
 	TableRow,
 	Tooltip,
 	Typography,
+	useMediaQuery,
 } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
 
@@ -34,7 +35,7 @@ import { alpha, useTheme } from "@mui/material/styles";
 import TaskAssignees from "sections/apps/tasks/TaskAssignees";
 import { PopupTransition } from "components/@extended/Transitions";
 import EmptyResults from "./EmptyResults";
-import { Archive, CloseCircle, CloseSquare, InfoCircle, SearchNormal1, Warning2, UserEdit } from "iconsax-react";
+import { Archive, CloseCircle, CloseSquare, InfoCircle, Maximize3, Maximize4, SearchNormal1, Warning2, UserEdit } from "iconsax-react";
 import { BRAND_BLUE, LIVE_GREEN } from "themes/dashboardTokens";
 import { useNavigate } from "react-router-dom";
 import useArchivedSummary from "hooks/useArchivedSummary";
@@ -119,6 +120,8 @@ const STORAGE_HIDDEN_PLANS_SOURCE = "archived_modal_storage";
 
 // ==============================|| ARCHIVED ITEMS MODAL ||============================== //
 
+const FULLSCREEN_STORAGE_KEY = "la.archivedModal.fullScreen.v1";
+
 const ArchivedItemsModal = ({
 	open,
 	onClose,
@@ -150,6 +153,26 @@ const ArchivedItemsModal = ({
 }: ArchivedItemsModalProps) => {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
+	// Pantalla completa (pedido de usuaria, 2026-12-03: en pantalla chica costaba ver y
+	// seleccionar). Se recuerda por navegador; en celular siempre es pantalla completa.
+	const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
+	const [fullScreenPref, setFullScreenPref] = useState<boolean>(() => {
+		try {
+			return localStorage.getItem(FULLSCREEN_STORAGE_KEY) === "1";
+		} catch {
+			return false;
+		}
+	});
+	const isFullScreen = fullScreenPref || isPhone;
+	const toggleFullScreen = () => {
+		const next = !fullScreenPref;
+		setFullScreenPref(next);
+		try {
+			localStorage.setItem(FULLSCREEN_STORAGE_KEY, next ? "1" : "0");
+		} catch {
+			/* sin storage: queda solo para esta sesión */
+		}
+	};
 	const navigate = useNavigate();
 	// Ocultas por almacenamiento: el resumen se pide al abrir el modal (solo carpetas del listado personal)
 	const { summary: storageSummary } = useArchivedSummary(open && itemType === "folders" && showStorageHiddenNotice);
@@ -242,12 +265,14 @@ const ArchivedItemsModal = ({
 	const isSelected = (id: string) => selected.indexOf(id) !== -1;
 
 	// ── Brand helpers ───────────────────────────────────────────────────────
-	const dialogPaperSx = {
-		borderRadius: 2,
-		border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.22 : 0.14)}`,
-		boxShadow: `0 16px 40px ${alpha(BRAND_BLUE, isDark ? 0.32 : 0.18)}`,
-		overflow: "hidden",
-	};
+	const dialogPaperSx = isFullScreen
+		? { borderRadius: 0, overflow: "hidden", display: "flex", flexDirection: "column" as const }
+		: {
+				borderRadius: 2,
+				border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.22 : 0.14)}`,
+				boxShadow: `0 16px 40px ${alpha(BRAND_BLUE, isDark ? 0.32 : 0.18)}`,
+				overflow: "hidden",
+		  };
 	const ghostBtnSx = {
 		textTransform: "none" as const,
 		fontWeight: 600,
@@ -366,14 +391,17 @@ const ArchivedItemsModal = ({
 			keepMounted
 			maxWidth="md"
 			fullWidth
+			fullScreen={isFullScreen}
 			aria-labelledby="archived-items-modal-title"
 			PaperProps={{ sx: dialogPaperSx }}
 		>
 			{/* Header brand atmosférico */}
+			{/* clip (no hidden): el círculo decorativo sobresale 40 px a la derecha y, con hidden,
+			    el foco en los botones desplazaba el encabezado y cortaba el ícono de la izquierda. */}
 			<Box
 				sx={{
 					position: "relative",
-					overflow: "hidden",
+					overflow: "clip",
 					p: { xs: 2.25, sm: 2.5 },
 					bgcolor: alpha(BRAND_BLUE, isDark ? 0.06 : 0.035),
 					borderBottom: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.18 : 0.1)}`,
@@ -433,6 +461,21 @@ const ArchivedItemsModal = ({
 							Seleccioná {itemLabelArticle} archivad{itemType === "contacts" ? "os" : "as"} para recuperar{itemLabelArticleShort}.
 						</Typography>
 					</Stack>
+					{!isPhone && (
+						<Tooltip title={isFullScreen ? "Salir de pantalla completa" : "Pantalla completa"}>
+							<IconButton
+								onClick={toggleFullScreen}
+								sx={{
+									color: "text.secondary",
+									borderRadius: 1,
+									"&:hover": { color: BRAND_BLUE, bgcolor: alpha(BRAND_BLUE, isDark ? 0.12 : 0.08) },
+								}}
+								aria-label={isFullScreen ? "salir de pantalla completa" : "pantalla completa"}
+							>
+								{isFullScreen ? <Maximize3 size={20} variant="Linear" /> : <Maximize4 size={20} variant="Linear" />}
+							</IconButton>
+						</Tooltip>
+					)}
 					<IconButton
 						onClick={onClose}
 						disabled={loading}
@@ -448,7 +491,16 @@ const ArchivedItemsModal = ({
 				</Stack>
 			</Box>
 
-			<DialogContent sx={{ p: { xs: 2, sm: 2.5 }, height: 600, display: "flex", flexDirection: "column" }}>
+			{/* Alto: en pantalla completa ocupa lo que quede; en modal, 600 px salvo que la ventana
+			    sea más baja (antes quedaba un doble scroll en notebooks chicas). */}
+			<DialogContent
+				sx={{
+					p: { xs: 2, sm: 2.5 },
+					display: "flex",
+					flexDirection: "column",
+					...(isFullScreen ? { flex: 1, minHeight: 0 } : { height: "min(600px, calc(100vh - 260px))", minHeight: 360 }),
+				}}
+			>
 				{/* Aviso info brand */}
 				<Box
 					sx={{
@@ -492,8 +544,9 @@ const ArchivedItemsModal = ({
 										No se muestran todas tus causas archivadas
 									</Typography>
 									<Typography sx={{ fontSize: "0.76rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
-										{hiddenByStorage === 1 ? "Hay 1 causa más que no se muestra" : `Hay ${hiddenByStorage} causas más que no se muestran`} porque
-										superaste el almacenamiento del plan {planNameForCopy(storageSummary?.planId)}. Al mejorar tu plan se muestran todas.
+										{hiddenByStorage === 1 ? "Hay 1 causa más que no se muestra" : `Hay ${hiddenByStorage} causas más que no se muestran`}{" "}
+										porque superaste el almacenamiento del plan {planNameForCopy(storageSummary?.planId)}. Al mejorar tu plan se muestran
+										todas.
 									</Typography>
 								</Stack>
 							</Stack>
@@ -664,7 +717,9 @@ const ArchivedItemsModal = ({
 					</Stack>
 				)}
 
-				<Box sx={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, position: "relative" }}>
+				{/* Piso de alto: en celular el aviso + filtros + paginación se comían todo y la tabla
+				    quedaba sin filas visibles. Con el piso, el que scrollea es el contenido del modal. */}
+				<Box sx={{ flex: 1, display: "flex", flexDirection: "column", minHeight: isPhone ? 440 : 280, position: "relative" }}>
 					{fetching && (
 						<Box
 							sx={{
@@ -818,7 +873,7 @@ const ArchivedItemsModal = ({
 																			noWrap
 																			sx={{
 																				display: "block",
-																				maxWidth: 200,
+																				maxWidth: isFullScreen ? 360 : 200,
 																				fontSize: "0.7rem",
 																				color: "text.secondary",
 																				letterSpacing: "-0.005em",
