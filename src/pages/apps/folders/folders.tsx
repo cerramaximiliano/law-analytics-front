@@ -73,6 +73,7 @@ import {
 	radicacionParams,
 } from "utils/radicacion";
 import {
+	compararUltimoMovimiento,
 	conSituacionComoNovedad,
 	diasDesdeUltimoMovimiento,
 	enPeriodo,
@@ -4922,6 +4923,7 @@ const FoldersLayout = () => {
 			{
 				Header: "Último Movimiento",
 				accessor: "lastMovementDate",
+				sortType: (a: Row<any>, b: Row<any>) => compararUltimoMovimiento(a.original, b.original),
 				Cell: ({ value, row }: { value: any; row: any }) => {
 					if (!value) return <span>-</span>;
 					// Novedad por cambio de situación (preferencia del usuario): la situación debajo, como la muestra el PJN
