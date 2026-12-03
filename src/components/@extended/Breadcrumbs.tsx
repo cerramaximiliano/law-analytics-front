@@ -252,7 +252,10 @@ const Breadcrumbs = ({
 				variant="h6"
 				component="span"
 				sx={{
-					display: "inline-block",
+					// block (no inline-block): un inline-block con overflow hidden se alinea por su
+					// borde inferior y quedaba ~2,5 px más alto que "Home" / "Mis Carpetas".
+					// Sin lineHeight propio: usa el de h6, igual que los otros ítems.
+					display: "block",
 					maxWidth: { xs: "150px", sm: "250px", md: "350px", lg: "450px" },
 					overflow: "hidden",
 					textOverflow: "ellipsis",
@@ -261,7 +264,6 @@ const Breadcrumbs = ({
 					fontSize: isMobile ? "0.75rem" : isTablet ? "0.8125rem" : "0.875rem",
 					fontFamily: theme.typography.fontFamily,
 					fontWeight: theme.typography.h6.fontWeight,
-					lineHeight: 1.5,
 				}}
 				title={titleText}
 			>
