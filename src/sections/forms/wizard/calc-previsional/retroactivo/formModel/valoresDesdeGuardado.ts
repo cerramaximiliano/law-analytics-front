@@ -64,6 +64,8 @@ export function valoresDesdeInput(input: RetroactivoInput, datosExpediente?: any
 					...(c.porcentaje !== undefined && c.porcentaje !== null ? { porcentaje: c.porcentaje } : {}),
 			  }))
 			: formInitialValues.criteriosMovilidad,
+		...(input.reclamado?.pasos?.length ? { reclamadoPasos: input.reclamado.pasos } : {}),
+		...(input.confiscatoriedad?.criterio ? { confiscatoriedad: input.confiscatoriedad.criterio } : {}),
 		pensionFecha: aDDMMYYYY(input.reclamado?.pension?.fecha),
 		pensionPorcentaje: oVacio(input.reclamado?.pension?.porcentaje),
 		fechaDesdeReclamado: aDDMMYYYY(input.desde),

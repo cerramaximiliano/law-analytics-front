@@ -1,0 +1,166 @@
+// @vitest-environment jsdom
+// Panel del haber reajustado: arma el bloque `reajuste` con las opciones de la pantalla, muestra la comparación con el
+// haber de caja y lleva los dos haberes al retroactivo.
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import HaberReajustadoPanel from "./HaberReajustadoPanel";
+import { armarReajuste, OPCIONES_REAJUSTE_INICIALES } from "services/haberReajustadoService";
+import { precargaConReajustado } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
+
+const { post } = vi.hoisted(() => ({ post: vi.fn() }));
+vi.mock("utils/axios", () => ({
+	default: {
+		post,
+		get: vi.fn(async (url: string) =>
+			url.includes("movilidad")
+				? { data: { criterios: [], fallos: [{ id: "badaro", nombre: "Badaro", tribunal: "CSJN", soportado: true, tramos: [] }] } }
+				: {
+						data: {
+							pbu: [],
+							confiscatoriedad: [
+								{ id: "sin-confiscatoriedad", nombre: "sin confiscatoriedad" },
+								{ id: "descontar-el-15-de-la-diferencia", nombre: "descontar el 15% de la diferencia" },
+							],
+							fallosRemuneraciones: [
+								{ id: "elliff", nombre: "Elliff", tribunal: "CSJN", soportado: true },
+								{ id: "otro", nombre: "Sin soporte", tribunal: null, soportado: false },
+							],
+						},
+				  },
+		),
+	},
+}));
+
+afterEach(cleanup);
+beforeEach(() => {
+	post.mockReset();
+});
+
+const caja: any = { W: 1000, PBU: 200, PC: 300, PAP: 50, haberPuro: 550, avisos: [] };
+const respuesta = {
+	success: true,
+	caja,
+	reajustado: { W: 2000, PBU: 400, PC: 600, PAP: 100, haberPuro: 1100, avisos: [], reajuste: { pbu: { aplicada: true } } },
+	entradaRetroactivo: {
+		zonaAustral: true,
+		bono: { percibido: false, reclamado: true },
+		reclamado: {
+			importe: 1100,
+			fecha: "2004-08-01",
+			piso: "minimo82",
+			pasos: [{ periodo: "2007-07", factor: 1.05 }],
+			criterios: [
+				{ indiceMovilidad: "badaro_isal", fechaDesde: "2004-08-01" },
+				{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: "2007-01-01" },
+			],
+		},
+	},
+};
+
+describe("haber reajustado: opciones → bloque `reajuste`", () => {
+	it("por defecto solo viaja la movilidad con el mínimo garantizado; cada opción suma lo suyo", () => {
+		expect(armarReajuste(OPCIONES_REAJUSTE_INICIALES)).toEqual({ movilidad: { piso: "minimo" } });
+		expect(
+			armarReajuste({
+				...OPCIONES_REAJUSTE_INICIALES,
+				falloRemuneraciones: "elliff",
+				pbu: "vargas",
+				pbuIndice: "salarios",
+				pbu364: true,
+				sinTopeArt9: true,
+				sinTopeArt26: true,
+				todasLasRemuneraciones: true,
+				pap15: true,
+				betancur: true,
+				ampoFechaCaja: true,
+				desagregaMismoIndice: true,
+				falloMovilidad: "badaro",
+				piso: "sinGarantia",
+				refuerzos: "ambos",
+			}),
+		).toEqual({
+			falloRemuneraciones: "elliff",
+			pbu: { tramos: [{ indice: "sinVariacion", hasta: "2001-12" }, { indice: "salariosIndecAnual" }], criterio: "vargas" },
+			pbu364: true,
+			topes: { art9: false, art26: false },
+			promedio: { ventana: "todas" },
+			papPct: 1.5,
+			betancur: true,
+			ampoFechaCaja: true,
+			desagregaMismoIndice: true,
+			movilidad: { fallo: "badaro", piso: "sinGarantia", refuerzos: "ambos" },
+		});
+	});
+});
+
+describe("haber reajustado: precarga del retroactivo", () => {
+	it("el reajustado entra como haber reclamado con su movilidad, piso, saltos, refuerzos y confiscatoriedad", () => {
+		const base: any = {
+			origen: { etapa: "haberCaja", calculatorId: null, mes: "2004-08", haber: 550, componentes: { PBU: 200, PC: 300, PAP: 50 } },
+			valores: { haberPagadoAnses: 550, zonaAustral: false },
+		};
+		const p = precargaConReajustado(base, {
+			entradaRetroactivo: respuesta.entradaRetroactivo,
+			confiscatoriedad: "descontar-el-15-de-la-diferencia",
+		});
+		expect(p.origen.etapa).toBe("haberReajuste");
+		expect(p.valores).toMatchObject({
+			haberPagadoAnses: 550,
+			haberReclamado: 1100,
+			haberReclamadoAl: "01/08/2004",
+			criteriosMovilidad: [
+				{ indiceMovilidad: "badaro_isal", fechaDesde: "01/08/2004" },
+				{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: "01/01/2007" },
+			],
+			pisoReclamado: "minimo82",
+			reclamadoPasos: [{ periodo: "2007-07", factor: 1.05 }],
+			bono: "reclamado",
+			bonoSubsidios2019y2021: false,
+			zonaAustral: true,
+			confiscatoriedad: "descontar-el-15-de-la-diferencia",
+		});
+	});
+});
+
+describe("haber reajustado: panel", { timeout: 60000 }, () => {
+	it("calcula con la entrada del haber de caja, compara los dos haberes y los lleva al retroactivo", async () => {
+		post.mockResolvedValue({ data: respuesta });
+		const alRetro = vi.fn();
+		render(<HaberReajustadoPanel entrada={{ prestacion: "jubilacion" } as any} caja={caja} onIrAlRetroactivo={alRetro} />);
+		// el fallo sin soporte no se ofrece
+		const rem = await screen.findByPlaceholderText(/Como ANSES/);
+		fireEvent.mouseDown(rem);
+		expect(screen.queryByText("Sin soporte")).toBeNull();
+		fireEvent.click(await screen.findByText("Elliff — CSJN"));
+		fireEvent.click(screen.getByRole("checkbox", { name: /Tope de la remuneración \(art. 9\)/ }));
+		fireEvent.click(screen.getByRole("button", { name: /Calcular el haber reajustado/ }));
+		await waitFor(() => expect(post).toHaveBeenCalled());
+		expect(post.mock.calls[0][0]).toBe("/api/previsional/haber-reajustado/calcular");
+		expect(post.mock.calls[0][1]).toMatchObject({
+			prestacion: "jubilacion",
+			reajuste: { falloRemuneraciones: "elliff", topes: { art9: false }, movilidad: { piso: "minimo" } },
+		});
+		expect((await screen.findAllByText("+100 %", { exact: false })).length).toBe(5);
+		fireEvent.click(screen.getByRole("button", { name: /Llevar los dos haberes al retroactivo/ }));
+		expect(alRetro.mock.calls[0][0].entradaRetroactivo.reclamado.importe).toBe(1100);
+		// cambiar una opción deja viejo el resultado
+		fireEvent.click(screen.getByRole("checkbox", { name: /Fallo Betancur/ }));
+		expect(screen.queryByRole("button", { name: /Llevar los dos haberes/ })).toBeNull();
+	});
+
+	it("un error del hub se muestra con su mensaje", async () => {
+		post.mockRejectedValue(Object.assign(new Error("400"), { response: { status: 400, data: { mensaje: "Índice desconocido: x" } } }));
+		render(<HaberReajustadoPanel entrada={{} as any} caja={caja} onIrAlRetroactivo={vi.fn()} />);
+		fireEvent.click(screen.getByRole("button", { name: /Calcular el haber reajustado/ }));
+		expect(await screen.findByText("Índice desconocido: x")).toBeTruthy();
+	});
+
+	it("sin el plan se avisa en lugar de calcular", () => {
+		const sinAcceso = vi.fn();
+		render(<HaberReajustadoPanel entrada={{} as any} caja={caja} onIrAlRetroactivo={vi.fn()} sinAcceso onSinAcceso={sinAcceso} />);
+		fireEvent.click(screen.getByRole("button", { name: /Calcular el haber reajustado/ }));
+		expect(sinAcceso).toHaveBeenCalled();
+		expect(post).not.toHaveBeenCalled();
+	});
+});

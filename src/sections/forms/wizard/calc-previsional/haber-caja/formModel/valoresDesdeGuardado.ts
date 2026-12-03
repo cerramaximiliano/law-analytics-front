@@ -275,3 +275,53 @@ export function precargaRetroactivoDesdeHaberCaja(
 		},
 	};
 }
+
+/** Lo que el haber reajustado le pasa al retroactivo: el reclamado con su movilidad (`entradaRetroactivo` del hub). */
+export interface ReclamadoReajustado {
+	entradaRetroactivo: {
+		reclamado: {
+			importe: number;
+			fecha: string;
+			criterios: { indiceMovilidad: string; fechaDesde: string; porcentaje?: number }[];
+			piso?: string;
+			pasos?: { periodo: string; factor: number }[];
+		};
+		bono?: { percibido: boolean; reclamado: boolean } | string;
+		zonaAustral?: boolean;
+	};
+	/** Criterio de confiscatoriedad admitida elegido en la pantalla del reajuste (id del catálogo). */
+	confiscatoriedad?: string;
+}
+
+/**
+ * Suma a la precarga del retroactivo el haber reajustado como haber reclamado: importe y fecha, la movilidad del fallo
+ * (los mismos criterios que arma el hub), el piso, los refuerzos, los saltos de 7/2007 y 10/2008 y la confiscatoriedad.
+ * El percibido sigue siendo el del haber de caja. La cadena queda en la etapa «haber de reajuste».
+ */
+export function precargaConReajustado(precarga: PrecargaRetroactivo, r: ReclamadoReajustado): PrecargaRetroactivo {
+	const e = r.entradaRetroactivo;
+	const rec = e.reclamado;
+	const aFecha = (iso: string) =>
+		dayjs(String(iso).slice(0, 10), "YYYY-MM-DD", true).isValid() ? dayjs(String(iso).slice(0, 10), "YYYY-MM-DD").format("DD/MM/YYYY") : "";
+	const b = e.bono && typeof e.bono === "object" ? e.bono : null;
+	const bono = b ? (b.percibido && b.reclamado ? "ambos" : b.percibido ? "percibido" : b.reclamado ? "reclamado" : "no") : "no";
+	return {
+		origen: { ...precarga.origen, etapa: "haberReajuste" },
+		valores: {
+			...precarga.valores,
+			haberReclamado: rec.importe,
+			haberReclamadoAl: aFecha(rec.fecha),
+			monedaReclamado: "ARS",
+			criteriosMovilidad: rec.criterios.map((c) => ({
+				indiceMovilidad: c.indiceMovilidad,
+				fechaDesde: aFecha(c.fechaDesde),
+				...(c.porcentaje !== undefined ? { porcentaje: c.porcentaje } : {}),
+			})),
+			pisoReclamado: rec.piso === "minimo82" || rec.piso === "sinGarantia" ? rec.piso : "minimo",
+			...(rec.pasos && rec.pasos.length ? { reclamadoPasos: rec.pasos } : {}),
+			...(bono !== "no" ? { bono, bonoTratamiento: "decreto", bonoSubsidios2019y2021: false } : {}),
+			...(e.zonaAustral ? { zonaAustral: true } : {}),
+			...(r.confiscatoriedad ? { confiscatoriedad: r.confiscatoriedad } : {}),
+		},
+	};
+}

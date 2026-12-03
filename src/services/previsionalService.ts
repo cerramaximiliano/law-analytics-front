@@ -269,7 +269,10 @@ export interface RetroactivoInput {
 		criterios: CriterioMovilidad[];
 		pension?: { fecha: string; porcentaje: number } | null;
 		piso?: PisoPercibido;
+		/** Saltos multiplicativos del haber en un mes (los arma el haber reajustado). */
+		pasos?: { periodo: string; factor: number }[];
 	};
+	confiscatoriedad?: { criterio: string; desde?: string; hasta?: string } | null;
 	zonaAustral?: boolean;
 	tope?: {
 		tipo: TipoTope;
@@ -437,7 +440,11 @@ export function armarInputRetroactivo(values: any): RetroactivoInput {
 				})),
 			pension: values.pensionFecha && pct > 0 ? { fecha: aISO(values.pensionFecha), porcentaje: pct } : null,
 			piso: pisoNormalizado(values.pisoReclamado),
+			// saltos del haber reajustado que vienen del cálculo encadenado (PAP al 1,5 % en 7/2007, zona austral en 10/2008)
+			...(Array.isArray(values.reclamadoPasos) && values.reclamadoPasos.length ? { pasos: values.reclamadoPasos } : {}),
 		},
+		// confiscatoriedad admitida (criterio del catálogo del haber reajustado)
+		...(values.confiscatoriedad ? { confiscatoriedad: { criterio: String(values.confiscatoriedad) } } : {}),
 		zonaAustral: !!values.zonaAustral,
 		tope: {
 			tipo: values.tipoTope || "no",
