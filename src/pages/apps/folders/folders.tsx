@@ -291,6 +291,52 @@ const departamentoDe = (item?: string | null, label?: string | null): string => 
 // + texto. Cada estado tiene su hue propio (verde / brand / ámbar / neutro)
 // pero la forma y la jerarquía visual son idénticas.
 
+// Carátula clickeable en la tabla: lleva directo a la pestaña Actividad (pedido de usuaria PJN,
+// 2026-12-03 — antes había que pasar por "Abrir" y después elegir la pestaña). El clic se frena
+// para no tocar la selección de la fila; el resto de la fila sigue seleccionando.
+// Sin actividad que mostrar (pendiente/fallida/inválida, o reservada/revocada sin acceso) va al
+// detalle sin forzar pestaña, igual que "Abrir".
+const caratulaHref = (folder: any, pjnState?: string | null): string => {
+	const base = `/apps/folders/details/${folder._id}`;
+	const isAuto = folder.pjn || folder.mev || folder.eje || folder.scba || folder.pjsalta || folder.pjcatamarca || folder.pjmendoza;
+	const sinActividad =
+		(isAuto &&
+			(folder.causaAssociationStatus === "failed" ||
+				folder.causaAssociationStatus === "pending_selection" ||
+				folder.causaVerified !== true ||
+				folder.causaIsValid === false)) ||
+		pjnState === "revoked" ||
+		pjnState === "reserved";
+	return sinActividad ? base : `${base}?tab=activity`;
+};
+
+const CaratulaLink = ({ folder, pjnState, children }: { folder: any; pjnState?: string | null; children: React.ReactNode }) => {
+	const navigate = useNavigate();
+	const href = caratulaHref(folder, pjnState);
+	return (
+		<Box
+			component="a"
+			href={href}
+			onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
+				e.stopPropagation();
+				// Ctrl/Cmd/medio: que el navegador abra la pestaña nueva.
+				if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+				e.preventDefault();
+				navigate(href);
+			}}
+			onDoubleClick={(e: React.MouseEvent) => e.stopPropagation()}
+			sx={{
+				color: "inherit",
+				textDecoration: "none",
+				cursor: "pointer",
+				"&:hover": { color: BRAND_BLUE, textDecoration: "underline", textUnderlineOffset: "2px" },
+			}}
+		>
+			{children}
+		</Box>
+	);
+};
+
 const StatusPill = ({ status }: { status: string }) => {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
@@ -4285,7 +4331,7 @@ const FoldersLayout = () => {
 												flex: 1,
 											}}
 										>
-											{formatFolderName(value, 50)}
+											<CaratulaLink folder={folder}>{formatFolderName(value, 50)}</CaratulaLink>
 										</span>
 									</Tooltip>
 									<Tooltip title={tooltip}>
@@ -4317,7 +4363,7 @@ const FoldersLayout = () => {
 											textOverflow: "ellipsis",
 										}}
 									>
-										{formatFolderName(value, 50)}
+										<CaratulaLink folder={folder}>{formatFolderName(value, 50)}</CaratulaLink>
 									</span>
 								</Tooltip>
 							);
@@ -4373,7 +4419,9 @@ const FoldersLayout = () => {
 										textOverflow: "ellipsis",
 									}}
 								>
-									{formatFolderName(value, 50)}
+									<CaratulaLink folder={folder} pjnState={pjnState}>
+										{formatFolderName(value, 50)}
+									</CaratulaLink>
 								</span>
 							</Tooltip>
 						);
@@ -4420,7 +4468,9 @@ const FoldersLayout = () => {
 												flex: 1,
 											}}
 										>
-											{formatFolderName(value, 50)}
+											<CaratulaLink folder={folder} pjnState={pjnState}>
+												{formatFolderName(value, 50)}
+											</CaratulaLink>
 										</span>
 									</Tooltip>
 								</Stack>
@@ -4579,7 +4629,7 @@ const FoldersLayout = () => {
 														textOverflow: "ellipsis",
 													}}
 												>
-													{formatFolderName(caratula, 50)}
+													<CaratulaLink folder={folder}>{formatFolderName(caratula, 50)}</CaratulaLink>
 												</span>
 											</Tooltip>
 										) : searched ? (
@@ -4733,7 +4783,9 @@ const FoldersLayout = () => {
 												flex: 1,
 											}}
 										>
-											{formatFolderName(value, 50)}
+											<CaratulaLink folder={folder} pjnState={pjnState}>
+												{formatFolderName(value, 50)}
+											</CaratulaLink>
 										</span>
 									</Tooltip>
 								</Stack>
@@ -4752,7 +4804,9 @@ const FoldersLayout = () => {
 										textOverflow: "ellipsis",
 									}}
 								>
-									{formatFolderName(value, 50)}
+									<CaratulaLink folder={folder} pjnState={pjnState}>
+										{formatFolderName(value, 50)}
+									</CaratulaLink>
 								</span>
 							</Tooltip>
 						);

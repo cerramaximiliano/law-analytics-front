@@ -161,7 +161,16 @@ const Details = () => {
 	const [openLinkPJCaba, setOpenLinkPJCaba] = useState(false);
 	const [limitErrorOpen, setLimitErrorOpen] = useState(false);
 	const [limitErrorInfo, setLimitErrorInfo] = useState<any>(null);
-	const [tabValue, setTabValue] = useState(0);
+	// Pestaña inicial leída de la URL en el primer render: si arrancaba en 0 y el efecto de
+	// ?tab= la corregía después, se veía Información General un instante antes de saltar a
+	// Actividad (ej. al entrar desde la carátula del listado). Chat IA se resuelve después
+	// (requiere chequear acceso), así que acá cuenta como no permitido.
+	const initialTabFromUrl = () => {
+		const params = new URLSearchParams(window.location.search);
+		if (params.get("movement")) return 1;
+		return tabIndexFromParam(params.get("tab"), false) ?? 0;
+	};
+	const [tabValue, setTabValue] = useState(initialTabFromUrl);
 	// Chat con IA sobre el expediente (feature expediente_chat): la pestaña solo
 	// existe para carpetas PJN de usuarios con acceso.
 	const chatAccess = useExpedienteChatAccess();
@@ -172,7 +181,7 @@ const Details = () => {
 	const [folderNotFound, setFolderNotFound] = useState(false);
 	const [searchParams, setSearchParams] = useSearchParams();
 	// const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false); // Removed: Using icon tabs instead
-	const { setCustomLabel, clearCustomLabel } = useBreadcrumb();
+	const { setCustomLabel, clearCustomLabel, setCustomSuffix } = useBreadcrumb();
 
 	// Media queries for responsive design
 	const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
@@ -291,8 +300,9 @@ const Details = () => {
 		// Reset folder not found state when id changes
 		setFolderNotFound(false);
 		fetchData();
-		// Reset tab to first tab when changing folders
-		setTabValue(0);
+		// Reset tab when changing folders: a la de la URL (el efecto de ?tab= lo completa
+		// después para Chat IA), no a 0, para no mostrar Información General de paso.
+		setTabValue(initialTabFromUrl());
 	}, [id, fetchData]);
 
 	// Deep-link a un movimiento (?movement=<id>, ej. desde la vista pública /m/:token):
@@ -362,6 +372,17 @@ const Details = () => {
 		prevFolderNameRef.current = folder.folderName;
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [folder?.folderName, id, isLoader]);
+
+	// Número de expediente al lado de la carátula en el título grande: dos carátulas
+	// pueden ser idénticas (ej. reajuste de jubilación y de pensión del mismo actor).
+	// Mismo criterio que la columna "Expediente" del listado (CUIJ en IOL/EJE, número en el resto).
+	const expedienteTitulo = folder?.judFolder?.cuij || folder?.judFolder?.numberJudFolder || null;
+	useEffect(() => {
+		if (!id) return;
+		const path = `apps/folders/details/${id}`;
+		setCustomSuffix(path, isLoader ? null : expedienteTitulo);
+		return () => setCustomSuffix(path, null);
+	}, [id, isLoader, expedienteTitulo, setCustomSuffix]);
 
 	const handleOpenLinkJudicial = useCallback(() => {
 		// Verificar si el usuario tiene acceso a la característica de vincular carpetas
