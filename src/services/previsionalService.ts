@@ -10,6 +10,8 @@ dayjs.extend(customParseFormat);
 export interface CriterioMovilidad {
 	indiceMovilidad: string;
 	fechaDesde: string;
+	/** Porcentaje del criterio cuando lo lleva (aumento de marzo de 2018). */
+	porcentaje?: number;
 }
 
 /** Tipo descriptivo del pago a cuenta: no cambia la imputación, sólo cómo se muestra en el resultado y el PDF. */
@@ -96,6 +98,47 @@ export const INDICES_MOVILIDAD = [
 
 const NOMBRE_INDICE_MOVILIDAD: Record<string, string> = Object.fromEntries(INDICES_MOVILIDAD.map((i) => [i.value, i.label]));
 
+/** Tramo de un fallo de movilidad del catálogo: criterio del motor y mes en que termina (AAAA-MM; sin `hasta`, abierto). */
+export interface TramoFalloMovilidad {
+	indiceMovilidad: string;
+	hasta?: string;
+	porcentaje?: number;
+}
+
+/** Fallo de movilidad del catálogo (los de BlueCorp, comunes al retroactivo y al haber reajustado). */
+export interface FalloMovilidad {
+	id: string;
+	nombre: string;
+	tribunal: string | null;
+	soportado: boolean;
+	tramos: TramoFalloMovilidad[];
+}
+
+export interface CatalogoMovilidad {
+	criterios: { value: string; label: string }[];
+	fallos: FalloMovilidad[];
+}
+
+let catalogoMovilidadCache: Promise<CatalogoMovilidad> | null = null;
+
+/** Criterios y fallos de movilidad del hub (GET /api/previsional/movilidad/catalogo); se pide una vez por sesión. */
+export function obtenerCatalogoMovilidad(): Promise<CatalogoMovilidad> {
+	if (!catalogoMovilidadCache)
+		catalogoMovilidadCache = Promise.resolve()
+			.then(() => axios.get("/api/previsional/movilidad/catalogo"))
+			.then(({ data }) => {
+				const c: CatalogoMovilidad = { criterios: data.criterios || [], fallos: data.fallos || [] };
+				// los criterios que la lista fija no nombra toman el nombre del motor (pantalla y PDF)
+				for (const x of c.criterios) if (!NOMBRE_INDICE_MOVILIDAD[x.value]) NOMBRE_INDICE_MOVILIDAD[x.value] = x.label;
+				return c;
+			})
+			.catch((e) => {
+				catalogoMovilidadCache = null;
+				throw e;
+			});
+	return catalogoMovilidadCache;
+}
+
 /** Nombre de un índice de movilidad; si el código no se conoce, se devuelve tal cual. */
 export const nombreIndiceMovilidad = (codigo?: string): string => (codigo && NOMBRE_INDICE_MOVILIDAD[codigo]) || codigo || "-";
 
@@ -164,6 +207,40 @@ export function descripcionPercibidoManual(percibido: RetroactivoInput["percibid
 	return `Cargado por el usuario mes a mes (${l.length} ${l.length === 1 ? "mes" : "meses"}${
 		l.length ? `, ${mes(l[0].periodo)} a ${mes(l[l.length - 1].periodo)}` : ""
 	}), sin movilidad`;
+}
+
+/**
+ * De dónde sale el haber percibido, para los parámetros del PDF: la serie del haber de caja calculado, la carga manual
+ * de todos los meses o un haber inicial llevado con los aumentos generales. `desdeHaberCaja` solo vale mientras el
+ * retroactivo sigue vinculado a su haber de caja (`formulario.cadenaOrigen.serie`): al desvincular vuelve al texto común.
+ */
+export function origenPercibido(
+	percibido: RetroactivoInput["percibido"] | undefined,
+	desdeHaberCaja: boolean,
+	money: (n: number) => string,
+	fecha: (f: string) => string,
+): string | null {
+	if (!percibido) return null;
+	const mes = (p?: string) => (p ? `${p.slice(5, 7)}/${p.slice(0, 4)}` : "");
+	if (percibido.modo === "manual") {
+		const l = percibido.manual || [];
+		if (!l.length) return desdeHaberCaja ? "Tomado del haber de caja calculado." : "Carga manual de todos los percibidos, mes a mes.";
+		const pri = l[0];
+		const ult = l[l.length - 1];
+		const meses = `${l.length} ${l.length === 1 ? "mes" : "meses"}`;
+		const rango = l.length === 1 ? mes(pri.periodo) : `${mes(pri.periodo)} a ${mes(ult.periodo)}`;
+		return desdeHaberCaja
+			? `Tomado del haber de caja calculado: serie mes a mes de ${rango} (${meses}), que parte de ${money(pri.importe)} en ${mes(
+					pri.periodo,
+			  )}.`
+			: `Carga manual de todos los percibidos, mes a mes: ${rango} (${meses}), desde ${money(pri.importe)} en ${mes(pri.periodo)}${
+					l.length > 1 ? ` hasta ${money(ult.importe)} en ${mes(ult.periodo)}` : ""
+			  }.`;
+	}
+	const reajustes = percibido.reajustes?.length || percibido.reajuste ? " y los reajustes administrativos informados" : "";
+	return `Haber inicial de ${importeHaber(percibido, money)} al ${fecha(
+		percibido.fecha,
+	)}, llevado mes a mes con los aumentos generales de ANSES por movilidad${reajustes}.`;
 }
 
 export interface RetroactivoInput {
@@ -260,6 +337,15 @@ export interface TramoRetroactivo {
 	saldoInteres?: number;
 }
 
+/** Tramo de la descripción de la movilidad: períodos AAAA-MM, criterio elegido, regla aplicada y texto para imprimir. */
+export interface TramoMovilidad {
+	desde: string;
+	hasta: string;
+	criterio: string;
+	aplicado: string;
+	texto: string;
+}
+
 export interface RetroactivoResultado {
 	success: boolean;
 	capitalizarInteresImpago?: boolean;
@@ -277,6 +363,8 @@ export interface RetroactivoResultado {
 	/** El percibido salió de la grilla cargada a mano (sin movilidad). */
 	percibidoManual?: boolean;
 	avisos: string[];
+	/** Movilidad de punta a punta de cada serie: tramos con la regla aplicada y su texto (motores anteriores no lo traen). */
+	movilidad?: { percibido: TramoMovilidad[] | null; reclamado: TramoMovilidad[] | null };
 }
 
 /** DD/MM/YYYY (o MM/YYYY) → YYYY-MM-DD; deja pasar fechas ya ISO. */
@@ -342,7 +430,11 @@ export function armarInputRetroactivo(values: any): RetroactivoInput {
 			moneda: monedaMotor(values.monedaReclamado),
 			criterios: (values.criteriosMovilidad || [])
 				.filter((c: CriterioMovilidad) => c && c.indiceMovilidad && c.fechaDesde)
-				.map((c: CriterioMovilidad) => ({ indiceMovilidad: c.indiceMovilidad, fechaDesde: aISO(c.fechaDesde) })),
+				.map((c: CriterioMovilidad) => ({
+					indiceMovilidad: c.indiceMovilidad,
+					fechaDesde: aISO(c.fechaDesde),
+					...(c.porcentaje !== undefined && c.porcentaje !== null ? { porcentaje: Number(c.porcentaje) } : {}),
+				})),
 			pension: values.pensionFecha && pct > 0 ? { fecha: aISO(values.pensionFecha), porcentaje: pct } : null,
 			piso: pisoNormalizado(values.pisoReclamado),
 		},
