@@ -606,6 +606,9 @@ function ReactTable({
 		},
 	} as const;
 	const [exportOpen, setExportOpen] = useState(false);
+	// Cabeceras del equipo activo para las columnas de seguimiento de la exportación (4/12/2026).
+	const { getRequestHeaders: exportGetRequestHeaders } = useTeam();
+	const exportRequestHeaders = useMemo(() => (exportOpen ? exportGetRequestHeaders() : undefined), [exportOpen, exportGetRequestHeaders]);
 	const [etiquetasOpen, setEtiquetasOpen] = useState(false);
 	const g1ButtonRef = useRef<HTMLButtonElement>(null);
 	const g2StackRef = useRef<HTMLDivElement>(null);
@@ -895,6 +898,8 @@ function ReactTable({
 			columns={exportColumns}
 			rows={exportRows}
 			scopeLabel={exportScopeLabel}
+			folderIds={exportOpen ? exportSourceRows.map((f) => String(f._id)) : []}
+			requestHeaders={exportRequestHeaders}
 		/>
 	);
 

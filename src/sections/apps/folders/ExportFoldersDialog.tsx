@@ -1,9 +1,11 @@
 // Exportación del listado de carpetas (16/11/2026): el usuario elige CSV o PDF y se descargan todas las filas de la
 // lista (no solo la página) con las columnas que tiene visibles. Los valores llegan ya como texto, uno por columna.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
 	Alert,
+	Box,
 	Button,
+	Checkbox,
 	CircularProgress,
 	Dialog,
 	DialogActions,
@@ -17,6 +19,15 @@ import {
 } from "@mui/material";
 import dayjs from "utils/dayjs-config";
 import { BRAND_BLUE } from "themes/dashboardTokens";
+import {
+	MAX_TEXTO_PDF,
+	TipoSeguimiento,
+	columnasSeguimiento,
+	fetchTiposSeguimiento,
+	fetchUltimasAnotaciones,
+	pesosSeguimiento,
+	valoresSeguimiento,
+} from "utils/seguimientoListado";
 
 export interface ExportColumn {
 	id: string;
@@ -31,7 +42,32 @@ interface ExportFoldersDialogProps {
 	rows: Record<string, string>[];
 	/** Qué filas son: «las 12 carpetas seleccionadas», «las 472 carpetas de la lista»… */
 	scopeLabel: string;
+	/** Id de la carpeta de cada fila, en el mismo orden que `rows`: habilita las columnas de seguimiento. */
+	folderIds?: string[];
+	/** Cabeceras del equipo activo para los pedidos de seguimiento. */
+	requestHeaders?: Record<string, string>;
 }
+
+// La casilla de seguimiento recuerda la última elección en este navegador.
+const PREF_SEGUIMIENTO = "export-carpetas-seguimiento";
+const leerPref = () => {
+	try {
+		return localStorage.getItem(PREF_SEGUIMIENTO) === "1";
+	} catch {
+		return false;
+	}
+};
+const guardarPref = (v: boolean) => {
+	try {
+		localStorage.setItem(PREF_SEGUIMIENTO, v ? "1" : "0");
+	} catch {
+		// Sin almacenamiento (modo privado): la casilla funciona igual, solo no se recuerda.
+	}
+};
+
+/** «Procesal, Extraprocesal y Pendiente». */
+const enumerar = (nombres: string[]) =>
+	nombres.length <= 1 ? nombres.join("") : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
 
 type Formato = "csv" | "pdf";
 
@@ -128,25 +164,61 @@ export async function buildPdf(
 	return pdf(doc).toBlob();
 }
 
-const ExportFoldersDialog = ({ open, onClose, columns, rows, scopeLabel }: ExportFoldersDialogProps) => {
+const ExportFoldersDialog = ({ open, onClose, columns, rows, scopeLabel, folderIds, requestHeaders }: ExportFoldersDialogProps) => {
 	const [formato, setFormato] = useState<Formato>("csv");
 	const [working, setWorking] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	// Seguimiento (4/12/2026): la última anotación de cada categoría del estudio, una columna por categoría. La casilla
+	// aparece solo si la cuenta definió categorías.
+	const [tipos, setTipos] = useState<TipoSeguimiento[]>([]);
+	const [conSeguimiento, setConSeguimiento] = useState(leerPref);
+	const headersKey = JSON.stringify(requestHeaders || {});
+
+	useEffect(() => {
+		if (!open || !folderIds) return;
+		let cancelled = false;
+		fetchTiposSeguimiento(requestHeaders).then((t) => {
+			if (!cancelled) setTipos(t);
+		});
+		return () => {
+			cancelled = true;
+		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [open, Boolean(folderIds), headersKey]);
+
+	const ofreceSeguimiento = Boolean(folderIds) && tipos.length > 0;
 
 	const handleDownload = async () => {
 		setError(null);
 		setWorking(true);
 		const stamp = dayjs().format("YYYY-MM-DD");
+		let paso: "seguimiento" | "archivo" = "archivo";
 		try {
+			let cols = columns;
+			let filas = rows;
+			let weights: Record<string, number> | undefined;
+			if (ofreceSeguimiento && conSeguimiento && folderIds) {
+				paso = "seguimiento";
+				const { tipos: vigentes, anotaciones } = await fetchUltimasAnotaciones(folderIds, requestHeaders);
+				const max = formato === "pdf" ? MAX_TEXTO_PDF : undefined;
+				cols = [...columns, ...columnasSeguimiento(vigentes)];
+				filas = rows.map((r, i) => ({ ...r, ...valoresSeguimiento(vigentes, anotaciones[folderIds[i]], max) }));
+				weights = { ...PDF_WEIGHT, ...pesosSeguimiento(vigentes) };
+				paso = "archivo";
+			}
 			if (formato === "csv") {
-				download(new Blob([buildCsv(columns, rows)], { type: "text/csv;charset=utf-8" }), `carpetas-${stamp}.csv`);
+				download(new Blob([buildCsv(cols, filas)], { type: "text/csv;charset=utf-8" }), `carpetas-${stamp}.csv`);
 			} else {
-				const subtitle = `${rows.length} ${rows.length === 1 ? "carpeta" : "carpetas"} · ${dayjs().format("DD/MM/YYYY HH:mm")}`;
-				download(await buildPdf(columns, rows, subtitle), `carpetas-${stamp}.pdf`);
+				const subtitle = `${filas.length} ${filas.length === 1 ? "carpeta" : "carpetas"} · ${dayjs().format("DD/MM/YYYY HH:mm")}`;
+				download(await buildPdf(cols, filas, subtitle, weights ? { weights } : {}), `carpetas-${stamp}.pdf`);
 			}
 			onClose();
 		} catch {
-			setError("No se pudo generar el archivo. Probá de nuevo o elegí el otro formato.");
+			setError(
+				paso === "seguimiento"
+					? "No se pudieron traer las anotaciones del seguimiento. Probá de nuevo o destildá esa opción."
+					: "No se pudo generar el archivo. Probá de nuevo o elegí el otro formato.",
+			);
 		} finally {
 			setWorking(false);
 		}
@@ -160,6 +232,38 @@ const ExportFoldersDialog = ({ open, onClose, columns, rows, scopeLabel }: Expor
 					<Typography variant="body2" color="text.secondary">
 						Se descargan {scopeLabel}, con las {columns.length} columnas que tenés visibles: {columns.map((c) => c.label).join(", ")}.
 					</Typography>
+					{ofreceSeguimiento && (
+						<Box>
+							<Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary", display: "block", mb: 0.25 }}>
+								Seguimiento
+							</Typography>
+							<FormControlLabel
+								control={
+									<Checkbox
+										size="small"
+										checked={conSeguimiento}
+										onChange={(e) => {
+											setConSeguimiento(e.target.checked);
+											guardarPref(e.target.checked);
+										}}
+										inputProps={{ "data-testid": "export-folders-seguimiento" } as any}
+									/>
+								}
+								label={
+									<Stack>
+										<Typography variant="body2" sx={{ fontWeight: 600 }}>
+											Agregar la última anotación de cada categoría
+										</Typography>
+										<Typography variant="caption" color="text.secondary">
+											Suma {tipos.length === 1 ? "una columna" : `${tipos.length} columnas`}: {enumerar(tipos.map((t) => t.nombre))}, con la
+											fecha y el texto de lo último que anotó el estudio en cada carpeta.
+										</Typography>
+									</Stack>
+								}
+								sx={{ alignItems: "flex-start", mr: 0, "& .MuiCheckbox-root": { pt: 0.25 } }}
+							/>
+						</Box>
+					)}
 					<RadioGroup value={formato} onChange={(e) => setFormato(e.target.value as Formato)}>
 						<FormControlLabel
 							value="csv"
