@@ -210,6 +210,9 @@ export interface ReajustePdf {
 	caja: { W: number; PBU: number; PC: number; PAP: number; haberPuro: number };
 }
 
+/** Rótulo del parámetro del reajuste que nombra el índice de las remuneraciones (`parametrosDelReajuste`). */
+export const INDICE_REAJUSTE = "Actualización de las remuneraciones";
+
 const money = (n: number | null | undefined) =>
 	n === null || n === undefined || Number.isNaN(n)
 		? "-"
@@ -365,6 +368,7 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 	const sumaImpresaFilas = renglones.reduce((a, x) => a + (x.impreso || 0), 0);
 	const fuente = impreso?.fuente || "constancia de ANSES";
 	const encabezado = [datos.expedienteAdmin && `Expediente ${datos.expedienteAdmin}`, datos.carpeta].filter(Boolean).join(" · ");
+	const indiceActualizacion = (reajuste && reajuste.parametros.find((x) => x.k === INDICE_REAJUSTE)?.v) || r.regimen.descripcion;
 	const titulo = reajuste ? "Haber reajustado" : "Haber de caja";
 	const tituloDoc = datos.titular ? `${titulo} - ${datos.titular}` : titulo;
 	const variacion = (a: number, b: number) =>
@@ -474,7 +478,8 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 				{f.inicialPago ? <KV k="Fecha inicial de pago" v={fecha(f.inicialPago)} /> : null}
 				{f.acuerdo ? <KV k="Acuerdo" v={fecha(f.acuerdo)} /> : null}
 				<KV k="Alta al mensual" v={fecha(f.alta)} />
-				<KV k="Índice de actualización" v={r.regimen.descripcion} />
+				{/* en el reajustado el índice es el de la sentencia, no el del régimen del haber de caja */}
+				<KV k="Índice de actualización" v={indiceActualizacion} />
 				<KV k="Remuneraciones actualizadas a" v={`${mes(r.ancla)} (parámetros al ${mes(r.mesParametros || r.ancla)})`} />
 				{entrada.periodoPromedio ? (
 					<KV k="Período del promedio" v={`${mes(entrada.periodoPromedio.desde)} a ${mes(entrada.periodoPromedio.hasta)}`} />
