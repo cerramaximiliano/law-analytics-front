@@ -643,10 +643,15 @@ const ArchivedItemsModal = ({
 										sx={selectSx}
 									>
 										<MenuItem value="">Radicación: todas</MenuItem>
-										{/* Juzgados y salas por las que pasó la causa (13/11/2026): una causa puede estar en las dos. */}
+										{/* Juzgados y salas por las que pasó la causa (13/11/2026): una causa puede estar en las dos. Los títulos lo
+										    dicen (4/12/2026): la suma de las salas no es lo que hoy está en Cámara. */}
 										{juzgadoOptions.flatMap((o, i) => {
 											const titulo =
-												o.grupo && o.grupo !== juzgadoOptions[i - 1]?.grupo ? (o.grupo === "sala" ? "Salas de Cámara" : "Juzgados") : null;
+												o.grupo && o.grupo !== juzgadoOptions[i - 1]?.grupo
+													? o.grupo === "sala"
+														? "Sala de radicación"
+														: "Juzgado de origen"
+													: null;
 											const item = (
 												<MenuItem key={o.value} value={o.value}>
 													{o.label} ({o.count})
@@ -714,6 +719,34 @@ const ArchivedItemsModal = ({
 								</FormControl>
 							)}
 						</Stack>
+						{/* Qué mide cada filtro y qué cuentan los números (4/12/2026, consulta de Silvia): las salas son por dónde pasó la
+						    causa y suman más que las que hoy están en Cámara; cada número ya tiene en cuenta el otro filtro. */}
+						{(showJuzgadoFilter || showUbicacionFilter) && (
+							<Typography
+								data-testid="archived-filtros-ayuda"
+								sx={{ fontSize: "0.72rem", color: "text.secondary", letterSpacing: "-0.005em", lineHeight: 1.45 }}
+							>
+								{showJuzgadoFilter && (
+									<>
+										<Box component="span" sx={{ fontWeight: 600, color: "text.primary" }}>
+											Radicación
+										</Box>
+										: juzgado de origen y Sala de radicación en Cámara, aunque la causa haya vuelto al juzgado.{" "}
+									</>
+								)}
+								{showUbicacionFilter && (
+									<>
+										<Box component="span" sx={{ fontWeight: 600, color: "text.primary" }}>
+											Ubicación actual
+										</Box>
+										: dónde está hoy el expediente.{" "}
+									</>
+								)}
+								{showJuzgadoFilter &&
+									showUbicacionFilter &&
+									"El número de cada opción cuenta las carpetas que verás al elegirla, con el otro filtro aplicado."}
+							</Typography>
+						)}
 					</Stack>
 				)}
 
