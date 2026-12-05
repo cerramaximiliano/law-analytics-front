@@ -19,13 +19,14 @@ import {
 	Table,
 	TableBody,
 	TableCell,
+	TableContainer,
 	TableHead,
 	TableRow,
 	TextField,
 	Typography,
 } from "@mui/material";
-import { ArrowRight, Calculator, DocumentDownload } from "iconsax-react";
-import type { HaberCajaInput, HaberCajaResultado } from "services/haberCajaService";
+import { ArrowRight, Calculator, Chart21, DocumentDownload } from "iconsax-react";
+import type { HaberCajaInput, HaberCajaResultado, SerieMensualHaberCaja } from "services/haberCajaService";
 import { obtenerCatalogoMovilidad } from "services/previsionalService";
 import type { FalloMovilidad } from "services/previsionalService";
 import {
@@ -35,6 +36,7 @@ import {
 	INDICES_PBU,
 	obtenerCatalogoReajuste,
 	OPCIONES_REAJUSTE_INICIALES,
+	serieMensualHaberReajustado,
 } from "services/haberReajustadoService";
 import type { CatalogoReajuste, HaberReajustadoRespuesta, OpcionesReajuste } from "services/haberReajustadoService";
 
@@ -48,7 +50,12 @@ interface Props {
 	sinAcceso?: boolean;
 	onSinAcceso?: () => void;
 	/** Descarga la planilla del haber reajustado (el contenedor conoce al titular y la carpeta). */
-	onDescargarPdf?: (respuesta: HaberReajustadoRespuesta, parametros: { k: string; v: string }[]) => Promise<void> | void;
+	onDescargarPdf?: (
+		respuesta: HaberReajustadoRespuesta,
+		parametros: { k: string; v: string }[],
+		/** La movilidad mensual del reajustado, si se generó: va como anexo de la planilla. */
+		serie?: SerieMensualHaberCaja | null,
+	) => Promise<void> | void;
 	/** Reajuste guardado con el haber de caja: el panel arranca con sus opciones y su resultado, sin recalcular. */
 	inicial?: ReajusteGuardado | null;
 	/** Avisa el reajuste calculado que queda a la vista (o null), para guardarlo junto al haber de caja. */
@@ -65,6 +72,7 @@ const pesos = (n: number | null | undefined) =>
 	n === null || n === undefined || Number.isNaN(n)
 		? "-"
 		: new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2 }).format(n);
+const mesCorto = (p?: string | null) => (p && /^\d{4}-\d{2}/.test(p) ? `${p.slice(5, 7)}/${p.slice(0, 4)}` : p || "-");
 const pct = (a: number, b: number) =>
 	b > 0 ? `${a >= b ? "+" : ""}${(((a - b) / b) * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })} %` : "-";
 
@@ -99,6 +107,10 @@ export default function HaberReajustadoPanel({
 	const [calculando, setCalculando] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [respuesta, setRespuesta] = useState<HaberReajustadoRespuesta | null>(inicial?.respuesta?.reajustado ? inicial.respuesta : null);
+	// «Movilidad del haber mensual» del reajustado: el haber reclamado mes a mes (anexo de la planilla)
+	const [serie, setSerie] = useState<SerieMensualHaberCaja | null>(null);
+	const [generandoSerie, setGenerandoSerie] = useState(false);
+	const [errorSerie, setErrorSerie] = useState<string | null>(null);
 
 	// el reajuste a la vista se avisa hacia arriba: se guarda junto al haber de caja
 	useEffect(() => {
@@ -124,6 +136,23 @@ export default function HaberReajustadoPanel({
 	const cambiar = (cambio: Partial<OpcionesReajuste>) => {
 		setO((previo) => ({ ...previo, ...cambio }));
 		setRespuesta(null);
+		setSerie(null);
+		setErrorSerie(null);
+	};
+	const generarSerie = async () => {
+		if (sinAcceso) return onSinAcceso && onSinAcceso();
+		setGenerandoSerie(true);
+		setErrorSerie(null);
+		try {
+			setSerie(await serieMensualHaberReajustado(entrada, armarReajuste(o)));
+		} catch (e: any) {
+			if (e?.response?.status === 403 && e?.response?.data?.upgradeRequired) {
+				if (onSinAcceso) onSinAcceso();
+			} else setErrorSerie(e?.response?.data?.mensaje || e?.mensaje || e?.message || "No se pudo generar la movilidad mensual");
+			setSerie(null);
+		} finally {
+			setGenerandoSerie(false);
+		}
 	};
 	const casilla = (campo: keyof OpcionesReajuste, label: string, ayuda?: string) => (
 		<Box>
@@ -149,6 +178,8 @@ export default function HaberReajustadoPanel({
 		if (sinAcceso) return onSinAcceso && onSinAcceso();
 		setCalculando(true);
 		setError(null);
+		setSerie(null);
+		setErrorSerie(null);
 		try {
 			const r = await calcularHaberReajustado(entrada, armarReajuste(o));
 			if (!r?.reajustado) throw new Error("El servidor no devolvió el haber reajustado");
@@ -516,6 +547,7 @@ export default function HaberReajustadoPanel({
 												falloMovilidad: nombre(fallosMovilidad, o.falloMovilidad),
 												confiscatoriedad: nombre(catalogo?.confiscatoriedad || [], o.confiscatoriedad),
 											}),
+											serie,
 										);
 									} finally {
 										setDescargando(false);
@@ -528,6 +560,16 @@ export default function HaberReajustadoPanel({
 						<Button
 							variant="outlined"
 							color="secondary"
+							startIcon={<Chart21 size={18} />}
+							sx={{ textTransform: "none" }}
+							onClick={generarSerie}
+							disabled={generandoSerie}
+						>
+							{generandoSerie ? "Generando la movilidad…" : serie ? "Volver a generar la movilidad mensual" : "Generar la movilidad mensual"}
+						</Button>
+						<Button
+							variant="outlined"
+							color="secondary"
 							endIcon={<ArrowRight size={18} />}
 							sx={{ textTransform: "none" }}
 							onClick={() => onIrAlRetroactivo(respuesta, o)}
@@ -536,6 +578,59 @@ export default function HaberReajustadoPanel({
 							{yendoAlRetroactivo ? "Armando la serie…" : "Llevar los dos haberes al retroactivo"}
 						</Button>
 					</Stack>
+					{errorSerie && (
+						<Alert severity="error" sx={{ mt: 2 }} onClose={() => setErrorSerie(null)}>
+							{errorSerie}
+						</Alert>
+					)}
+					{serie && serie.filas.length > 0 && (
+						<Box sx={{ mt: 2.5 }}>
+							<Typography variant="subtitle1" sx={{ mb: 0.5 }}>
+								Movilidad mensual del haber reajustado
+							</Typography>
+							<Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
+								El haber reajustado mes a mes, de {mesCorto(serie.desde)} a {mesCorto(serie.hasta)}: es el haber reclamado de cada mes en el
+								retroactivo. Sale como anexo en el PDF del reajustado.
+							</Typography>
+							{(serie.avisos || []).length > 0 && (
+								<Alert severity="info" sx={{ mb: 1 }}>
+									{serie.avisos.map((a, i) => (
+										<Typography key={i} variant="body2">
+											{a}
+										</Typography>
+									))}
+								</Alert>
+							)}
+							<TableContainer sx={{ maxHeight: 360 }}>
+								<Table size="small" stickyHeader aria-label="Movilidad mensual del haber reajustado">
+									<TableHead>
+										<TableRow>
+											<TableCell>Mes</TableCell>
+											<TableCell align="right">PBU</TableCell>
+											<TableCell align="right">PC</TableCell>
+											<TableCell align="right">PAP</TableCell>
+											<TableCell align="right">Haber al pago</TableCell>
+											<TableCell align="right">Neto</TableCell>
+											<TableCell align="right">Aguinaldo</TableCell>
+										</TableRow>
+									</TableHead>
+									<TableBody>
+										{serie.filas.map((f) => (
+											<TableRow key={f.mes}>
+												<TableCell>{mesCorto(f.mes)}</TableCell>
+												<TableCell align="right">{pesos(f.PBU)}</TableCell>
+												<TableCell align="right">{pesos(f.PC)}</TableCell>
+												<TableCell align="right">{pesos(f.PAP)}</TableCell>
+												<TableCell align="right">{pesos(f.haberAlPago)}</TableCell>
+												<TableCell align="right">{typeof f.haberNeto === "number" ? pesos(f.haberNeto) : "-"}</TableCell>
+												<TableCell align="right">{f.aguinaldo ? pesos(f.aguinaldo) : "-"}</TableCell>
+											</TableRow>
+										))}
+									</TableBody>
+								</Table>
+							</TableContainer>
+						</Box>
+					)}
 				</Box>
 			)}
 		</Paper>

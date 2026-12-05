@@ -34,6 +34,8 @@ export interface SeriePdfHaberCaja {
 	hasta: string;
 	minimo82?: boolean;
 	minimoGarantizado?: boolean;
+	/** Haber reajustado con otra movilidad que la general: se movió entero y PBU, PC y PAP van en la proporción inicial. */
+	haberEntero?: boolean;
 	/** Pensión directa: la parte de la serie. */
 	parte?: { etiqueta: string; porcentaje: number } | null;
 	filas: {
@@ -792,6 +794,9 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 							? ` Serie de la parte «${serie.parte.etiqueta}» (${importe(
 									serie.parte.porcentaje,
 							  )} % al inicio): el haber mínimo y el máximo se aplican una sola vez sobre la pensión entera de cada mes y la parte es su proporción.`
+							: ""}
+						{serie.haberEntero
+							? " Con la movilidad de la sentencia el haber se mueve entero: PBU, PC y PAP se muestran en la proporción que tienen en el haber inicial."
 							: ""}
 						{serie.minimoGarantizado === false ? " Sin completar al haber mínimo (se respondió «No» al haber mínimo garantizado)." : ""}
 						{serie.minimo82 ? " El mínimo incluye la garantía del 82 % del salario mínimo (Ley 27.426 art. 5)." : ""}

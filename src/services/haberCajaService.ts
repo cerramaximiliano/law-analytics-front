@@ -436,6 +436,8 @@ export interface SerieMensualHaberCaja {
 	parte?: PartePension | null;
 	minimo82?: boolean;
 	pensionDerivada?: { fallecimiento: string; porcentaje: number };
+	/** Haber reajustado con una movilidad distinta de la general: el haber se movió entero y los componentes van en proporción. */
+	haberEntero?: boolean;
 	filas: FilaSerieMensual[];
 	avisos: string[];
 	/** Con qué versión de los datos previsionales y cuándo se generó (ISO); se guardan con la serie. */

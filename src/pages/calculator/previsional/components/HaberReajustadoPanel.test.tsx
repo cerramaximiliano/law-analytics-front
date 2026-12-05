@@ -175,6 +175,34 @@ describe("haber reajustado: panel", { timeout: 60000 }, () => {
 		expect(screen.queryByRole("button", { name: /Llevar los dos haberes/ })).toBeNull();
 	});
 
+	it("genera la movilidad mensual del reajustado, la muestra y la manda como anexo del PDF", async () => {
+		const serie = {
+			desde: "2018-02",
+			hasta: "2018-03",
+			mesParametros: "2018-02",
+			filas: [
+				{ mes: "2018-02", PBU: 400, PC: 600, PAP: 100, suplemento: 0, sumaFija: 0, haberPuro: 1100, descuentoMaximo: 0, complementoMinimo: 0, haberAlPago: 1100, haberNeto: 1067 },
+				{ mes: "2018-03", PBU: 456, PC: 684, PAP: 114, suplemento: 0, sumaFija: 0, haberPuro: 1254, descuentoMaximo: 0, complementoMinimo: 0, haberAlPago: 1254, haberNeto: 1216.38 },
+			],
+			avisos: ["Con esta movilidad el haber reajustado se mueve entero."],
+		};
+		post.mockImplementation(async (url: string) => (url.endsWith("/serie-mensual") ? { data: { success: true, datosVersion: "v1", serie } } : { data: respuesta }));
+		const pdf = vi.fn();
+		render(<HaberReajustadoPanel entrada={{ prestacion: "jubilacion" } as any} caja={caja} onIrAlRetroactivo={vi.fn()} onDescargarPdf={pdf} />);
+		fireEvent.click(await screen.findByRole("button", { name: /Calcular el haber reajustado/ }));
+		fireEvent.click(await screen.findByRole("button", { name: /Generar la movilidad mensual/ }));
+		expect(await screen.findByText("03/2018")).toBeInTheDocument();
+		expect(screen.getByText(/se mueve entero/)).toBeInTheDocument();
+		const llamada = post.mock.calls.find((c) => c[0] === "/api/previsional/haber-reajustado/serie-mensual");
+		expect(llamada?.[1]).toMatchObject({ prestacion: "jubilacion", reajuste: { movilidad: { piso: "minimo" } }, serie: {} });
+		fireEvent.click(screen.getByRole("button", { name: /Descargar PDF del reajustado/ }));
+		await waitFor(() => expect(pdf).toHaveBeenCalled());
+		expect(pdf.mock.calls[0][2].filas).toHaveLength(2);
+		// cambiar una opción descarta la serie junto con el resultado
+		fireEvent.click(screen.getByRole("checkbox", { name: /Fallo Betancur/ }));
+		expect(screen.queryByText("03/2018")).toBeNull();
+	});
+
 	it("un reajuste guardado se muestra sin recalcular y avisa hacia arriba lo que queda a la vista", async () => {
 		const alCambiar = vi.fn();
 		const g = reajusteGuardado({
