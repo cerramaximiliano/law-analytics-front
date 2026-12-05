@@ -88,6 +88,8 @@ export const INDICES_MOVILIDAD = [
 	},
 	{ value: "aumento_mar_2021_sem2_2020", label: "Aumento Marzo 2021 por segundo semestre 2020 (Cortes)" },
 	{ value: "ipc_trimestral_retrasado_3m", label: "IPC trimestral retrasado 3 meses (Cortes)" },
+	{ value: "ley_27426_diferido_3_meses", label: "Ley 27.426 con 3 meses de atraso — IPC+RIPTE" },
+	{ value: "ipc_mensual_retrasado_2m", label: "IPC mensual con 2 meses de atraso" },
 	{ value: "badaro_isal", label: "Índice de salarios INDEC (Badaro), anual hasta 12/2006" },
 	{ value: "ngr_extendido", label: "Nivel General de las Remuneraciones extendido (Sánchez), mensual hasta 03/1995" },
 	{ value: "aumentos_porcentuales", label: "Aumentos generales ANSES, solo el porcentaje (sin sumas fijas)" },
