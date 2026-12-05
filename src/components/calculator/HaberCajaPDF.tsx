@@ -3,7 +3,7 @@ import { Document, Image, Page, Text, View, StyleSheet } from "@react-pdf/render
 import logoLawAnalytics from "assets/images/large_logo_transparent.png";
 import type { ValidacionPdf } from "components/calculator/PrevisionalRetroactivoPDF";
 import { MensualidadesArt97, ventanaFechaAFecha } from "utils/haberCajaVentana";
-import { aritmeticaComponentes, valorDeRegla } from "utils/haberCajaAritmetica";
+import { MARCA_REGLA_DISTINTA, NOTA_REGLAS, aritmeticaComponentes, valorDeRegla } from "utils/haberCajaAritmetica";
 
 // Planilla del haber de caja (haber inicial de la Ley 24.241 reconstruido desde la constancia de primeros pagos de ANSES).
 // Mismo formato que la planilla del retroactivo previsional (PrevisionalRetroactivoPDF).
@@ -764,14 +764,14 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 					{(r.reglas || []).length > 0 && (
 						<>
 							<Text style={[s.seccionTabla, { marginTop: 14 }]}>Reglas aplicadas</Text>
-							<Text style={s.notaTabla}>Cada regla con su norma. «Opción» marca un valor que se aparta de la norma.</Text>
+							<Text style={s.notaTabla}>{NOTA_REGLAS}</Text>
 							{(r.reglas || []).map((g) => (
 								<View style={s.fila} key={g.id} wrap={false}>
 									<Text style={[s.celdaAncha, { flex: 2 }]}>{g.nombre}</Text>
 									<Text style={[s.celdaAncha, { flex: 2.2, color: "#4b5563" }]}>{g.norma}</Text>
 									<Text style={[s.celda, { flex: 0.9 }, g.apartaDeNorma ? s.mal : {}]}>
 										{valorRegla(g.valor)}
-										{g.apartaDeNorma ? " (opción)" : ""}
+										{g.apartaDeNorma ? ` (${MARCA_REGLA_DISTINTA})` : ""}
 									</Text>
 								</View>
 							))}
