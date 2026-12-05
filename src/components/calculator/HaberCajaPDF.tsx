@@ -785,9 +785,9 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 				<Page size="A4" style={s.pageTabla}>
 					<Text style={s.seccionTabla}>Movilidad del haber mensual</Text>
 					<Text style={s.notaTabla}>
-						El haber de caja evolucionado mes a mes, de {mes(serie.desde)} a {mes(serie.hasta)}, con todas las movilidades desde el primer
-						haber. El haber al pago es el bruto del mes con el haber máximo y el mínimo aplicados (sin el descuento de obra social): es el
-						haber percibido de cada mes en el retroactivo.
+						{reajuste ? "El haber reajustado" : "El haber de caja"} evolucionado mes a mes, de {mes(serie.desde)} a {mes(serie.hasta)}, con
+						todas las movilidades desde el primer haber. El haber al pago es el bruto del mes con el haber máximo y el mínimo aplicados
+						(sin el descuento de obra social): es el haber {reajuste ? "reclamado" : "percibido"} de cada mes en el retroactivo.
 						{serie.parte
 							? ` Serie de la parte «${serie.parte.etiqueta}» (${importe(
 									serie.parte.porcentaje,

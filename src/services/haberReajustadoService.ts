@@ -1,7 +1,7 @@
 // Cliente del haber reajustado del hub (POST /api/previsional/haber-reajustado/calcular,
 // law-analytics-server/controllers/haberReajustadoController.js): el haber de caja con los parámetros de la sentencia.
 import axios from "utils/axios";
-import type { HaberCajaInput, HaberCajaResultado } from "services/haberCajaService";
+import type { HaberCajaInput, HaberCajaResultado, RangoSerie, SerieMensualHaberCaja } from "services/haberCajaService";
 import type { RetroactivoInput } from "services/previsionalService";
 
 /** Tramo de un índice: rige hasta `hasta` (AAAA-MM); el último va abierto. */
@@ -56,6 +56,16 @@ export interface HaberReajustadoRespuesta {
 export async function calcularHaberReajustado(input: HaberCajaInput, reajuste: ReajusteInput): Promise<HaberReajustadoRespuesta> {
 	const { data } = await axios.post("/api/previsional/haber-reajustado/calcular", { ...input, reajuste });
 	return data;
+}
+
+/**
+ * «Movilidad del haber mensual» del haber reajustado (POST /api/previsional/haber-reajustado/serie-mensual): los componentes
+ * reajustados mes a mes, con obra social y aguinaldo. Disponible con la movilidad por los aumentos generales de ANSES.
+ */
+export async function serieMensualHaberReajustado(input: HaberCajaInput, reajuste: ReajusteInput, rango: RangoSerie = {}): Promise<SerieMensualHaberCaja> {
+	const { data } = await axios.post("/api/previsional/haber-reajustado/serie-mensual", { ...input, reajuste, serie: rango });
+	if (!data?.success || !Array.isArray(data?.serie?.filas)) throw new Error("El servidor no devolvió la serie mensual del haber reajustado");
+	return { ...data.serie, datosVersion: data.datosVersion, generadaEn: new Date().toISOString(), rango };
 }
 
 export interface FalloCatalogo {
