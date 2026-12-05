@@ -27,6 +27,8 @@ export const CRITERIOS_MOVILIDAD_LABELS: Record<string, string> = {
 		"Amayo: art. 4 DNU 274/24 abr-jun 2024; en junio, además, el 45,88 % de la ley 27.426 y la diferencia de enero-marzo 2024",
 	aumento_mar_2021_sem2_2020: "Aumento de marzo 2021 por el segundo semestre 2020 (Cortes)",
 	ipc_trimestral_retrasado_3m: "IPC trimestral con 3 meses de atraso (Cortes)",
+	ley_27426_diferido_3_meses: "Ley 27.426 con 3 meses de atraso (IPC + RIPTE)",
+	ipc_mensual_retrasado_2m: "IPC (INDEC) mensual con 2 meses de atraso",
 };
 
 export const TOPE_LABELS: Record<string, string> = {
