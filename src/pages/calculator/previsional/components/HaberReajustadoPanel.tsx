@@ -436,6 +436,21 @@ export default function HaberReajustadoPanel({
 					</TextField>
 				</Grid>
 				<Grid item xs={12} md={4}>
+					<InputLabel sx={{ mb: 0.5 }}>Índice de salarios: base del primer aumento</InputLabel>
+					<TextField
+						select
+						size="small"
+						fullWidth
+						value={o.baseISAL || "diciembreAnterior"}
+						onChange={(e) => cambiar({ baseISAL: e.target.value as OpcionesReajuste["baseISAL"] })}
+						inputProps={{ "aria-label": "Índice de salarios: base del primer aumento" }}
+						helperText="Solo cambia la movilidad con el índice de salarios del INDEC (Badaro)."
+					>
+						<MenuItem value="diciembreAnterior">Diciembre anterior</MenuItem>
+						<MenuItem value="mesInicial">Mes inicial del haber</MenuItem>
+					</TextField>
+				</Grid>
+				<Grid item xs={12} md={4}>
 					<InputLabel sx={{ mb: 0.5 }}>Confiscatoriedad admitida</InputLabel>
 					<TextField
 						select

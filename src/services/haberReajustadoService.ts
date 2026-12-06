@@ -26,7 +26,14 @@ export interface ReajusteInput {
 	betancur?: boolean;
 	ampoFechaCaja?: boolean;
 	desagregaMismoIndice?: boolean;
-	movilidad?: { fallo?: string; tramos?: TramoIndice[]; piso?: PisoReajuste; refuerzos?: "reclamado" | "percibido" | "ambos" };
+	movilidad?: {
+		fallo?: string;
+		tramos?: TramoIndice[];
+		piso?: PisoReajuste;
+		refuerzos?: "reclamado" | "percibido" | "ambos";
+		/** Base del primer aumento del índice de salarios (Badaro): el diciembre anterior o el mes inicial del haber. */
+		baseISAL?: "mesInicial";
+	};
 	/** Autónomos por Volonté: el hub toma los períodos de autónomos cargados en el haber de caja. */
 	autonomos?: { volonte: true; anios?: AniosAutonomos };
 }
@@ -141,6 +148,8 @@ export interface OpcionesReajuste {
 	falloMovilidad: string;
 	piso: PisoReajuste;
 	refuerzos: "no" | "reclamado" | "percibido" | "ambos";
+	/** Índice de salarios (Badaro): base del primer aumento. BlueCorp: «se tomó al valor del mes inicial y no al de diciembre inmediato anterior». */
+	baseISAL: "diciembreAnterior" | "mesInicial";
 	confiscatoriedad: string;
 }
 
@@ -164,6 +173,7 @@ export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
 	falloMovilidad: "",
 	piso: "minimo",
 	refuerzos: "no",
+	baseISAL: "diciembreAnterior",
 	confiscatoriedad: "",
 };
 
@@ -197,6 +207,7 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 			...(o.falloMovilidad ? { fallo: o.falloMovilidad } : {}),
 			piso: o.piso,
 			...(o.refuerzos !== "no" ? { refuerzos: o.refuerzos } : {}),
+			...(o.baseISAL === "mesInicial" ? { baseISAL: "mesInicial" as const } : {}),
 		},
 	};
 }
@@ -263,6 +274,7 @@ export function parametrosDelReajuste(
 		{ k: "Movilidad", v: nombres.falloMovilidad || (o.falloMovilidad ? o.falloMovilidad : "Aumentos generales de ANSES") },
 		{ k: "Haber mínimo garantizado", v: piso },
 		{ k: "Refuerzos previsionales", v: refuerzos },
+		...(o.baseISAL === "mesInicial" ? [{ k: "Índice de salarios", v: "Primer aumento desde el valor del mes inicial" }] : []),
 		{ k: "Confiscatoriedad admitida", v: nombres.confiscatoriedad || (o.confiscatoriedad ? o.confiscatoriedad : "Sin confiscatoriedad") },
 	];
 }
