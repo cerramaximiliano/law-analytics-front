@@ -61,6 +61,14 @@ export const TRATAMIENTOS_BONO: { value: TratamientoBono; label: string }[] = [
 	{ value: "integrado", label: "Sumados al haber, con SAC y obra social (como BlueCorp)" },
 ];
 
+/** Catálogo del paso «Movilidad» (patrones y criterios por período) que administra el panel. */
+export async function obtenerCatalogoMovilidad(): Promise<{ criterios: unknown[]; patrones: unknown[] }> {
+	const { data } = await axios.get("/api/previsional/catalogo-ui");
+	if (!data || data.success === false || !Array.isArray(data.criterios) || !Array.isArray(data.patrones))
+		throw new Error("Catálogo de movilidad no disponible");
+	return { criterios: data.criterios, patrones: data.patrones };
+}
+
 /** Índices de movilidad que se pueden elegir en cada tramo del haber reclamado (código del motor y su nombre). */
 export const INDICES_MOVILIDAD = [
 	{ value: "aumentos_generales_anses", label: "Aumentos Generales ANSES por movilidad" },

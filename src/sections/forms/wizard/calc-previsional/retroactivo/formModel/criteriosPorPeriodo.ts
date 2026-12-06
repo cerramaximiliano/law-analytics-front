@@ -29,11 +29,15 @@ export interface CriterioPeriodo {
 	 * de 2024 (lo que el empalme vuelve a dar en julio).
 	 */
 	requiere?: string[];
+	/** `false` = el panel de administración lo sacó de la pantalla; sigue valiendo para reconocer un cálculo guardado. */
+	habilitado?: boolean;
 }
 
 const G = "aumentos_generales_anses";
 const L = "ley_27426_diferido_6_meses";
 
+// Copia de fábrica: vale hasta que llega el catálogo del hub (GET /api/previsional/catalogo-ui, administrado desde el
+// panel), o si el hub no responde. Tiene que coincidir con la semilla del hub (services/previsionalCatalogoUI.js).
 export const CRITERIOS_POR_PERIODO: CriterioPeriodo[] = [
 	{
 		id: "sanchez",
@@ -126,7 +130,40 @@ export const CRITERIOS_POR_PERIODO: CriterioPeriodo[] = [
 	},
 ];
 
-const POR_ID = new Map(CRITERIOS_POR_PERIODO.map((c) => [c.id, c]));
+let CATALOGO: CriterioPeriodo[] = CRITERIOS_POR_PERIODO;
+let POR_ID = new Map(CATALOGO.map((c) => [c.id, c]));
+
+const RE_PERIODO = /^\d{4}-\d{2}$/;
+const valido = (c: any): c is CriterioPeriodo =>
+	!!c &&
+	typeof c.id === "string" &&
+	typeof c.label === "string" &&
+	Array.isArray(c.segmentos) &&
+	c.segmentos.length > 0 &&
+	c.segmentos.every(
+		(s: any) =>
+			s && typeof s.indice === "string" && RE_PERIODO.test(String(s.hasta)) && (s.desde === null || RE_PERIODO.test(String(s.desde))),
+	);
+
+/** Reemplaza el catálogo por el que sirve el hub; `null` (o una lista inservible) vuelve al de fábrica. */
+export function usarCatalogoDeCriterios(lista: unknown): void {
+	const ok = Array.isArray(lista) && lista.length > 0 && lista.every(valido);
+	CATALOGO = ok
+		? (lista as CriterioPeriodo[]).map((c) => ({
+				...c,
+				fallo: c.fallo || "",
+				requiere: c.requiere && c.requiere.length ? c.requiere : undefined,
+		  }))
+		: CRITERIOS_POR_PERIODO;
+	POR_ID = new Map(CATALOGO.map((c) => [c.id, c]));
+}
+
+/** Todos los criterios del catálogo vigente, también los apagados. */
+export const criteriosDelCatalogo = (): CriterioPeriodo[] => CATALOGO;
+
+/** Los que ofrece la pantalla: los habilitados y los que el cálculo abierto ya tiene elegidos. */
+export const criteriosOfrecidos = (seleccion: string[] = []): CriterioPeriodo[] =>
+	CATALOGO.filter((c) => c.habilitado !== false || seleccion.includes(c.id));
 
 /** "DD/MM/AAAA" → "AAAA-MM"; null si no es una fecha. */
 export const periodoDeFecha = (f?: string | null): string | null => {
@@ -158,6 +195,9 @@ export function periodoDelCriterio(c: CriterioPeriodo, inicio: string): string |
 	return desde === hasta ? periodoCorto(desde) : `${periodoCorto(desde)} a ${periodoCorto(hasta)}`;
 }
 
+/** El criterio que acompaña a `c` cuando hace falta: el primero de los que requiere que la pantalla todavía ofrece. */
+const baseDe = (c: CriterioPeriodo): string => (c.requiere || []).find((r) => POR_ID.get(r)?.habilitado !== false) || (c.requiere || [])[0];
+
 const sePisan = (a: CriterioPeriodo, b: CriterioPeriodo, inicio: string) =>
 	principales(a, inicio).some((x) => principales(b, inicio).some((y) => x.desde <= y.hasta && y.desde <= x.hasta));
 
@@ -168,6 +208,7 @@ const sePisan = (a: CriterioPeriodo, b: CriterioPeriodo, inicio: string) =>
 export function motivoNoElegible(id: string, seleccion: string[], inicio: string): string | null {
 	const c = POR_ID.get(id);
 	if (!c) return "Criterio desconocido";
+	if (c.habilitado === false) return "Ya no se ofrece";
 	if (!principales(c, inicio).length) return "Su período es anterior al haber inicial";
 	for (const otroId of seleccion) {
 		const otro = POR_ID.get(otroId);
@@ -175,7 +216,7 @@ export function motivoNoElegible(id: string, seleccion: string[], inicio: string
 	}
 	// lo que el criterio necesita se tilda con él (ver `alTildar`); solo se bloquea si eso tampoco se puede elegir
 	if (c.requiere && !c.requiere.some((r) => seleccion.includes(r))) {
-		const base = c.requiere[0];
+		const base = baseDe(c);
 		const motivoBase = motivoNoElegible(base, seleccion, inicio);
 		if (motivoBase)
 			return `Va junto con «${POR_ID.get(base)?.label}», que no se puede elegir: ${motivoBase.charAt(0).toLowerCase()}${motivoBase.slice(
@@ -192,7 +233,7 @@ export function motivoNoElegible(id: string, seleccion: string[], inicio: string
 export function alTildar(id: string, seleccion: string[]): string[] {
 	const c = POR_ID.get(id);
 	if (!c || seleccion.includes(id)) return seleccion;
-	const conBase = c.requiere && !c.requiere.some((r) => seleccion.includes(r)) ? alTildar(c.requiere[0], seleccion) : seleccion;
+	const conBase = c.requiere && !c.requiere.some((r) => seleccion.includes(r)) ? alTildar(baseDe(c), seleccion) : seleccion;
 	return [...conBase, id];
 }
 
@@ -253,9 +294,10 @@ function mapaDeTramos(tramos: TramoMovilidad[], inicio: string, hasta: string): 
 const NEUTROS = new Set(["2021-01", "2021-02"]);
 const equivalen = (p: string, a: string, b: string) => a === b || (NEUTROS.has(p) && [a, b].every((x) => x === G || x === L));
 
-const ULTIMO = CRITERIOS_POR_PERIODO.flatMap((c) => c.segmentos.map((s) => s.hasta))
-	.sort()
-	.pop() as string;
+const ultimo = () =>
+	CATALOGO.flatMap((c) => c.segmentos.map((s) => s.hasta))
+		.sort()
+		.pop() as string;
 
 /**
  * Selección que corresponde a unos tramos (los de un patrón o los de un cálculo guardado) y si la reproduce:
@@ -265,13 +307,14 @@ const ULTIMO = CRITERIOS_POR_PERIODO.flatMap((c) => c.segmentos.map((s) => s.has
 export function seleccionDeTramos(tramos: TramoMovilidad[], fechaInicial: string): { seleccion: string[]; heredado: boolean } {
 	const inicio = periodoDeFecha(fechaInicial) || periodoDeFecha(tramos[0]?.fechaDesde);
 	if (!inicio || !tramos.length) return { seleccion: [], heredado: false };
+	const ULTIMO = ultimo();
 	const hasta = siguiente(ULTIMO > inicio ? ULTIMO : inicio);
 	const real = mapaDeTramos(tramos, inicio, hasta);
 	const cubre = (indice: string, desde: string, fin: string) => {
 		for (let m = desde; m <= fin; m = siguiente(m)) if (!equivalen(m, real.get(m) || G, indice)) return false;
 		return true;
 	};
-	const seleccion = CRITERIOS_POR_PERIODO.filter((c) => {
+	const seleccion = CATALOGO.filter((c) => {
 		const p = principales(c, inicio);
 		return p.length > 0 && p.every((s) => cubre(s.indice, s.desde, s.hasta));
 	}).map((c) => c.id);
