@@ -72,6 +72,7 @@ import {
 	sinServicios,
 	admiteDiasParciales,
 	admitePbuAmpoAl,
+	admitePapRecalculo,
 	pbuAmpoAlPorDefecto,
 	diasDe,
 	PORCENTAJE_PENSION_DIRECTA,
@@ -1268,6 +1269,20 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 								<MenuItem value="acuerdo">El acuerdo</MenuItem>
 							</TextField>
 						</Grid>
+						{admitePapRecalculo(values) && (
+							<Grid item xs={12} sm={6}>
+								<TextField
+									select
+									fullWidth
+									label="PAP al 1,5 % desde"
+									{...getFieldProps("papRecalculoDesde")}
+									helperText="El 1,5 % rige desde julio de 2007, pero ANSES lo liquidó desde el mensual de septiembre: las altas de julio y agosto salieron con la PAP al 0,85 %."
+								>
+									<MenuItem value="2007-07">Julio de 2007 (norma)</MenuItem>
+									<MenuItem value="2007-09">Septiembre de 2007 (como liquidó ANSES)</MenuItem>
+								</TextField>
+							</Grid>
+						)}
 						<Grid item xs={12} sm={6}>
 							<TextField select fullWidth label="Divisor del promedio de remuneraciones" {...getFieldProps("divisorW")}>
 								<MenuItem value="">Según el criterio de cálculo</MenuItem>

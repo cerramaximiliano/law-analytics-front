@@ -762,3 +762,12 @@ describe("haber de caja: prestaciones del selector, excedentes de 30 y monedas a
 		expect(armarEntradaHaberCaja(v, CATALOGO_PRUEBA).remuneraciones.map((r) => r.importe)).toEqual([40000, -500]);
 	});
 });
+
+describe("PAP al 1,5 % desde (opción del operador)", () => {
+	it("solo se ofrece si la PAP nació al 0,85 %: solicitud o adquisición anterior a 7/2007", async () => {
+		const { admitePapRecalculo } = await import("./haberCajaFormModel");
+		expect(admitePapRecalculo({ prestacion: "jubilacion", fad: "2007-04-20", solicitud: "" } as any)).toBe(true);
+		expect(admitePapRecalculo({ prestacion: "jubilacion", fad: "2007-04-20", solicitud: "2007-08-01" } as any)).toBe(false);
+		expect(admitePapRecalculo({ prestacion: "jubilacion", fad: "2010-01-10", solicitud: "" } as any)).toBe(false);
+	});
+});

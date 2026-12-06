@@ -178,6 +178,8 @@ export interface HaberCajaInput {
 	reciprocidadAlcance?: "pbu" | "todas";
 	excedente35?: Excedente35;
 	mesActualizacion?: "cesacion" | "acuerdo";
+	/** Mes desde el que la PAP al 0,85 % pasa al 1,5 %: por defecto 7/2007; "2007-09" como lo liquidó ANSES. */
+	papRecalculoDesde?: "2007-09";
 	/** false = sin el tope del art. 9 sobre la remuneración del mes. */
 	topeArt9?: boolean;
 	/** false = sin el tope del máximo a la cesación sobre la remuneración actualizada. */

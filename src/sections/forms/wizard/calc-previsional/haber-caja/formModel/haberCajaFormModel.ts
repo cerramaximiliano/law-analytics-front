@@ -108,6 +108,8 @@ export interface HaberCajaValues {
 	/** Computar la categoría efectivamente aportada (sin la equiparación del Dec. 1361/80). */
 	sinEquiparacion: boolean;
 	mesActualizacion: "cesacion" | "acuerdo";
+	/** Mes desde el que la PAP al 0,85 % pasa al 1,5 % (ver `admitePapRecalculo`). La norma: 7/2007; ANSES lo liquidó desde 9/2007. */
+	papRecalculoDesde: "2007-07" | "2007-09";
 	topeArt9: boolean;
 	topeArt14: boolean;
 	divisorW: "" | "120" | "meses";
@@ -189,6 +191,7 @@ export const valoresIniciales = (): HaberCajaValues => ({
 	autonomos: [],
 	sinEquiparacion: false,
 	mesActualizacion: "cesacion",
+	papRecalculoDesde: "2007-07",
 	topeArt9: true,
 	topeArt14: true,
 	divisorW: "",
@@ -275,6 +278,16 @@ export function admitePbuAmpoAl(values: Pick<HaberCajaValues, "prestacion" | "fa
 	const solicitud = mesDe(values.solicitud);
 	const parametros = solicitud > fad ? solicitud : fad;
 	return parametros < "2009-03" && cese < parametros;
+}
+
+/**
+ * La opción del mes en que la PAP pasa al 1,5 % solo tiene efecto si la PAP nació al 0,85 %: solicitud (o, sin ella,
+ * adquisición) anterior a 7/2007.
+ */
+export function admitePapRecalculo(values: Pick<HaberCajaValues, "prestacion" | "fad" | "solicitud">): boolean {
+	if (sinServicios(values.prestacion)) return false;
+	const desde = mesDe(values.solicitud) || mesDe(values.fad);
+	return !!desde && desde < "2007-07";
 }
 
 /** El módulo de la PBU que rige si el usuario no elige: el perfil BlueCorp toma el de la adquisición; el de ANSES, el del cese. */
@@ -412,6 +425,7 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 		...(reciprocidad !== undefined ? { prorrataReciprocidad: reciprocidad, reciprocidadAlcance: values.reciprocidadAlcance || "pbu" } : {}),
 		...(values.excedente35 ? { excedente35: values.excedente35 } : {}),
 		...(values.mesActualizacion === "acuerdo" ? { mesActualizacion: "acuerdo" as const } : {}),
+		...(values.papRecalculoDesde === "2007-09" && admitePapRecalculo(values) ? { papRecalculoDesde: "2007-09" as const } : {}),
 		...(values.topeArt9 === false ? { topeArt9: false } : {}),
 		...(values.topeArt14 === false ? { topeArt14: false } : {}),
 		...(values.divisorW === "120" ? { divisorW: 120 as const } : values.divisorW === "meses" ? { divisorW: "meses" as const } : {}),

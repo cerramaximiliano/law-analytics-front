@@ -101,6 +101,7 @@ export function valoresDesdeInput(input: HaberCajaInput, datosExpediente?: any):
 		autonomos: (input.autonomo?.periodos || []).map((p) => nuevaFilaAutonomo(p.desde, p.hasta, p.categoria)),
 		sinEquiparacion: input.autonomo?.equivalencia === false,
 		mesActualizacion: input.mesActualizacion === "acuerdo" ? "acuerdo" : "cesacion",
+		papRecalculoDesde: input.papRecalculoDesde === "2007-09" ? "2007-09" : "2007-07",
 		topeArt9: input.topeArt9 !== false,
 		topeArt14: input.topeArt14 !== false,
 		divisorW: input.divisorW === 120 ? "120" : input.divisorW === "meses" ? "meses" : "",
