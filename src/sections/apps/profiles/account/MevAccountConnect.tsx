@@ -26,6 +26,7 @@ import { getFoldersByUserId } from "store/reducers/folder";
 import { BRAND_BLUE } from "themes/dashboardTokens";
 import mevCredentialsService, { MevCredentialData, MevCredentialsQuota, MevUnlinkImpact } from "api/mevCredentials";
 import MevAccountsList from "./MevAccountsList";
+import MevUsageNotice from "components/MevUsageNotice";
 
 type ConnectionStatus = "connected" | "error" | "disconnected" | null;
 
@@ -245,6 +246,7 @@ const MevAccountConnect = ({ onConnectionStatusChange }: Props) => {
 				Cargá tu usuario y contraseña del portal MEV (mev.scba.gov.ar). Con esta credencial consultamos automáticamente todas tus causas de
 				Buenos Aires. Tu contraseña se guarda encriptada (AES-256).
 			</Typography>
+			<MevUsageNotice />
 			<TextField
 				fullWidth
 				size="small"

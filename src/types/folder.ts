@@ -126,6 +126,8 @@ export type FolderData = {
 	listRemovedSource?: "pjn" | "scba" | "mev" | "eje";
 	causaLastSyncDate?: string; // Fecha de última sincronización
 	lastMovementDate?: string; // Fecha del último movimiento
+	/** Hora en que se detectó el último movimiento: desempata el orden dentro del mismo día. Lo escribe pjn-mis-causas (3/12/2026). */
+	lastMovementSeenAt?: string | null;
 	/** Último acto procesal propio (escrito, cédula o DEOX del letrado de la credencial PJN). Lo escribe pjn-mis-causas (10/11/2026). */
 	ultimaActividadLetrado?: UltimaActividadLetrado | null;
 	/** Situación procesal del expediente PJN, desde la causa (EN LETRA, EN DESPACHO, GIRO…). La agrega el hub al listar (6/11/2026). */

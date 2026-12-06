@@ -85,7 +85,7 @@ describe("índices de movilidad del retroactivo", () => {
 		const sinNombre = INDICES_MOVILIDAD.map((i) => i.value).filter((v) => !CRITERIOS_MOVILIDAD_LABELS[v]);
 		expect(sinNombre).toEqual([]);
 	});
-	it("ofrece la ley 27.426 con 3 meses de atraso y el IPC mensual con 2 meses de atraso", async () => {
+	it("tiene nombre para la ley 27.426 con 3 meses de atraso y el IPC mensual con 2 meses de atraso (los ofrece el panel, no esta lista)", async () => {
 		const { INDICES_MOVILIDAD } = await import("services/previsionalService");
 		const valores = INDICES_MOVILIDAD.map((i) => i.value);
 		expect(valores).toContain("ley_27426_diferido_3_meses");

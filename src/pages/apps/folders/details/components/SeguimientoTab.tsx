@@ -818,7 +818,18 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 
 			{/* Filtros */}
 			<Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 1.5 }}>
-				<Chip label="Todo" size="small" clickable onClick={() => setFuentes([])} sx={chipSx(fuentes.length === 0)} />
+				{/* "Todo" limpia fuente y categoría: si solo limpiara la fuente, una categoría marcada seguía filtrando. */}
+				<Chip
+					label="Todo"
+					size="small"
+					clickable
+					data-testid="seguimiento-fuente-todo"
+					onClick={() => {
+						setFuentes([]);
+						setTipoFiltro("");
+					}}
+					sx={chipSx(fuentes.length === 0 && !tipoFiltro)}
+				/>
 				{(Object.keys(FUENTE_LABEL) as Fuente[]).map((f) => (
 					<Chip
 						key={f}

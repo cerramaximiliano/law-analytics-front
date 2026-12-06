@@ -80,7 +80,7 @@ const FolderView = memo(({ data }: any) => {
 	// Cred PJN del user en error: misma señal que usa la lista (F14). Es por user, no por folder.
 	const pjnCredError = usePjnCredentialError();
 	// Estado PJN: predicados y copy compartidos con la lista y el detalle (F10).
-	const pjnState = getPjnBindingState(data, { credError: pjnCredError.requiresAction });
+	const pjnState = getPjnBindingState(data, { credError: pjnCredError.credErrorScope });
 
 	// Map status → brand-aligned accent
 	const getStatusAccent = (status: string) => {
@@ -505,7 +505,11 @@ const FolderView = memo(({ data }: any) => {
 				return (
 					<Tooltip title="La búsqueda devolvió varios expedientes con ese número en el organismo. Elegí el correcto desde el detalle de la carpeta.">
 						<Box sx={{ display: "inline-flex" }}>
-							<BindingPill label="MEV — Elegir expediente" accent={STALE_AMBER} icon={<Warning2 size={14} variant="Bulk" color={STALE_AMBER} />} />
+							<BindingPill
+								label="MEV — Elegir expediente"
+								accent={STALE_AMBER}
+								icon={<Warning2 size={14} variant="Bulk" color={STALE_AMBER} />}
+							/>
 						</Box>
 					</Tooltip>
 				);

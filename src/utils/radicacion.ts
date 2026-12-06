@@ -148,7 +148,9 @@ export const radicacionOptions = (
 	salas: { fuero: string; sala: string; count: number }[],
 ): RadicacionOption[] => {
 	const num = (v: string) => (/^\d+$/.test(v) ? parseInt(v, 10) : Number.POSITIVE_INFINITY);
-	const conFuero = (base: string, fuero: string) => (fuero ? `${base} · ${fuero}` : base);
+	// Sin fuero (cámaras federales del interior): «Juzgado 2 · sin fuero». Antes decía solo «Juzgado 2» y se confundía
+	// con el Juzgado 2 de Seguridad Social (reporte de Silvia, 4/12/2026). El hub filtra «|2» como «sin fuero».
+	const conFuero = (base: string, fuero: string) => `${base} · ${fuero || "sin fuero"}`;
 	const js = juzgadoOptions(juzgados).map((o) => {
 		const [fuero, court] = [o.value.slice(0, o.value.indexOf("|")), o.value.slice(o.value.indexOf("|") + 1)];
 		const label = /^\d+$/.test(court) ? conFuero(`Juzgado ${court}`, fuero) : o.label;

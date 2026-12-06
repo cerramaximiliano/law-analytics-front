@@ -38,6 +38,7 @@ import { BRAND_BLUE } from "themes/dashboardTokens";
 import { useTeam } from "contexts/TeamContext";
 import { getMevStatusReason, mevStatusNotice } from "utils/mevCredential";
 import mevCredentialsService, { MevCredentialData, MevCredentialsQuota, MevUnlinkImpact } from "api/mevCredentials";
+import MevUsageNotice from "components/MevUsageNotice";
 
 const SNACK_ANCHOR = { vertical: "bottom", horizontal: "right" } as const;
 
@@ -344,6 +345,7 @@ const MevAccountsList = ({ credentials, quota, onChanged }: Props) => {
 				<DialogTitle sx={{ fontSize: "1rem" }}>{formTarget ? "Cambiar la contraseña" : "Agregar cuenta MEV"}</DialogTitle>
 				<DialogContent dividers>
 					<Stack spacing={1.5} sx={{ pt: 0.5 }}>
+						{!formTarget && <MevUsageNotice compact />}
 						<TextField
 							fullWidth
 							size="small"

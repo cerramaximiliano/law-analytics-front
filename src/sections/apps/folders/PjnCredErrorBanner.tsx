@@ -11,7 +11,12 @@ import { Alert, Button, IconButton, ListItemText, Menu, MenuItem, Tooltip, Typog
 import type { Theme } from "@mui/material/styles";
 import { CloseCircle, Warning2 } from "iconsax-react";
 import { useNavigate } from "react-router-dom";
-import { PJN_CRED_ERROR_BANNER_COPY, PJN_CRED_ERROR_BANNER_SHORT_COPY } from "utils/pjnBindingState";
+import {
+	PJN_CRED_ERROR_BANNER_COPY,
+	PJN_CRED_ERROR_BANNER_PARTIAL_COPY,
+	PJN_CRED_ERROR_BANNER_PARTIAL_SHORT_COPY,
+	PJN_CRED_ERROR_BANNER_SHORT_COPY,
+} from "utils/pjnBindingState";
 import { dismissPjnCredBanner, pjnCredBannerCerrado, usePjnCredentialError } from "hooks/usePjnCredentialError";
 
 export default function PjnCredErrorBanner({ to, sx, folderId }: { to: string; sx?: object; folderId?: string }) {
@@ -21,6 +26,10 @@ export default function PjnCredErrorBanner({ to, sx, folderId }: { to: string; s
 	const [menu, setMenu] = useState<HTMLElement | null>(null);
 	const [cerrando, setCerrando] = useState(false);
 	if (pjnCredBannerCerrado(cred, folderId)) return null;
+	// Cayó una credencial y hay otras sanas: el aviso lo dice, para que no se lea como «todas tus causas».
+	const parcial = !!cred.credErrorScope && !cred.credErrorScope.all;
+	const copy = parcial ? PJN_CRED_ERROR_BANNER_PARTIAL_COPY : PJN_CRED_ERROR_BANNER_COPY;
+	const copyCorto = parcial ? PJN_CRED_ERROR_BANNER_PARTIAL_SHORT_COPY : PJN_CRED_ERROR_BANNER_SHORT_COPY;
 
 	const cerrar = async (scope: "global" | "folder") => {
 		setMenu(null);
@@ -81,7 +90,7 @@ export default function PjnCredErrorBanner({ to, sx, folderId }: { to: string; s
 	);
 	if (compacto) {
 		return (
-			<Tooltip title={PJN_CRED_ERROR_BANNER_COPY} enterTouchDelay={0}>
+			<Tooltip title={copy} enterTouchDelay={0}>
 				<Alert
 					severity="warning"
 					icon={<Warning2 variant="Bold" size={18} />}
@@ -89,7 +98,7 @@ export default function PjnCredErrorBanner({ to, sx, folderId }: { to: string; s
 					sx={{ py: 0, alignItems: "center", "& .MuiAlert-action": { pt: 0, mr: 0 }, ...sx }}
 				>
 					<Typography variant="body2" sx={{ fontWeight: 500 }}>
-						{PJN_CRED_ERROR_BANNER_SHORT_COPY}
+						{copyCorto}
 					</Typography>
 				</Alert>
 			</Tooltip>
@@ -97,7 +106,7 @@ export default function PjnCredErrorBanner({ to, sx, folderId }: { to: string; s
 	}
 	return (
 		<Alert severity="warning" icon={<Warning2 variant="Bold" />} action={acciones} sx={{ alignItems: "center", ...sx }}>
-			<Typography variant="body2">{PJN_CRED_ERROR_BANNER_COPY}</Typography>
+			<Typography variant="body2">{copy}</Typography>
 		</Alert>
 	);
 }

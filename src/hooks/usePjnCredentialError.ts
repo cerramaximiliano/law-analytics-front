@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 
 import pjnCredentialsService from "api/pjnCredentials";
-import { getPjnStatusReason, isPjnCredentialBroken, pjnStatusNotice, PjnStatusReason } from "utils/pjnBindingState";
+import { getPjnStatusReason, isPjnCredentialBroken, pjnStatusNotice, PjnCredErrorScope, PjnStatusReason } from "utils/pjnBindingState";
 
 /**
  * Cache singleton: si N componentes (cards de folder, detail) llaman al hook,
@@ -28,6 +28,11 @@ type CacheValue = {
 	requiresActionSince: string | null;
 	/** Aviso cerrado por el usuario para esta caída (todas las carpetas o algunas); null = mostrar. */
 	bannerDismiss: { global: boolean; folderIds: string[] } | null;
+	/**
+	 * Alcance de la caída (2/12/2026, varias credenciales por cuenta): qué credenciales requieren acción y si son
+	 * todas. `false` cuando ninguna. Es lo que se le pasa a `getPjnBindingState` para avisar solo en sus carpetas.
+	 */
+	credErrorScope: PjnCredErrorScope | false;
 };
 let cache: CacheValue | null = null;
 let cacheTs = 0;
@@ -42,6 +47,7 @@ const EMPTY: CacheValue = {
 	requiresAction: false,
 	requiresActionSince: null,
 	bannerDismiss: null,
+	credErrorScope: false,
 };
 // Suscriptores montados: el cierre del aviso actualiza a todos sin refetch.
 const listeners = new Set<(v: CacheValue) => void>();
@@ -74,7 +80,15 @@ async function fetchOnce(): Promise<CacheValue> {
 				requiresAction && data?.bannerDismiss
 					? { global: data.bannerDismiss.global === true, folderIds: data.bannerDismiss.folderIds || [] }
 					: null;
-			cache = { hasError, errorMessage, cuil, statusReason, requiresAction, requiresActionSince, bannerDismiss };
+			// Alcance: el hub nuevo dice cuáles credenciales requieren acción; uno viejo (o un dato inconsistente: el
+			// espejo pide acción y ninguna credencial figura caída) cae al comportamiento anterior, todas.
+			const ids: string[] = Array.isArray(data?.requiresActionCredentialIds) ? data.requiresActionCredentialIds.map(String) : [];
+			const credErrorScope: PjnCredErrorScope | false = !requiresAction
+				? false
+				: ids.length
+				? { ids, all: data?.requiresActionAll === true }
+				: { ids: [], all: true };
+			cache = { hasError, errorMessage, cuil, statusReason, requiresAction, requiresActionSince, bannerDismiss, credErrorScope };
 			cacheTs = Date.now();
 			pendingFetch = null;
 			return cache;

@@ -11,9 +11,12 @@
  * failed > pending > ok. El gate del detalle usa el mismo orden.
  *
  * `cred_error` (F14, 2026-09-06) no sale de la carpeta sino de la credencial PJN
- * del usuario (`usePjnCredentialError`). Desde 2026-09-28 es transversal: cuando
- * el portal rechazó la contraseña de forma confirmada, aplica a TODAS las carpetas
- * PJN del usuario (no solo a las de Mis Causas) y gana sobre revoked / reserved /
+ * del usuario (`usePjnCredentialError`). Desde 2026-12-02 es POR CARPETA (ver
+ * `pjnCredErrorAffects`): con varias credenciales por cuenta, la caída de una
+ * marcaba todas las carpetas PJN del usuario. Ahora aplica solo a las carpetas
+ * de Mis Causas cuyas credenciales (`credentialIds`) están todas caídas, y a las
+ * manuales solo si dependen de la credencial (reservada con acceso). Una carpeta
+ * manual pública la sigue el scraping y no lleva el aviso. Gana sobre revoked / reserved /
  * list_removed, pero cede ante pending_selection, failed y pending (esos tienen
  * una acción propia más urgente, y una carpeta no verificada no puede decir
  * "se sigue actualizando"). El copy distingue pública (se sigue
@@ -46,7 +49,17 @@ export interface PjnFolderLike {
 	causaVerified?: boolean;
 	causaIsValid?: boolean;
 	causaAssociationError?: string | null;
+	/** Credenciales PJN que cubren la carpeta (las escribe pjn-mis-causas; el hub las manda en el listado). */
+	credentialIds?: string[] | null;
 }
+
+/** Credenciales PJN del usuario que requieren acción: sus ids y si son todas las vigentes. */
+export interface PjnCredErrorScope {
+	ids: string[];
+	all: boolean;
+}
+/** `true` = server viejo o sin detalle: todas las credenciales (comportamiento anterior al 2/12/2026). */
+export type PjnCredErrorOpt = boolean | PjnCredErrorScope | null | undefined;
 
 export const isPjnFromMisCausas = (f: PjnFolderLike): boolean => f.pjn === true && f.source === "pjn-login";
 
@@ -79,8 +92,8 @@ export const isPjnPending = (f: PjnFolderLike): boolean =>
 	!isPjnFailed(f) && (f.causaAssociationStatus === "pending" || f.causaVerified !== true);
 
 export interface PjnBindingOpts {
-	/** Credencial PJN del usuario en error (CREDENTIAL_INVALID / REQUIRED_ACTION). */
-	credError?: boolean;
+	/** Credenciales PJN del usuario en error (CREDENTIAL_INVALID / REQUIRED_ACTION) y su alcance. */
+	credError?: PjnCredErrorOpt;
 }
 
 export const PJN_PROFILE_PATH = "/apps/profiles/account/pjn";
@@ -92,11 +105,28 @@ export const PJN_PROFILE_PATH = "/apps/profiles/account/pjn";
  */
 export const isPjnCredDependent = (f: PjnFolderLike): boolean => f.causaIsPrivate === true || f.causaCredentialCovered === false;
 
+/**
+ * ¿La caída de credenciales alcanza a ESTA carpeta? (2/12/2026)
+ *  - Carpeta de Mis Causas (`pjn-login`): sí cuando todas las credenciales que la cubren están caídas; sin dato de
+ *    cobertura (`credentialIds` vacío), solo si cayeron todas las de la cuenta.
+ *  - Carpeta manual: la actualiza el scraping público, así que no lleva el aviso salvo que dependa de la credencial
+ *    (reservada con acceso), con la misma regla de cobertura.
+ */
+export function pjnCredErrorAffects(f: PjnFolderLike | null | undefined, credError: PjnCredErrorOpt): boolean {
+	if (!f || f.pjn !== true || !credError) return false;
+	const scope: PjnCredErrorScope = credError === true ? { ids: [], all: true } : credError;
+	if (!isPjnFromMisCausas(f) && !(f.causaIsPrivate === true && f.causaCredentialCovered === true)) return false;
+	if (scope.all) return true;
+	const propias = (f.credentialIds || []).map(String);
+	return propias.length > 0 && propias.every((id) => scope.ids.includes(id));
+}
+
 export function getPjnBindingState(f: PjnFolderLike | null | undefined, opts: PjnBindingOpts = {}): PjnBindingState | null {
 	if (!f || f.pjn !== true) return null;
-	// Credencial rechazada: transversal a todas las carpetas PJN del usuario.
+	// Credencial rechazada: solo las carpetas que cubre esa credencial (pjnCredErrorAffects).
 	// Cede solo ante los estados con acción propia (elegir expediente / fallida).
-	if (opts.credError && f.causaAssociationStatus !== "pending_selection" && !isPjnFailed(f) && !isPjnPending(f)) return "cred_error";
+	if (pjnCredErrorAffects(f, opts.credError) && f.causaAssociationStatus !== "pending_selection" && !isPjnFailed(f) && !isPjnPending(f))
+		return "cred_error";
 	if (isPjnRevoked(f)) return "revoked";
 	if (isPjnReservedCovered(f)) return "reserved_covered";
 	if (isPjnPrivateRestricted(f)) return "reserved";
@@ -132,9 +162,13 @@ export const PJN_CRED_ERROR_RESERVED_COPY =
 export const PJN_CRED_ERROR_BANNER_COPY =
 	"Tu credencial PJN requiere acción: el portal rechazó tu contraseña. Te seguimos avisando las novedades de tus causas públicas; las reservadas no se actualizan hasta que la renueves.";
 
+/** Banner cuando cayó una credencial y la cuenta tiene otras sanas: afecta solo a las causas de esa credencial. */
+export const PJN_CRED_ERROR_BANNER_PARTIAL_COPY =
+	"Una de tus credenciales PJN requiere acción: el portal rechazó su contraseña. Afecta solo a las causas de esa credencial, que llevan el aviso: las públicas se siguen actualizando y las reservadas esperan a que la renueves.";
+export const PJN_CRED_ERROR_BANNER_PARTIAL_SHORT_COPY = "Una credencial PJN requiere acción.";
+
 /** Versión corta del banner para pantallas chicas. */
-export const PJN_CRED_ERROR_BANNER_SHORT_COPY =
-	"Tu credencial PJN requiere acción.";
+export const PJN_CRED_ERROR_BANNER_SHORT_COPY = "Tu credencial PJN requiere acción.";
 
 /** Frase que agrega la nota de estado (Integraciones → PJN) cuando la credencial requiere acción. */
 export const PJN_CRED_ERROR_NOTICE_SUFFIX =

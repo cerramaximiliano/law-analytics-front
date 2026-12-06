@@ -5,6 +5,9 @@ interface BreadcrumbContextType {
 	customLabels: Record<string, string>;
 	setCustomLabel: (path: string, label: string) => void;
 	clearCustomLabel: (path: string) => void;
+	/** Texto que acompaña al título grande sin recortarse (ej. el número de expediente). */
+	customSuffixes: Record<string, string>;
+	setCustomSuffix: (path: string, suffix: string | null) => void;
 }
 
 const BreadcrumbContext = createContext<BreadcrumbContextType | undefined>(undefined);
@@ -31,7 +34,26 @@ export const BreadcrumbProvider = ({ children }: BreadcrumbProviderProps) => {
 		});
 	}, []);
 
-	return <BreadcrumbContext.Provider value={{ customLabels, setCustomLabel, clearCustomLabel }}>{children}</BreadcrumbContext.Provider>;
+	const [customSuffixes, setCustomSuffixes] = useState<Record<string, string>>({});
+
+	const setCustomSuffix = useCallback((path: string, suffix: string | null) => {
+		setCustomSuffixes((prev) => {
+			if (!suffix) {
+				if (!(path in prev)) return prev;
+				const next = { ...prev };
+				delete next[path];
+				return next;
+			}
+			if (prev[path] === suffix) return prev;
+			return { ...prev, [path]: suffix };
+		});
+	}, []);
+
+	return (
+		<BreadcrumbContext.Provider value={{ customLabels, setCustomLabel, clearCustomLabel, customSuffixes, setCustomSuffix }}>
+			{children}
+		</BreadcrumbContext.Provider>
+	);
 };
 
 export const useBreadcrumb = () => {

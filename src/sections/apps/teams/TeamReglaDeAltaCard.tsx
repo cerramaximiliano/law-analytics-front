@@ -26,7 +26,7 @@ import { useDispatch } from "store";
 import { openSnackbar } from "store/reducers/snackbar";
 import { useTeam } from "contexts/TeamContext";
 import { BRAND_BLUE } from "themes/dashboardTokens";
-import { juzgadoLabel } from "utils/folderDistribute";
+import { juzgadoLabel, splitJuzgadoKey } from "utils/folderDistribute";
 import { getTeamAssignees, resolveAssignees, TeamAssignee } from "utils/teamAssignees";
 import {
 	apiError,
@@ -107,7 +107,17 @@ export default function TeamReglaDeAltaCard() {
 	const canEdit = !!data?.canEdit;
 	const criterio = rule?.criterio || null;
 	const keyLabel = (k: string) => (criterio === "fuero" ? k || "Sin fuero" : juzgadoLabel(k));
-	const keys = Object.keys(draft?.map || {}).sort((a, b) => numOrInf(a) - numOrInf(b) || a.localeCompare(b, "es"));
+	// Por radicación las claves pueden venir calificadas por fuero («<fuero>|<juzgado>»): fuero primero, después el número.
+	const keys = Object.keys(draft?.map || {}).sort((a, b) => {
+		if (criterio === "fuero") return a.localeCompare(b, "es");
+		const ka = splitJuzgadoKey(a);
+		const kb = splitJuzgadoKey(b);
+		return (
+			ka.fuero.localeCompare(kb.fuero, "es") ||
+			numOrInf(ka.radicacion) - numOrInf(kb.radicacion) ||
+			ka.radicacion.localeCompare(kb.radicacion, "es")
+		);
+	});
 	const dirty = !!(rule && draft && !sameDraft(draft, toDraft(rule)));
 	const hasAny = !!draft && (Object.values(draft.map).some((v) => v.length) || draft.rest.length > 0);
 	const patch = (p: Partial<Draft>) => {

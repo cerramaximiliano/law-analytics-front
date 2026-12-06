@@ -26,7 +26,7 @@ import DateInputField from "components/UI/DateInputField";
 import {
 	alTildar,
 	armarTramos,
-	CRITERIOS_POR_PERIODO,
+	criteriosOfrecidos,
 	motivoNoElegible,
 	periodoDeFecha,
 	periodoDelCriterio,
@@ -37,213 +37,11 @@ import NumberField from "components/UI/NumberField";
 import { nombreIndiceMovilidad, obtenerCatalogoMovilidad } from "services/previsionalService";
 import type { CatalogoMovilidad } from "services/previsionalService";
 import { falloDeCriterios, tramosACriterios } from "./formModel/fallosMovilidad";
-import dayjs from "dayjs";
-import customParseFormat from "dayjs/plugin/customParseFormat";
+import { detectarPatron, PATRONES, patronesDelCatalogo, patronesOfrecidos } from "./formModel/patronesMovilidad";
+import { useCatalogoMovilidad } from "./formModel/catalogoMovilidad";
 
-dayjs.extend(customParseFormat);
-
-interface PatronMovilidad {
-	value: string;
-	label: string;
-	descripcion: string;
-	generaTramos: (fechaInicial: string) => MovilidadCriterio[];
-	// El precedente dice que el reajuste no puede dejar un haber menor que el cobrado: al elegir el patrón se enciende
-	// la opción "el haber reclamado no puede ser inferior al percibido" (el usuario la puede apagar).
-	noInferiorAlPercibido?: boolean;
-}
-
-export const PATRONES: PatronMovilidad[] = [
-	{
-		value: "aumentos_generales",
-		label: "Solo aumentos generales ANSES",
-		descripcion: "Aplica los aumentos generales ANSES en todo el período, sin doctrinas adicionales.",
-		generaTramos: (fechaInicial) => [{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: fechaInicial }],
-	},
-	{
-		value: "badaro",
-		label: "Badaro — índice de salarios INDEC hasta 12/2006",
-		descripcion:
-			"Sin movilidad hasta 12/2001 → índice de salarios INDEC (nivel general, anual) hasta 12/2006 → aumentos generales desde 1/2007.",
-		generaTramos: (fechaInicial) => {
-			const fi = dayjs(fechaInicial, "DD/MM/YYYY");
-			const tramos: MovilidadCriterio[] = [];
-			if (fi.isValid() && fi.isBefore(dayjs("2002-01-01"))) {
-				tramos.push({ indiceMovilidad: "sin_movilidad", fechaDesde: fechaInicial });
-				tramos.push({ indiceMovilidad: "badaro_isal", fechaDesde: "01/01/2002" });
-			} else tramos.push({ indiceMovilidad: "badaro_isal", fechaDesde: fechaInicial });
-			tramos.push({ indiceMovilidad: "aumentos_generales_anses", fechaDesde: "01/01/2007" });
-			return tramos;
-		},
-	},
-	{
-		value: "sanchez_badaro",
-		label: "Sánchez y Badaro — remuneraciones hasta 03/1995 e índice de salarios hasta 12/2006",
-		descripcion:
-			"Nivel general de las remuneraciones (extendido) hasta 03/1995 → sin movilidad hasta 12/2001 → índice de salarios INDEC (anual) hasta 12/2006 → aumentos generales desde 1/2007.",
-		generaTramos: (fechaInicial) => {
-			const fi = dayjs(fechaInicial, "DD/MM/YYYY");
-			const tramos: MovilidadCriterio[] = [];
-			if (fi.isValid() && fi.isBefore(dayjs("1995-04-01"))) {
-				tramos.push({ indiceMovilidad: "ngr_extendido", fechaDesde: fechaInicial });
-				tramos.push({ indiceMovilidad: "sin_movilidad", fechaDesde: "01/04/1995" });
-			} else if (fi.isValid() && fi.isBefore(dayjs("2002-01-01")))
-				tramos.push({ indiceMovilidad: "sin_movilidad", fechaDesde: fechaInicial });
-			tramos.push({
-				indiceMovilidad: "badaro_isal",
-				fechaDesde: fi.isValid() && fi.isAfter(dayjs("2002-01-01")) ? fechaInicial : "01/01/2002",
-			});
-			tramos.push({ indiceMovilidad: "aumentos_generales_anses", fechaDesde: "01/01/2007" });
-			return tramos;
-		},
-	},
-	{
-		value: "torelli",
-		label: "Recomposición Ley 27.426 — Torelli",
-		descripcion: "Aumentos generales hasta 12/2020 → recomposición Torelli en 1/2021 (salto único) → aumentos generales desde 2/2021.",
-		generaTramos: (fechaInicial) => [
-			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: fechaInicial },
-			{ indiceMovilidad: "recomposicion_ley_27426", fechaDesde: "01/01/2021" },
-			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: "01/02/2021" },
-		],
-	},
-	{
-		value: "continuidad",
-		label: "Continuidad Ley 27.426",
-		descripcion: "Aumentos generales hasta 1/2020 → Ley 27.426 mes a mes (2/2020 - 1/2021) → aumentos generales desde 2/2021.",
-		generaTramos: (fechaInicial) => [
-			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: fechaInicial },
-			{ indiceMovilidad: "ley_27426_diferido_6_meses", fechaDesde: "01/02/2020" },
-			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: "01/02/2021" },
-		],
-	},
-	{
-		value: "cortes",
-		label: "Precedente Cortes, Leonardo Evaristo",
-		descripcion:
-			"Aumentos generales hasta 12/2020 → recomposición Torelli en 1/2021 → aumento Marzo 2021 (segundo semestre 2020) → IPC trimestral retrasado 3 meses (4/2021 - 3/2024) → aumentos generales desde 4/2024.",
-		generaTramos: (fechaInicial) => [
-			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: fechaInicial },
-			{ indiceMovilidad: "recomposicion_ley_27426", fechaDesde: "01/01/2021" },
-			{ indiceMovilidad: "aumento_mar_2021_sem2_2020", fechaDesde: "01/02/2021" },
-			{ indiceMovilidad: "ipc_trimestral_retrasado_3m", fechaDesde: "01/04/2021" },
-			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: "01/04/2024" },
-		],
-	},
-	// ── Movilidad 2021-2024: "Galletta" (CFSS Sala II, 13/11/2026) y "Aguirre" (Sala III, 5/11/2026) ──────────────
-	// Galletta ordena la ley 27.426 "de manera continua desde enero de 2021 hasta junio de 2024 inclusive, para empalmar
-	// a partir de allí con el régimen actual (decreto 274/2024)". Queda un solo patrón, el del fallo tal como fue dictado
-	// (da lo mismo que BlueCorp mes a mes, validado el 23/11/2026, ver law-analytics-server/docs/PREVISIONAL_RETROACTIVO.md).
-	// Las demás lecturas del empalme (sin recomposición, art. 4 del DNU, empalme 70/30 de julio, piso trimestral) se arman
-	// criterio por criterio; el empalme de abril-junio lo resolvió después la misma Sala en "Amayo".
-	// `noInferiorAlPercibido`: cons. V de Galletta, la pauta "en modo alguno puede resultar en un haber inferior al que
-	// hubiera correspondido por la aplicación de las disposiciones vigentes" (BlueCorp no tiene esa opción: para
-	// comparar con una planilla de BlueCorp hay que destildarla).
-	{
-		value: "galletta",
-		label: "Precedente Galletta — Ley 27.426 hasta 6/2024",
-		descripcion:
-			"Aumentos generales hasta 12/2020 → recomposición Torelli en 1/2021 → Ley 27.426 (IPC+RIPTE) hasta 6/2024, en lugar de la ley 27.609 → aumentos generales (decreto 274/24) desde 7/2024. En abril y mayo de 2024 el haber no aumenta y en junio sube 45,88 %. Es el fallo tal como fue dictado. Las variantes (sin recomposición, art. 4 del DNU 274/24, empalme de julio, piso trimestral) se arman criterio por criterio. En BlueCorp: «Galletta, Sala II (27426 desde 01/2021, con recomposición 2020 a enero 2021)».",
-		generaTramos: (fechaInicial) => [
-			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: fechaInicial },
-			{ indiceMovilidad: "recomposicion_ley_27426", fechaDesde: "01/01/2021" },
-			{ indiceMovilidad: "ley_27426_diferido_6_meses", fechaDesde: "01/02/2021" },
-			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: "01/07/2024" },
-		],
-		noInferiorAlPercibido: true, // 4 y 5/2024 quedan por debajo de lo cobrado
-	},
-	{
-		// CFSS Sala III, "Aguirre" (5/11/2026); la mayoría de "Pena" (Sala I, 17/11/2026) sigue la misma pauta.
-		value: "aguirre",
-		label: "Precedente Aguirre — IPC trimestral en marzo y junio de 2024",
-		descripcion:
-			"Aumentos generales hasta 2/2024; en marzo de 2024 el IPC de octubre-diciembre de 2023 (53,29 %) en lugar del aumento de la ley 27.609, abril y mayo sin aumento, y en junio el IPC de enero-marzo de 2024 (51,62 %) → aumentos generales desde 7/2024. Es también la pauta de la mayoría en Pena. En BlueCorp: «Aguirre, Jorge Alberto (trimestral)».",
-		generaTramos: (fechaInicial) => [
-			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: fechaInicial },
-			{ indiceMovilidad: "aguirre_ipc_trimestral", fechaDesde: "01/03/2024" },
-			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: "01/07/2024" },
-		],
-		noInferiorAlPercibido: true, // 4 y 5/2024 quedan por debajo de lo cobrado
-	},
-	{
-		// CFSS Sala II, "Amayo" (27/11/2026, CSS 52680/2025), punto 5° del resolutorio: el empalme del art. 4 del DNU con
-		// la ley 27.426 en junio (apartado III) más la diferencia de enero-marzo de 2024 sobre el haber de marzo (IV).
-		value: "amayo",
-		label: "Precedente Amayo — empalme de junio de 2024 con la diferencia de enero-marzo",
-		descripcion:
-			"Recomposición de enero de 2021 y Ley 27.426 hasta 3/2024; en abril, mayo y junio de 2024 los aumentos del art. 4 del DNU 274/24; en junio, además, el 45,88 % de la Ley 27.426 y la diferencia de enero-marzo de 2024 (49,86 % de la Ley 27.426 contra lo que dio el decreto en abril y mayo), calculada sobre el haber de marzo → aumentos generales desde 7/2024. Toma el haber recompuesto de enero de 2021 como base. Sin contraste con BlueCorp ni con planillas: todavía no hay liquidaciones con esta pauta.",
-		generaTramos: (fechaInicial) => [
-			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: fechaInicial },
-			{ indiceMovilidad: "recomposicion_ley_27426", fechaDesde: "01/01/2021" },
-			{ indiceMovilidad: "ley_27426_diferido_6_meses", fechaDesde: "01/02/2021" },
-			{ indiceMovilidad: "amayo_art4_dnu_27426_junio_y_diferencia", fechaDesde: "01/04/2024" },
-			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: "01/07/2024" },
-		],
-		noInferiorAlPercibido: true, // en haberes bajos, 6 a 11/2022 quedan apenas por debajo de lo cobrado
-	},
-	{
-		// La misma pauta sin incorporar la recomposición de enero y febrero de 2021 al haber: la Ley 27.426 arranca en
-		// 3/2021 sobre el haber oficial. El fallo no define cuál de las dos bases corresponde.
-		value: "amayo_sin_recomposicion",
-		label: "Precedente Amayo — sin incorporar la recomposición de 2021",
-		descripcion:
-			"Aumentos generales hasta 2/2021 y Ley 27.426 de 3/2021 a 3/2024; en abril, mayo y junio de 2024 los aumentos del art. 4 del DNU 274/24; en junio, además, el 45,88 % de la Ley 27.426 y la diferencia de enero-marzo de 2024 sobre el haber de marzo → aumentos generales desde 7/2024. Hasta 5/2024 el haber queda por debajo de lo cobrado: la diferencia aparece en junio de 2024.",
-		generaTramos: (fechaInicial) => [
-			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: fechaInicial },
-			{ indiceMovilidad: "ley_27426_diferido_6_meses", fechaDesde: "01/03/2021" },
-			{ indiceMovilidad: "amayo_art4_dnu_27426_junio_y_diferencia", fechaDesde: "01/04/2024" },
-			{ indiceMovilidad: "aumentos_generales_anses", fechaDesde: "01/07/2024" },
-		],
-		noInferiorAlPercibido: true, // de 3/2021 a 5/2024 queda por debajo de lo cobrado
-	},
-];
-
-// Detecta el patrón a partir de los criterios actuales (solo por estructura de índices, ignorando fechas).
-// Devuelve "personalizado" si la combinación no matchea ningún patrón conocido.
-const detectarPatron = (criterios: MovilidadCriterio[]): string => {
-	if (!Array.isArray(criterios) || criterios.length === 0) return "personalizado";
-	const indices = criterios.map((c) => c?.indiceMovilidad);
-	if (indices.length === 1 && indices[0] === "aumentos_generales_anses") return "aumentos_generales";
-	if (indices[0] === "ngr_extendido" && indices.slice(-2).join() === "badaro_isal,aumentos_generales_anses" && indices.length <= 4)
-		return "sanchez_badaro";
-	if (indices[indices.length - 1] === "aumentos_generales_anses" && indices[indices.length - 2] === "badaro_isal" && indices.length <= 3)
-		return "badaro";
-	if (
-		indices.length === 3 &&
-		indices[0] === "aumentos_generales_anses" &&
-		indices[1] === "recomposicion_ley_27426" &&
-		indices[2] === "aumentos_generales_anses"
-	)
-		return "torelli";
-	if (
-		indices.length === 3 &&
-		indices[0] === "aumentos_generales_anses" &&
-		indices[1] === "ley_27426_diferido_6_meses" &&
-		indices[2] === "aumentos_generales_anses"
-	)
-		// la misma estructura con la ley 27.426 desde 2021 es Galletta sin recomposición: se arma criterio por criterio
-		return String(criterios[1]?.fechaDesde || "").endsWith("/2021") ? "personalizado" : "continuidad";
-	if (
-		indices.length === 5 &&
-		indices[0] === "aumentos_generales_anses" &&
-		indices[1] === "recomposicion_ley_27426" &&
-		indices[2] === "aumento_mar_2021_sem2_2020" &&
-		indices[3] === "ipc_trimestral_retrasado_3m" &&
-		indices[4] === "aumentos_generales_anses"
-	)
-		return "cortes";
-	if (indices.join() === "aumentos_generales_anses,recomposicion_ley_27426,ley_27426_diferido_6_meses,aumentos_generales_anses")
-		return "galletta";
-	const G = "aumentos_generales_anses";
-	const R = "recomposicion_ley_27426";
-	const L = "ley_27426_diferido_6_meses";
-	const porEstructura: Record<string, string> = {
-		[[G, "aguirre_ipc_trimestral", G].join()]: "aguirre",
-		[[G, R, L, "amayo_art4_dnu_27426_junio_y_diferencia", G].join()]: "amayo",
-		[[G, L, "amayo_art4_dnu_27426_junio_y_diferencia", G].join()]: "amayo_sin_recomposicion",
-	};
-	if (porEstructura[indices.join()]) return porEstructura[indices.join()];
-	return "personalizado";
-};
+// Los patrones son datos: viven en formModel/patronesMovilidad.ts (copia de fábrica) y los sirve el hub.
+export { PATRONES };
 
 interface MovilidadCriterio {
 	indiceMovilidad: string;
@@ -261,6 +59,9 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 	const theme = useTheme();
 	const { values, setFieldValue, errors } = useFormikContext<any>();
 
+	// el catálogo llega del hub; hasta entonces (o si no responde) rige la copia de fábrica
+	useCatalogoMovilidad();
+
 	const criterios: MovilidadCriterio[] = values[criteriosMovilidad.name] || [];
 	const detectado = detectarPatron(criterios);
 	const isPersonalizado = detectado === "personalizado";
@@ -273,7 +74,7 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 		const sinDatos = criterios.length === 0 || (criterios.length === 1 && !criterios[0]?.indiceMovilidad && !criterios[0]?.fechaDesde);
 		const fechaInicial = values.haberReclamadoAl || values.haberPagadoAl;
 		if (sinDatos && fechaInicial) {
-			const patronDef = PATRONES.find((p) => p.value === "aumentos_generales");
+			const patronDef = patronesDelCatalogo().find((p) => p.value === "aumentos_generales");
 			if (patronDef) {
 				setFieldValue(criteriosMovilidad.name, patronDef.generaTramos(fechaInicial));
 			}
@@ -287,7 +88,7 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 	}, [isPersonalizado]);
 
 	const handlePatronChange = (nuevoPatron: string) => {
-		const patronDef = PATRONES.find((p) => p.value === nuevoPatron);
+		const patronDef = patronesDelCatalogo().find((p) => p.value === nuevoPatron);
 		if (!patronDef) return;
 		const fechaInicial = values.haberReclamadoAl || values.haberPagadoAl || criterios[0]?.fechaDesde || "";
 		setFieldValue(criteriosMovilidad.name, patronDef.generaTramos(fechaInicial));
@@ -355,7 +156,7 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 
 			{/* Selector visual de patrones */}
 			<Stack spacing={1} sx={{ mb: 2 }}>
-				{PATRONES.map((p) => {
+				{patronesOfrecidos(detectado).map((p) => {
 					const isSelected = detectado === p.value;
 					return (
 						<Paper
@@ -433,7 +234,7 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 					)}
 					<Stack spacing={0.5}>
 						{inicio &&
-							CRITERIOS_POR_PERIODO.map((c) => {
+							criteriosOfrecidos(seleccion).map((c) => {
 								const elegido = seleccion.includes(c.id);
 								const motivo = elegido ? null : motivoNoElegible(c.id, seleccion, inicio);
 								const periodo = periodoDelCriterio(c, inicio);
