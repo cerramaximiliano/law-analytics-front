@@ -33,6 +33,8 @@ export interface ReajusteInput {
 		refuerzos?: "reclamado" | "percibido" | "ambos";
 		/** Base del primer aumento del índice de salarios (Badaro): el diciembre anterior o el mes inicial del haber. */
 		baseISAL?: "mesInicial";
+		/** Jubilación que pasa a pensión derivada: desde el mes de `fecha` el haber sigue al `porcentaje`. */
+		pension?: { fecha: string; porcentaje: number };
 	};
 	/** Autónomos por Volonté: el hub toma los períodos de autónomos cargados en el haber de caja. */
 	autonomos?: { volonte: true; anios?: AniosAutonomos };
@@ -150,6 +152,9 @@ export interface OpcionesReajuste {
 	refuerzos: "no" | "reclamado" | "percibido" | "ambos";
 	/** Índice de salarios (Badaro): base del primer aumento. BlueCorp: «se tomó al valor del mes inicial y no al de diciembre inmediato anterior». */
 	baseISAL: "diciembreAnterior" | "mesInicial";
+	/** Fecha de fallecimiento (AAAA-MM-DD) si la jubilación pasa a pensión derivada dentro del período; vacío si no. */
+	pensionFecha: string;
+	pensionPct: number;
 	confiscatoriedad: string;
 }
 
@@ -174,6 +179,8 @@ export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
 	piso: "minimo",
 	refuerzos: "no",
 	baseISAL: "diciembreAnterior",
+	pensionFecha: "",
+	pensionPct: 70,
 	confiscatoriedad: "",
 };
 
@@ -208,6 +215,7 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 			piso: o.piso,
 			...(o.refuerzos !== "no" ? { refuerzos: o.refuerzos } : {}),
 			...(o.baseISAL === "mesInicial" ? { baseISAL: "mesInicial" as const } : {}),
+			...(/^\d{4}-\d{2}-\d{2}$/.test(o.pensionFecha || "") && o.pensionPct > 0 && o.pensionPct <= 100 ? { pension: { fecha: o.pensionFecha, porcentaje: o.pensionPct } } : {}),
 		},
 	};
 }
@@ -275,6 +283,7 @@ export function parametrosDelReajuste(
 		{ k: "Haber mínimo garantizado", v: piso },
 		{ k: "Refuerzos previsionales", v: refuerzos },
 		...(o.baseISAL === "mesInicial" ? [{ k: "Índice de salarios", v: "Primer aumento desde el valor del mes inicial" }] : []),
+		...(/^\d{4}-\d{2}-\d{2}$/.test(o.pensionFecha || "") ? [{ k: "Pensión derivada", v: `${o.pensionPct} % desde el ${o.pensionFecha.split("-").reverse().join("/")}` }] : []),
 		{ k: "Confiscatoriedad admitida", v: nombres.confiscatoriedad || (o.confiscatoriedad ? o.confiscatoriedad : "Sin confiscatoriedad") },
 	];
 }

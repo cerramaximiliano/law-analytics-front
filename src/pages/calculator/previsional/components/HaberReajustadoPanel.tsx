@@ -451,6 +451,31 @@ export default function HaberReajustadoPanel({
 					</TextField>
 				</Grid>
 				<Grid item xs={12} md={4}>
+					<InputLabel sx={{ mb: 0.5 }}>Pasa a pensión derivada desde</InputLabel>
+					<Stack direction="row" spacing={1}>
+						<TextField
+							type="date"
+							size="small"
+							fullWidth
+							value={o.pensionFecha || ""}
+							onChange={(e) => cambiar({ pensionFecha: e.target.value })}
+							inputProps={{ "aria-label": "Fecha de fallecimiento" }}
+						/>
+						<TextField
+							select
+							size="small"
+							sx={{ minWidth: 96 }}
+							value={o.pensionPct || 70}
+							onChange={(e) => cambiar({ pensionPct: Number(e.target.value) })}
+							inputProps={{ "aria-label": "Porcentaje de la pensión" }}
+						>
+							<MenuItem value={70}>70 %</MenuItem>
+							<MenuItem value={75}>75 %</MenuItem>
+							<MenuItem value={50}>50 %</MenuItem>
+						</TextField>
+					</Stack>
+				</Grid>
+				<Grid item xs={12} md={4}>
 					<InputLabel sx={{ mb: 0.5 }}>Confiscatoriedad admitida</InputLabel>
 					<TextField
 						select
