@@ -62,9 +62,14 @@ export async function calcularHaberReajustado(input: HaberCajaInput, reajuste: R
  * «Movilidad del haber mensual» del haber reajustado (POST /api/previsional/haber-reajustado/serie-mensual): los componentes
  * reajustados mes a mes, con obra social y aguinaldo. Disponible con la movilidad por los aumentos generales de ANSES.
  */
-export async function serieMensualHaberReajustado(input: HaberCajaInput, reajuste: ReajusteInput, rango: RangoSerie = {}): Promise<SerieMensualHaberCaja> {
+export async function serieMensualHaberReajustado(
+	input: HaberCajaInput,
+	reajuste: ReajusteInput,
+	rango: RangoSerie = {},
+): Promise<SerieMensualHaberCaja> {
 	const { data } = await axios.post("/api/previsional/haber-reajustado/serie-mensual", { ...input, reajuste, serie: rango });
-	if (!data?.success || !Array.isArray(data?.serie?.filas)) throw new Error("El servidor no devolvió la serie mensual del haber reajustado");
+	if (!data?.success || !Array.isArray(data?.serie?.filas))
+		throw new Error("El servidor no devolvió la serie mensual del haber reajustado");
 	return { ...data.serie, datosVersion: data.datosVersion, generadaEn: new Date().toISOString(), rango };
 }
 
@@ -236,7 +241,7 @@ export function parametrosDelReajuste(
 		{
 			k: "Actualización de las remuneraciones",
 			v: (o.cadenaRemuneraciones || []).some((t) => t.indice)
-				? (nombres.cadenaRemuneraciones || o.cadenaRemuneraciones.map((t) => t.indice)).join(" → ")
+				? (nombres.cadenaRemuneraciones || o.cadenaRemuneraciones.map((t) => t.indice)).join(" y después ") // sin flecha: la fuente del PDF no tiene ese signo y lo imprimía como apóstrofo
 				: nombres.falloRemuneraciones || (o.falloRemuneraciones ? o.falloRemuneraciones : "Como ANSES (sin reajustar)"),
 		},
 		...(o.volonte

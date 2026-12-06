@@ -745,7 +745,8 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 									<Text style={s.celda}>{mes(x.hasta)}</Text>
 									<Text style={s.celda}>
 										{x.categoria}
-										{x.categoriaComputable && x.categoriaComputable !== x.categoria ? ` → ${x.categoriaComputable}` : ""}
+										{/* sin flecha: la fuente del PDF no tiene ese signo y lo imprimía como apóstrofo */}
+										{x.categoriaComputable && x.categoriaComputable !== x.categoria ? ` (computable: ${x.categoriaComputable})` : ""}
 									</Text>
 									<Text style={s.centro}>{x.meses}</Text>
 									<Text style={s.derecha}>{importe(x.renta)}</Text>
@@ -788,8 +789,8 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 					<Text style={s.seccionTabla}>Movilidad del haber mensual</Text>
 					<Text style={s.notaTabla}>
 						{reajuste ? "El haber reajustado" : "El haber de caja"} evolucionado mes a mes, de {mes(serie.desde)} a {mes(serie.hasta)}, con
-						todas las movilidades desde el primer haber. El haber al pago es el bruto del mes con el haber máximo y el mínimo aplicados
-						(sin el descuento de obra social): es el haber {reajuste ? "reclamado" : "percibido"} de cada mes en el retroactivo.
+						todas las movilidades desde el primer haber. El haber al pago es el bruto del mes con el haber máximo y el mínimo aplicados (sin
+						el descuento de obra social): es el haber {reajuste ? "reclamado" : "percibido"} de cada mes en el retroactivo.
 						{serie.parte
 							? ` Serie de la parte «${serie.parte.etiqueta}» (${importe(
 									serie.parte.porcentaje,
