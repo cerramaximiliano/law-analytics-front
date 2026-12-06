@@ -124,6 +124,8 @@ export interface FalloMovilidad {
 	nombre: string;
 	tribunal: string | null;
 	soportado: boolean;
+	/** Es uno de los patrones del asistente del retroactivo (allí se muestra como tarjeta, no en el buscador). */
+	destacado?: boolean;
 	tramos: TramoFalloMovilidad[];
 }
 
@@ -134,15 +136,21 @@ export interface CatalogoMovilidad {
 
 let catalogoMovilidadCache: Promise<CatalogoMovilidad> | null = null;
 
-/** Criterios y fallos de movilidad del hub (GET /api/previsional/movilidad/catalogo); se pide una vez por sesión. */
+/**
+ * Pautas de movilidad del hub (GET /api/previsional/movilidad/catalogo), las mismas para el retroactivo y el haber
+ * reajustado: solo los fallos y los índices que el panel de administración tiene habilitados. Se pide una vez por sesión.
+ */
 export function obtenerCatalogoMovilidad(): Promise<CatalogoMovilidad> {
 	if (!catalogoMovilidadCache)
 		catalogoMovilidadCache = Promise.resolve()
 			.then(() => axios.get("/api/previsional/movilidad/catalogo"))
 			.then(({ data }) => {
 				const c: CatalogoMovilidad = { criterios: data.criterios || [], fallos: data.fallos || [] };
-				// los criterios que la lista fija no nombra toman el nombre del motor (pantalla y PDF)
+				// los criterios que la lista fija no nombra toman el nombre del motor (pantalla y PDF); `nombres` trae también
+				// los que el panel tiene apagados, por si un cálculo guardado usa alguno
 				for (const x of c.criterios) if (!NOMBRE_INDICE_MOVILIDAD[x.value]) NOMBRE_INDICE_MOVILIDAD[x.value] = x.label;
+				for (const [value, label] of Object.entries((data.nombres || {}) as Record<string, string>))
+					if (!NOMBRE_INDICE_MOVILIDAD[value]) NOMBRE_INDICE_MOVILIDAD[value] = label;
 				return c;
 			})
 			.catch((e) => {

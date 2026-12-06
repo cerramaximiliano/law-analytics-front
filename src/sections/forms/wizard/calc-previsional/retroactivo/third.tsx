@@ -120,7 +120,8 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 			vivo = false;
 		};
 	}, []);
-	const fallosElegibles = (catalogo?.fallos || []).filter((f) => f.soportado);
+	// los patrones del asistente ya están arriba como tarjetas: acá van los demás fallos que el panel tiene habilitados
+	const fallosElegibles = (catalogo?.fallos || []).filter((f) => f.soportado && !f.destacado);
 	const falloActual = catalogo && fechaInicialTramos ? falloDeCriterios(catalogo.fallos, criterios, fechaInicialTramos) : null;
 	const [cadena, setCadena] = useState(false);
 
@@ -299,19 +300,21 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 					</Typography>
 					<Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
 						Los fallos del catálogo (los mismos que ofrece el haber reajustado) arman la cadena de índices completa desde el haber inicial.
-						Si la sentencia combina los índices de otra manera, armá la cadena tramo por tramo.
+						Si la sentencia combina los índices de otra manera, armá la cadena tramo por tramo con los índices habilitados.
 					</Typography>
-					<Autocomplete
-						size="small"
-						options={fallosElegibles}
-						getOptionLabel={(f) => (f.tribunal ? `${f.nombre} — ${f.tribunal}` : f.nombre)}
-						value={falloActual && fallosElegibles.includes(falloActual) ? falloActual : null}
-						onChange={(_, f) => handleFallo(f ? f.id : null)}
-						disabled={!fechaInicialTramos}
-						renderInput={(params) => <TextField {...params} placeholder="Buscar un fallo (Trosarelli, Gimenez, Alcaraz…)" />}
-						isOptionEqualToValue={(a, b) => a.id === b.id}
-						noOptionsText="Sin fallos con ese nombre"
-					/>
+					{fallosElegibles.length > 0 && (
+						<Autocomplete
+							size="small"
+							options={fallosElegibles}
+							getOptionLabel={(f) => (f.tribunal ? `${f.nombre} — ${f.tribunal}` : f.nombre)}
+							value={falloActual && fallosElegibles.includes(falloActual) ? falloActual : null}
+							onChange={(_, f) => handleFallo(f ? f.id : null)}
+							disabled={!fechaInicialTramos}
+							renderInput={(params) => <TextField {...params} placeholder="Buscar un fallo (Trosarelli, Gimenez, Alcaraz…)" />}
+							isOptionEqualToValue={(a, b) => a.id === b.id}
+							noOptionsText="Sin fallos con ese nombre"
+						/>
+					)}
 					<Button variant="text" size="small" startIcon={<Setting2 size={16} />} sx={{ mt: 1 }} onClick={() => setCadena(!cadena)}>
 						{cadena ? "Ocultar" : "Armar"} la cadena de índices tramo por tramo
 					</Button>
