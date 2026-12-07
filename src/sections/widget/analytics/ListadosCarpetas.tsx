@@ -5,7 +5,9 @@ import {
 	Autocomplete,
 	Box,
 	Button,
+	Checkbox,
 	Chip,
+	FormControlLabel,
 	IconButton,
 	Menu,
 	MenuItem,
@@ -35,6 +37,16 @@ import useEtiquetasExpediente, { nombresDeEtiquetas } from "hooks/useEtiquetasEx
 import { EtiquetasCell } from "sections/apps/folders/EtiquetasExpediente";
 import { buildCsv, buildPdf } from "sections/apps/folders/ExportFoldersDialog";
 import { BRAND_BLUE } from "themes/dashboardTokens";
+import {
+	AnotacionesPorCarpeta,
+	MAX_TEXTO_PDF,
+	TipoSeguimiento,
+	columnasSeguimiento,
+	fetchTiposSeguimiento,
+	fetchUltimasAnotaciones,
+	pesosSeguimiento,
+	valoresSeguimiento,
+} from "utils/seguimientoListado";
 
 // ==============================|| LISTADOS DE CARPETAS ||============================== //
 // El usuario elige el alcance (etiquetas, responsables, fuero…), con una o más opciones, y el
@@ -51,6 +63,8 @@ interface Filtros {
 	juzgados: string[];
 	estados: string[];
 	archivadas: Archivadas;
+	/** Columnas extra del listado. «seguimiento» = la última anotación de cada categoría del estudio (4/12/2026). */
+	columnas: string[];
 }
 
 interface ListadoGuardado {
@@ -64,7 +78,17 @@ interface ListadoGuardado {
 const API = import.meta.env.VITE_BASE_URL;
 const FIELDS =
 	"_id,folderName,status,materia,folderJuris,folderFuero,judFolder,lastMovementDate,responsables,estados,archived,createdBy,initialDateFolder";
-const VACIO: Filtros = { etiquetas: [], responsables: [], fueros: [], jurisdicciones: [], juzgados: [], estados: [], archivadas: "no" };
+const VACIO: Filtros = {
+	etiquetas: [],
+	responsables: [],
+	fueros: [],
+	jurisdicciones: [],
+	juzgados: [],
+	estados: [],
+	archivadas: "no",
+	columnas: [],
+};
+const conSeguimiento = (fl: Filtros) => (fl.columnas || []).includes("seguimiento");
 const SIN = "__none";
 
 const texto = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
@@ -130,7 +154,13 @@ const ListadosCarpetas = ({ enabled }: { enabled: boolean }) => {
 	const [cargando, setCargando] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [filtros, setFiltros] = useState<Filtros>(VACIO);
-	const [resultado, setResultado] = useState<{ filas: any[]; titulo: string } | null>(null);
+	const [resultado, setResultado] = useState<{
+		filas: any[];
+		titulo: string;
+		seguimiento?: { tipos: TipoSeguimiento[]; anotaciones: AnotacionesPorCarpeta };
+	} | null>(null);
+	// Categorías del seguimiento de la cuenta: si no definió ninguna, la opción no se ofrece.
+	const [tipos, setTipos] = useState<TipoSeguimiento[]>([]);
 	const [guardados, setGuardados] = useState<ListadoGuardado[]>([]);
 	const [page, setPage] = useState(0);
 	const [pageSize, setPageSize] = useState(10);
@@ -168,11 +198,19 @@ const ListadosCarpetas = ({ enabled }: { enabled: boolean }) => {
 	}, [teamId, effectiveUserId, headers]);
 
 	const cargarArchivadas = useCallback(async () => {
-		const res = await axios.get(`${API}/api/folders/user/${effectiveUserId}`, {
-			params: { archived: true, fields: FIELDS, page: 1, limit: 2000, sort: "lastMovement" },
-			headers,
-		});
-		return res.data?.folders || [];
+		// Todas las páginas: con una sola de 2.000 un estudio con más archivadas sacaba el listado incompleto sin aviso
+		// (4/12/2026; Estudio FS tiene 3.925).
+		const todas: any[] = [];
+		for (let pagina = 1; pagina <= 50; pagina++) {
+			const res = await axios.get(`${API}/api/folders/user/${effectiveUserId}`, {
+				params: { archived: true, fields: FIELDS, page: pagina, limit: 2000, sort: "lastMovement" },
+				headers,
+			});
+			const lote = res.data?.folders || [];
+			todas.push(...lote);
+			if (!lote.length || pagina >= (res.data?.pagination?.totalPages || 1)) break;
+		}
+		return todas;
 	}, [effectiveUserId, headers]);
 
 	// Carpetas activas (para armar las opciones) y listados guardados, al entrar.
@@ -183,10 +221,15 @@ const ListadosCarpetas = ({ enabled }: { enabled: boolean }) => {
 		setActivas(null);
 		setArchivadas(null);
 		setResultado(null);
-		Promise.all([cargarActivas(), axios.get(`${API}/api/seguimiento/listados`, { headers }).catch(() => null)])
-			.then(([folders, listados]) => {
+		Promise.all([
+			cargarActivas(),
+			axios.get(`${API}/api/seguimiento/listados`, { headers }).catch(() => null),
+			fetchTiposSeguimiento(headers),
+		])
+			.then(([folders, listados, tiposCuenta]) => {
 				if (cancelled) return;
 				setActivas(folders);
+				setTipos(tiposCuenta);
 				setGuardados(listados?.data?.listados || []);
 				setError(null);
 			})
@@ -248,6 +291,7 @@ const ListadosCarpetas = ({ enabled }: { enabled: boolean }) => {
 				fl.estados.length && `Estado: ${fl.estados.join(", ")}`,
 				fl.archivadas === "solo" && "Archivadas",
 				fl.archivadas === "incluir" && "Con archivadas",
+				conSeguimiento(fl) && "Con seguimiento",
 			].filter(Boolean);
 			return partes.join(" · ").slice(0, 80);
 		},
@@ -266,7 +310,15 @@ const ListadosCarpetas = ({ enabled }: { enabled: boolean }) => {
 			const universo = fl.archivadas === "solo" ? arch || [] : fl.archivadas === "incluir" ? [...activas, ...(arch || [])] : activas;
 			const filas = universo.filter((f) => cumple(f, fl)).sort((a, b) => texto(a.folderName).localeCompare(texto(b.folderName), "es"));
 			const titulo = tituloDe(fl);
-			setResultado({ filas, titulo });
+			// Con seguimiento: la última anotación de cada categoría, para todas las filas del listado.
+			const seguimiento =
+				conSeguimiento(fl) && filas.length
+					? await fetchUltimasAnotaciones(
+							filas.map((f) => String(f._id)),
+							headers,
+					  )
+					: undefined;
+			setResultado({ filas, titulo, seguimiento });
 			setPage(0);
 			if (guardar) {
 				// Cada listado generado queda guardado; si ya existe uno igual, se actualiza su total.
@@ -284,7 +336,12 @@ const ListadosCarpetas = ({ enabled }: { enabled: boolean }) => {
 	};
 
 	const abrirGuardado = (g: ListadoGuardado) => {
-		const fl: Filtros = { ...VACIO, ...g.filtros, archivadas: (g.filtros.archivadas as Archivadas) || "no" };
+		const fl: Filtros = {
+			...VACIO,
+			...g.filtros,
+			archivadas: (g.filtros.archivadas as Archivadas) || "no",
+			columnas: Array.isArray(g.filtros.columnas) ? g.filtros.columnas : [],
+		};
 		setFiltros(fl);
 		generar(fl, false);
 	};
@@ -308,10 +365,14 @@ const ListadosCarpetas = ({ enabled }: { enabled: boolean }) => {
 			{ id: "etiquetas", label: "Etiquetas" },
 			{ id: "estado", label: "Estado" },
 			{ id: "ultimo", label: "Último mov." },
+			...columnasSeguimiento(resultado?.seguimiento?.tipos || []),
 		],
-		[activeTeam],
+		[activeTeam, resultado?.seguimiento],
 	);
-	const valores = (f: any): Record<string, string> => ({
+	const valores = (f: any, maxTexto?: number): Record<string, string> => ({
+		...(resultado?.seguimiento
+			? valoresSeguimiento(resultado.seguimiento.tipos, resultado.seguimiento.anotaciones[String(f._id)], maxTexto)
+			: {}),
 		folderName: texto(f.folderName),
 		expediente: expedienteDe(f),
 		fuero: texto(f.folderFuero),
@@ -329,7 +390,7 @@ const ListadosCarpetas = ({ enabled }: { enabled: boolean }) => {
 		setExportAnchor(null);
 		if (!resultado) return;
 		try {
-			const rows = resultado.filas.map(valores);
+			const rows = resultado.filas.map((f) => valores(f, formato === "pdf" ? MAX_TEXTO_PDF : undefined));
 			const hoy = new Date();
 			const p = (n: number) => String(n).padStart(2, "0");
 			const stamp = `${hoy.getFullYear()}-${p(hoy.getMonth() + 1)}-${p(hoy.getDate())}`;
@@ -351,6 +412,7 @@ const ListadosCarpetas = ({ enabled }: { enabled: boolean }) => {
 									etiquetas: 1.8,
 									estado: 1.1,
 									ultimo: 1,
+									...pesosSeguimiento(resultado.seguimiento?.tipos || []),
 								},
 							},
 					  );
@@ -412,6 +474,31 @@ const ListadosCarpetas = ({ enabled }: { enabled: boolean }) => {
 					<MenuItem value="solo">Solo archivadas</MenuItem>
 				</TextField>
 			</Stack>
+			{tipos.length > 0 && (
+				<FormControlLabel
+					sx={{ mb: 1, ml: -0.75, alignItems: "flex-start" }}
+					control={
+						<Checkbox
+							size="small"
+							checked={conSeguimiento(filtros)}
+							onChange={(e) => setFiltros((f) => ({ ...f, columnas: e.target.checked ? ["seguimiento"] : [] }))}
+							inputProps={{ "data-testid": "listados-seguimiento" } as any}
+							sx={{ pt: 0.25 }}
+						/>
+					}
+					label={
+						<Box>
+							<Typography sx={{ fontSize: "0.82rem", fontWeight: 600 }}>
+								Agregar la última anotación de cada categoría del seguimiento
+							</Typography>
+							<Typography sx={{ fontSize: "0.74rem", color: "text.secondary" }}>
+								Una columna por categoría ({tipos.map((t) => t.nombre).join(", ")}), con la fecha y el texto de lo último que anotó el
+								estudio en cada carpeta.
+							</Typography>
+						</Box>
+					}
+				/>
+			)}
 			<Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 2 }}>
 				<Button
 					variant="contained"
@@ -512,7 +599,7 @@ const ListadosCarpetas = ({ enabled }: { enabled: boolean }) => {
 									</TableHead>
 									<TableBody>
 										{filasPagina.map((f) => {
-											const v = valores(f);
+											const v = valores(f, 140);
 											return (
 												<TableRow key={f._id} hover>
 													{columnas.map((c) => (

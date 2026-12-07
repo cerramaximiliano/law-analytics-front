@@ -164,4 +164,8 @@ const VALORES_REGLA: Record<string, string> = {
 	"420": "420 meses",
 };
 /** Valor de una regla en palabras. */
-export const valorDeRegla = (v: unknown): string => (v === true ? "Sí" : v === false ? "No" : VALORES_REGLA[String(v)] || String(v));
+/** Texto de las reglas que el cálculo aplica de otra manera que la norma (una opción del operador o lo que manda la sentencia). */
+export const NOTA_REGLAS = "Cada regla con su norma. «Distinto de la norma» marca las que este cálculo aplica de otra manera.";
+export const MARCA_REGLA_DISTINTA = "distinto de la norma";
+export const valorDeRegla = (v: unknown): string =>
+	v === null || v === undefined || v === "" ? "No corresponde" : v === true ? "Sí" : v === false ? "No" : VALORES_REGLA[String(v)] || String(v);

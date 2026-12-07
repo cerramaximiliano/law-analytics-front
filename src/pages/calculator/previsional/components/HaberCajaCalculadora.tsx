@@ -72,6 +72,7 @@ import {
 	sinServicios,
 	admiteDiasParciales,
 	admitePbuAmpoAl,
+	admitePapRecalculo,
 	pbuAmpoAlPorDefecto,
 	diasDe,
 	PORCENTAJE_PENSION_DIRECTA,
@@ -825,8 +826,8 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 					{fecha("solicitud", "Solicitud")}
 					{fecha("alta", "Alta")}
 					{fecha("acuerdo", "Acuerdo", "Opcional: suma PBU, PC y PAP a ese mes")}
-					{/* El motor todavía no la usa (movilidad desde el inicio de pago): visible y deshabilitada */}
-					{fecha("inicioPago", "Inicial de pago", "Todavía no interviene en el cálculo", { disabled: true })}
+					{/* Primer mes parcial de la movilidad mensual y días del primer aguinaldo */}
+					{fecha("inicioPago", "Inicial de pago", "Opcional: si falta, la adquisición o la solicitud, la posterior. El primer mes de la movilidad sale proporcional a los días")}
 				</Grid>
 			</Box>
 
@@ -1268,6 +1269,20 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 								<MenuItem value="acuerdo">El acuerdo</MenuItem>
 							</TextField>
 						</Grid>
+						{admitePapRecalculo(values) && (
+							<Grid item xs={12} sm={6}>
+								<TextField
+									select
+									fullWidth
+									label="PAP al 1,5 % desde"
+									{...getFieldProps("papRecalculoDesde")}
+									helperText="El 1,5 % rige desde julio de 2007, pero ANSES lo liquidó desde el mensual de septiembre: las altas de julio y agosto salieron con la PAP al 0,85 %."
+								>
+									<MenuItem value="2007-07">Julio de 2007 (norma)</MenuItem>
+									<MenuItem value="2007-09">Septiembre de 2007 (como liquidó ANSES)</MenuItem>
+								</TextField>
+							</Grid>
+						)}
 						<Grid item xs={12} sm={6}>
 							<TextField select fullWidth label="Divisor del promedio de remuneraciones" {...getFieldProps("divisorW")}>
 								<MenuItem value="">Según el criterio de cálculo</MenuItem>
@@ -1362,7 +1377,7 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 		input: HaberCajaInput;
 		values: HaberCajaValues;
 		/** El resultado es el guardado (cálculo reabierto, todavía sin recalcular). */
-		guardado?: { fecha: string | null; serie: SerieMensualHaberCaja | null } | null;
+		guardado?: { fecha: string | null; serie: SerieMensualHaberCaja | null; reajuste?: any } | null;
 		/** Cuántas veces se calculó en esta pantalla: cada cálculo monta el resultado de cero. */
 		n: number;
 	} | null>(() => {

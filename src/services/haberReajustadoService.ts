@@ -1,0 +1,296 @@
+// Cliente del haber reajustado del hub (POST /api/previsional/haber-reajustado/calcular,
+// law-analytics-server/controllers/haberReajustadoController.js): el haber de caja con los parámetros de la sentencia.
+import axios from "utils/axios";
+import type { HaberCajaInput, HaberCajaResultado, RangoSerie, SerieMensualHaberCaja } from "services/haberCajaService";
+import type { RetroactivoInput } from "services/previsionalService";
+
+/** Tramo de un índice: rige hasta `hasta` (AAAA-MM); el último va abierto. */
+export interface TramoIndice {
+	indice: string;
+	hasta?: string;
+	porcentaje?: number;
+}
+
+export type CriterioPbu = "siempre" | "quirogaSinReajustar" | "quirogaReajustado" | "soule" | "vargas" | "marinati";
+export type PisoReajuste = "minimo" | "minimo82" | "sinGarantia";
+
+/** Bloque `reajuste` de la entrada (ver `calcularHaberReajustado` en el hub). */
+export interface ReajusteInput {
+	falloRemuneraciones?: string;
+	indiceRemuneraciones?: TramoIndice[];
+	pbu?: { tramos: TramoIndice[]; criterio: CriterioPbu };
+	pbu364?: boolean;
+	topes?: { art9?: boolean; art14?: boolean; art24?: boolean; art26?: boolean; haberMaximo?: boolean };
+	promedio?: { ventana: "todas" | "ultimos120" };
+	papPct?: number;
+	betancur?: boolean;
+	ampoFechaCaja?: boolean;
+	desagregaMismoIndice?: boolean;
+	movilidad?: {
+		fallo?: string;
+		tramos?: TramoIndice[];
+		piso?: PisoReajuste;
+		refuerzos?: "reclamado" | "percibido" | "ambos";
+		/** Base del primer aumento del índice de salarios (Badaro): el diciembre anterior o el mes inicial del haber. */
+		baseISAL?: "mesInicial";
+		/** Jubilación que pasa a pensión derivada: desde el mes de `fecha` el haber sigue al `porcentaje`. */
+		pension?: { fecha: string; porcentaje: number };
+		/** Aumento de la PAP de 7/2007: por defecto sigue la movilidad del fallo; "general" lo suma con los aumentos generales. */
+		pap2007?: "general";
+	};
+	/** Autónomos por Volonté: el hub toma los períodos de autónomos cargados en el haber de caja. */
+	autonomos?: { volonte: true; anios?: AniosAutonomos };
+}
+
+export type AniosAutonomos = "total" | "ultimos180" | "necesarios";
+
+export interface HaberReajustadoResultado extends HaberCajaResultado {
+	reajuste?: {
+		pbu?: { criterio: string; sinReajustar: number; reajustada: number; mopreReajustado: number; aplicada: boolean } | null;
+		betancur?: { aplicado: boolean; factor?: number; objetivo?: number };
+	};
+}
+
+export interface HaberReajustadoRespuesta {
+	success: boolean;
+	datosVersion: string;
+	seriesVersion: string;
+	programa: string;
+	entrada: HaberCajaInput;
+	reajuste: ReajusteInput;
+	caja: HaberCajaResultado;
+	reajustado: HaberReajustadoResultado;
+	/** Entrada del retroactivo que sale de los dos haberes: el reclamado con su movilidad, saltos y refuerzos. */
+	entradaRetroactivo: Partial<RetroactivoInput> & { reclamado: RetroactivoInput["reclamado"] };
+}
+
+export async function calcularHaberReajustado(input: HaberCajaInput, reajuste: ReajusteInput): Promise<HaberReajustadoRespuesta> {
+	const { data } = await axios.post("/api/previsional/haber-reajustado/calcular", { ...input, reajuste });
+	return data;
+}
+
+/**
+ * «Movilidad del haber mensual» del haber reajustado (POST /api/previsional/haber-reajustado/serie-mensual): los componentes
+ * reajustados mes a mes, con obra social y aguinaldo. Disponible con la movilidad por los aumentos generales de ANSES.
+ */
+export async function serieMensualHaberReajustado(
+	input: HaberCajaInput,
+	reajuste: ReajusteInput,
+	rango: RangoSerie = {},
+): Promise<SerieMensualHaberCaja> {
+	const { data } = await axios.post("/api/previsional/haber-reajustado/serie-mensual", { ...input, reajuste, serie: rango });
+	if (!data?.success || !Array.isArray(data?.serie?.filas))
+		throw new Error("El servidor no devolvió la serie mensual del haber reajustado");
+	return { ...data.serie, datosVersion: data.datosVersion, generadaEn: new Date().toISOString(), rango };
+}
+
+export interface FalloCatalogo {
+	id: string;
+	nombre: string;
+	tribunal: string | null;
+	soportado: boolean;
+}
+
+export interface CatalogoReajuste {
+	pbu: { id: string; nombre: string; criterio: string }[];
+	confiscatoriedad: { id: string; nombre: string }[];
+	fallosRemuneraciones: FalloCatalogo[];
+	/** Índices con que se puede armar a mano la cadena de actualización de las remuneraciones. */
+	indicesRemuneraciones: { value: string; label: string }[];
+}
+
+let catalogoCache: Promise<CatalogoReajuste> | null = null;
+
+/** Listas de la pantalla del reajuste (GET /api/previsional/haber-reajustado/catalogo); se piden una vez por sesión. */
+export function obtenerCatalogoReajuste(): Promise<CatalogoReajuste> {
+	if (!catalogoCache)
+		catalogoCache = Promise.resolve()
+			.then(() => axios.get("/api/previsional/haber-reajustado/catalogo"))
+			.then(({ data }) => ({
+				pbu: data.pbu || [],
+				confiscatoriedad: data.confiscatoriedad || [],
+				fallosRemuneraciones: data.fallosRemuneraciones || [],
+				indicesRemuneraciones: data.indicesRemuneraciones || [],
+			}))
+			.catch((e) => {
+				catalogoCache = null;
+				throw e;
+			});
+	return catalogoCache;
+}
+
+/** Índices con que se actualiza el MOPRE de la PBU: los dos que imprimen casi todas las liquidaciones. */
+export const INDICES_PBU: { value: string; label: string; tramos: TramoIndice[] }[] = [
+	{ value: "isbic", label: "ISBIC (salario básico de la industria y la construcción)", tramos: [{ indice: "isbic" }] },
+	{
+		value: "salarios",
+		label: "Sin variación hasta 12/2001 y después el índice de salarios del INDEC",
+		tramos: [{ indice: "sinVariacion", hasta: "2001-12" }, { indice: "salariosIndecAnual" }],
+	},
+];
+
+/** Opciones de la pantalla del reajuste, con los valores por defecto de BlueCorp. */
+export interface OpcionesReajuste {
+	falloRemuneraciones: string;
+	/** Cadena de índices armada a mano (manda sobre el fallo): cada tramo rige hasta su mes (MM/AAAA); el último, abierto. */
+	cadenaRemuneraciones: { indice: string; hasta: string }[];
+	/** Aportes autónomos anteriores a 7/1994 por Volonté. */
+	volonte: boolean;
+	aniosAutonomos: AniosAutonomos;
+	pbu: "no" | CriterioPbu;
+	pbuIndice: string;
+	pbu364: boolean;
+	sinTopeArt9: boolean;
+	sinTopeArt14: boolean;
+	sinTopeArt24: boolean;
+	sinTopeArt26: boolean;
+	todasLasRemuneraciones: boolean;
+	pap15: boolean;
+	betancur: boolean;
+	ampoFechaCaja: boolean;
+	desagregaMismoIndice: boolean;
+	falloMovilidad: string;
+	piso: PisoReajuste;
+	refuerzos: "no" | "reclamado" | "percibido" | "ambos";
+	/** Índice de salarios (Badaro): base del primer aumento. BlueCorp: «se tomó al valor del mes inicial y no al de diciembre inmediato anterior». */
+	baseISAL: "diciembreAnterior" | "mesInicial";
+	/** Fecha de fallecimiento (AAAA-MM-DD) si la jubilación pasa a pensión derivada dentro del período; vacío si no. */
+	pensionFecha: string;
+	pensionPct: number;
+	/** BlueCorp: «¿Aumento de PAP del 7/2007 en la parte proporcional de la movilidad?» (Sí = "proporcional"). */
+	pap2007: "proporcional" | "general";
+	confiscatoriedad: string;
+}
+
+export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
+	falloRemuneraciones: "",
+	cadenaRemuneraciones: [],
+	volonte: false,
+	aniosAutonomos: "total",
+	pbu: "no",
+	pbuIndice: "isbic",
+	pbu364: false,
+	sinTopeArt9: false,
+	sinTopeArt14: false,
+	sinTopeArt24: false,
+	sinTopeArt26: false,
+	todasLasRemuneraciones: false,
+	pap15: false,
+	betancur: false,
+	ampoFechaCaja: false,
+	desagregaMismoIndice: false,
+	falloMovilidad: "",
+	piso: "minimo",
+	refuerzos: "no",
+	baseISAL: "diciembreAnterior",
+	pensionFecha: "",
+	pensionPct: 70,
+	pap2007: "proporcional",
+	confiscatoriedad: "",
+};
+
+/** Bloque `reajuste` de la entrada a partir de las opciones de la pantalla (solo lo que se aparta del haber de caja). */
+export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
+	const topes = {
+		...(o.sinTopeArt9 ? { art9: false } : {}),
+		...(o.sinTopeArt14 ? { art14: false } : {}),
+		...(o.sinTopeArt24 ? { art24: false } : {}),
+		...(o.sinTopeArt26 ? { art26: false } : {}),
+	};
+	const indicePbu = INDICES_PBU.find((i) => i.value === o.pbuIndice) || INDICES_PBU[0];
+	// «MM/AAAA» → «AAAA-MM»; el último tramo va abierto aunque traiga fecha
+	const cadena = (o.cadenaRemuneraciones || [])
+		.filter((t) => t && t.indice)
+		.map((t, i, l) => {
+			const m = /^(\d{2})\/(\d{4})$/.exec(String(t.hasta || "").trim());
+			return { indice: t.indice, ...(m && i < l.length - 1 ? { hasta: `${m[2]}-${m[1]}` } : {}) };
+		});
+	return {
+		...(cadena.length ? { indiceRemuneraciones: cadena } : o.falloRemuneraciones ? { falloRemuneraciones: o.falloRemuneraciones } : {}),
+		...(o.volonte ? { autonomos: { volonte: true as const, ...(o.aniosAutonomos !== "total" ? { anios: o.aniosAutonomos } : {}) } } : {}),
+		...(o.pbu !== "no" ? { pbu: { tramos: indicePbu.tramos, criterio: o.pbu }, pbu364: o.pbu364 } : {}),
+		...(Object.keys(topes).length ? { topes } : {}),
+		...(o.todasLasRemuneraciones ? { promedio: { ventana: "todas" as const } } : {}),
+		...(o.pap15 ? { papPct: 1.5 } : {}),
+		...(o.betancur ? { betancur: true } : {}),
+		...(o.ampoFechaCaja ? { ampoFechaCaja: true } : {}),
+		...(o.desagregaMismoIndice ? { desagregaMismoIndice: true } : {}),
+		movilidad: {
+			...(o.falloMovilidad ? { fallo: o.falloMovilidad } : {}),
+			piso: o.piso,
+			...(o.refuerzos !== "no" ? { refuerzos: o.refuerzos } : {}),
+			...(o.baseISAL === "mesInicial" ? { baseISAL: "mesInicial" as const } : {}),
+			...(o.pap2007 === "general" ? { pap2007: "general" as const } : {}),
+			...(/^\d{4}-\d{2}-\d{2}$/.test(o.pensionFecha || "") && o.pensionPct > 0 && o.pensionPct <= 100 ? { pension: { fecha: o.pensionFecha, porcentaje: o.pensionPct } } : {}),
+		},
+	};
+}
+
+/** Los parámetros del reajuste en palabras, para la planilla (solo lo que se aparta del haber de caja). */
+export function parametrosDelReajuste(
+	o: OpcionesReajuste,
+	nombres: {
+		falloRemuneraciones?: string | null;
+		falloMovilidad?: string | null;
+		confiscatoriedad?: string | null;
+		cadenaRemuneraciones?: string[] | null;
+	} = {},
+): { k: string; v: string }[] {
+	const PBU: Record<string, string> = {
+		siempre: "Sí",
+		quirogaSinReajustar: "Si la diferencia supera el 15 % (Quiroga)",
+		quirogaReajustado: "Si la diferencia supera el 15 % del haber reajustado (Quiroga)",
+		soule: "Fallo Soule (descuenta el 15 %)",
+		vargas: "Fallo Vargas, Aníbal",
+		marinati: "Fallo Marinati, Nilda Ana",
+	};
+	const topes = [
+		o.sinTopeArt9 && "art. 9",
+		o.sinTopeArt14 && "art. 14 Res. SSS 6/09",
+		o.sinTopeArt24 && "art. 24",
+		o.sinTopeArt26 && "art. 26",
+	].filter(Boolean);
+	const otras = [
+		o.todasLasRemuneraciones && "promedio con todas las remuneraciones",
+		o.pap15 && "PAP al 1,5 % desde el inicio",
+		o.betancur && "fallo Betancur (70 % del promedio)",
+		o.ampoFechaCaja && "AMPO a la misma fecha que el haber de caja",
+		o.desagregaMismoIndice && "remuneraciones anuales desagregadas con el mismo índice",
+	].filter(Boolean);
+	const indicePbu = INDICES_PBU.find((i) => i.value === o.pbuIndice) || INDICES_PBU[0];
+	const refuerzos = { no: "No", reclamado: "En el haber reclamado", percibido: "En el haber percibido", ambos: "En los dos haberes" }[
+		o.refuerzos
+	];
+	const piso = { minimo: "Sí", minimo82: "Sí, con el 82 % del salario mínimo", sinGarantia: "No" }[o.piso];
+	return [
+		{
+			k: "Actualización de las remuneraciones",
+			v: (o.cadenaRemuneraciones || []).some((t) => t.indice)
+				? (nombres.cadenaRemuneraciones || o.cadenaRemuneraciones.map((t) => t.indice)).join(" y después ") // sin flecha: la fuente del PDF no tiene ese signo y lo imprimía como apóstrofo
+				: nombres.falloRemuneraciones || (o.falloRemuneraciones ? o.falloRemuneraciones : "Como ANSES (sin reajustar)"),
+		},
+		...(o.volonte
+			? [
+					{
+						k: "Aportes autónomos",
+						v: `Volonté (anteriores a 7/1994)${
+							o.aniosAutonomos === "ultimos180" ? ", últimos 180 meses" : o.aniosAutonomos === "necesarios" ? ", años necesarios" : ""
+						}`,
+					},
+			  ]
+			: []),
+		{
+			k: "Reajuste de la PBU",
+			v: o.pbu === "no" ? "No" : `${PBU[o.pbu]} · ${indicePbu.label}${o.pbu364 ? " · PBU de tabla desde 3/2009" : ""}`,
+		},
+		{ k: "Topes que se quitan", v: topes.length ? topes.join(", ") : "Ninguno" },
+		...(otras.length ? [{ k: "Otras decisiones", v: otras.join("; ") }] : []),
+		{ k: "Movilidad", v: nombres.falloMovilidad || (o.falloMovilidad ? o.falloMovilidad : "Aumentos generales de ANSES") },
+		{ k: "Haber mínimo garantizado", v: piso },
+		{ k: "Refuerzos previsionales", v: refuerzos },
+		...(o.baseISAL === "mesInicial" ? [{ k: "Índice de salarios", v: "Primer aumento desde el valor del mes inicial" }] : []),
+		...(o.pap2007 === "general" ? [{ k: "Aumento de la PAP de 7/2007", v: "Con los aumentos generales, fuera de la movilidad del fallo" }] : []),
+		...(/^\d{4}-\d{2}-\d{2}$/.test(o.pensionFecha || "") ? [{ k: "Pensión derivada", v: `${o.pensionPct} % desde el ${o.pensionFecha.split("-").reverse().join("/")}` }] : []),
+		{ k: "Confiscatoriedad admitida", v: nombres.confiscatoriedad || (o.confiscatoriedad ? o.confiscatoriedad : "Sin confiscatoriedad") },
+	];
+}

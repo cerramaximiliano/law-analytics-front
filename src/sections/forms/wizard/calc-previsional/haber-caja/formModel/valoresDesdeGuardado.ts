@@ -86,6 +86,7 @@ export function valoresDesdeInput(input: HaberCajaInput, datosExpediente?: any):
 		solicitud: input.fechas?.solicitud || "",
 		alta: input.fechas?.alta || "",
 		acuerdo: input.fechas?.acuerdo || "",
+		inicioPago: input.fechas?.inicialPago || "",
 		promedioDesde: input.periodoPromedio?.desde || "",
 		promedioHasta: input.periodoPromedio?.hasta || "",
 		zonaAustral: !!input.zonaAustral,
@@ -101,6 +102,7 @@ export function valoresDesdeInput(input: HaberCajaInput, datosExpediente?: any):
 		autonomos: (input.autonomo?.periodos || []).map((p) => nuevaFilaAutonomo(p.desde, p.hasta, p.categoria)),
 		sinEquiparacion: input.autonomo?.equivalencia === false,
 		mesActualizacion: input.mesActualizacion === "acuerdo" ? "acuerdo" : "cesacion",
+		papRecalculoDesde: input.papRecalculoDesde === "2007-09" ? "2007-09" : "2007-07",
 		topeArt9: input.topeArt9 !== false,
 		topeArt14: input.topeArt14 !== false,
 		divisorW: input.divisorW === 120 ? "120" : input.divisorW === "meses" ? "meses" : "",
@@ -147,6 +149,29 @@ export function valoresDesdeCalculadora(calc: any): HaberCajaValues | null {
 }
 
 /**
+ * El haber reajustado guardado con el haber de caja (`variables.reajuste`), en la forma que usa el panel: las opciones de
+ * la pantalla y la respuesta del hub rearmada con la entrada y el resultado del haber de caja. null si no hay o está incompleto.
+ */
+export function reajusteGuardado(v: any) {
+	const g = v?.reajuste;
+	if (!g || !g.opciones || !g.resultado || typeof g.resultado.haberPuro !== "number" || !g.entradaRetroactivo?.reclamado) return null;
+	return {
+		opciones: g.opciones,
+		respuesta: {
+			success: true,
+			datosVersion: g.datosVersion || "",
+			seriesVersion: g.seriesVersion || "",
+			programa: v.programa || "",
+			entrada: v.input,
+			reajuste: g.entrada || {},
+			caja: v.resultado,
+			reajustado: g.resultado,
+			entradaRetroactivo: g.entradaRetroactivo,
+		},
+	};
+}
+
+/**
  * El resultado guardado de un haber de caja, para mostrarlo al reabrirlo sin recalcular: la respuesta como la devolvió el
  * hub (entrada y resultado guardados, con la versión de los datos de entonces), los valores del formulario y la serie
  * mensual que se guardó con él. null si el guardado no trae el resultado completo (p. ej. viene de un listado).
@@ -165,7 +190,7 @@ export function calculoDesdeGuardado(calc: any, values: HaberCajaValues | null) 
 		},
 		input: v.input as HaberCajaInput,
 		values,
-		guardado: { fecha: (calc.updatedAt || calc.date || null) as string | null, serie },
+		guardado: { fecha: (calc.updatedAt || calc.date || null) as string | null, serie, reajuste: reajusteGuardado(v) },
 	};
 }
 
@@ -272,6 +297,56 @@ export function precargaRetroactivoDesdeHaberCaja(
 				? { pensionFecha: fecha(values.pensionDerivadaFallecimiento, "DD/MM/YYYY"), pensionPorcentaje: derivada.porcentaje }
 				: {}),
 			...(percibidos.length ? { percibidoManual: true, percibidosMensuales: percibidos } : {}),
+		},
+	};
+}
+
+/** Lo que el haber reajustado le pasa al retroactivo: el reclamado con su movilidad (`entradaRetroactivo` del hub). */
+export interface ReclamadoReajustado {
+	entradaRetroactivo: {
+		reclamado: {
+			importe: number;
+			fecha: string;
+			criterios: { indiceMovilidad: string; fechaDesde: string; porcentaje?: number }[];
+			piso?: string;
+			pasos?: { periodo: string; factor: number }[];
+		};
+		bono?: { percibido: boolean; reclamado: boolean } | string;
+		zonaAustral?: boolean;
+	};
+	/** Criterio de confiscatoriedad admitida elegido en la pantalla del reajuste (id del catálogo). */
+	confiscatoriedad?: string;
+}
+
+/**
+ * Suma a la precarga del retroactivo el haber reajustado como haber reclamado: importe y fecha, la movilidad del fallo
+ * (los mismos criterios que arma el hub), el piso, los refuerzos, los saltos de 7/2007 y 10/2008 y la confiscatoriedad.
+ * El percibido sigue siendo el del haber de caja. La cadena queda en la etapa «haber de reajuste».
+ */
+export function precargaConReajustado(precarga: PrecargaRetroactivo, r: ReclamadoReajustado): PrecargaRetroactivo {
+	const e = r.entradaRetroactivo;
+	const rec = e.reclamado;
+	const aFecha = (iso: string) =>
+		dayjs(String(iso).slice(0, 10), "YYYY-MM-DD", true).isValid() ? dayjs(String(iso).slice(0, 10), "YYYY-MM-DD").format("DD/MM/YYYY") : "";
+	const b = e.bono && typeof e.bono === "object" ? e.bono : null;
+	const bono = b ? (b.percibido && b.reclamado ? "ambos" : b.percibido ? "percibido" : b.reclamado ? "reclamado" : "no") : "no";
+	return {
+		origen: { ...precarga.origen, etapa: "haberReajuste" },
+		valores: {
+			...precarga.valores,
+			haberReclamado: rec.importe,
+			haberReclamadoAl: aFecha(rec.fecha),
+			monedaReclamado: "ARS",
+			criteriosMovilidad: rec.criterios.map((c) => ({
+				indiceMovilidad: c.indiceMovilidad,
+				fechaDesde: aFecha(c.fechaDesde),
+				...(c.porcentaje !== undefined ? { porcentaje: c.porcentaje } : {}),
+			})),
+			pisoReclamado: rec.piso === "minimo82" || rec.piso === "sinGarantia" ? rec.piso : "minimo",
+			...(rec.pasos && rec.pasos.length ? { reclamadoPasos: rec.pasos } : {}),
+			...(bono !== "no" ? { bono, bonoTratamiento: "decreto", bonoSubsidios2019y2021: false } : {}),
+			...(e.zonaAustral ? { zonaAustral: true } : {}),
+			...(r.confiscatoriedad ? { confiscatoriedad: r.confiscatoriedad } : {}),
 		},
 	};
 }

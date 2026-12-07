@@ -53,6 +53,11 @@ describe("opciones del filtro «Radicación» (archivadas, 13/11/2026)", () => {
 			{ value: "s:Seguridad Social|2", label: "Sala 2 · Seguridad Social", count: 3, grupo: "sala" },
 			{ value: "s:Seguridad Social|10", label: "Sala 10 · Seguridad Social", count: 1, grupo: "sala" },
 		]);
+		// Sin fuero: la etiqueta lo dice, para no confundirla con el mismo número de otro fuero (4/12/2026).
+		expect(radicacionOptions([{ fuero: "", court: "2", count: 3 }], [{ fuero: "", sala: "1", count: 1 }])).toEqual([
+			{ value: "j:|2", label: "Juzgado 2 · sin fuero", count: 3, grupo: "juzgado" },
+			{ value: "s:|1", label: "Sala 1 · sin fuero", count: 1, grupo: "sala" },
+		]);
 		expect(radicacionParams("s:Civil|D")).toEqual({ juzgado: "", sala: "Civil|D" });
 		expect(radicacionParams("j:Civil|29")).toEqual({ juzgado: "Civil|29", sala: "" });
 		expect(radicacionParams("")).toEqual({ juzgado: "", sala: "" });

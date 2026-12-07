@@ -32,6 +32,7 @@ import { useTeam } from "contexts/TeamContext";
 import useSubscription from "hooks/useSubscription";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
 import DialogoPartePension from "./DialogoPartePension";
+import HaberReajustadoPanel, { ReajusteGuardado } from "./HaberReajustadoPanel";
 import HaberCajaDetalle from "./HaberCajaDetalle";
 import {
 	ClavePartePension,
@@ -52,6 +53,8 @@ import { HaberCajaValues, titularDe } from "sections/forms/wizard/calc-prevision
 import {
 	formularioParaGuardar,
 	precargaRetroactivoDesdeHaberCaja,
+	precargaConReajustado,
+	ReclamadoReajustado,
 	SUBCLASE_HABER_CAJA,
 } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
 
@@ -74,7 +77,7 @@ interface Props {
 	enEdicion?: HaberCajaEnEdicion | null;
 	onGuardado?: (modo: "actualizado" | "nuevo") => void;
 	/** El resultado que se muestra es el guardado (cálculo reabierto, sin recalcular): cuándo se guardó y su serie mensual. */
-	guardado?: { fecha?: string | null; serie?: SerieMensualHaberCaja | null } | null;
+	guardado?: { fecha?: string | null; serie?: SerieMensualHaberCaja | null; reajuste?: ReajusteGuardado | null } | null;
 	/** Tras recalcular, volver a generar la serie que se estaba mostrando, con el mismo rango. */
 	regenerarSerie?: RangoSerie | null;
 	/** Avisa la serie que queda a la vista (o null), para regenerarla en el próximo cálculo. */
@@ -145,6 +148,11 @@ export default function HaberCajaResultado({
 	const filas = r.remuneraciones?.filas || [];
 	const rentas = r.rentas?.filas || [];
 	const entradaDelMotor = respuesta.entrada || input;
+	// el haber reajustado se calcula por ahora para la jubilación ordinaria y la anticipada (sin derivada ni reparto de pensión)
+	// el haber reajustado que queda a la vista se guarda con el haber de caja (`variables.reajuste`)
+	const [reajuste, setReajuste] = useState<ReajusteGuardado | null>(guardado?.reajuste || null);
+	// la prestación anticipada entra: su conversión a la edad sale del haber de caja (el reclamado se duplica ese mes)
+	const reajustable = values.prestacion === "jubilacion" && !r.pensionDerivada && !r.pensionDirecta;
 	const prestacion = values.prestacion === "jubilacion" && values.anticipada ? "anticipada" : values.prestacion;
 	const nombrePrestacion = etiquetaPrestacion(prestacion) + (r.pensionDerivada ? " · pensión derivada" : "");
 	// haber único del art. 97: retiro por invalidez o pensión directa
@@ -215,6 +223,20 @@ export default function HaberCajaResultado({
 		resultado: r,
 		// la serie mensual, si el usuario la generó (el retroactivo encadenado guarda además los percibidos que tomó de ella)
 		...(serie ? { serieMensual: serie } : {}),
+		// el haber reajustado, si se calculó: opciones de la pantalla, bloque enviado al motor, resultado y la entrada del
+		// retroactivo que sale de él (sin repetir la entrada ni el haber de caja, que ya van arriba)
+		...(reajuste && reajustable
+			? {
+					reajuste: {
+						opciones: reajuste.opciones,
+						entrada: reajuste.respuesta.reajuste,
+						resultado: reajuste.respuesta.reajustado,
+						entradaRetroactivo: reajuste.respuesta.entradaRetroactivo,
+						datosVersion: reajuste.respuesta.datosVersion,
+						seriesVersion: reajuste.respuesta.seriesVersion,
+					},
+			  }
+			: {}),
 		datosVersion: respuesta.datosVersion,
 		programa: respuesta.programa,
 		datosExpediente: {
@@ -353,7 +375,7 @@ export default function HaberCajaResultado({
 	// guardado, el retroactivo queda vinculado a él. Si la serie no se puede traer, pasa solo el haber, como haber pagado.
 	// (el resultado guardado que se reabrió sin recalcular ya es el del cálculo guardado)
 	const idVinculable = guardadoId || (guardado && enEdicion ? enEdicion.id : null);
-	const irAlRetroactivo = async (parte?: (PartePension & { importe: number }) | null) => {
+	const irAlRetroactivo = async (parte?: (PartePension & { importe: number }) | null, reajustado?: ReclamadoReajustado | null) => {
 		// pensión directa con derechohabientes: primero se elige qué parte se lleva (un retroactivo por parte)
 		if (reparto && !parte) return setEligiendoParte(true);
 		setEligiendoParte(false);
@@ -371,7 +393,9 @@ export default function HaberCajaResultado({
 			);
 		}
 		setYendoAlRetroactivo(false);
-		const precarga = precargaRetroactivoDesdeHaberCaja(r, values, idVinculable, completa, parte || null);
+		const base = precargaRetroactivoDesdeHaberCaja(r, values, idVinculable, completa, parte || null);
+		// con el haber reajustado, el reclamado del retroactivo ya va cargado (importe, movilidad, mínimo, refuerzos)
+		const precarga = reajustado ? precargaConReajustado(base, reajustado) : base;
 		navigate(RUTA_RETROACTIVO + (values.folderId ? `?folder=${values.folderId}` : ""), { state: { desdeHaberCaja: precarga } });
 	};
 
@@ -715,6 +739,34 @@ export default function HaberCajaResultado({
 			</Stack>
 
 			<HaberCajaDetalle resultado={r} />
+
+			{/* Segundo eslabón de la cadena: el haber reajustado (por ahora, jubilación ordinaria) */}
+			{reajustable && (
+				<HaberReajustadoPanel
+					entrada={entradaDelMotor}
+					caja={r}
+					inicial={guardado?.reajuste || null}
+					onDescargarPdf={async (resp, parametros, serieReajustado) => {
+						await descargarPdfHaberCaja({
+							entrada: entradaDelMotor as any,
+							resultado: resp.reajustado as any,
+							datos: { titular: titular || null, carpeta: values.folderId ? values.folderName || null : null },
+							reajuste: { parametros, caja: { W: r.W, PBU: r.PBU, PC: r.PC, PAP: r.PAP, haberPuro: r.haberPuro } },
+							serie: serieReajustado?.filas?.length ? (serieReajustado as any) : null,
+						});
+					}}
+					onCambio={setReajuste}
+					sinAcceso={sinAcceso}
+					onSinAcceso={() => setPlanRequerido("modal")}
+					yendoAlRetroactivo={yendoAlRetroactivo}
+					onIrAlRetroactivo={(resp, opciones) =>
+						irAlRetroactivo(null, {
+							entradaRetroactivo: resp.entradaRetroactivo as any,
+							confiscatoriedad: opciones.confiscatoriedad || undefined,
+						})
+					}
+				/>
+			)}
 
 			{/* Serie mensual: el haber evolucionado mes a mes (lo que el retroactivo toma como haber percibido de cada mes) */}
 			<Box sx={{ mt: 3 }}>

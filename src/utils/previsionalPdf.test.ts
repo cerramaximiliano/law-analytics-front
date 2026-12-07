@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AVISO_VALIDACION_FALLO, AVISO_VALIDACION_RECALCULAR, descargarPdfRetroactivo } from "./previsionalPdf";
+import { AVISO_VALIDACION_FALLO, AVISO_VALIDACION_RECALCULAR, CRITERIOS_MOVILIDAD_LABELS, descargarPdfRetroactivo } from "./previsionalPdf";
 
 const { toBlob, pdf, emitirValidacion, enqueueSnackbar, toDataURL } = vi.hoisted(() => {
 	const toBlob = vi.fn(async () => new Blob(["%PDF"], { type: "application/pdf" }));
@@ -76,5 +76,19 @@ describe("descargarPdfRetroactivo con validación", () => {
 		expect(toBlob).toHaveBeenCalledTimes(1);
 		expect(propsDelPdf().validacion).toBeNull();
 		expect(enqueueSnackbar).toHaveBeenCalledWith(AVISO_VALIDACION_FALLO, { variant: "warning" });
+	});
+});
+
+describe("índices de movilidad del retroactivo", () => {
+	it("cada índice que ofrece el selector tiene su nombre en el PDF", async () => {
+		const { INDICES_MOVILIDAD } = await import("services/previsionalService");
+		const sinNombre = INDICES_MOVILIDAD.map((i) => i.value).filter((v) => !CRITERIOS_MOVILIDAD_LABELS[v]);
+		expect(sinNombre).toEqual([]);
+	});
+	it("tiene nombre para la ley 27.426 con 3 meses de atraso y el IPC mensual con 2 meses de atraso (los ofrece el panel, no esta lista)", async () => {
+		const { INDICES_MOVILIDAD } = await import("services/previsionalService");
+		const valores = INDICES_MOVILIDAD.map((i) => i.value);
+		expect(valores).toContain("ley_27426_diferido_3_meses");
+		expect(valores).toContain("ipc_mensual_retrasado_2m");
 	});
 });

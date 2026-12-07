@@ -3,7 +3,7 @@ import { Document, Image, Page, Text, View, StyleSheet } from "@react-pdf/render
 import logoLawAnalytics from "assets/images/large_logo_transparent.png";
 import type { ValidacionPdf } from "components/calculator/PrevisionalRetroactivoPDF";
 import { MensualidadesArt97, ventanaFechaAFecha } from "utils/haberCajaVentana";
-import { aritmeticaComponentes, valorDeRegla } from "utils/haberCajaAritmetica";
+import { MARCA_REGLA_DISTINTA, NOTA_REGLAS, aritmeticaComponentes, valorDeRegla } from "utils/haberCajaAritmetica";
 
 // Planilla del haber de caja (haber inicial de la Ley 24.241 reconstruido desde la constancia de primeros pagos de ANSES).
 // Mismo formato que la planilla del retroactivo previsional (PrevisionalRetroactivoPDF).
@@ -34,6 +34,8 @@ export interface SeriePdfHaberCaja {
 	hasta: string;
 	minimo82?: boolean;
 	minimoGarantizado?: boolean;
+	/** Haber reajustado con otra movilidad que la general: se movió entero y PBU, PC y PAP van en la proporción inicial. */
+	haberEntero?: boolean;
 	/** Pensión directa: la parte de la serie. */
 	parte?: { etiqueta: string; porcentaje: number } | null;
 	filas: {
@@ -201,7 +203,17 @@ interface Props {
 	/** Serie mensual, si el usuario la generó. */
 	serie?: SeriePdfHaberCaja | null;
 	validacion?: ValidacionPdf | null;
+	/** Planilla del haber reajustado: `resultado` es el reajustado; acá van los parámetros de la sentencia y el haber de caja. */
+	reajuste?: ReajustePdf | null;
 }
+
+export interface ReajustePdf {
+	parametros: { k: string; v: string }[];
+	caja: { W: number; PBU: number; PC: number; PAP: number; haberPuro: number };
+}
+
+/** Rótulo del parámetro del reajuste que nombra el índice de las remuneraciones (`parametrosDelReajuste`). */
+export const INDICE_REAJUSTE = "Actualización de las remuneraciones";
 
 const money = (n: number | null | undefined) =>
 	n === null || n === undefined || Number.isNaN(n)
@@ -301,7 +313,7 @@ const KV = ({ k, v }: { k: string; v: React.ReactNode }) => (
 
 const TOLERANCIA = 1e-4; // 0,01 %, criterio de cierre del motor
 
-const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion }: Props) => {
+const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion, reajuste }: Props) => {
 	const anios = r.anios || { pbu: 0, N1: 0, N2: 0 };
 	// haber único del art. 97: retiro por invalidez o pensión directa (esta, con el porcentaje de la pensión)
 	const invalidez = r.retiroInvalidez || r.pensionDirecta || null;
@@ -358,7 +370,20 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 	const sumaImpresaFilas = renglones.reduce((a, x) => a + (x.impreso || 0), 0);
 	const fuente = impreso?.fuente || "constancia de ANSES";
 	const encabezado = [datos.expedienteAdmin && `Expediente ${datos.expedienteAdmin}`, datos.carpeta].filter(Boolean).join(" · ");
-	const tituloDoc = datos.titular ? `Haber de caja - ${datos.titular}` : "Haber de caja";
+	const indiceActualizacion = (reajuste && reajuste.parametros.find((x) => x.k === INDICE_REAJUSTE)?.v) || r.regimen.descripcion;
+	const titulo = reajuste ? "Haber reajustado" : "Haber de caja";
+	const tituloDoc = datos.titular ? `${titulo} - ${datos.titular}` : titulo;
+	const variacion = (a: number, b: number) =>
+		b > 0 ? `${a >= b ? "+" : ""}${(((a - b) / b) * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })} %` : "-";
+	const comparacion: [string, number, number][] = reajuste
+		? [
+				["Promedio de remuneraciones", reajuste.caja.W, r.W],
+				["PBU", reajuste.caja.PBU, r.PBU],
+				["PC", reajuste.caja.PC, r.PC],
+				["PAP", reajuste.caja.PAP, r.PAP],
+				["Haber (PBU + PC + PAP)", reajuste.caja.haberPuro, (r as any).haberPuro ?? r.PBU + r.PC + r.PAP],
+		  ]
+		: [];
 
 	// art. 97 con autónomos: las dos sumatorias de las últimas 60 mensualidades con aportes y el ingreso base, como BlueCorp
 	const rentasArt97 = invalidez && r.rentas && typeof r.rentas.suma === "number" ? r.rentas : null;
@@ -402,12 +427,39 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 		<Document title={tituloDoc} author="Law||Analytics">
 			<Page size="A4" style={s.page}>
 				<Image src={logoLawAnalytics} style={s.logo} />
-				<Text style={s.titulo}>Haber de caja</Text>
+				<Text style={s.titulo}>{titulo}</Text>
 				{datos.titular ? <Text style={{ fontSize: 11, marginBottom: 2 }}>{datos.titular}</Text> : null}
 				<Text style={s.sub}>
-					{encabezado ? `${encabezado} · ` : ""}Haber inicial de la Ley 24.241 reconstruido desde la constancia de primeros pagos · Emitido
-					el {datos.emitido}
+					{encabezado ? `${encabezado} · ` : ""}
+					{reajuste
+						? "Haber inicial de la Ley 24.241 recalculado con los parámetros de la sentencia"
+						: "Haber inicial de la Ley 24.241 reconstruido desde la constancia de primeros pagos"}{" "}
+					· Emitido el {datos.emitido}
 				</Text>
+
+				{reajuste ? (
+					<>
+						<Text style={s.seccion}>Parámetros del reajuste</Text>
+						{reajuste.parametros.map((x) => (
+							<KV key={x.k} k={x.k} v={x.v} />
+						))}
+						<Text style={s.seccion}>Haber de caja y haber reajustado</Text>
+						<View style={s.cab}>
+							<Text style={s.celdaAncha}>Componente</Text>
+							<Text style={s.derecha}>Haber de caja</Text>
+							<Text style={s.derecha}>Reajustado</Text>
+							<Text style={s.derecha}>Diferencia</Text>
+						</View>
+						{comparacion.map(([nombre, a, b]) => (
+							<View key={nombre} style={s.fila} wrap={false}>
+								<Text style={s.celdaAncha}>{nombre}</Text>
+								<Text style={s.derecha}>{money(a)}</Text>
+								<Text style={s.derecha}>{money(b)}</Text>
+								<Text style={s.derecha}>{variacion(b, a)}</Text>
+							</View>
+						))}
+					</>
+				) : null}
 
 				<Text style={s.seccion}>Datos de la prestación</Text>
 				<KV
@@ -428,7 +480,8 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 				{f.inicialPago ? <KV k="Fecha inicial de pago" v={fecha(f.inicialPago)} /> : null}
 				{f.acuerdo ? <KV k="Acuerdo" v={fecha(f.acuerdo)} /> : null}
 				<KV k="Alta al mensual" v={fecha(f.alta)} />
-				<KV k="Índice de actualización" v={r.regimen.descripcion} />
+				{/* en el reajustado el índice es el de la sentencia, no el del régimen del haber de caja */}
+				<KV k="Índice de actualización" v={indiceActualizacion} />
 				<KV k="Remuneraciones actualizadas a" v={`${mes(r.ancla)} (parámetros al ${mes(r.mesParametros || r.ancla)})`} />
 				{entrada.periodoPromedio ? (
 					<KV k="Período del promedio" v={`${mes(entrada.periodoPromedio.desde)} a ${mes(entrada.periodoPromedio.hasta)}`} />
@@ -692,7 +745,8 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 									<Text style={s.celda}>{mes(x.hasta)}</Text>
 									<Text style={s.celda}>
 										{x.categoria}
-										{x.categoriaComputable && x.categoriaComputable !== x.categoria ? ` → ${x.categoriaComputable}` : ""}
+										{/* sin flecha: la fuente del PDF no tiene ese signo y lo imprimía como apóstrofo */}
+										{x.categoriaComputable && x.categoriaComputable !== x.categoria ? ` (computable: ${x.categoriaComputable})` : ""}
 									</Text>
 									<Text style={s.centro}>{x.meses}</Text>
 									<Text style={s.derecha}>{importe(x.renta)}</Text>
@@ -713,14 +767,14 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 					{(r.reglas || []).length > 0 && (
 						<>
 							<Text style={[s.seccionTabla, { marginTop: 14 }]}>Reglas aplicadas</Text>
-							<Text style={s.notaTabla}>Cada regla con su norma. «Opción» marca un valor que se aparta de la norma.</Text>
+							<Text style={s.notaTabla}>{NOTA_REGLAS}</Text>
 							{(r.reglas || []).map((g) => (
 								<View style={s.fila} key={g.id} wrap={false}>
 									<Text style={[s.celdaAncha, { flex: 2 }]}>{g.nombre}</Text>
 									<Text style={[s.celdaAncha, { flex: 2.2, color: "#4b5563" }]}>{g.norma}</Text>
 									<Text style={[s.celda, { flex: 0.9 }, g.apartaDeNorma ? s.mal : {}]}>
 										{valorRegla(g.valor)}
-										{g.apartaDeNorma ? " (opción)" : ""}
+										{g.apartaDeNorma ? ` (${MARCA_REGLA_DISTINTA})` : ""}
 									</Text>
 								</View>
 							))}
@@ -734,13 +788,16 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 				<Page size="A4" style={s.pageTabla}>
 					<Text style={s.seccionTabla}>Movilidad del haber mensual</Text>
 					<Text style={s.notaTabla}>
-						El haber de caja evolucionado mes a mes, de {mes(serie.desde)} a {mes(serie.hasta)}, con todas las movilidades desde el primer
-						haber. El haber al pago es el bruto del mes con el haber máximo y el mínimo aplicados (sin el descuento de obra social): es el
-						haber percibido de cada mes en el retroactivo.
+						{reajuste ? "El haber reajustado" : "El haber de caja"} evolucionado mes a mes, de {mes(serie.desde)} a {mes(serie.hasta)}, con
+						todas las movilidades desde el primer haber. El haber al pago es el bruto del mes con el haber máximo y el mínimo aplicados (sin
+						el descuento de obra social): es el haber {reajuste ? "reclamado" : "percibido"} de cada mes en el retroactivo.
 						{serie.parte
 							? ` Serie de la parte «${serie.parte.etiqueta}» (${importe(
 									serie.parte.porcentaje,
 							  )} % al inicio): el haber mínimo y el máximo se aplican una sola vez sobre la pensión entera de cada mes y la parte es su proporción.`
+							: ""}
+						{serie.haberEntero
+							? " Con la movilidad de la sentencia el haber se mueve entero: PBU, PC y PAP se muestran en la proporción que tienen en el haber inicial."
 							: ""}
 						{serie.minimoGarantizado === false ? " Sin completar al haber mínimo (se respondió «No» al haber mínimo garantizado)." : ""}
 						{serie.minimo82 ? " El mínimo incluye la garantía del 82 % del salario mínimo (Ley 27.426 art. 5)." : ""}

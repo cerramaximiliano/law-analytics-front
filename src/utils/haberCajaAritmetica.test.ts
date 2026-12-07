@@ -98,5 +98,8 @@ describe("serviciosComputados y valorDeRegla", () => {
 		expect(valorDeRegla(true)).toBe("Sí");
 		expect(valorDeRegla("cesacion")).toBe("Mes de la cesación");
 		expect(valorDeRegla("otra")).toBe("otra");
+		// una regla que no rige en el caso (zona austral sin zona) no imprime «null»
+		expect(valorDeRegla(null)).toBe("No corresponde");
+		expect(valorDeRegla(undefined)).toBe("No corresponde");
 	});
 });

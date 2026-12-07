@@ -5,7 +5,7 @@ import { Box, Chip, Paper, Stack, Table, TableBody, TableCell, TableContainer, T
 
 // project-imports
 import { HaberCajaResultado } from "services/haberCajaService";
-import { aritmeticaComponentes, serviciosComputados, valorDeRegla } from "utils/haberCajaAritmetica";
+import { MARCA_REGLA_DISTINTA, NOTA_REGLAS, aritmeticaComponentes, serviciosComputados, valorDeRegla } from "utils/haberCajaAritmetica";
 
 const pesos = (n: number | null | undefined) =>
 	n === null || n === undefined
@@ -109,7 +109,7 @@ export default function HaberCajaDetalle({ resultado: r }: { resultado: HaberCaj
 						Reglas aplicadas
 					</Typography>
 					<Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
-						Cada regla con su norma. «Opción» marca un valor que se aparta de la norma.
+						{NOTA_REGLAS}
 					</Typography>
 					<TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 360 }}>
 						<Table size="small" stickyHeader aria-label="Reglas aplicadas">
@@ -127,7 +127,7 @@ export default function HaberCajaDetalle({ resultado: r }: { resultado: HaberCaj
 										<TableCell sx={{ color: "text.secondary" }}>{g.norma}</TableCell>
 										<TableCell sx={{ whiteSpace: "nowrap" }}>
 											{valorDeRegla(g.valor)}
-											{g.apartaDeNorma && <Chip label="Opción" size="small" color="warning" variant="outlined" sx={{ ml: 1 }} />}
+											{g.apartaDeNorma && <Chip label={MARCA_REGLA_DISTINTA[0].toUpperCase() + MARCA_REGLA_DISTINTA.slice(1)} size="small" color="warning" variant="outlined" sx={{ ml: 1 }} />}
 										</TableCell>
 									</TableRow>
 								))}

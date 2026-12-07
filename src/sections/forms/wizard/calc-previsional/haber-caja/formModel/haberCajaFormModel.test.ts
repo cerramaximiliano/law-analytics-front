@@ -226,14 +226,14 @@ describe("haber de caja: entrada del motor", () => {
 			aplicarMaximo: false,
 			aplicarMinimo: true,
 		});
-		// pensión: porcentaje sí, anticipada no; la fecha inicial de pago nunca viaja
+		// pensión: porcentaje sí, anticipada no; la fecha inicial de pago viaja como `fechas.inicialPago` (desde el 6/12/2026)
 		const pension = armarEntradaHaberCaja(
 			completos({ prestacion: "pension", porcentajePension: 70, anticipada: true, inicioPago: "2019-07-01" }),
 			CATALOGO_PRUEBA,
 		);
 		expect(pension).toMatchObject({ prestacion: "pension", porcentajePension: 70 });
 		expect(pension).not.toHaveProperty("anticipada");
-		expect(JSON.stringify(pension)).not.toContain("2019-07-01");
+		expect(pension.fechas.inicialPago).toBe("2019-07-01");
 	});
 });
 
@@ -330,7 +330,7 @@ describe("haber de caja: guardados y encadenado con el retroactivo", () => {
 		});
 		const c = calculoDesdeGuardado(calc, valoresDesdeCalculadora(calc))!;
 		expect(c.respuesta).toMatchObject({ datosVersion: "v1", programa: "bluecorp", entrada: input, resultado: { haber: 24795.5 } });
-		expect(c.guardado).toEqual({ fecha: "2026-11-20T15:31:00.000Z", serie: serieMensual });
+		expect(c.guardado).toEqual({ fecha: "2026-11-20T15:31:00.000Z", serie: serieMensual, reajuste: null });
 		// sin serie guardada
 		const sinSerie = guardado();
 		expect(calculoDesdeGuardado(sinSerie, valoresDesdeCalculadora(sinSerie))!.guardado.serie).toBeNull();
@@ -760,5 +760,14 @@ describe("haber de caja: prestaciones del selector, excedentes de 30 y monedas a
 		const v = completos({ remuneraciones: [nuevaFilaRemuneracion("01/2019", "40000"), nuevaFilaRemuneracion("01/2019", "-500,00")] });
 		expect(await errores(v)).toEqual({});
 		expect(armarEntradaHaberCaja(v, CATALOGO_PRUEBA).remuneraciones.map((r) => r.importe)).toEqual([40000, -500]);
+	});
+});
+
+describe("PAP al 1,5 % desde (opción del operador)", () => {
+	it("solo se ofrece si la PAP nació al 0,85 %: solicitud o adquisición anterior a 7/2007", async () => {
+		const { admitePapRecalculo } = await import("./haberCajaFormModel");
+		expect(admitePapRecalculo({ prestacion: "jubilacion", fad: "2007-04-20", solicitud: "" } as any)).toBe(true);
+		expect(admitePapRecalculo({ prestacion: "jubilacion", fad: "2007-04-20", solicitud: "2007-08-01" } as any)).toBe(false);
+		expect(admitePapRecalculo({ prestacion: "jubilacion", fad: "2010-01-10", solicitud: "" } as any)).toBe(false);
 	});
 });

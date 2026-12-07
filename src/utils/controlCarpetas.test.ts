@@ -1,6 +1,8 @@
 import dayjs from "dayjs";
 import { describe, expect, it } from "vitest";
 import {
+	compararUltimoMovimiento,
+	conSituacionComoNovedad,
 	diasDesdeUltimoMovimiento,
 	enPeriodo,
 	INACTIVIDAD_FILTROS,
@@ -107,5 +109,42 @@ describe("período de movimientos", () => {
 		expect(isIsoDay("2026-11-06")).toBe(true);
 		expect(isIsoDay("06/11/2026")).toBe(false);
 		expect(isIsoDay(null)).toBe(false);
+	});
+});
+
+// Pedido de Silvia (3/12/2026): dentro del mismo día sube la carpeta cuyo movimiento detectamos más tarde.
+describe("compararUltimoMovimiento", () => {
+	const ordenar = (fs: Record<string, any>[]) => [...fs].sort((a, b) => -compararUltimoMovimiento(a, b)).map((f) => f.k);
+	const dia = "2026-12-03T00:00:00.000Z";
+
+	it("mismo día: la detectada más tarde primero; sin hora de detección, al final del día", () => {
+		const fs = [
+			{ k: "a-sinHora", lastMovementDate: dia },
+			{ k: "b-manana", lastMovementDate: dia, lastMovementSeenAt: "2026-12-03T11:40:00.000Z" },
+			{ k: "c-ayer", lastMovementDate: "2026-12-02T00:00:00.000Z", lastMovementSeenAt: "2026-12-02T20:00:00.000Z" },
+			{ k: "d-tarde", lastMovementDate: dia, lastMovementSeenAt: "2026-12-03T18:10:00.000Z" },
+			{ k: "e-sinFecha" },
+		];
+		expect(ordenar(fs)).toEqual(["d-tarde", "b-manana", "a-sinHora", "c-ayer", "e-sinFecha"]);
+	});
+
+	it("la fecha manda sobre la hora de detección", () => {
+		const viejo = { lastMovementDate: "2026-11-01T00:00:00.000Z", lastMovementSeenAt: "2026-12-03T23:00:00.000Z" };
+		const nuevo = { lastMovementDate: dia, lastMovementSeenAt: null };
+		expect(compararUltimoMovimiento(nuevo, viejo)).toBeGreaterThan(0);
+	});
+
+	it("empate total devuelve 0 (react-table conserva el orden del hub)", () => {
+		expect(compararUltimoMovimiento({ lastMovementDate: dia }, { lastMovementDate: dia })).toBe(0);
+	});
+
+	it("el cambio de situación no hereda la hora de detección del movimiento", () => {
+		const f: Record<string, any> = conSituacionComoNovedad<Record<string, any>>({
+			lastMovementDate: "2026-11-20T00:00:00.000Z",
+			lastMovementSeenAt: "2026-11-20T15:00:00.000Z",
+			situacionDesde: "2026-12-03T13:00:00.000Z",
+		});
+		expect(f.novedadSituacion).toBe(true);
+		expect(f.lastMovementSeenAt).toBeNull();
 	});
 });

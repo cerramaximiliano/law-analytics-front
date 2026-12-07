@@ -19,7 +19,7 @@ export const SIN_JUZGADO = "";
 export const MAX_DISTRIBUTE_FOLDERS = 10000;
 
 export interface CriteriaRow {
-	/** Clave que espera el hub: número de juzgado ("" = sin juzgado) o nombre del fuero. */
+	/** Clave que espera el hub: «<fuero>|<juzgado>» o el juzgado solo ("" = sin juzgado), o nombre del fuero. */
 	key: string;
 	label: string;
 	/** Fueros donde aparece ese número de juzgado (solo filas de juzgado). */
@@ -32,8 +32,20 @@ export interface CriteriaRow {
 
 // «Juz. 7»; «Sala D · instancia originaria» para las causas que empiezan en la Cámara (clave «sala:D» del hub, 14/11/2026);
 // cuando el «número» es un nombre (MEV/SCBA, Corte) va tal cual, como en la columna Radicación.
-export const juzgadoLabel = (key: string): string =>
+const radicacionLabel = (key: string): string =>
 	!key ? "Sin juzgado" : key.startsWith("sala:") ? `Sala ${key.slice(5)} · instancia originaria` : /^\d+$/.test(key) ? `Juz. ${key}` : key;
+// Clave calificada por fuero, «<fuero>|<radicación>» (2/12/2026): el número de juzgado se repite entre fueros (Juzgado 7
+// de Seguridad Social y Juzgado 7 Contencioso son dependencias distintas). El hub busca primero la calificada y
+// después la radicación sola, que sigue valiendo para cualquier fuero (reglas guardadas antes).
+export const juzgadoKey = (fuero: string, radicacion: string): string => (fuero ? `${fuero}|${radicacion}` : radicacion);
+export const splitJuzgadoKey = (key: string): { fuero: string; radicacion: string } => {
+	const i = key.indexOf("|");
+	return i < 0 ? { fuero: "", radicacion: key } : { fuero: key.slice(0, i), radicacion: key.slice(i + 1) };
+};
+export const juzgadoLabel = (key: string): string => {
+	const { fuero, radicacion } = splitJuzgadoKey(key);
+	return fuero ? `${radicacionLabel(radicacion)} · ${fuero}` : radicacionLabel(radicacion);
+};
 // Orden de las filas de juzgado: números, después salas de instancia originaria, después nombres, «Sin juzgado» al final.
 const juzgadoRank = (key: string): number => (!key ? 3 : /^\d+$/.test(key) ? 0 : key.startsWith("sala:") ? 1 : 2);
 
@@ -58,6 +70,46 @@ export function juzgadoRows(summary: RadicacionSummary | null, archived: Distrib
 	return [...byKey.values()]
 		.filter((r) => r.count > 0)
 		.sort((a, b) => juzgadoRank(a.key) - juzgadoRank(b.key) || numOrInf(a.key) - numOrInf(b.key) || a.key.localeCompare(b.key, "es"));
+}
+
+/**
+ * Filas de la tabla «Por radicación» del criterio: una por fuero y juzgado, con la clave calificada por fuero. Así el
+ * Juzgado 7 de un fuero no arrastra al Juzgado 7 de otro, ni hoy ni en las causas que entren después por la regla de alta.
+ */
+export function juzgadoCriteriaRows(
+	summary: RadicacionSummary | null,
+	archived: DistributeArchivedScope,
+	fueros: string[] = [],
+): CriteriaRow[] {
+	if (!summary) return [];
+	const byKey = new Map<string, CriteriaRow & { radicacion: string }>();
+	for (const r of summary.juzgados) {
+		if (fueros.length && !fueros.includes(r.fuero)) continue;
+		const radicacion = String(r.juzgado || "").trim();
+		const fuero = String(r.fuero || "").trim();
+		const key = juzgadoKey(fuero, radicacion);
+		const row = byKey.get(key) || {
+			key,
+			radicacion,
+			label: radicacionLabel(radicacion),
+			fueros: fuero ? [fuero] : [],
+			count: 0,
+			sinResponsable: 0,
+		};
+		row.count += countForScope(r, archived);
+		row.sinResponsable += r.sinResponsable;
+		byKey.set(key, row);
+	}
+	return [...byKey.values()]
+		.filter((r) => r.count > 0)
+		.sort(
+			(a, b) =>
+				(a.fueros[0] || "").localeCompare(b.fueros[0] || "", "es") ||
+				juzgadoRank(a.radicacion) - juzgadoRank(b.radicacion) ||
+				numOrInf(a.radicacion) - numOrInf(b.radicacion) ||
+				a.radicacion.localeCompare(b.radicacion, "es"),
+		)
+		.map(({ radicacion: _radicacion, ...row }) => row);
 }
 
 /** Filas de Sala de Cámara (radicación): una por sala, con los fueros donde aparece. Numéricas primero, después las de letra. */

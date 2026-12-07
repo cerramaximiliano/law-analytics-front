@@ -7,6 +7,7 @@ import HaberCajaPDF, {
 	DatosPdfHaberCaja,
 	HaberCajaEntrada,
 	HaberCajaResultado,
+	ReajustePdf,
 	SeriePdfHaberCaja,
 } from "components/calculator/HaberCajaPDF";
 import type { ValidacionPdf } from "components/calculator/PrevisionalRetroactivoPDF";
@@ -28,6 +29,8 @@ export interface DescargarPdfHaberCajaParams {
 	 * sale el PDF; `prestacion`: el nombre legible que muestra la página pública. Sin esta opción, el PDF sale sin código.
 	 */
 	validar?: { calculatorId?: string | null; prestacion?: string | null; expedienteAdmin?: string | null } | null;
+	/** Planilla del haber reajustado (`resultado` es el reajustado): parámetros de la sentencia y haber de caja. Sin código de validación. */
+	reajuste?: ReajustePdf | null;
 }
 
 /**
@@ -72,6 +75,7 @@ export async function descargarPdfHaberCaja({
 	serie,
 	nombreArchivo,
 	validar,
+	reajuste,
 }: DescargarPdfHaberCajaParams): Promise<boolean> {
 	if (!resultado || !entrada?.fechas?.fad) {
 		enqueueSnackbar("Este cálculo no tiene el detalle necesario para generar el PDF", { variant: "warning" });
@@ -97,12 +101,14 @@ export async function descargarPdfHaberCaja({
 				serie: serie?.filas?.length ? serie : null,
 				datos: { ...datos, emitido: dayjs().format("DD/MM/YYYY") },
 				validacion,
+				reajuste: reajuste || null,
 			}) as unknown as ReactElement<ComponentProps<typeof Document>>,
 		).toBlob();
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement("a");
 		a.href = url;
-		a.download = nombreArchivo || nombreArchivoHaberCaja(datos.titular, entrada.fechas.fad);
+		const nombre = nombreArchivoHaberCaja(datos.titular, entrada.fechas.fad);
+		a.download = nombreArchivo || (reajuste ? nombre.replace(/^haber-de-caja/, "haber-reajustado") : nombre);
 		document.body.appendChild(a);
 		a.click();
 		a.remove();

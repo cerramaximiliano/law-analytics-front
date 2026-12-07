@@ -1,0 +1,538 @@
+{
+ "_fuente": "Lo que responde GET /api/previsional/catalogo-ui con el catálogo de fábrica del hub (law-analytics-server, services/previsionalCatalogoUI.js). Regenerar si cambia la semilla.",
+ "criterios": [
+  {
+   "tipo": "criterio",
+   "id": "sanchez",
+   "label": "Nivel general de las remuneraciones",
+   "habilitado": true,
+   "orden": 10,
+   "fallo": "Sánchez (CSJN, 17/5/2005)",
+   "segmentos": [
+    {
+     "indice": "ngr_extendido",
+     "desde": null,
+     "hasta": "1995-03"
+    },
+    {
+     "indice": "sin_movilidad",
+     "desde": "1995-04",
+     "hasta": "2001-12",
+     "relleno": true
+    }
+   ],
+   "requiere": []
+  },
+  {
+   "tipo": "criterio",
+   "id": "badaro",
+   "label": "Índice de salarios del INDEC, anual",
+   "habilitado": true,
+   "orden": 20,
+   "fallo": "Badaro (CSJN, 26/11/2007)",
+   "segmentos": [
+    {
+     "indice": "sin_movilidad",
+     "desde": null,
+     "hasta": "2001-12",
+     "relleno": true
+    },
+    {
+     "indice": "badaro_isal",
+     "desde": "2002-01",
+     "hasta": "2006-12"
+    }
+   ],
+   "requiere": []
+  },
+  {
+   "tipo": "criterio",
+   "id": "ley27426_2020",
+   "label": "Ley 27.426 durante la suspensión de 2020",
+   "habilitado": true,
+   "orden": 30,
+   "fallo": "Continuidad de la ley 27.426",
+   "segmentos": [
+    {
+     "indice": "ley_27426_diferido_6_meses",
+     "desde": "2020-02",
+     "hasta": "2020-12"
+    }
+   ],
+   "requiere": []
+  },
+  {
+   "tipo": "criterio",
+   "id": "torelli",
+   "label": "Recomposición por la movilidad suspendida en 2020",
+   "habilitado": true,
+   "orden": 40,
+   "fallo": "Torelli y Rojas (CFSS Sala II, 18/9/2023)",
+   "segmentos": [
+    {
+     "indice": "recomposicion_ley_27426",
+     "desde": "2021-01",
+     "hasta": "2021-01"
+    }
+   ],
+   "requiere": []
+  },
+  {
+   "tipo": "criterio",
+   "id": "ley27426_2021_2024",
+   "label": "Ley 27.426 (70 % IPC y 30 % RIPTE, trimestral)",
+   "habilitado": true,
+   "orden": 50,
+   "fallo": "Galletta (CFSS Sala II, 13/11/2026)",
+   "segmentos": [
+    {
+     "indice": "ley_27426_diferido_6_meses",
+     "desde": "2021-02",
+     "hasta": "2024-03"
+    }
+   ],
+   "requiere": []
+  },
+  {
+   "tipo": "criterio",
+   "id": "galletta_piso",
+   "label": "El mayor entre la ley 27.426 y el aumento general, por trimestre",
+   "habilitado": true,
+   "orden": 60,
+   "fallo": "Galletta con piso trimestral",
+   "segmentos": [
+    {
+     "indice": "mayor_27426_o_general",
+     "desde": "2021-02",
+     "hasta": "2024-03"
+    }
+   ],
+   "requiere": []
+  },
+  {
+   "tipo": "criterio",
+   "id": "cortes_marzo_2021",
+   "label": "Aumento de marzo de 2021 por el segundo semestre de 2020",
+   "habilitado": true,
+   "orden": 70,
+   "fallo": "Cortés (Cámara Federal de Mendoza, Sala A, 4/11/2024)",
+   "segmentos": [
+    {
+     "indice": "aumento_mar_2021_sem2_2020",
+     "desde": "2021-02",
+     "hasta": "2021-03"
+    }
+   ],
+   "requiere": []
+  },
+  {
+   "tipo": "criterio",
+   "id": "cortes_trimestral",
+   "label": "IPC trimestral con tres meses de atraso",
+   "habilitado": true,
+   "orden": 80,
+   "fallo": "Cortés (Cámara Federal de Mendoza, Sala A, 4/11/2024)",
+   "segmentos": [
+    {
+     "indice": "ipc_trimestral_retrasado_3m",
+     "desde": "2021-04",
+     "hasta": "2024-03"
+    }
+   ],
+   "requiere": []
+  },
+  {
+   "tipo": "criterio",
+   "id": "aguirre",
+   "label": "IPC de octubre-diciembre de 2023 en marzo de 2024 y de enero-marzo de 2024 en junio",
+   "habilitado": true,
+   "orden": 90,
+   "fallo": "Aguirre (CFSS Sala III, 5/11/2026) y mayoría de la Sala I en Pena (17/11/2026)",
+   "segmentos": [
+    {
+     "indice": "aguirre_ipc_trimestral",
+     "desde": "2024-03",
+     "hasta": "2024-06"
+    }
+   ],
+   "requiere": []
+  },
+  {
+   "tipo": "criterio",
+   "id": "ley27426_junio_2024",
+   "label": "Ley 27.426 hasta junio de 2024: sin aumento en abril y mayo, 45,88 % en junio",
+   "habilitado": true,
+   "orden": 100,
+   "fallo": "Galletta, texto literal",
+   "segmentos": [
+    {
+     "indice": "ley_27426_diferido_6_meses",
+     "desde": "2024-04",
+     "hasta": "2024-06"
+    }
+   ],
+   "requiere": [
+    "ley27426_2021_2024"
+   ]
+  },
+  {
+   "tipo": "criterio",
+   "id": "galletta_art4",
+   "label": "Aumentos del art. 4 del DNU 274/24 y, en junio, además el 45,88 % de la ley 27.426",
+   "habilitado": true,
+   "orden": 110,
+   "fallo": "Amayo, punto 5°, apartado III (CFSS Sala II, 27/11/2026), sin la diferencia de enero-marzo de 2024",
+   "segmentos": [
+    {
+     "indice": "art4_dnu_274_24_con_27426_junio",
+     "desde": "2024-04",
+     "hasta": "2024-06"
+    }
+   ],
+   "requiere": [
+    "ley27426_2021_2024",
+    "galletta_piso"
+   ]
+  },
+  {
+   "tipo": "criterio",
+   "id": "amayo",
+   "label": "Aumentos del art. 4 del DNU 274/24 y, en junio, además el 45,88 % y la diferencia de enero-marzo de 2024 de la ley 27.426",
+   "habilitado": true,
+   "orden": 120,
+   "fallo": "Amayo (CFSS Sala II, 27/11/2026)",
+   "segmentos": [
+    {
+     "indice": "amayo_art4_dnu_27426_junio_y_diferencia",
+     "desde": "2024-04",
+     "hasta": "2024-06"
+    }
+   ],
+   "requiere": [
+    "ley27426_2021_2024"
+   ]
+  },
+  {
+   "tipo": "criterio",
+   "id": "empalme_julio_2024",
+   "label": "Empalme en julio de 2024: 70 % IPC y 30 % RIPTE de enero-abril de 2024",
+   "habilitado": true,
+   "orden": 130,
+   "fallo": "Galletta con empalme de julio",
+   "segmentos": [
+    {
+     "indice": "empalme_27426_dnu_70_30_julio_2024",
+     "desde": "2024-07",
+     "hasta": "2024-07"
+    }
+   ],
+   "requiere": [
+    "ley27426_junio_2024"
+   ]
+  },
+  {
+   "tipo": "criterio",
+   "id": "ley27426_tres_meses",
+   "label": "Ley 27.426 con tres meses de atraso (70 % IPC y 30 % RIPTE, trimestral)",
+   "habilitado": false,
+   "orden": 140,
+   "fallo": "",
+   "segmentos": [
+    {
+     "indice": "ley_27426_diferido_3_meses",
+     "desde": "2021-01",
+     "hasta": "2026-12"
+    }
+   ],
+   "requiere": []
+  },
+  {
+   "tipo": "criterio",
+   "id": "ipc_dos_meses",
+   "label": "IPC mensual con dos meses de atraso",
+   "habilitado": false,
+   "orden": 150,
+   "fallo": "",
+   "segmentos": [
+    {
+     "indice": "ipc_mensual_retrasado_2m",
+     "desde": "2018-01",
+     "hasta": "2024-03"
+    }
+   ],
+   "requiere": []
+  }
+ ],
+ "patrones": [
+  {
+   "tipo": "patron",
+   "id": "aumentos_generales",
+   "label": "Solo aumentos generales ANSES",
+   "habilitado": true,
+   "orden": 10,
+   "descripcion": "Aplica los aumentos generales ANSES en todo el período, sin doctrinas adicionales.",
+   "tramos": [
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": null
+    }
+   ],
+   "generador": null,
+   "estricto": false,
+   "noInferiorAlPercibido": false
+  },
+  {
+   "tipo": "patron",
+   "id": "badaro",
+   "label": "Badaro — índice de salarios INDEC hasta 12/2006",
+   "habilitado": true,
+   "orden": 20,
+   "descripcion": "Sin movilidad hasta 12/2001 → índice de salarios INDEC (nivel general, anual) hasta 12/2006 → aumentos generales desde 1/2007.",
+   "tramos": [
+    {
+     "indice": "sin_movilidad",
+     "desde": null
+    },
+    {
+     "indice": "badaro_isal",
+     "desde": "2002-01"
+    },
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": "2007-01"
+    }
+   ],
+   "generador": "badaro",
+   "estricto": false,
+   "noInferiorAlPercibido": false
+  },
+  {
+   "tipo": "patron",
+   "id": "sanchez_badaro",
+   "label": "Sánchez y Badaro — remuneraciones hasta 03/1995 e índice de salarios hasta 12/2006",
+   "habilitado": true,
+   "orden": 30,
+   "descripcion": "Nivel general de las remuneraciones (extendido) hasta 03/1995 → sin movilidad hasta 12/2001 → índice de salarios INDEC (anual) hasta 12/2006 → aumentos generales desde 1/2007.",
+   "tramos": [
+    {
+     "indice": "ngr_extendido",
+     "desde": null
+    },
+    {
+     "indice": "sin_movilidad",
+     "desde": "1995-04"
+    },
+    {
+     "indice": "badaro_isal",
+     "desde": "2002-01"
+    },
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": "2007-01"
+    }
+   ],
+   "generador": "sanchez_badaro",
+   "estricto": false,
+   "noInferiorAlPercibido": false
+  },
+  {
+   "tipo": "patron",
+   "id": "torelli",
+   "label": "Recomposición Ley 27.426 — Torelli",
+   "habilitado": true,
+   "orden": 40,
+   "descripcion": "Aumentos generales hasta 12/2020 → recomposición Torelli en 1/2021 (salto único) → aumentos generales desde 2/2021.",
+   "tramos": [
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": null
+    },
+    {
+     "indice": "recomposicion_ley_27426",
+     "desde": "2021-01"
+    },
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": "2021-02"
+    }
+   ],
+   "generador": null,
+   "estricto": false,
+   "noInferiorAlPercibido": false
+  },
+  {
+   "tipo": "patron",
+   "id": "continuidad",
+   "label": "Continuidad Ley 27.426",
+   "habilitado": true,
+   "orden": 50,
+   "descripcion": "Aumentos generales hasta 1/2020 → Ley 27.426 mes a mes (2/2020 - 1/2021) → aumentos generales desde 2/2021.",
+   "tramos": [
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": null
+    },
+    {
+     "indice": "ley_27426_diferido_6_meses",
+     "desde": "2020-02"
+    },
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": "2021-02"
+    }
+   ],
+   "generador": null,
+   "estricto": true,
+   "noInferiorAlPercibido": false
+  },
+  {
+   "tipo": "patron",
+   "id": "cortes",
+   "label": "Precedente Cortes, Leonardo Evaristo",
+   "habilitado": true,
+   "orden": 60,
+   "descripcion": "Aumentos generales hasta 12/2020 → recomposición Torelli en 1/2021 → aumento Marzo 2021 (segundo semestre 2020) → IPC trimestral retrasado 3 meses (4/2021 - 3/2024) → aumentos generales desde 4/2024.",
+   "tramos": [
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": null
+    },
+    {
+     "indice": "recomposicion_ley_27426",
+     "desde": "2021-01"
+    },
+    {
+     "indice": "aumento_mar_2021_sem2_2020",
+     "desde": "2021-02"
+    },
+    {
+     "indice": "ipc_trimestral_retrasado_3m",
+     "desde": "2021-04"
+    },
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": "2024-04"
+    }
+   ],
+   "generador": null,
+   "estricto": false,
+   "noInferiorAlPercibido": false
+  },
+  {
+   "tipo": "patron",
+   "id": "galletta",
+   "label": "Precedente Galletta — Ley 27.426 hasta 6/2024",
+   "habilitado": true,
+   "orden": 70,
+   "descripcion": "Aumentos generales hasta 12/2020 → recomposición Torelli en 1/2021 → Ley 27.426 (IPC+RIPTE) hasta 6/2024, en lugar de la ley 27.609 → aumentos generales (decreto 274/24) desde 7/2024. En abril y mayo de 2024 el haber no aumenta y en junio sube 45,88 %. Es el fallo tal como fue dictado. Las variantes (sin recomposición, art. 4 del DNU 274/24, empalme de julio, piso trimestral) se arman criterio por criterio. En BlueCorp: «Galletta, Sala II (27426 desde 01/2021, con recomposición 2020 a enero 2021)».",
+   "tramos": [
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": null
+    },
+    {
+     "indice": "recomposicion_ley_27426",
+     "desde": "2021-01"
+    },
+    {
+     "indice": "ley_27426_diferido_6_meses",
+     "desde": "2021-02"
+    },
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": "2024-07"
+    }
+   ],
+   "generador": null,
+   "estricto": false,
+   "noInferiorAlPercibido": true
+  },
+  {
+   "tipo": "patron",
+   "id": "aguirre",
+   "label": "Precedente Aguirre — IPC trimestral en marzo y junio de 2024",
+   "habilitado": true,
+   "orden": 80,
+   "descripcion": "Aumentos generales hasta 2/2024; en marzo de 2024 el IPC de octubre-diciembre de 2023 (53,29 %) en lugar del aumento de la ley 27.609, abril y mayo sin aumento, y en junio el IPC de enero-marzo de 2024 (51,62 %) → aumentos generales desde 7/2024. Es también la pauta de la mayoría en Pena. En BlueCorp: «Aguirre, Jorge Alberto (trimestral)».",
+   "tramos": [
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": null
+    },
+    {
+     "indice": "aguirre_ipc_trimestral",
+     "desde": "2024-03"
+    },
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": "2024-07"
+    }
+   ],
+   "generador": null,
+   "estricto": false,
+   "noInferiorAlPercibido": true
+  },
+  {
+   "tipo": "patron",
+   "id": "amayo",
+   "label": "Precedente Amayo — empalme de junio de 2024 con la diferencia de enero-marzo",
+   "habilitado": true,
+   "orden": 90,
+   "descripcion": "Recomposición de enero de 2021 y Ley 27.426 hasta 3/2024; en abril, mayo y junio de 2024 los aumentos del art. 4 del DNU 274/24; en junio, además, el 45,88 % de la Ley 27.426 y la diferencia de enero-marzo de 2024 (49,86 % de la Ley 27.426 contra lo que dio el decreto en abril y mayo), calculada sobre el haber de marzo → aumentos generales desde 7/2024. Toma el haber recompuesto de enero de 2021 como base. Sin contraste con BlueCorp ni con planillas: todavía no hay liquidaciones con esta pauta.",
+   "tramos": [
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": null
+    },
+    {
+     "indice": "recomposicion_ley_27426",
+     "desde": "2021-01"
+    },
+    {
+     "indice": "ley_27426_diferido_6_meses",
+     "desde": "2021-02"
+    },
+    {
+     "indice": "amayo_art4_dnu_27426_junio_y_diferencia",
+     "desde": "2024-04"
+    },
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": "2024-07"
+    }
+   ],
+   "generador": null,
+   "estricto": false,
+   "noInferiorAlPercibido": true
+  },
+  {
+   "tipo": "patron",
+   "id": "amayo_sin_recomposicion",
+   "label": "Precedente Amayo — sin incorporar la recomposición de 2021",
+   "habilitado": true,
+   "orden": 100,
+   "descripcion": "Aumentos generales hasta 2/2021 y Ley 27.426 de 3/2021 a 3/2024; en abril, mayo y junio de 2024 los aumentos del art. 4 del DNU 274/24; en junio, además, el 45,88 % de la Ley 27.426 y la diferencia de enero-marzo de 2024 sobre el haber de marzo → aumentos generales desde 7/2024. Hasta 5/2024 el haber queda por debajo de lo cobrado: la diferencia aparece en junio de 2024.",
+   "tramos": [
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": null
+    },
+    {
+     "indice": "ley_27426_diferido_6_meses",
+     "desde": "2021-03"
+    },
+    {
+     "indice": "amayo_art4_dnu_27426_junio_y_diferencia",
+     "desde": "2024-04"
+    },
+    {
+     "indice": "aumentos_generales_anses",
+     "desde": "2024-07"
+    }
+   ],
+   "generador": null,
+   "estricto": false,
+   "noInferiorAlPercibido": true
+  }
+ ]
+}

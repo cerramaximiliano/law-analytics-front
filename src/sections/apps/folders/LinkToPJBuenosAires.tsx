@@ -34,6 +34,7 @@ import LinkChangesNotice from "./LinkChangesNotice";
 import logoPJBuenosAires from "assets/images/logos/logo_pj_buenos_aires.svg";
 import mevWorkersService, { NavigationCode } from "api/workersMev";
 import mevCredentialsService from "api/mevCredentials";
+import MevUsageNotice from "components/MevUsageNotice";
 import { trackActivity } from "utils/productAnalytics";
 import ExpedienteSplitSuggestions from "components/UI/ExpedienteSplitSuggestions";
 import {
@@ -700,6 +701,11 @@ const LinkToPJBuenosAires = ({ open, onCancel, onBack, folderId, folderName, fol
 												: "Con tu cuenta del portal MEV (mev.scba.gov.ar) consultamos esta y todas tus causas de Buenos Aires. La guardamos como la credencial de tu cuenta (una sola, para todas). Tu contraseña se almacena encriptada (AES-256)."}
 										</Alert>
 									</Grid>
+									{credState !== "disabled" && (
+										<Grid item xs={12}>
+											<MevUsageNotice compact />
+										</Grid>
+									)}
 									{credError && (
 										<Grid item xs={12}>
 											<Alert severity="error" onClose={() => setCredError("")}>

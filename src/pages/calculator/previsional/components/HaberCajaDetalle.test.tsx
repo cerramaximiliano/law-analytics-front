@@ -36,7 +36,7 @@ describe("HaberCajaDetalle", () => {
 		expect(servicios.getByText("124 meses (10 a 4 m)")).toBeInTheDocument();
 		const reglas = within(screen.getByRole("table", { name: "Reglas aplicadas" }));
 		expect(reglas.getByText("Mes de la cesación")).toBeInTheDocument();
-		expect(reglas.getByText("Opción")).toBeInTheDocument();
+		expect(reglas.getByText("Distinto de la norma")).toBeInTheDocument();
 	});
 
 	it("no dibuja nada si el resultado no trae el detalle (guardado con una versión anterior)", () => {
