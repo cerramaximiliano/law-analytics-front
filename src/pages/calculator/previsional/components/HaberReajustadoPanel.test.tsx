@@ -228,6 +228,31 @@ describe("haber reajustado: panel", { timeout: 60000 }, () => {
 		expect(reajusteGuardado({ reajuste: { opciones: {} } })).toBeNull();
 	});
 
+	it("la movilidad mensual guardada vuelve al reabrir, sin pedirla al hub", async () => {
+		const filas = [
+			{ mes: "2004-08", PBU: 100, PC: 400, PAP: 100, haberPuro: 600, haberAlPago: 600, cambio: "primer mes: 16 de 30 días" },
+			{ mes: "2004-09", PBU: 200, PC: 800, PAP: 200, haberPuro: 1200, haberAlPago: 1200 },
+		];
+		const g = reajusteGuardado({
+			programa: "bluecorp",
+			input: { prestacion: "jubilacion" },
+			resultado: caja,
+			reajuste: {
+				opciones: OPCIONES_REAJUSTE_INICIALES,
+				entrada: {},
+				resultado: respuesta.reajustado,
+				entradaRetroactivo: respuesta.entradaRetroactivo,
+				serieMensual: { desde: "2004-08", hasta: "2004-09", filas },
+			},
+		});
+		expect(g?.serie?.filas).toHaveLength(2);
+		const alCambiar = vi.fn();
+		render(<HaberReajustadoPanel entrada={{} as any} caja={caja} onIrAlRetroactivo={vi.fn()} inicial={g as any} onCambio={alCambiar} />);
+		expect(screen.getByText("primer mes: 16 de 30 días")).toBeTruthy();
+		expect(post).not.toHaveBeenCalled();
+		expect(alCambiar.mock.calls[0][0].serie.filas).toHaveLength(2);
+	});
+
 	it("la cadena a mano reemplaza al buscador de fallos; Volonté solo se ofrece si el haber de caja tiene autónomos", async () => {
 		const { rerender } = render(<HaberReajustadoPanel entrada={{} as any} caja={caja} onIrAlRetroactivo={vi.fn()} />);
 		expect(screen.queryByRole("checkbox", { name: /por Volonté/ })).toBeNull();

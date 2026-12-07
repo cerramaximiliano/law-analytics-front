@@ -240,6 +240,7 @@ export default function HaberCajaResultado({
 						entradaRetroactivo: reajuste.respuesta.entradaRetroactivo,
 						datosVersion: reajuste.respuesta.datosVersion,
 						seriesVersion: reajuste.respuesta.seriesVersion,
+						...(reajuste.serie ? { serieMensual: reajuste.serie } : {}),
 					},
 			  }
 			: {}),

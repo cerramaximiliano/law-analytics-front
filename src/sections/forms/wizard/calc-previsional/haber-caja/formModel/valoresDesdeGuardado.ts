@@ -169,6 +169,7 @@ export function reajusteGuardado(v: any) {
 			reajustado: g.resultado,
 			entradaRetroactivo: g.entradaRetroactivo,
 		},
+		...(g.serieMensual?.filas?.length ? { serie: g.serieMensual } : {}),
 	};
 }
 

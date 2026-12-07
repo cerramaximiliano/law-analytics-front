@@ -70,6 +70,8 @@ interface Props {
 export interface ReajusteGuardado {
 	opciones: OpcionesReajuste;
 	respuesta: HaberReajustadoRespuesta;
+	/** La movilidad mensual del reajustado, si se generó: vuelve al reabrir el cálculo. */
+	serie?: SerieMensualHaberCaja | null;
 }
 
 const pesos = (n: number | null | undefined) =>
@@ -120,7 +122,7 @@ export default function HaberReajustadoPanel({
 	const [error, setError] = useState<string | null>(null);
 	const [respuesta, setRespuesta] = useState<HaberReajustadoRespuesta | null>(inicial?.respuesta?.reajustado ? inicial.respuesta : null);
 	// «Movilidad del haber mensual» del reajustado: el haber reclamado mes a mes (anexo de la planilla)
-	const [serie, setSerie] = useState<SerieMensualHaberCaja | null>(null);
+	const [serie, setSerie] = useState<SerieMensualHaberCaja | null>(inicial?.respuesta?.reajustado ? inicial.serie || null : null);
 	const [generandoSerie, setGenerandoSerie] = useState(false);
 	const [errorSerie, setErrorSerie] = useState<string | null>(null);
 
@@ -132,9 +134,9 @@ export default function HaberReajustadoPanel({
 
 	// el reajuste a la vista se avisa hacia arriba: se guarda junto al haber de caja
 	useEffect(() => {
-		onCambio?.(respuesta ? { opciones: o, respuesta } : null);
+		onCambio?.(respuesta ? { opciones: o, respuesta, ...(serie ? { serie } : {}) } : null);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [respuesta]);
+	}, [respuesta, serie]);
 
 	useEffect(() => {
 		let vivo = true;
