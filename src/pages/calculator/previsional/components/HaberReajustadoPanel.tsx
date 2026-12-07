@@ -451,6 +451,21 @@ export default function HaberReajustadoPanel({
 					</TextField>
 				</Grid>
 				<Grid item xs={12} md={4}>
+					<InputLabel sx={{ mb: 0.5 }}>Aumento de la PAP de 7/2007</InputLabel>
+					<TextField
+						select
+						size="small"
+						fullWidth
+						value={o.pap2007 || "proporcional"}
+						onChange={(e) => cambiar({ pap2007: e.target.value as OpcionesReajuste["pap2007"] })}
+						inputProps={{ "aria-label": "Aumento de la PAP de 7/2007" }}
+						helperText="Solo si la PAP nació al 0,85 % y el haber es anterior a 7/2007."
+					>
+						<MenuItem value="proporcional">Sigue la movilidad del fallo</MenuItem>
+						<MenuItem value="general">Con los aumentos generales</MenuItem>
+					</TextField>
+				</Grid>
+				<Grid item xs={12} md={4}>
 					<InputLabel sx={{ mb: 0.5 }}>Pasa a pensión derivada desde</InputLabel>
 					<Stack direction="row" spacing={1}>
 						<TextField

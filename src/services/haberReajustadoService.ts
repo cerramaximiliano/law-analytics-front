@@ -35,6 +35,8 @@ export interface ReajusteInput {
 		baseISAL?: "mesInicial";
 		/** Jubilación que pasa a pensión derivada: desde el mes de `fecha` el haber sigue al `porcentaje`. */
 		pension?: { fecha: string; porcentaje: number };
+		/** Aumento de la PAP de 7/2007: por defecto sigue la movilidad del fallo; "general" lo suma con los aumentos generales. */
+		pap2007?: "general";
 	};
 	/** Autónomos por Volonté: el hub toma los períodos de autónomos cargados en el haber de caja. */
 	autonomos?: { volonte: true; anios?: AniosAutonomos };
@@ -155,6 +157,8 @@ export interface OpcionesReajuste {
 	/** Fecha de fallecimiento (AAAA-MM-DD) si la jubilación pasa a pensión derivada dentro del período; vacío si no. */
 	pensionFecha: string;
 	pensionPct: number;
+	/** BlueCorp: «¿Aumento de PAP del 7/2007 en la parte proporcional de la movilidad?» (Sí = "proporcional"). */
+	pap2007: "proporcional" | "general";
 	confiscatoriedad: string;
 }
 
@@ -181,6 +185,7 @@ export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
 	baseISAL: "diciembreAnterior",
 	pensionFecha: "",
 	pensionPct: 70,
+	pap2007: "proporcional",
 	confiscatoriedad: "",
 };
 
@@ -215,6 +220,7 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 			piso: o.piso,
 			...(o.refuerzos !== "no" ? { refuerzos: o.refuerzos } : {}),
 			...(o.baseISAL === "mesInicial" ? { baseISAL: "mesInicial" as const } : {}),
+			...(o.pap2007 === "general" ? { pap2007: "general" as const } : {}),
 			...(/^\d{4}-\d{2}-\d{2}$/.test(o.pensionFecha || "") && o.pensionPct > 0 && o.pensionPct <= 100 ? { pension: { fecha: o.pensionFecha, porcentaje: o.pensionPct } } : {}),
 		},
 	};
@@ -283,6 +289,7 @@ export function parametrosDelReajuste(
 		{ k: "Haber mínimo garantizado", v: piso },
 		{ k: "Refuerzos previsionales", v: refuerzos },
 		...(o.baseISAL === "mesInicial" ? [{ k: "Índice de salarios", v: "Primer aumento desde el valor del mes inicial" }] : []),
+		...(o.pap2007 === "general" ? [{ k: "Aumento de la PAP de 7/2007", v: "Con los aumentos generales, fuera de la movilidad del fallo" }] : []),
 		...(/^\d{4}-\d{2}-\d{2}$/.test(o.pensionFecha || "") ? [{ k: "Pensión derivada", v: `${o.pensionPct} % desde el ${o.pensionFecha.split("-").reverse().join("/")}` }] : []),
 		{ k: "Confiscatoriedad admitida", v: nombres.confiscatoriedad || (o.confiscatoriedad ? o.confiscatoriedad : "Sin confiscatoriedad") },
 	];
