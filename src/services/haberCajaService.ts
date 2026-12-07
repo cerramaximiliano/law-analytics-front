@@ -147,7 +147,7 @@ export interface HaberCajaInput {
 	prestacion: PrestacionHaberCaja;
 	porcentajePension?: number;
 	/** Prestación anticipada: true (porcentaje según la fecha) o el porcentaje. */
-	anticipada?: boolean | { porcentaje: number };
+	anticipada?: boolean | { porcentaje?: number; conversion?: string };
 	/** Pensión derivada sobre la prestación del causante: mes del fallecimiento (AAAA-MM-DD) y porcentaje. */
 	pensionDerivada?: { fallecimiento: string; porcentaje: number };
 	/** Retiro por invalidez y pensión directa: aportante regular (70 % del ingreso base) o irregular con derecho (50 %). */

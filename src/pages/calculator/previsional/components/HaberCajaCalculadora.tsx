@@ -1,3 +1,4 @@
+import type { OpcionesReajuste } from "services/haberReajustadoService";
 import React, { ClipboardEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 // material-ui
@@ -705,6 +706,17 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 							/>
 						</Grid>
 					)}
+					{anticipada && (
+						<Grid item xs={12} sm={6} md={3}>
+							<TextField
+								fullWidth
+								label="Cumple la edad en"
+								placeholder="MM/AAAA"
+								helperText="65 años los varones, 60 las mujeres: desde ese mes el haber se paga entero"
+								{...getFieldProps("anticipadaConversion")}
+							/>
+						</Grid>
+					)}
 					<Grid item xs={12} sm={6} md={3}>
 						<TextField
 							select
@@ -1389,6 +1401,11 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 	});
 	// Rango de la serie mensual que está a la vista: al recalcular se vuelve a generar con ese rango
 	const serieALaVista = useRef<RangoSerie | null>(null);
+	// opciones del haber reajustado a la vista: el resultado se vuelve a montar en cada cálculo y el panel las retoma
+	const opcionesReajusteALaVista = useRef<OpcionesReajuste | null>(null);
+	const alCambiarOpcionesReajuste = useCallback((o: OpcionesReajuste) => {
+		opcionesReajusteALaVista.current = o;
+	}, []);
 	const alCambiarSerie = useCallback((serie: SerieMensualHaberCaja | null) => {
 		serieALaVista.current = serie ? serie.rango || {} : null;
 	}, []);
@@ -1525,6 +1542,8 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 					regenerarSerie={calculo.n > 0 ? serieALaVista.current : null}
 					onSerie={alCambiarSerie}
 					sinAcceso={sinAcceso}
+					opcionesReajuste={calculo.n > 0 ? opcionesReajusteALaVista.current : null}
+					onOpcionesReajuste={alCambiarOpcionesReajuste}
 				/>
 			)}
 		</Stack>

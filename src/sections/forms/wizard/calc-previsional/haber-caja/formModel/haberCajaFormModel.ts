@@ -61,6 +61,8 @@ export interface HaberCajaValues {
 	/** Guardados anteriores: la anticipada era una casilla sobre la jubilación. Hoy es una prestación del selector. */
 	anticipada: boolean;
 	anticipadaPorcentaje: number | string;
+	/** Anticipada: mes en que el titular cumple la edad (MM/AAAA); desde ahí el haber se paga entero. */
+	anticipadaConversion: string;
 	porcentajePension: number | string;
 	/** «¿Es pensión derivada?»: sobre la prestación del causante, con su porcentaje y la fecha del fallecimiento. */
 	pensionDerivada: boolean;
@@ -160,6 +162,7 @@ export const valoresIniciales = (): HaberCajaValues => ({
 	prestacion: "jubilacion",
 	anticipada: false,
 	anticipadaPorcentaje: "",
+	anticipadaConversion: "",
 	porcentajePension: "",
 	pensionDerivada: false,
 	pensionDerivadaPorcentaje: "",
@@ -394,6 +397,7 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 	const pctPension = porcentajeDe(values.porcentajePension);
 	const derechohabientes = esPension ? derechohabientesDe(values) : undefined;
 	const pctAnticipada = porcentajeDe(values.anticipadaPorcentaje);
+	const conversionAnticipada = texto(values.anticipadaConversion) ? normalizarPeriodo(values.anticipadaConversion) : null;
 	const reciprocidad = porcentajeDe(values.reciprocidad);
 	const promedioDesde = texto(values.promedioDesde) ? normalizarPeriodo(values.promedioDesde) : null;
 	const promedioHasta = texto(values.promedioHasta) ? normalizarPeriodo(values.promedioHasta) : null;
@@ -404,7 +408,14 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 		...(values.prestacion === "pensionJubilacion" ? { viaPension: "pbu" as const } : {}),
 		...(esPension && pctPension !== undefined ? { porcentajePension: pctPension } : {}),
 		...(derechohabientes ? { derechohabientes } : {}),
-		...(anticipada ? { anticipada: pctAnticipada !== undefined ? { porcentaje: pctAnticipada } : true } : {}),
+		...(anticipada
+			? {
+					anticipada:
+						pctAnticipada !== undefined || conversionAnticipada
+							? { ...(pctAnticipada !== undefined ? { porcentaje: pctAnticipada } : {}), ...(conversionAnticipada ? { conversion: conversionAnticipada } : {}) }
+							: true,
+			  }
+			: {}),
 		...(derivada && pctDerivada !== undefined
 			? { pensionDerivada: { fallecimiento: values.pensionDerivadaFallecimiento, porcentaje: pctDerivada } }
 			: {}),

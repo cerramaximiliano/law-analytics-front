@@ -60,6 +60,10 @@ interface Props {
 	inicial?: ReajusteGuardado | null;
 	/** Avisa el reajuste calculado que queda a la vista (o null), para guardarlo junto al haber de caja. */
 	onCambio?: (reajuste: ReajusteGuardado | null) => void;
+	/** Opciones elegidas en el cálculo anterior (al recalcular el haber de caja el panel arranca con ellas). */
+	opcionesPrevias?: OpcionesReajuste | null;
+	/** Avisa cada cambio de opciones, para conservarlas al recalcular el haber de caja. */
+	onOpciones?: (opciones: OpcionesReajuste) => void;
 }
 
 /** Lo que se guarda del haber reajustado dentro del haber de caja (`variables.reajuste`). */
@@ -88,6 +92,12 @@ const REFUERZOS: { value: OpcionesReajuste["refuerzos"]; label: string }[] = [
 	{ value: "ambos", label: "Sí, en los dos" },
 ];
 
+/** Suplemento por movilidad, suma fija del DNU 163/20 y bonificación por zona austral de la fila: lo que va fuera de PBU, PC y PAP. */
+const suplementosDe = (f: object) => {
+	const x = f as { suplemento?: number; sumaFija?: number; zonaAustral?: number };
+	return Math.round(((x.suplemento || 0) + (x.sumaFija || 0) + (x.zonaAustral || 0)) * 100) / 100;
+};
+
 export default function HaberReajustadoPanel({
 	entrada,
 	caja,
@@ -98,9 +108,11 @@ export default function HaberReajustadoPanel({
 	inicial,
 	onCambio,
 	onDescargarPdf,
+	opcionesPrevias,
+	onOpciones,
 }: Props) {
 	const [descargando, setDescargando] = useState(false);
-	const [o, setO] = useState<OpcionesReajuste>({ ...OPCIONES_REAJUSTE_INICIALES, ...(inicial?.opciones || {}) });
+	const [o, setO] = useState<OpcionesReajuste>({ ...OPCIONES_REAJUSTE_INICIALES, ...(inicial?.opciones || opcionesPrevias || {}) });
 	const [catalogo, setCatalogo] = useState<CatalogoReajuste | null>(null);
 	const [fallosMovilidad, setFallosMovilidad] = useState<FalloMovilidad[]>([]);
 	const [errorCatalogo, setErrorCatalogo] = useState(false);
@@ -111,6 +123,12 @@ export default function HaberReajustadoPanel({
 	const [serie, setSerie] = useState<SerieMensualHaberCaja | null>(null);
 	const [generandoSerie, setGenerandoSerie] = useState(false);
 	const [errorSerie, setErrorSerie] = useState<string | null>(null);
+
+	// las opciones se avisan hacia arriba: sobreviven a un nuevo cálculo del haber de caja
+	useEffect(() => {
+		onOpciones?.(o);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [o]);
 
 	// el reajuste a la vista se avisa hacia arriba: se guarda junto al haber de caja
 	useEffect(() => {
@@ -664,9 +682,11 @@ export default function HaberReajustadoPanel({
 											<TableCell align="right">PBU</TableCell>
 											<TableCell align="right">PC</TableCell>
 											<TableCell align="right">PAP</TableCell>
+											<TableCell align="right">Suplementos</TableCell>
 											<TableCell align="right">Haber al pago</TableCell>
 											<TableCell align="right">Neto</TableCell>
 											<TableCell align="right">Aguinaldo</TableCell>
+											<TableCell>Qué cambió</TableCell>
 										</TableRow>
 									</TableHead>
 									<TableBody>
@@ -676,9 +696,11 @@ export default function HaberReajustadoPanel({
 												<TableCell align="right">{pesos(f.PBU)}</TableCell>
 												<TableCell align="right">{pesos(f.PC)}</TableCell>
 												<TableCell align="right">{pesos(f.PAP)}</TableCell>
+												<TableCell align="right">{suplementosDe(f) ? pesos(suplementosDe(f)) : "-"}</TableCell>
 												<TableCell align="right">{pesos(f.haberAlPago)}</TableCell>
 												<TableCell align="right">{typeof f.haberNeto === "number" ? pesos(f.haberNeto) : "-"}</TableCell>
 												<TableCell align="right">{f.aguinaldo ? pesos(f.aguinaldo) : "-"}</TableCell>
+												<TableCell sx={{ color: "text.secondary", fontSize: 12, whiteSpace: "nowrap" }}>{(f as { cambio?: string }).cambio || ""}</TableCell>
 											</TableRow>
 										))}
 									</TableBody>

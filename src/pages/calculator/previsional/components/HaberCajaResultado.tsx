@@ -1,3 +1,4 @@
+import type { OpcionesReajuste } from "services/haberReajustadoService";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -84,6 +85,9 @@ interface Props {
 	onSerie?: (serie: SerieMensualHaberCaja | null) => void;
 	/** El plan del usuario no tiene la feature: guardar muestra el aviso de plan en lugar de pedirlo al hub. */
 	sinAcceso?: boolean;
+	/** Opciones del reajustado del cálculo anterior, y aviso de sus cambios (sobreviven al recalcular). */
+	opcionesReajuste?: OpcionesReajuste | null;
+	onOpcionesReajuste?: (opciones: OpcionesReajuste) => void;
 }
 
 const pesos = (n: number | null | undefined) =>
@@ -120,6 +124,8 @@ export default function HaberCajaResultado({
 	regenerarSerie,
 	onSerie,
 	sinAcceso,
+	opcionesReajuste,
+	onOpcionesReajuste,
 }: Props) {
 	const navigate = useNavigate();
 	const user = useSelector((state: any) => state.auth.user);
@@ -152,7 +158,7 @@ export default function HaberCajaResultado({
 	// el haber reajustado que queda a la vista se guarda con el haber de caja (`variables.reajuste`)
 	const [reajuste, setReajuste] = useState<ReajusteGuardado | null>(guardado?.reajuste || null);
 	// la prestación anticipada entra: su conversión a la edad sale del haber de caja (el reclamado se duplica ese mes)
-	const reajustable = values.prestacion === "jubilacion" && !r.pensionDerivada && !r.pensionDirecta;
+	const reajustable = (values.prestacion === "jubilacion" || values.prestacion === "anticipada") && !r.pensionDerivada && !r.pensionDirecta;
 	const prestacion = values.prestacion === "jubilacion" && values.anticipada ? "anticipada" : values.prestacion;
 	const nombrePrestacion = etiquetaPrestacion(prestacion) + (r.pensionDerivada ? " · pensión derivada" : "");
 	// haber único del art. 97: retiro por invalidez o pensión directa
@@ -756,6 +762,8 @@ export default function HaberCajaResultado({
 						});
 					}}
 					onCambio={setReajuste}
+					opcionesPrevias={opcionesReajuste || null}
+					onOpciones={onOpcionesReajuste}
 					sinAcceso={sinAcceso}
 					onSinAcceso={() => setPlanRequerido("modal")}
 					yendoAlRetroactivo={yendoAlRetroactivo}
