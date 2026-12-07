@@ -416,6 +416,7 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 			...(values.solicitud ? { solicitud: values.solicitud } : {}),
 			...(values.alta ? { alta: values.alta } : {}),
 			...(values.acuerdo ? { acuerdo: values.acuerdo } : {}),
+			...(values.inicioPago ? { inicialPago: values.inicioPago } : {}),
 		},
 		...(promedioDesde && promedioHasta ? { periodoPromedio: { desde: promedioDesde, hasta: promedioHasta } } : {}),
 		...(pideServicios ? { servicios } : {}),

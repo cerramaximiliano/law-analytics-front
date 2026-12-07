@@ -236,12 +236,13 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		});
 	});
 
-	it("la fecha inicial de pago está visible y deshabilitada, y sin catálogo avisa y deja la moneda al servidor", async () => {
+	it("la fecha inicial de pago está visible y habilitada, y sin catálogo avisa y deja la moneda al servidor", async () => {
 		get.mockRejectedValue(new Error("sin red"));
 		post.mockResolvedValue({ data: RESPUESTA });
 		render(<HaberCajaCalculadora />);
 		await waitFor(() => expect(screen.getByText(/No se pudo cargar el catálogo/)).toBeInTheDocument());
-		expect(screen.getByLabelText(/Inicial de pago/)).toBeDisabled();
+		// desde el 6/12/2026 interviene: primer mes parcial de la movilidad y días del primer aguinaldo
+		expect(screen.getByLabelText(/Inicial de pago/)).toBeEnabled();
 		expect(celda("Moneda de la fila 1")).toBeDisabled();
 		cargarFormulario();
 		await calcular();

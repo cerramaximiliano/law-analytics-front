@@ -226,14 +226,14 @@ describe("haber de caja: entrada del motor", () => {
 			aplicarMaximo: false,
 			aplicarMinimo: true,
 		});
-		// pensión: porcentaje sí, anticipada no; la fecha inicial de pago nunca viaja
+		// pensión: porcentaje sí, anticipada no; la fecha inicial de pago viaja como `fechas.inicialPago` (desde el 6/12/2026)
 		const pension = armarEntradaHaberCaja(
 			completos({ prestacion: "pension", porcentajePension: 70, anticipada: true, inicioPago: "2019-07-01" }),
 			CATALOGO_PRUEBA,
 		);
 		expect(pension).toMatchObject({ prestacion: "pension", porcentajePension: 70 });
 		expect(pension).not.toHaveProperty("anticipada");
-		expect(JSON.stringify(pension)).not.toContain("2019-07-01");
+		expect(pension.fechas.inicialPago).toBe("2019-07-01");
 	});
 });
 

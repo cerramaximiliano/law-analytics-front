@@ -86,6 +86,7 @@ export function valoresDesdeInput(input: HaberCajaInput, datosExpediente?: any):
 		solicitud: input.fechas?.solicitud || "",
 		alta: input.fechas?.alta || "",
 		acuerdo: input.fechas?.acuerdo || "",
+		inicioPago: input.fechas?.inicialPago || "",
 		promedioDesde: input.periodoPromedio?.desde || "",
 		promedioHasta: input.periodoPromedio?.hasta || "",
 		zonaAustral: !!input.zonaAustral,

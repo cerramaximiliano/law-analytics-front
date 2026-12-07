@@ -826,8 +826,8 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 					{fecha("solicitud", "Solicitud")}
 					{fecha("alta", "Alta")}
 					{fecha("acuerdo", "Acuerdo", "Opcional: suma PBU, PC y PAP a ese mes")}
-					{/* El motor todavía no la usa (movilidad desde el inicio de pago): visible y deshabilitada */}
-					{fecha("inicioPago", "Inicial de pago", "Todavía no interviene en el cálculo", { disabled: true })}
+					{/* Primer mes parcial de la movilidad mensual y días del primer aguinaldo */}
+					{fecha("inicioPago", "Inicial de pago", "Opcional: si falta, la adquisición o la solicitud, la posterior. El primer mes de la movilidad sale proporcional a los días")}
 				</Grid>
 			</Box>
 
