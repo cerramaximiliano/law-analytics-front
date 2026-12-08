@@ -63,6 +63,13 @@ const respuesta = {
 };
 
 describe("haber reajustado: opciones → bloque `reajuste`", () => {
+	it("PBU con Quintana y el índice Badaro armado", () => {
+		expect(armarReajuste({ ...OPCIONES_REAJUSTE_INICIALES, pbu: "quintana", pbuIndice: "badaro" }).pbu).toEqual({
+			tramos: [{ indice: "sinVariacion", hasta: "2001-12" }, { indice: "salariosIndecAnual", hasta: "2006-12" }, { indice: "aumentosAnses" }],
+			criterio: "quintana",
+		});
+	});
+
 	it("por defecto solo viaja la movilidad con el mínimo garantizado; cada opción suma lo suyo", () => {
 		expect(armarReajuste(OPCIONES_REAJUSTE_INICIALES)).toEqual({ movilidad: { piso: "minimo" } });
 		expect(
@@ -85,7 +92,8 @@ describe("haber reajustado: opciones → bloque `reajuste`", () => {
 			}),
 		).toEqual({
 			falloRemuneraciones: "elliff",
-			pbu: { tramos: [{ indice: "sinVariacion", hasta: "2001-12" }, { indice: "salariosIndecAnual" }], criterio: "vargas" },
+			// «salarios» (guardados anteriores) se lee como Badaro, cortado en 12/2006
+			pbu: { tramos: [{ indice: "sinVariacion", hasta: "2001-12" }, { indice: "salariosIndecAnual", hasta: "2006-12" }, { indice: "aumentosAnses" }], criterio: "vargas" },
 			pbu364: true,
 			topes: { art9: false, art26: false },
 			promedio: { ventana: "todas" },

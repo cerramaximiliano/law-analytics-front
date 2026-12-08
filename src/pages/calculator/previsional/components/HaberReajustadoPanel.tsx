@@ -374,6 +374,7 @@ export default function HaberReajustadoPanel({
 						<MenuItem value="soule">Fallo Soule (descuenta el 15 %)</MenuItem>
 						<MenuItem value="vargas">Fallo Vargas, Aníbal</MenuItem>
 						<MenuItem value="marinati">Fallo Marinati, Nilda Ana</MenuItem>
+						<MenuItem value="quintana">Fallo Quintana (15 % o más; CSS, Sala III, 2026)</MenuItem>
 					</TextField>
 				</Grid>
 				{o.pbu !== "no" && (
@@ -383,7 +384,7 @@ export default function HaberReajustadoPanel({
 							select
 							size="small"
 							fullWidth
-							value={o.pbuIndice}
+							value={o.pbuIndice === "salarios" ? "badaro" : o.pbuIndice}
 							onChange={(e) => cambiar({ pbuIndice: e.target.value })}
 							inputProps={{ "aria-label": "Índice del módulo de la PBU" }}
 						>

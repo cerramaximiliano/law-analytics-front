@@ -11,7 +11,7 @@ export interface TramoIndice {
 	porcentaje?: number;
 }
 
-export type CriterioPbu = "siempre" | "quirogaSinReajustar" | "quirogaReajustado" | "soule" | "vargas" | "marinati";
+export type CriterioPbu = "siempre" | "quirogaSinReajustar" | "quirogaReajustado" | "soule" | "vargas" | "marinati" | "quintana";
 export type PisoReajuste = "minimo" | "minimo82" | "sinGarantia";
 
 /** Bloque `reajuste` de la entrada (ver `calcularHaberReajustado` en el hub). */
@@ -122,12 +122,19 @@ export function obtenerCatalogoReajuste(): Promise<CatalogoReajuste> {
 /** Índices con que se actualiza el MOPRE de la PBU: los dos que imprimen casi todas las liquidaciones. */
 export const INDICES_PBU: { value: string; label: string; tramos: TramoIndice[] }[] = [
 	{ value: "isbic", label: "ISBIC (salario básico de la industria y la construcción)", tramos: [{ indice: "isbic" }] },
+	// Pauta de las tres Salas de la CSS (Sadofschi / Berardi): el MOPRE de $ 80 por el índice de salarios del INDEC de 1/2002
+	// a 12/2006 y después los aumentos generales (ley 26.198, decretos 1346/07 y 279/08, ley 26.417) hasta la adquisición.
+	// Reemplaza a «salarios», que dejaba el índice abierto después de 2006 (y sin datos desde 2016 daba error).
 	{
-		value: "salarios",
-		label: "Sin variación hasta 12/2001 y después el índice de salarios del INDEC",
-		tramos: [{ indice: "sinVariacion", hasta: "2001-12" }, { indice: "salariosIndecAnual" }],
+		value: "badaro",
+		label: "Badaro (Sadofschi / Berardi): índice de salarios de 2002 a 2006 y después los aumentos generales",
+		tramos: [{ indice: "sinVariacion", hasta: "2001-12" }, { indice: "salariosIndecAnual", hasta: "2006-12" }, { indice: "aumentosAnses" }],
 	},
 ];
+
+/** El índice de la PBU elegido; «salarios» (cálculos guardados antes del 8/12/2026) se lee como Badaro. */
+export const indicePbuDe = (valor: string) =>
+	INDICES_PBU.find((i) => i.value === (valor === "salarios" ? "badaro" : valor)) || INDICES_PBU[0];
 
 /** Opciones de la pantalla del reajuste, con los valores por defecto de BlueCorp. */
 export interface OpcionesReajuste {
@@ -197,7 +204,7 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 		...(o.sinTopeArt24 ? { art24: false } : {}),
 		...(o.sinTopeArt26 ? { art26: false } : {}),
 	};
-	const indicePbu = INDICES_PBU.find((i) => i.value === o.pbuIndice) || INDICES_PBU[0];
+	const indicePbu = indicePbuDe(o.pbuIndice);
 	// «MM/AAAA» → «AAAA-MM»; el último tramo va abierto aunque traiga fecha
 	const cadena = (o.cadenaRemuneraciones || [])
 		.filter((t) => t && t.indice)
@@ -243,6 +250,7 @@ export function parametrosDelReajuste(
 		soule: "Fallo Soule (descuenta el 15 %)",
 		vargas: "Fallo Vargas, Aníbal",
 		marinati: "Fallo Marinati, Nilda Ana",
+		quintana: "Fallo Quintana (15 % o más)",
 	};
 	const topes = [
 		o.sinTopeArt9 && "art. 9",
@@ -257,7 +265,7 @@ export function parametrosDelReajuste(
 		o.ampoFechaCaja && "AMPO a la misma fecha que el haber de caja",
 		o.desagregaMismoIndice && "remuneraciones anuales desagregadas con el mismo índice",
 	].filter(Boolean);
-	const indicePbu = INDICES_PBU.find((i) => i.value === o.pbuIndice) || INDICES_PBU[0];
+	const indicePbu = indicePbuDe(o.pbuIndice);
 	const refuerzos = { no: "No", reclamado: "En el haber reclamado", percibido: "En el haber percibido", ambos: "En los dos haberes" }[
 		o.refuerzos
 	];
