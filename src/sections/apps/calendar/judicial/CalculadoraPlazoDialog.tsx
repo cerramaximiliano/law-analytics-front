@@ -17,7 +17,10 @@ import {
 	Typography,
 } from "@mui/material";
 
-import { calcularPlazo, formatDia, ResultadoPlazo, TipoPlazo, toDay } from "api/calendarioJudicial";
+import { agruparTramos, calcularPlazo, formatDia, ResultadoPlazo, TipoPlazo, toDay } from "api/calendarioJudicial";
+
+const tramoTexto = (desde: string, hasta: string, conDia = true) =>
+	desde === hasta ? formatDia(desde, { conDia }) : `${formatDia(desde, { conDia: false })} al ${formatDia(hasta, { conDia: false })}`;
 import { useTeam } from "contexts/TeamContext";
 import { dispatch, useSelector } from "store";
 import { addEvent } from "store/reducers/events";
@@ -54,7 +57,9 @@ export function textoVencimiento(r: ResultadoPlazo, descripcion: string) {
 		},
 	)}`;
 	const salteados = r.salteados.length
-		? ` Inhábiles: ${r.salteados.map((d) => `${formatDia(d.fecha, { conDia: false })} (${d.descripcion})`).join(", ")}.`
+		? ` Inhábiles: ${agruparTramos(r.salteados)
+				.map((t) => `${tramoTexto(t.fecha, t.hasta, false)} (${t.descripcion})`)
+				.join(", ")}.`
 		: "";
 	return {
 		titulo: que,
@@ -246,9 +251,9 @@ const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, 
 								</Typography>
 								{resultado.salteados.length > 0 && (
 									<Box component="ul" sx={{ m: 0, mt: 1, pl: 2.5 }}>
-										{resultado.salteados.map((d) => (
+										{agruparTramos(resultado.salteados).map((d) => (
 											<Typography component="li" variant="body2" key={d.fecha}>
-												{formatDia(d.fecha)}: {d.descripcion}
+												{tramoTexto(d.fecha, d.hasta)}: {d.descripcion}
 												{d.origen === "propio" ? " (feriado del estudio)" : ""}
 											</Typography>
 										))}
