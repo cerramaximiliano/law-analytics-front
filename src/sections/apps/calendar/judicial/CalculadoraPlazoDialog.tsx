@@ -1,0 +1,318 @@
+import { useEffect, useRef, useState } from "react";
+import {
+	Alert,
+	Box,
+	Button,
+	Checkbox,
+	CircularProgress,
+	Dialog,
+	DialogActions,
+	DialogContent,
+	DialogTitle,
+	FormControlLabel,
+	Stack,
+	TextField,
+	ToggleButton,
+	ToggleButtonGroup,
+	Typography,
+} from "@mui/material";
+
+import { calcularPlazo, formatDia, ResultadoPlazo, TipoPlazo, toDay } from "api/calendarioJudicial";
+import { useTeam } from "contexts/TeamContext";
+import { dispatch, useSelector } from "store";
+import { addEvent } from "store/reducers/events";
+import { addNote } from "store/reducers/notes";
+import { openSnackbar } from "store/reducers/snackbar";
+
+interface Props {
+	open: boolean;
+	onClose: () => void;
+	/** Carpeta donde se guarda el vencimiento (y la anotación). Sin carpeta, el vencimiento queda suelto en la agenda. */
+	folderId?: string;
+	folderName?: string;
+	/** Se llama después de guardar (para refrescar el seguimiento o la agenda). */
+	onSaved?: () => void;
+	/** Abre la configuración de feriados (desde el aviso de plantilla desactivada). */
+	onOpenFeriados?: () => void;
+}
+
+const TIPO_TEXTO: Record<TipoPlazo, string> = { habiles: "hábiles", corridos: "corridos" };
+const VENCIMIENTO_COLOR = "#ff4d4f";
+
+const localDate = (day: string) => {
+	const [y, m, d] = day.split("-").map(Number);
+	return new Date(y, m - 1, d);
+};
+
+/** Texto de la anotación y de la descripción del evento: base del cálculo, para poder revisarlo después. */
+export function textoVencimiento(r: ResultadoPlazo, descripcion: string) {
+	const que = descripcion.trim() || "Vencimiento";
+	const base = `${r.dias} ${r.dias === 1 ? "día" : "días"} ${TIPO_TEXTO[r.tipo]} desde la notificación del ${formatDia(
+		r.fechaNotificacion,
+		{
+			conDia: false,
+		},
+	)}`;
+	const salteados = r.salteados.length
+		? ` Inhábiles: ${r.salteados.map((d) => `${formatDia(d.fecha, { conDia: false })} (${d.descripcion})`).join(", ")}.`
+		: "";
+	return {
+		titulo: que,
+		anotacion: `Vence el ${formatDia(r.vencimiento)}: ${que} — ${base}.${salteados}`,
+		detalle: `${base}.${salteados}`,
+	};
+}
+
+const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, onOpenFeriados }: Props) => {
+	const { getTeamIdForResource, getRequestHeaders } = useTeam();
+	const userId = useSelector((state: any) => state.auth?.user?._id);
+
+	const [fecha, setFecha] = useState(toDay(new Date()));
+	const [dias, setDias] = useState("5");
+	const [tipo, setTipo] = useState<TipoPlazo>("habiles");
+	const [descripcion, setDescripcion] = useState("");
+	const [crearEvento, setCrearEvento] = useState(true);
+	const [anotar, setAnotar] = useState(true);
+
+	const [resultado, setResultado] = useState<ResultadoPlazo | null>(null);
+	const [calculando, setCalculando] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const [guardando, setGuardando] = useState(false);
+	const pedido = useRef(0);
+
+	useEffect(() => {
+		if (!open) return;
+		setFecha(toDay(new Date()));
+		setDias("5");
+		setTipo("habiles");
+		setDescripcion("");
+		setCrearEvento(true);
+		setAnotar(true);
+		setResultado(null);
+		setError(null);
+	}, [open]);
+
+	useEffect(() => {
+		if (!open) return;
+		const n = Number(dias);
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !Number.isInteger(n) || n < 1 || n > 365) {
+			setResultado(null);
+			setError(dias && (n < 1 || n > 365 || !Number.isInteger(n)) ? "La cantidad de días debe ser entre 1 y 365" : null);
+			return;
+		}
+		const id = ++pedido.current;
+		setCalculando(true);
+		const t = setTimeout(async () => {
+			const r = await calcularPlazo({ fecha, dias: n, tipo });
+			if (id !== pedido.current) return;
+			setCalculando(false);
+			if (r.success) {
+				setResultado(r.data);
+				setError(null);
+			} else {
+				setResultado(null);
+				setError(r.error);
+			}
+		}, 300);
+		return () => clearTimeout(t);
+	}, [open, fecha, dias, tipo]);
+
+	const conCarpeta = Boolean(folderId);
+	const guardaAlgo = crearEvento || (conCarpeta && anotar);
+
+	const guardar = async () => {
+		if (!resultado || !guardaAlgo || guardando) return;
+		setGuardando(true);
+		const txt = textoVencimiento(resultado, descripcion);
+		const headers = getRequestHeaders();
+		const fallas: string[] = [];
+
+		if (crearEvento) {
+			const groupId = getTeamIdForResource();
+			const dia = localDate(resultado.vencimiento);
+			const r = (await dispatch(
+				addEvent(
+					{
+						userId,
+						...(groupId ? { groupId } : {}),
+						...(folderId ? { folderId, ...(folderName ? { folderName } : {}) } : {}),
+						title: txt.titulo,
+						description: txt.detalle,
+						color: VENCIMIENTO_COLOR,
+						allDay: true,
+						start: dia,
+						end: dia,
+						type: "vencimiento",
+					},
+					{ headers },
+				),
+			)) as { success: boolean; error?: string };
+			if (!r?.success) fallas.push(`el vencimiento (${r?.error || "error"})`);
+		}
+
+		if (conCarpeta && anotar) {
+			const r = (await dispatch(
+				addNote(
+					{ title: txt.anotacion, content: txt.anotacion, userId, folderId, kind: "anotacion", occurredAt: new Date().toISOString() },
+					{ headers },
+				),
+			)) as { success: boolean; error?: string };
+			if (!r?.success) fallas.push(`la anotación (${r?.error || "error"})`);
+		}
+
+		setGuardando(false);
+		if (fallas.length) {
+			setError(`No se pudo guardar ${fallas.join(" ni ")}.`);
+			return;
+		}
+		dispatch(
+			openSnackbar({
+				open: true,
+				message: `Vencimiento del ${formatDia(resultado.vencimiento, { conDia: false })} guardado`,
+				variant: "alert",
+				alert: { color: "success" },
+				close: true,
+			}),
+		);
+		onSaved?.();
+		onClose();
+	};
+
+	return (
+		<Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+			<DialogTitle>Calcular plazo</DialogTitle>
+			<DialogContent dividers>
+				<Stack spacing={2}>
+					{folderName && (
+						<Typography variant="body2" color="text.secondary">
+							Carpeta: {folderName}
+						</Typography>
+					)}
+					<Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+						<TextField
+							label="Notificación"
+							type="date"
+							size="small"
+							value={fecha}
+							onChange={(e) => setFecha(e.target.value)}
+							InputLabelProps={{ shrink: true }}
+							fullWidth
+						/>
+						<TextField
+							label="Días"
+							size="small"
+							value={dias}
+							onChange={(e) => setDias(e.target.value.replace(/\D/g, "").slice(0, 3))}
+							inputProps={{ inputMode: "numeric" }}
+							sx={{ minWidth: 90 }}
+						/>
+						<ToggleButtonGroup size="small" exclusive value={tipo} onChange={(_, v) => v && setTipo(v)} sx={{ flexShrink: 0 }}>
+							<ToggleButton value="habiles" sx={{ textTransform: "none", px: 1.5 }}>
+								Hábiles
+							</ToggleButton>
+							<ToggleButton value="corridos" sx={{ textTransform: "none", px: 1.5 }}>
+								Corridos
+							</ToggleButton>
+						</ToggleButtonGroup>
+					</Stack>
+					<TextField
+						label="Qué vence"
+						size="small"
+						value={descripcion}
+						onChange={(e) => setDescripcion(e.target.value)}
+						placeholder="Ej.: Contestar traslado de ANSES"
+						inputProps={{ maxLength: 120 }}
+						fullWidth
+					/>
+
+					<Box sx={{ p: 2, borderRadius: 1, bgcolor: "action.hover", minHeight: 88 }}>
+						{calculando && !resultado ? (
+							<CircularProgress size={22} />
+						) : resultado ? (
+							<>
+								<Typography variant="caption" color="text.secondary">
+									Vence el
+								</Typography>
+								<Typography variant="h4" sx={{ textTransform: "capitalize" }}>
+									{formatDia(resultado.vencimiento)}
+								</Typography>
+								<Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+									Empieza a correr el {formatDia(resultado.inicioPlazo, { conDia: false })}
+									{resultado.perfeccionamiento !== resultado.fechaNotificacion &&
+										` (la notificación cayó en día inhábil y se tiene por hecha el ${formatDia(resultado.perfeccionamiento, {
+											conDia: false,
+										})})`}
+									{resultado.prorrogado && ". El plazo terminaba en un día inhábil y pasa al siguiente hábil"}. Sin plazo de gracia.
+								</Typography>
+								{resultado.salteados.length > 0 && (
+									<Box component="ul" sx={{ m: 0, mt: 1, pl: 2.5 }}>
+										{resultado.salteados.map((d) => (
+											<Typography component="li" variant="body2" key={d.fecha}>
+												{formatDia(d.fecha)}: {d.descripcion}
+												{d.origen === "propio" ? " (feriado del estudio)" : ""}
+											</Typography>
+										))}
+									</Box>
+								)}
+							</>
+						) : (
+							<Typography variant="body2" color="text.secondary">
+								Completá la fecha de notificación y los días.
+							</Typography>
+						)}
+					</Box>
+
+					{resultado && !resultado.plantillaActiva && (
+						<Alert
+							severity="warning"
+							action={
+								onOpenFeriados ? (
+									<Button color="inherit" size="small" onClick={onOpenFeriados} sx={{ textTransform: "none" }}>
+										Configurar
+									</Button>
+								) : undefined
+							}
+						>
+							El calendario de los fueros nacionales no está activado: el cálculo solo saltea sábados, domingos y los feriados del estudio.
+						</Alert>
+					)}
+					{resultado?.fueraDeCobertura && (
+						<Alert severity="warning">
+							El vencimiento cae después del último año cargado en el calendario ({resultado.coberturaHasta?.slice(0, 4)}): revisalo.
+						</Alert>
+					)}
+					{resultado && resultado.sinVerificar.length > 0 && (
+						<Alert severity="info">
+							Algunos días inhábiles del cálculo son estimados y falta confirmarlos:{" "}
+							{resultado.sinVerificar.map((d) => formatDia(d, { conDia: false })).join(", ")}.
+						</Alert>
+					)}
+					{error && <Alert severity="error">{error}</Alert>}
+
+					<Box>
+						<FormControlLabel
+							control={<Checkbox checked={crearEvento} onChange={(e) => setCrearEvento(e.target.checked)} />}
+							label={conCarpeta ? "Agregar el vencimiento a la agenda de la carpeta" : "Agregar el vencimiento a la agenda"}
+						/>
+						{conCarpeta && (
+							<FormControlLabel
+								control={<Checkbox checked={anotar} onChange={(e) => setAnotar(e.target.checked)} />}
+								label="Anotarlo en el seguimiento"
+							/>
+						)}
+					</Box>
+				</Stack>
+			</DialogContent>
+			<DialogActions>
+				<Button color="secondary" onClick={onClose} sx={{ textTransform: "none" }}>
+					Cerrar
+				</Button>
+				<Button variant="contained" onClick={guardar} disabled={!resultado || !guardaAlgo || guardando} sx={{ textTransform: "none" }}>
+					{guardando ? "Guardando…" : "Guardar"}
+				</Button>
+			</DialogActions>
+		</Dialog>
+	);
+};
+
+export default CalculadoraPlazoDialog;
