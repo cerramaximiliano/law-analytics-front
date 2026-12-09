@@ -18,6 +18,7 @@ const initialState: UnifiedStatsState = {
 	history: [],
 	historyLoading: false,
 	selectedHistoryId: null,
+	restricted: null,
 };
 
 // Tiempo de caché en milisegundos (24 horas)
@@ -53,13 +54,19 @@ const slice = createSlice({
 				lastUpdated?: string;
 				descriptions?: any;
 				cacheInfo?: any;
+				restricted?: "propio" | null;
 			}>,
 		) {
 			console.log("📊 [Redux] Setting dataQuality in state:", action.payload.dataQuality);
 			state.isLoading = false;
 			state.error = null;
 			const sameUser = state.lastFetchedUserId === action.payload.userId;
-			state.data = sameUser && state.data ? ({ ...state.data, ...action.payload.data } as UnifiedStatsData) : action.payload.data;
+			state.restricted = action.payload.restricted ?? null;
+			state.data = action.payload.restricted
+				? ({} as UnifiedStatsData)
+				: sameUser && state.data
+				? ({ ...state.data, ...action.payload.data } as UnifiedStatsData)
+				: action.payload.data;
 			state.dataQuality = action.payload.dataQuality || null;
 			state.lastFetchedUserId = action.payload.userId;
 			state.lastFetchTime = Date.now();
@@ -210,6 +217,7 @@ export function getUnifiedStats(userId: string, sections: string = "all", forceR
 							lastUpdated: response.data.lastUpdated,
 							descriptions: response.data.descriptions,
 							cacheInfo: response.data.cacheInfo,
+							restricted: response.data.restricted ?? null,
 						}),
 					);
 				} else {
