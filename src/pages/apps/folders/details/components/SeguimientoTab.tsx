@@ -35,6 +35,8 @@ import {
 	More,
 	NoteText,
 	Notification,
+	Paperclip2,
+	Gallery,
 	Refresh2,
 	SearchNormal1,
 	Setting2,
@@ -55,6 +57,17 @@ import { buildCsv, buildPdf } from "sections/apps/folders/ExportFoldersDialog";
 import { FolderEtiquetas } from "sections/apps/folders/EtiquetasExpediente";
 import EtiquetasYTiposDialog from "sections/apps/folders/EtiquetasYTiposDialog";
 import { BRAND_BLUE } from "themes/dashboardTokens";
+import {
+	ATTACHMENT_ACCEPT,
+	NoteAttachment,
+	attachmentProblem,
+	deleteNoteAttachment,
+	formatBytes,
+	getAttachmentUrl,
+	getAttachmentViewUrl,
+	uploadNoteAttachment,
+} from "api/folderAttachments";
+import AttachmentViewer, { AttachmentToView } from "sections/apps/folders/attachments/AttachmentViewer";
 
 // ==============================|| SEGUIMIENTO DE LA CARPETA ||============================== //
 // Una sola lista, por fecha y hora, con lo que anota el estudio, los movimientos del expediente
@@ -89,6 +102,8 @@ interface Item {
 	/** Eventos: fin y si es de todo el día. */
 	fin?: string | null;
 	todoElDia?: boolean;
+	/** Anotaciones: archivos adjuntos (9/12/2026). */
+	adjuntos?: NoteAttachment[];
 }
 
 interface Respuesta {
@@ -261,6 +276,14 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 	const [pageSize, setPageSize] = useState<number>(pageSizeInicial);
 	// Documento abierto y menús de la fila (acciones de la anotación y tipos).
 	const [accionesMenu, setAccionesMenu] = useState<{ anchor: HTMLElement; item: Item } | null>(null);
+	// Adjuntos (9/12/2026, pedido de Estudio FS): los del alta, el destino de «Adjuntar archivo» y el visor.
+	const [pendientes, setPendientes] = useState<File[]>([]);
+	const altaFileRef = useRef<HTMLInputElement>(null);
+	const filaFileRef = useRef<HTMLInputElement>(null);
+	const [adjuntarA, setAdjuntarA] = useState<Item | null>(null);
+	const [subiendo, setSubiendo] = useState<string | null>(null);
+	const [verAdjunto, setVerAdjunto] = useState<(AttachmentToView & { id: string }) | null>(null);
+	const [borrarAdjunto, setBorrarAdjunto] = useState<{ item: Item; adjunto: NoteAttachment } | null>(null);
 	const [pdf, setPdf] = useState<{ url: string; title: string } | null>(null);
 	const [abriendoPdf, setAbriendoPdf] = useState<string | null>(null);
 	const [tipoMenu, setTipoMenu] = useState<{ anchor: HTMLElement; item: Item } | null>(null);
@@ -337,13 +360,82 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 				{ headers: getRequestHeaders() },
 			),
 		);
+		if (!result.success) {
+			setGuardando(false);
+			return aviso(result.error || "No se pudo guardar la anotación.");
+		}
+		const noteId = result.note?._id;
+		if (noteId && pendientes.length) {
+			const fallas = await subirArchivos(noteId, pendientes);
+			if (fallas.length) aviso(`La anotación se guardó, pero ${fallas.join(" ")}`);
+		}
+		setPendientes([]);
 		setGuardando(false);
-		if (!result.success) return aviso(result.error || "No se pudo guardar la anotación.");
 		setTexto("");
 		setFecha(toLocalInput(new Date()));
 		fechaTocada.current = false;
 		if (page !== 1) setPage(1);
 		else refrescar();
+	};
+
+	/** Sube los archivos de a uno; devuelve los mensajes de los que fallaron. */
+	const subirArchivos = async (noteId: string, files: File[]) => {
+		const fallas: string[] = [];
+		for (const f of files) {
+			const r = await uploadNoteAttachment(folderId, noteId, f, getRequestHeaders());
+			if (!r.success) {
+				fallas.push(r.error);
+				if (r.code === "STORAGE_LIMIT") break;
+			}
+		}
+		return fallas;
+	};
+
+	/** Valida en el navegador lo elegido; los que no sirven se avisan y quedan afuera. */
+	const elegirArchivos = (list: FileList | null): File[] => {
+		const files = Array.from(list || []);
+		const problemas = files.map(attachmentProblem).filter(Boolean) as string[];
+		if (problemas.length) aviso(problemas.join(". "));
+		return files.filter((f) => !attachmentProblem(f));
+	};
+
+	const adjuntarAFila = async (item: Item, list: FileList | null) => {
+		const files = elegirArchivos(list);
+		if (!item.noteId || !files.length) return;
+		setSubiendo(item.id);
+		const fallas = await subirArchivos(item.noteId, files);
+		setSubiendo(null);
+		if (fallas.length) aviso(fallas.join(" "));
+		else aviso(files.length === 1 ? "Archivo adjuntado." : `${files.length} archivos adjuntados.`, "success");
+		refrescar();
+	};
+
+	const abrirAdjunto = async (a: NoteAttachment) => {
+		try {
+			const url = await getAttachmentViewUrl(folderId, a, getRequestHeaders());
+			setVerAdjunto({ id: a._id, url, fileName: a.fileName, contentType: a.contentType });
+		} catch {
+			aviso("No pudimos abrir el archivo.");
+		}
+	};
+
+	const descargarAdjunto = async (attachmentId: string) => {
+		try {
+			window.location.assign(await getAttachmentUrl(folderId, attachmentId, true, getRequestHeaders()));
+		} catch {
+			aviso("No pudimos descargar el archivo.");
+		}
+	};
+
+	const confirmarBorrarAdjunto = async () => {
+		if (!borrarAdjunto?.item.noteId) return;
+		const { item, adjunto } = borrarAdjunto;
+		setBorrarAdjunto(null);
+		setOcupado(item.id);
+		const r = await deleteNoteAttachment(folderId, item.noteId as string, adjunto._id, getRequestHeaders());
+		setOcupado(null);
+		if (!r.success) return aviso(r.error);
+		refrescar();
 	};
 
 	const modificar = async (item: Item, patch: Record<string, unknown>) => {
@@ -618,6 +710,33 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 											.join(" · ")}
 								{item.vencimiento ? ` · Vence ${fechaHora(item.vencimiento).fecha}` : ""}
 							</Typography>
+							{esAnotacion && (item.adjuntos?.length || subiendo === item.id) ? (
+								<Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap sx={{ mt: 0.6 }} data-testid="seguimiento-adjuntos">
+									{(item.adjuntos || []).map((a) => (
+										<Chip
+											key={a._id}
+											size="small"
+											variant="outlined"
+											icon={a.contentType === "application/pdf" ? <DocumentText size={14} /> : <Gallery size={14} />}
+											label={`${a.fileName} · ${formatBytes(a.size)}`}
+											onClick={() => abrirAdjunto(a)}
+											onDelete={data?.canEditar ? () => setBorrarAdjunto({ item, adjunto: a }) : undefined}
+											deleteIcon={
+												<Tooltip title="Quitar el archivo">
+													<CloseCircle size={14} />
+												</Tooltip>
+											}
+											sx={{
+												maxWidth: 320,
+												height: 24,
+												fontSize: "0.74rem",
+												"& .MuiChip-label": { overflow: "hidden", textOverflow: "ellipsis" },
+											}}
+										/>
+									))}
+									{subiendo === item.id && <Chip size="small" label="Subiendo…" sx={{ height: 24, fontSize: "0.74rem" }} />}
+								</Stack>
+							) : null}
 						</>
 					)}
 				</Box>
@@ -808,11 +927,55 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 									sx={{ width: 205, "& .MuiInputBase-root": { bgcolor: "background.paper", fontSize: "0.82rem" } }}
 								/>
 							</Tooltip>
+							<Tooltip title="Adjuntar PDF o foto (DNI, CBU, resolución…). Hasta 10 MB cada uno.">
+								<span>
+									<IconButton
+										size="small"
+										onClick={() => altaFileRef.current?.click()}
+										disabled={guardando}
+										aria-label="Adjuntar archivos a la anotación"
+										data-testid="seguimiento-adjuntar"
+										sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 1, width: 37, height: 37 }}
+									>
+										<Paperclip2 size={18} />
+									</IconButton>
+								</span>
+							</Tooltip>
+							<input
+								ref={altaFileRef}
+								aria-label="Elegir archivos para la anotación"
+								type="file"
+								hidden
+								multiple
+								accept={ATTACHMENT_ACCEPT}
+								onChange={(e) => {
+									const files = elegirArchivos(e.target.files);
+									if (files.length) setPendientes((cur) => [...cur, ...files]);
+									e.target.value = "";
+								}}
+							/>
 							<Button variant="contained" size="small" onClick={anotar} disabled={!texto.trim() || guardando} sx={{ height: 37, px: 2.25 }}>
-								{guardando ? "Guardando…" : "Anotar"}
+								{guardando ? (pendientes.length ? "Subiendo…" : "Guardando…") : "Anotar"}
 							</Button>
 						</Stack>
 					</Stack>
+					{pendientes.length > 0 && (
+						<Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap sx={{ mt: 1 }} data-testid="seguimiento-pendientes">
+							{pendientes.map((f, i) => (
+								<Chip
+									key={`${f.name}-${i}`}
+									size="small"
+									icon={<Paperclip2 size={14} />}
+									label={`${f.name} · ${formatBytes(f.size)}`}
+									onDelete={guardando ? undefined : () => setPendientes((cur) => cur.filter((_, j) => j !== i))}
+									sx={{ maxWidth: 320, "& .MuiChip-label": { overflow: "hidden", textOverflow: "ellipsis" } }}
+								/>
+							))}
+							<Typography sx={{ fontSize: "0.72rem", color: "text.secondary", alignSelf: "center" }}>
+								Se adjuntan al guardar la anotación.
+							</Typography>
+						</Stack>
+					)}
 				</Box>
 			)}
 
@@ -1050,6 +1213,21 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 						Modificar
 					</MenuItem>
 				)}
+				{data?.canEditar && (
+					<MenuItem
+						dense
+						onClick={() => {
+							if (accionesMenu) {
+								setAdjuntarA(accionesMenu.item);
+								filaFileRef.current?.click();
+							}
+							setAccionesMenu(null);
+						}}
+					>
+						<Paperclip2 size={15} style={{ marginRight: 8 }} />
+						Adjuntar archivo
+					</MenuItem>
+				)}
 				{data?.canEliminar && (
 					<MenuItem
 						dense
@@ -1066,6 +1244,43 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 			</Menu>
 
 			<PDFViewer open={!!pdf} onClose={() => setPdf(null)} url={pdf?.url || ""} title={pdf?.title || "Documento"} />
+
+			<input
+				ref={filaFileRef}
+				aria-label="Elegir archivos para adjuntar"
+				type="file"
+				hidden
+				multiple
+				accept={ATTACHMENT_ACCEPT}
+				onChange={(e) => {
+					const destino = adjuntarA;
+					const files = e.target.files;
+					setAdjuntarA(null);
+					if (destino) adjuntarAFila(destino, files).finally(() => (e.target.value = ""));
+					else e.target.value = "";
+				}}
+			/>
+			<AttachmentViewer
+				attachment={verAdjunto}
+				onClose={() => setVerAdjunto(null)}
+				onDownload={verAdjunto ? () => descargarAdjunto(verAdjunto.id) : undefined}
+			/>
+			<Dialog open={!!borrarAdjunto} onClose={() => setBorrarAdjunto(null)} maxWidth="xs" fullWidth>
+				<DialogTitle>¿Quitar este archivo?</DialogTitle>
+				<DialogContent>
+					<Typography sx={{ fontSize: "0.86rem", color: "text.secondary" }}>
+						«{borrarAdjunto?.adjunto.fileName}» se borra de la anotación y de Documentación. No se puede deshacer.
+					</Typography>
+				</DialogContent>
+				<DialogActions sx={{ px: 3, pb: 2 }}>
+					<Button onClick={() => setBorrarAdjunto(null)} color="secondary">
+						Cancelar
+					</Button>
+					<Button onClick={confirmarBorrarAdjunto} color="error" variant="contained" startIcon={<Trash size={16} />}>
+						Quitar
+					</Button>
+				</DialogActions>
+			</Dialog>
 
 			<EtiquetasYTiposDialog
 				open={configOpen}
