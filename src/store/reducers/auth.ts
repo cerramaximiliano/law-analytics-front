@@ -370,6 +370,9 @@ export const logoutUser = () => (dispatch: Dispatch) => {
 	dispatch({ type: "RESET_TASKS_STATE" });
 	dispatch({ type: "RESET_MOVEMENTS_STATE" });
 	dispatch({ type: "RESET_NOTIFICATIONS_STATE" });
+	// Estadísticas del dashboard (9/12/2026): se guardan por id de cuenta; un integrante pide las del titular, y si
+	// después entra el titular en el mismo navegador veía las del integrante (restringidas) sin volver a pedirlas.
+	dispatch({ type: "unifiedStats/resetStats" });
 };
 
 // Acción para establecer que el usuario necesita verificación

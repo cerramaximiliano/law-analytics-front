@@ -101,6 +101,7 @@ const slice = createSlice({
 			state.history = [];
 			state.historyLoading = false;
 			state.selectedHistoryId = null;
+			state.restricted = null;
 		},
 
 		// HISTORY LOADING
