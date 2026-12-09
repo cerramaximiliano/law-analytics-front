@@ -58,6 +58,7 @@ import { getTeamAssignees, resolveAssignees } from "utils/teamAssignees";
 import { isResponsableVistaFija, responsableOptions, responsableQueryValue } from "utils/responsableVista";
 import { FOLDERS_LIST_PREFS_KEY, readListPrefs, writeListPrefs } from "utils/listPrefs";
 import { updateUser } from "store/reducers/auth";
+import { openSnackbar } from "store/reducers/snackbar";
 import {
 	juzgadoCounts,
 	juzgadoKey,
@@ -207,6 +208,15 @@ import {
 
 const HIDDEN_COLUMNS_STORAGE_KEY = "la.folders.hiddenColumns.v1";
 const NON_HIDEABLE_COLUMNS = new Set(["selection", "folderName"]);
+/** Columnas que el listado oculta siempre o según contexto: no forman parte de una vista guardada. */
+const TECHNICAL_HIDDEN_COLUMNS = new Set(["selection", "_id", "email"]);
+
+/** Acción al pie del selector «Columnas» (vista del equipo, 9/12/2026). Recibe las columnas ocultas actuales. */
+export interface ColumnasAccion {
+	label: string;
+	hint?: string;
+	onClick: (hiddenColumns: string[]) => void;
+}
 
 /** Selector «Columnas» del listado (ocultar / mostrar), con memoria en el navegador. */
 function ColumnasSelect({
@@ -214,11 +224,13 @@ function ColumnasSelect({
 	hiddenColumns,
 	setHiddenColumns,
 	selectSx,
+	acciones = [],
 }: {
 	allColumns: any[];
 	hiddenColumns: string[];
 	setHiddenColumns: (ids: string[]) => void;
 	selectSx?: any;
+	acciones?: ColumnasAccion[];
 }) {
 	// «Acciones» no se puede ocultar: es la columna que motivó el selector.
 	const options = allColumns.filter(
@@ -267,6 +279,31 @@ function ColumnasSelect({
 						<ListItemText primary={column.Header} primaryTypographyProps={{ variant: "body2" }} />
 					</MenuItem>
 				))}
+				{/* Sin tabindex, el Select ignora el clic en este bloque (no cambia la selección); los botones manejan el suyo. */}
+				{acciones.length > 0 && (
+					<Box key="__acciones" sx={{ borderTop: 1, borderColor: "divider", mt: 0.5, px: 1, pt: 0.75, pb: 0.5 }}>
+						{acciones.map((accion) => (
+							<Box key={accion.label} sx={{ mb: 0.5 }}>
+								<Button
+									size="small"
+									fullWidth
+									sx={{ justifyContent: "flex-start", textTransform: "none" }}
+									onClick={(e) => {
+										e.stopPropagation();
+										accion.onClick(hiddenColumns);
+									}}
+								>
+									{accion.label}
+								</Button>
+								{accion.hint && (
+									<Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 1, lineHeight: 1.3 }}>
+										{accion.hint}
+									</Typography>
+								)}
+							</Box>
+						))}
+					</Box>
+				)}
 			</Select>
 		</FormControl>
 	);
@@ -466,6 +503,10 @@ interface ReactTableProps extends Props {
 	/** Columnas ocultas guardadas en el hub para este usuario (manda sobre el navegador) y cómo guardarlas. */
 	storedHiddenColumns?: string[] | null;
 	onHiddenColumnsChange?: (ids: string[]) => void;
+	/** Equipos (9/12/2026): columnas ocultas de la vista del equipo; valen si el usuario no eligió las suyas. */
+	teamHiddenColumns?: string[] | null;
+	/** Acciones al pie del selector «Columnas» (guardar / volver a la vista del equipo). */
+	columnasAcciones?: ColumnasAccion[];
 	handleDeleteSelected?: (selectedRows: any[]) => void;
 	/** «Actualizar» (18/11/2026): vuelve a pedir las carpetas sin salir de la pantalla; conserva orden, filtros y página. */
 	handleRefresh?: () => void;
@@ -549,6 +590,8 @@ function ReactTable({
 	resolveResponsables,
 	storedHiddenColumns = null,
 	onHiddenColumnsChange,
+	teamHiddenColumns = null,
+	columnasAcciones,
 	onBarWidthMeasured,
 	disableRowNavigation = false,
 	disableRowSelection = false,
@@ -798,11 +841,14 @@ function ReactTable({
 
 	useEffect(() => {
 		// Columnas elegidas por el usuario (selector «Columnas», 5/11/2026): primero las guardadas
-		// en el hub (valen en cualquier navegador), después las del navegador; en móvil manda el default.
+		// en el hub (valen en cualquier navegador), después la vista del equipo (9/12/2026), después
+		// las del navegador; en móvil manda el default.
 		let stored: string[] | null = null;
 		if (!matchDownSM) {
 			if (Array.isArray(storedHiddenColumns)) {
 				stored = storedHiddenColumns.filter((id) => typeof id === "string");
+			} else if (Array.isArray(teamHiddenColumns)) {
+				stored = teamHiddenColumns.filter((id) => typeof id === "string");
 			} else {
 				try {
 					const raw = localStorage.getItem(HIDDEN_COLUMNS_STORAGE_KEY);
@@ -827,6 +873,7 @@ function ReactTable({
 		matchDownSM,
 		disableRowSelection,
 		Array.isArray(storedHiddenColumns) ? storedHiddenColumns.join("|") : "",
+		Array.isArray(teamHiddenColumns) ? teamHiddenColumns.join("|") : "",
 	]);
 
 	// Sincronizar sortBy con Redux cuando cambie
@@ -1438,6 +1485,7 @@ function ReactTable({
 											setHiddenColumns(ids);
 											onHiddenColumnsChange?.(ids);
 										}}
+										acciones={columnasAcciones}
 									/>
 								)}
 							</Stack>
@@ -2868,6 +2916,7 @@ const FoldersLayout = () => {
 		isAdmin: isTeamAdmin,
 		seesOnlyOwn,
 		canEditResponsables,
+		refreshActiveTeam,
 	} = useTeam();
 
 	// Equipos: vista por responsable («Mis carpetas / Todas / Sin responsable», o «De…» con el id
@@ -2883,6 +2932,20 @@ const FoldersLayout = () => {
 	// mínimo breve para que el cambio se note aunque la respuesta sea inmediata. No se muestra al reasignar carpetas.
 	const [responsableLoading, setResponsableLoading] = useState(false);
 	const responsableVistaPrevia = useRef(responsableVista);
+	// Vista por defecto del equipo (9/12/2026, pedido de Estudio FS): columnas y solapa con que entran los integrantes.
+	const teamListDefaults = isTeamMode ? activeTeam?.settings?.foldersListDefaults ?? null : null;
+	// Solapa inicial: si en esta pestaña todavía no se eligió ninguna, un integrante (no titular ni admin, que
+	// suelen trabajar sobre «Todas») arranca en la que fijó el equipo. Una vez por equipo y montaje.
+	const solapaEquipoAplicada = useRef<string | null>(null);
+	useEffect(() => {
+		if (!isTeamMode || !activeTeam?._id || isTeamAdmin || seesOnlyOwn) return;
+		if (savedFilters.responsableVista !== undefined || solapaEquipoAplicada.current === activeTeam._id) return;
+		const vista = teamListDefaults?.responsableVista;
+		if (!vista) return;
+		solapaEquipoAplicada.current = activeTeam._id;
+		setResponsableVista(vista);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [isTeamMode, activeTeam?._id, isTeamAdmin, seesOnlyOwn, teamListDefaults?.responsableVista]);
 	// Guardar los filtros en esta pestaña cada vez que cambian (ver savedFilters).
 	useEffect(() => {
 		writeListPrefs(FOLDERS_LIST_PREFS_KEY, {
@@ -3163,6 +3226,77 @@ const FoldersLayout = () => {
 		},
 		[dispatch, user],
 	);
+
+	// Vista del equipo (9/12/2026): titular y admins guardan sus columnas (y la solapa, si es una de las tres) como
+	// las que ven los integrantes que no eligieron las suyas; quien tiene columnas propias puede volver a las del equipo.
+	const notify = useCallback((message: string, color: "success" | "error") => {
+		dispatch(openSnackbar({ open: true, message, variant: "alert", alert: { color }, close: true }));
+	}, []);
+	const solapaLabel: Record<string, string> = { mias: "Mis carpetas", todas: "Todas", sin: "Sin responsable" };
+	const handleSaveTeamView = useCallback(
+		async (hidden: string[]) => {
+			if (!activeTeam?._id) return;
+			const body: Record<string, any> = { hiddenColumns: hidden.filter((id) => !TECHNICAL_HIDDEN_COLUMNS.has(id)) };
+			if (["mias", "todas", "sin"].includes(responsableVista)) body.responsableVista = responsableVista;
+			try {
+				await axios.put(`${import.meta.env.VITE_BASE_URL}/api/groups/${activeTeam._id}/list-defaults`, body, {
+					headers: { "X-Group-Id": activeTeam._id },
+				});
+				await refreshActiveTeam().catch(() => undefined);
+				notify("Vista del equipo guardada: los integrantes la verán al entrar", "success");
+			} catch {
+				notify("No se pudo guardar la vista del equipo", "error");
+			}
+		},
+		[activeTeam?._id, responsableVista, refreshActiveTeam, notify],
+	);
+	const handleUseTeamView = useCallback(async () => {
+		// Un cambio de columnas recién hecho todavía puede estar esperando para guardarse: que no pise esto.
+		clearTimeout(hiddenColumnsSaveRef.current);
+		try {
+			localStorage.removeItem(HIDDEN_COLUMNS_STORAGE_KEY);
+		} catch {
+			/* sin memoria local */
+		}
+		try {
+			await axios.put(`${import.meta.env.VITE_BASE_URL}/api/auth/update`, { uiPreferences: { foldersHiddenColumns: null } });
+			dispatch(updateUser({ uiPreferences: { ...((user as any)?.uiPreferences || {}), foldersHiddenColumns: null } }));
+		} catch {
+			notify("No se pudo volver a la vista del equipo", "error");
+		}
+	}, [user, notify]);
+	const columnasAcciones = useMemo<ColumnasAccion[]>(() => {
+		if (!isTeamMode || !activeTeam?._id) return [];
+		const out: ColumnasAccion[] = [];
+		if (isTeamAdmin) {
+			const solapa = solapaLabel[responsableVista];
+			out.push({
+				label: "Guardar como vista del equipo",
+				hint: solapa ? `Columnas actuales y solapa «${solapa}» para los integrantes` : "Columnas actuales para los integrantes",
+				onClick: handleSaveTeamView,
+			});
+		}
+		const teamCols = teamListDefaults?.hiddenColumns;
+		const own = Array.isArray(storedHiddenColumns) ? storedHiddenColumns : null;
+		const igual = (a: string[], b: string[]) => {
+			const norm = (x: string[]) => [...new Set(x.filter((id) => !TECHNICAL_HIDDEN_COLUMNS.has(id)))].sort().join("|");
+			return norm(a) === norm(b);
+		};
+		if (Array.isArray(teamCols) && own && !igual(own, teamCols)) {
+			out.push({ label: "Usar la vista del equipo", hint: "Descarta tus columnas y toma las del equipo", onClick: handleUseTeamView });
+		}
+		return out;
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [
+		isTeamMode,
+		activeTeam?._id,
+		isTeamAdmin,
+		responsableVista,
+		teamListDefaults?.hiddenColumns,
+		storedHiddenColumns,
+		handleSaveTeamView,
+		handleUseTeamView,
+	]);
 
 	const handleSituacionComoNovedadChange = useCallback(
 		async (value: boolean) => {
@@ -5894,6 +6028,8 @@ const FoldersLayout = () => {
 								resolveResponsables={isTeamMode ? resolveResponsablesForCsv : undefined}
 								storedHiddenColumns={storedHiddenColumns}
 								onHiddenColumnsChange={handleHiddenColumnsChange}
+								teamHiddenColumns={teamListDefaults?.hiddenColumns ?? null}
+								columnasAcciones={columnasAcciones}
 							/>
 						</ScrollX>
 					</Box>
