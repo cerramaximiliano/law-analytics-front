@@ -1409,7 +1409,17 @@ const Calendar = () => {
 			</Box>
 
 			<Box sx={{ position: "relative" }}>
-				<CalendarStyled>
+				<CalendarStyled
+					sx={
+						mostrarFeriados
+							? {
+									// Sábados y domingos son inhábiles: mismo gris que los feriados de la plantilla.
+									"& .fc-daygrid-day.fc-day-sat, & .fc-daygrid-day.fc-day-sun, & .fc-timegrid-col.fc-day-sat, & .fc-timegrid-col.fc-day-sun":
+										{ backgroundColor: alpha(theme.palette.grey[500], 0.16) },
+							  }
+							: undefined
+					}
+				>
 					{/* Barra superior integrada con todas las funciones */}
 					<Stack
 						direction={{ xs: "column", md: "row" }}
