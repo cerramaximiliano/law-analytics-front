@@ -33,6 +33,8 @@ export interface UnifiedStatsResponse {
 	data: UnifiedStatsData;
 	descriptions?: UnifiedStatsDescriptions;
 	cacheInfo?: CacheInfo;
+	/** Integrante que ve solo lo suyo (9/12/2026): el hub no manda las analíticas del titular. */
+	restricted?: "propio";
 }
 
 export interface UnifiedStatsData {
@@ -220,6 +222,8 @@ export interface UnifiedStatsState {
 	history: AnalyticsHistoryItem[];
 	historyLoading: boolean;
 	selectedHistoryId: string | null;
+	/** Ver UnifiedStatsResponse.restricted. */
+	restricted?: "propio" | null;
 }
 
 // Tipos para las descripciones
