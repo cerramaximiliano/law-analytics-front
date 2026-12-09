@@ -318,6 +318,7 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 
 				<Text style={s.seccion}>Datos del reclamo</Text>
 				{datos.fechaAdquisicion ? <KV k="Adquisición del derecho" v={datos.fechaAdquisicion} /> : null}
+				<KV k="Fecha inicial de pago" v={fecha(r.desde)} />
 				{input.percibido.modo !== "manual" && (
 					<KV
 						k="Haber percibido"
