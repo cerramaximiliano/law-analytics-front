@@ -33,12 +33,27 @@ const TIPO_TOPE_OPCIONES = [
 		value: "actis_caporale_menor_15_sino_descuenta",
 		label: '"Actis Caporale" — si es menor al 15%, sino descuenta el 15%',
 	},
+	{
+		value: "menor_15_sino_inc2",
+		label: "Si es menor al 15% del haber; si es mayor, la deducción del art. 9 inc. 2",
+	},
+];
+
+const DEDUCCION_INC2_OPCIONES = [
+	{ value: "no", label: "No" },
+	{ value: "si", label: "Sí" },
+	{ value: "menor15", label: "Solo si es menor al 15% del haber" },
+	{ value: "comparar", label: "Solo comparar (se muestra y no se descuenta)" },
 ];
 
 const EVALUACION_OPCIONES = [
 	{ value: "cadaPeriodo", label: "En cada período: quita = haber reclamado − haber máximo del mes" },
 	{ value: "haberActual", label: "En el haber actual: el porcentaje de quita a la fecha de cierre se aplica a todo el período" },
+	{ value: "haberInicial", label: "En el haber inicial: el porcentaje de quita del primer mes se aplica a todo el período" },
+	{ value: "mes", label: "En un mes elegido: el porcentaje de quita de ese mes se aplica a todo el período" },
 ];
+
+const EVALUACION_FIJA = ["haberActual", "haberInicial", "mes"];
 
 interface FourthFormProps {
 	formField: any;
@@ -149,6 +164,7 @@ export default function FourthForm({ formField }: FourthFormProps) {
 									)}
 								</Grid>
 							</Grid>
+							<PeriodosExtra />
 							<Grid container spacing={2.5} sx={{ mt: 0.5 }}>
 								<Grid item xs={12} md={8}>
 									<InputLabel>Cómo se evalúa el tope</InputLabel>
@@ -201,7 +217,13 @@ export default function FourthForm({ formField }: FourthFormProps) {
 										<DateInputField name="topeMaximoBadaroDesde" />
 									</Grid>
 								)}
-								{values.topeEvaluacion === "haberActual" && (
+								{values.topeEvaluacion === "mes" && (
+									<Grid item xs={12} md={4}>
+										<InputLabel>Mes en que se evalúa</InputLabel>
+										<DateInputField name="topeMes" />
+									</Grid>
+								)}
+								{EVALUACION_FIJA.includes(values.topeEvaluacion) && (
 									<Grid item xs={12} md={4}>
 										<InputLabel>Porcentaje de quita (opcional)</InputLabel>
 										<NumberField
@@ -220,8 +242,91 @@ export default function FourthForm({ formField }: FourthFormProps) {
 				)}
 			</Grid>
 
+			<DeduccionInc2Seccion />
+
 			<VillanustreSeccion />
 		</>
+	);
+}
+
+/** Hasta dos períodos de aplicación del tope además del primero (BlueCorp admite tres). */
+function PeriodosExtra() {
+	const { values, setFieldValue } = useFormikContext<any>();
+	const extra: { desde: string; hasta: string }[] = values.topePeriodosExtra || [];
+	return (
+		<Box sx={{ mt: 2 }}>
+			{extra.map((_, i) => (
+				<Grid container spacing={2.5} key={i} sx={{ mb: 1 }} alignItems="flex-end">
+					<Grid item xs={12} md={5}>
+						<InputLabel>Desde fecha (período {i + 2})</InputLabel>
+						<DateInputField name={`topePeriodosExtra[${i}].desde`} />
+					</Grid>
+					<Grid item xs={12} md={5}>
+						<InputLabel>Hasta fecha (período {i + 2})</InputLabel>
+						<DateInputField name={`topePeriodosExtra[${i}].hasta`} />
+					</Grid>
+					<Grid item xs={12} md={2}>
+						<IconButton
+							aria-label="Quitar período"
+							onClick={() =>
+								setFieldValue(
+									"topePeriodosExtra",
+									extra.filter((__, j) => j !== i),
+								)
+							}
+						>
+							<Trash size={18} />
+						</IconButton>
+					</Grid>
+				</Grid>
+			))}
+			{extra.length < 2 && (
+				<Button
+					size="small"
+					startIcon={<Add size={16} />}
+					onClick={() => setFieldValue("topePeriodosExtra", [...extra, { desde: "", hasta: "" }])}
+				>
+					Agregar otro período
+				</Button>
+			)}
+		</Box>
+	);
+}
+
+/** Deducción del art. 9 inc. 2 Ley 24.463 (BlueCorp: Sí / No / menor al 15 % / solo comparar). */
+function DeduccionInc2Seccion() {
+	const { values, setFieldValue } = useFormikContext<any>();
+	const activa = values.deduccionInc2 && values.deduccionInc2 !== "no";
+	return (
+		<Grid container spacing={2.5} sx={{ mt: 1 }}>
+			<Grid item xs={12} md={8}>
+				<InputLabel>Aplica la deducción del art. 9 inc. 2 Ley 24.463</InputLabel>
+				<FormControl fullWidth>
+					<Select value={values.deduccionInc2 || "no"} onChange={(e) => setFieldValue("deduccionInc2", e.target.value)}>
+						{DEDUCCION_INC2_OPCIONES.map((o) => (
+							<MenuItem key={o.value} value={o.value}>
+								{o.label}
+							</MenuItem>
+						))}
+					</Select>
+				</FormControl>
+				<Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+					Como la liquida BlueCorp: el 15 % de lo que el haber reclamado, ya con el tope, excede el haber máximo del mes.
+				</Typography>
+			</Grid>
+			{activa && (
+				<>
+					<Grid item xs={12} md={6}>
+						<InputLabel>Desde (opcional)</InputLabel>
+						<DateInputField name="deduccionInc2Desde" />
+					</Grid>
+					<Grid item xs={12} md={6}>
+						<InputLabel>Hasta (opcional)</InputLabel>
+						<DateInputField name="deduccionInc2Hasta" />
+					</Grid>
+				</>
+			)}
+		</Grid>
 	);
 }
 

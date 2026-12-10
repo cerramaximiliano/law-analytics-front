@@ -20,7 +20,8 @@ export interface ReajusteInput {
 	indiceRemuneraciones?: TramoIndice[];
 	pbu?: { tramos: TramoIndice[]; criterio: CriterioPbu };
 	pbu364?: boolean;
-	topes?: { art9?: boolean; art14?: boolean; art24?: boolean; art26?: boolean; haberMaximo?: boolean };
+	/** false = tope eliminado; "si15" = el tope corre solo si la quita no supera el 15 % («Actis Caporale», arts. 9, 14 y 26). */
+	topes?: { art9?: boolean | "si15"; art14?: boolean | "si15"; art24?: boolean; art26?: boolean | "si15"; haberMaximo?: boolean };
 	promedio?: { ventana: "todas" | "ultimos120" };
 	papPct?: number;
 	betancur?: boolean;
@@ -151,6 +152,10 @@ export interface OpcionesReajuste {
 	sinTopeArt14: boolean;
 	sinTopeArt24: boolean;
 	sinTopeArt26: boolean;
+	/** «Actis Caporale»: el tope corre solo si la quita no supera el 15 % (si el tope no se quita). */
+	actisArt9: boolean;
+	actisArt14: boolean;
+	actisArt26: boolean;
 	todasLasRemuneraciones: boolean;
 	pap15: boolean;
 	betancur: boolean;
@@ -181,6 +186,9 @@ export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
 	sinTopeArt14: false,
 	sinTopeArt24: false,
 	sinTopeArt26: false,
+	actisArt9: false,
+	actisArt14: false,
+	actisArt26: false,
 	todasLasRemuneraciones: false,
 	pap15: false,
 	betancur: false,
@@ -199,10 +207,10 @@ export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
 /** Bloque `reajuste` de la entrada a partir de las opciones de la pantalla (solo lo que se aparta del haber de caja). */
 export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 	const topes = {
-		...(o.sinTopeArt9 ? { art9: false } : {}),
-		...(o.sinTopeArt14 ? { art14: false } : {}),
+		...(o.sinTopeArt9 ? { art9: false } : o.actisArt9 ? { art9: "si15" as const } : {}),
+		...(o.sinTopeArt14 ? { art14: false } : o.actisArt14 ? { art14: "si15" as const } : {}),
 		...(o.sinTopeArt24 ? { art24: false } : {}),
-		...(o.sinTopeArt26 ? { art26: false } : {}),
+		...(o.sinTopeArt26 ? { art26: false } : o.actisArt26 ? { art26: "si15" as const } : {}),
 	};
 	const indicePbu = indicePbuDe(o.pbuIndice);
 	// «MM/AAAA» → «AAAA-MM»; el último tramo va abierto aunque traiga fecha
@@ -228,7 +236,9 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 			...(o.refuerzos !== "no" ? { refuerzos: o.refuerzos } : {}),
 			...(o.baseISAL === "mesInicial" ? { baseISAL: "mesInicial" as const } : {}),
 			...(o.pap2007 === "general" ? { pap2007: "general" as const } : {}),
-			...(/^\d{4}-\d{2}-\d{2}$/.test(o.pensionFecha || "") && o.pensionPct > 0 && o.pensionPct <= 100 ? { pension: { fecha: o.pensionFecha, porcentaje: o.pensionPct } } : {}),
+			...(/^\d{4}-\d{2}-\d{2}$/.test(o.pensionFecha || "") && o.pensionPct > 0 && o.pensionPct <= 100
+				? { pension: { fecha: o.pensionFecha, porcentaje: o.pensionPct } }
+				: {}),
 		},
 	};
 }
@@ -257,6 +267,11 @@ export function parametrosDelReajuste(
 		o.sinTopeArt14 && "art. 14 Res. SSS 6/09",
 		o.sinTopeArt24 && "art. 24",
 		o.sinTopeArt26 && "art. 26",
+	].filter(Boolean);
+	const actis = [
+		!o.sinTopeArt9 && o.actisArt9 && "art. 9",
+		!o.sinTopeArt14 && o.actisArt14 && "art. 14 Res. SSS 6/09",
+		!o.sinTopeArt26 && o.actisArt26 && "art. 26",
 	].filter(Boolean);
 	const otras = [
 		o.todasLasRemuneraciones && "promedio con todas las remuneraciones",
@@ -292,13 +307,18 @@ export function parametrosDelReajuste(
 			v: o.pbu === "no" ? "No" : `${PBU[o.pbu]} · ${indicePbu.label}${o.pbu364 ? " · PBU de tabla desde 3/2009" : ""}`,
 		},
 		{ k: "Topes que se quitan", v: topes.length ? topes.join(", ") : "Ninguno" },
+		...(actis.length ? [{ k: "Topes solo si la quita no supera el 15 % (Actis Caporale)", v: actis.join(", ") }] : []),
 		...(otras.length ? [{ k: "Otras decisiones", v: otras.join("; ") }] : []),
 		{ k: "Movilidad", v: nombres.falloMovilidad || (o.falloMovilidad ? o.falloMovilidad : "Aumentos generales de ANSES") },
 		{ k: "Haber mínimo garantizado", v: piso },
 		{ k: "Refuerzos previsionales", v: refuerzos },
 		...(o.baseISAL === "mesInicial" ? [{ k: "Índice de salarios", v: "Primer aumento desde el valor del mes inicial" }] : []),
-		...(o.pap2007 === "general" ? [{ k: "Aumento de la PAP de 7/2007", v: "Con los aumentos generales, fuera de la movilidad del fallo" }] : []),
-		...(/^\d{4}-\d{2}-\d{2}$/.test(o.pensionFecha || "") ? [{ k: "Pensión derivada", v: `${o.pensionPct} % desde el ${o.pensionFecha.split("-").reverse().join("/")}` }] : []),
+		...(o.pap2007 === "general"
+			? [{ k: "Aumento de la PAP de 7/2007", v: "Con los aumentos generales, fuera de la movilidad del fallo" }]
+			: []),
+		...(/^\d{4}-\d{2}-\d{2}$/.test(o.pensionFecha || "")
+			? [{ k: "Pensión derivada", v: `${o.pensionPct} % desde el ${o.pensionFecha.split("-").reverse().join("/")}` }]
+			: []),
 		{ k: "Confiscatoriedad admitida", v: nombres.confiscatoriedad || (o.confiscatoriedad ? o.confiscatoriedad : "Sin confiscatoriedad") },
 	];
 }

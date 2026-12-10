@@ -30,7 +30,8 @@ export function flagsDeFilas(filas: FilaRetroactivo[], tratamientoBono?: string)
 	const conTope = filas.some((f) => f.quitaTope);
 	const conBono = filas.some((f) => f.bonoPercibido || f.bonoReclamado);
 	const conVillanustre = filas.some((f) => f.limiteVillanustre);
-	return { conTope, conBono, bonoAparte: conBono && tratamientoBono !== "integrado", conVillanustre };
+	const conInc2 = filas.some((f) => f.deduccionInc2 !== undefined);
+	return { conTope, conBono, bonoAparte: conBono && tratamientoBono !== "integrado", conVillanustre, conInc2 };
 }
 
 const TablaRetroactivo = ({
@@ -47,8 +48,10 @@ const TablaRetroactivo = ({
 	const bono = conBono ?? derivados.conBono;
 	const aparte = bonoAparte ?? derivados.bonoAparte;
 	const villanustre = derivados.conVillanustre;
+	const inc2 = derivados.conInc2;
+	const inc2Comparativa = filas.some((f) => f.deduccionInc2Comparativa);
 	// columnas fijas (Mes, Percibido, Reclamado, Diferencia, SAC, Obra social, Capital, Interés) + opcionales
-	const columnas = 8 + (tope ? 1 : 0) + (villanustre ? 1 : 0) + (bono ? 2 : 0) + (aparte ? 1 : 0);
+	const columnas = 8 + (tope ? 1 : 0) + (inc2 ? 1 : 0) + (villanustre ? 1 : 0) + (bono ? 2 : 0) + (aparte ? 1 : 0);
 
 	return (
 		<TableContainer component={Paper} variant="outlined" sx={{ maxHeight, mb: 2 }}>
@@ -63,6 +66,11 @@ const TablaRetroactivo = ({
 						<TableCell align="right">Reclamado</TableCell>
 						<TableCell align="right">Diferencia</TableCell>
 						{tope && <TableCell align="right">Quita tope</TableCell>}
+						{inc2 && (
+							<TableCell align="right" title={inc2Comparativa ? "Solo comparativa: no se descuenta" : undefined}>
+								Deducción inc. 2{inc2Comparativa ? " (comparativa)" : ""}
+							</TableCell>
+						)}
 						{villanustre && (
 							<TableCell
 								align="right"
@@ -96,6 +104,11 @@ const TablaRetroactivo = ({
 							{tope && (
 								<TableCell align="right" sx={num}>
 									{f.quitaTope ? money(f.quitaTope) : "—"}
+								</TableCell>
+							)}
+							{inc2 && (
+								<TableCell align="right" sx={num}>
+									{f.deduccionInc2 ? money(f.deduccionInc2) : "—"}
 								</TableCell>
 							)}
 							{villanustre && (

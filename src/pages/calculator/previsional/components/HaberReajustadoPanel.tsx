@@ -174,6 +174,21 @@ export default function HaberReajustadoPanel({
 			setGenerandoSerie(false);
 		}
 	};
+	// «Actis Caporale» (BlueCorp): si el tope no se quita, que corra solo cuando la quita no supera el 15 %
+	const actis = (campo: "actisArt9" | "actisArt14" | "actisArt26") => (
+		<Box sx={{ ml: 3.5, mt: -0.75 }}>
+			<FormControlLabel
+				control={
+					<Checkbox
+						size="small"
+						checked={!!o[campo]}
+						onChange={(e) => cambiar({ [campo]: e.target.checked } as Partial<OpcionesReajuste>)}
+					/>
+				}
+				label={<Typography variant="body2">Solo si la quita no supera el 15 % (Actis Caporale)</Typography>}
+			/>
+		</Box>
+	);
 	const casilla = (campo: keyof OpcionesReajuste, label: string, ayuda?: string) => (
 		<Box>
 			<FormControlLabel
@@ -407,9 +422,12 @@ export default function HaberReajustadoPanel({
 						Topes que se quitan
 					</Typography>
 					{casilla("sinTopeArt9", "Tope de la remuneración (art. 9)")}
+					{!o.sinTopeArt9 && actis("actisArt9")}
 					{casilla("sinTopeArt14", "Tope de la remuneración actualizada (art. 14 Res. SSS 6/09)")}
+					{!o.sinTopeArt14 && actis("actisArt14")}
 					{casilla("sinTopeArt24", "Tope de 35 años de la PC (art. 24)")}
 					{casilla("sinTopeArt26", "Tope de la PC máxima (art. 26)")}
+					{!o.sinTopeArt26 && actis("actisArt26")}
 				</Grid>
 				<Grid item xs={12} md={6}>
 					<Typography variant="subtitle2" sx={{ mb: 0.5 }}>
@@ -641,7 +659,11 @@ export default function HaberReajustadoPanel({
 							onClick={generarSerie}
 							disabled={generandoSerie}
 						>
-							{generandoSerie ? "Generando la movilidad…" : serie ? "Volver a generar la movilidad mensual" : "Generar la movilidad mensual"}
+							{generandoSerie
+								? "Generando la movilidad…"
+								: serie
+								? "Volver a generar la movilidad mensual"
+								: "Generar la movilidad mensual"}
 						</Button>
 						<Button
 							variant="outlined"
@@ -703,7 +725,9 @@ export default function HaberReajustadoPanel({
 												<TableCell align="right">{pesos(f.haberAlPago)}</TableCell>
 												<TableCell align="right">{typeof f.haberNeto === "number" ? pesos(f.haberNeto) : "-"}</TableCell>
 												<TableCell align="right">{f.aguinaldo ? pesos(f.aguinaldo) : "-"}</TableCell>
-												<TableCell sx={{ color: "text.secondary", fontSize: 12, whiteSpace: "nowrap" }}>{(f as { cambio?: string }).cambio || ""}</TableCell>
+												<TableCell sx={{ color: "text.secondary", fontSize: 12, whiteSpace: "nowrap" }}>
+													{(f as { cambio?: string }).cambio || ""}
+												</TableCell>
 											</TableRow>
 										))}
 									</TableBody>

@@ -35,6 +35,7 @@ export const TOPE_LABELS: Record<string, string> = {
 	si: "Tope del art. 9 ley 24.463",
 	actis_caporale_menor_15: '"Actis Caporale": se aplica si la quita es menor al 15 % del haber',
 	actis_caporale_menor_15_sino_descuenta: '"Actis Caporale": se aplica si la quita es menor al 15 %, si no se descuenta el 15 %',
+	menor_15_sino_inc2: "se aplica si la quita es menor al 15 % del haber; si es mayor, la deducción del art. 9 inc. 2",
 };
 
 /** Prestaciones del retroactivo (selector del paso 1 y PDF). Las mismas que calcula el haber de caja, más la pensión derivada. */
