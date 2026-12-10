@@ -2249,6 +2249,18 @@ function ReactTable({
 									bgcolor: isSelected ? alpha(theme.palette.primary.lighter, 0.25) : "background.paper",
 									cursor: disableRowSelection && disableRowNavigation ? "default" : "pointer",
 									transition: "border-color 0.15s, background-color 0.15s",
+									// Mismo código de color que la tabla de escritorio: azul = movimientos sin ver,
+									// verde = ya abierta después de su último movimiento.
+									...(() => {
+										const tono = (folder.unseenCount || 0) > 0 ? BRAND_BLUE : vistoDesde(folder) ? theme.palette.success.main : null;
+										if (!tono) return {};
+										return {
+											boxShadow: `inset 3px 0 0 ${tono}`,
+											...(!isSelected && {
+												backgroundImage: `linear-gradient(${alpha(tono, isDark ? 0.1 : 0.06)}, ${alpha(tono, isDark ? 0.1 : 0.06)})`,
+											}),
+										};
+									})(),
 								}}
 							>
 								{/* Mobile (2026-09-29): carátula a todo el ancho (2 líneas) con la fuente a la
