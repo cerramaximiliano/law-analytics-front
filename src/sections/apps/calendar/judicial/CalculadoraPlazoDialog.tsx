@@ -19,13 +19,15 @@ import {
 
 import { agruparTramos, calcularPlazo, formatDia, ResultadoPlazo, TipoPlazo, toDay } from "api/calendarioJudicial";
 
-const tramoTexto = (desde: string, hasta: string, conDia = true) =>
-	desde === hasta ? formatDia(desde, { conDia }) : `${formatDia(desde, { conDia: false })} al ${formatDia(hasta, { conDia: false })}`;
 import { useTeam } from "contexts/TeamContext";
+import type { Event } from "types/events";
 import { dispatch, useSelector } from "store";
 import { addEvent } from "store/reducers/events";
 import { addNote } from "store/reducers/notes";
 import { openSnackbar } from "store/reducers/snackbar";
+
+const tramoTexto = (desde: string, hasta: string, conDia = true) =>
+	desde === hasta ? formatDia(desde, { conDia }) : `${formatDia(desde, { conDia: false })} al ${formatDia(hasta, { conDia: false })}`;
 
 interface Props {
 	open: boolean;
@@ -37,6 +39,16 @@ interface Props {
 	onSaved?: () => void;
 	/** Abre la configuración de feriados (desde el aviso de plantilla desactivada). */
 	onOpenFeriados?: () => void;
+	/** Valores iniciales cuando se abre desde una fila del Seguimiento. */
+	inicial?: { fecha?: string; descripcion?: string; origen?: string };
+	/** Fila del Seguimiento a la que queda enlazado el vencimiento (movimiento/cédula o anotación). */
+	vinculo?: VinculoVencimiento;
+}
+
+export interface VinculoVencimiento {
+	movementRef?: string;
+	movementSource?: Event["movementSource"];
+	noteRef?: string;
 }
 
 const TIPO_TEXTO: Record<TipoPlazo, string> = { habiles: "hábiles", corridos: "corridos" };
@@ -68,7 +80,8 @@ export function textoVencimiento(r: ResultadoPlazo, descripcion: string) {
 	};
 }
 
-const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, onOpenFeriados }: Props) => {
+const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, onOpenFeriados, inicial, vinculo }: Props) => {
+	const enlazado = Boolean(vinculo && (vinculo.movementRef || vinculo.noteRef));
 	const { getTeamIdForResource, getRequestHeaders } = useTeam();
 	const userId = useSelector((state: any) => state.auth?.user?._id);
 
@@ -87,14 +100,16 @@ const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, 
 
 	useEffect(() => {
 		if (!open) return;
-		setFecha(toDay(new Date()));
+		setFecha(inicial?.fecha && /^\d{4}-\d{2}-\d{2}$/.test(inicial.fecha) ? inicial.fecha : toDay(new Date()));
 		setDias("5");
 		setTipo("habiles");
-		setDescripcion("");
+		setDescripcion(inicial?.descripcion || "");
 		setCrearEvento(true);
-		setAnotar(true);
+		// Desde una fila: el vencimiento ya queda en la fila; la anotación aparte es opcional.
+		setAnotar(!enlazado);
 		setResultado(null);
 		setError(null);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [open]);
 
 	useEffect(() => {
@@ -123,7 +138,7 @@ const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, 
 	}, [open, fecha, dias, tipo]);
 
 	const conCarpeta = Boolean(folderId);
-	const guardaAlgo = crearEvento || (conCarpeta && anotar);
+	const guardaAlgo = enlazado || crearEvento || (conCarpeta && anotar);
 
 	const guardar = async () => {
 		if (!resultado || !guardaAlgo || guardando) return;
@@ -132,7 +147,7 @@ const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, 
 		const headers = getRequestHeaders();
 		const fallas: string[] = [];
 
-		if (crearEvento) {
+		if (crearEvento || enlazado) {
 			const groupId = getTeamIdForResource();
 			const dia = localDate(resultado.vencimiento);
 			const r = (await dispatch(
@@ -148,6 +163,8 @@ const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, 
 						start: dia,
 						end: dia,
 						type: "vencimiento",
+						...(vinculo?.movementRef ? { movementRef: vinculo.movementRef, movementSource: vinculo.movementSource || "manual" } : {}),
+						...(vinculo?.noteRef ? { noteRef: vinculo.noteRef } : {}),
 					},
 					{ headers },
 				),
@@ -191,6 +208,11 @@ const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, 
 					{folderName && (
 						<Typography variant="body2" color="text.secondary">
 							Carpeta: {folderName}
+						</Typography>
+					)}
+					{inicial?.origen && (
+						<Typography variant="body2" color="text.secondary" sx={{ bgcolor: "action.hover", borderRadius: 1, px: 1.5, py: 1 }}>
+							Desde {inicial.origen}
 						</Typography>
 					)}
 					<Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
@@ -295,11 +317,17 @@ const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, 
 					{error && <Alert severity="error">{error}</Alert>}
 
 					<Box>
-						<FormControlLabel
-							control={<Checkbox checked={crearEvento} onChange={(e) => setCrearEvento(e.target.checked)} />}
-							label={conCarpeta ? "Agregar el vencimiento a la agenda de la carpeta" : "Agregar el vencimiento a la agenda"}
-						/>
-						{conCarpeta && (
+						{enlazado ? (
+							<Typography variant="body2" sx={{ py: 1 }}>
+								Queda enlazado a esta fila del seguimiento y va a la agenda de la carpeta.
+							</Typography>
+						) : (
+							<FormControlLabel
+								control={<Checkbox checked={crearEvento} onChange={(e) => setCrearEvento(e.target.checked)} />}
+								label={conCarpeta ? "Agregar el vencimiento a la agenda de la carpeta" : "Agregar el vencimiento a la agenda"}
+							/>
+						)}
+						{conCarpeta && !vinculo?.noteRef && (
 							<FormControlLabel
 								control={<Checkbox checked={anotar} onChange={(e) => setAnotar(e.target.checked)} />}
 								label="Anotarlo en el seguimiento"

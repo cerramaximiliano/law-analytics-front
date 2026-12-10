@@ -5,6 +5,7 @@ import {
 	Alert,
 	Box,
 	Button,
+	Checkbox,
 	Chip,
 	Dialog,
 	DialogActions,
@@ -16,8 +17,11 @@ import {
 	MenuItem,
 	Skeleton,
 	Stack,
+	FormControlLabel,
 	TablePagination,
 	TextField,
+	ToggleButton,
+	ToggleButtonGroup,
 	Tooltip,
 	Typography,
 	useTheme,
@@ -42,9 +46,11 @@ import {
 	Setting2,
 	TickCircle,
 	Trash,
-	Calculator,
+	CalendarAdd,
 } from "iconsax-react";
-import CalculadoraPlazoDialog from "sections/apps/calendar/judicial/CalculadoraPlazoDialog";
+import CalculadoraPlazoDialog, { textoVencimiento, VinculoVencimiento } from "sections/apps/calendar/judicial/CalculadoraPlazoDialog";
+import { calcularPlazo, formatDia, ResultadoPlazo, TipoPlazo } from "api/calendarioJudicial";
+import { addEvent, deleteEvent } from "store/reducers/events";
 import TabEmptyState from "./TabEmptyState";
 import { dispatch } from "store";
 import { addNote, deleteNote, updateNote } from "store/reducers/notes";
@@ -96,6 +102,10 @@ interface Item {
 	noteId?: string;
 	origen?: string;
 	vencimiento?: string | null;
+	/** Vencimientos de la agenda enlazados a esta fila (10/12/2026). */
+	vencimientos?: { eventId: string; fecha: string; titulo: string }[];
+	/** _id del movimiento, para enlazarle un vencimiento. */
+	movementId?: string;
 	/** Documento del movimiento o de la cédula, si lo hay. */
 	link?: string;
 	hasPdf?: boolean;
@@ -174,6 +184,33 @@ const fechaHora = (iso: string, conHora = false) => {
 	return { fecha: `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`, hora: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
 };
 
+/** Día (AAAA-MM-DD) de una fila: el de calendario si vino como medianoche UTC (portales), si no el local. */
+const diaDe = (iso: string) => {
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return "";
+	if (d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0) return d.toISOString().slice(0, 10);
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+const diaLocal = (day: string) => {
+	const [y, m, d] = day.split("-").map(Number);
+	return new Date(y, m - 1, d);
+};
+/** Enlace del vencimiento con la fila: noteRef para anotaciones, movementRef para movimientos y cédulas. */
+const vinculoDe = (item: Item): VinculoVencimiento | null => {
+	if (item.fuente === "anotacion") return item.noteId ? { noteRef: item.noteId } : null;
+	const source = (item.origen || "manual") as VinculoVencimiento["movementSource"];
+	if (item.fuente === "movimiento") {
+		// PJN: el link del documento (misma referencia que la tabla de Movimientos). Sin link ni _id, el id de la fila.
+		const ref = (item.origen === "pjn" ? item.link || item.movementId : item.movementId || item.link) || item.id;
+		return { movementRef: ref, movementSource: source };
+	}
+	if (item.fuente === "cedula") {
+		return { movementRef: item.link || item.sourceId || item.id, movementSource: "pjn" };
+	}
+	return null;
+};
+const VENCIMIENTO_COLOR = "#ff4d4f";
+
 // Un color fuera de la paleta puede no leerse como texto sobre el fondo del tema: ahí va el color normal.
 const colorDeTexto = (hex: string, isDark: boolean, fallback: string) => {
 	const visible = colorVisible(hex, isDark);
@@ -247,7 +284,7 @@ const TipoBoton = ({
 const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName }) => {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
-	const { getRequestHeaders } = useTeam();
+	const { getRequestHeaders, getTeamIdForResource } = useTeam();
 	const userId = useSelector((state: any) => state.auth?.user?._id);
 
 	const [data, setData] = useState<Respuesta | null>(null);
@@ -275,6 +312,17 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 	const [editFecha, setEditFecha] = useState("");
 	const [ocupado, setOcupado] = useState<string | null>(null);
 	const [borrar, setBorrar] = useState<Item | null>(null);
+	const [borrarVencimientos, setBorrarVencimientos] = useState(true);
+	// Vencimiento desde una fila (opción A) y al escribir la anotación (opción B).
+	const [vencDesde, setVencDesde] = useState<Item | null>(null);
+	const [venceOn, setVenceOn] = useState(false);
+	const [vModo, setVModo] = useState<"calcular" | "fecha">("calcular");
+	const [vDias, setVDias] = useState("5");
+	const [vTipo, setVTipo] = useState<TipoPlazo>("habiles");
+	const [vDesde, setVDesde] = useState("");
+	const [vFecha, setVFecha] = useState("");
+	const [vResultado, setVResultado] = useState<ResultadoPlazo | null>(null);
+	const [vError, setVError] = useState<string | null>(null);
 	const [pageSize, setPageSize] = useState<number>(pageSizeInicial);
 	// Documento abierto y menús de la fila (acciones de la anotación y tipos).
 	const [accionesMenu, setAccionesMenu] = useState<{ anchor: HTMLElement; item: Item } | null>(null);
@@ -343,7 +391,73 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 	const tipos = useMemo(() => data?.tipos || [], [data?.tipos]);
 	const tipoPorId = useMemo(() => new Map(tipos.map((t) => [t._id as string, t])), [tipos]);
 	const refrescar = useCallback(() => setReload((n) => n + 1), []);
-	const [calculadoraOpen, setCalculadoraOpen] = useState(false);
+
+	// Opción B: con «Vence» abierto, calcula el vencimiento desde la fecha elegida (sin plazo de gracia).
+	useEffect(() => {
+		if (!venceOn || vModo !== "calcular") return;
+		const n = Number(vDias);
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(vDesde) || !Number.isInteger(n) || n < 1 || n > 365) {
+			setVResultado(null);
+			setVError(vDias && (!Number.isInteger(n) || n < 1 || n > 365) ? "Entre 1 y 365 días" : null);
+			return;
+		}
+		let vigente = true;
+		const t = setTimeout(async () => {
+			const r = await calcularPlazo({ fecha: vDesde, dias: n, tipo: vTipo });
+			if (!vigente) return;
+			if (r.success) {
+				setVResultado(r.data);
+				setVError(null);
+			} else {
+				setVResultado(null);
+				setVError(r.error);
+			}
+		}, 300);
+		return () => {
+			vigente = false;
+			clearTimeout(t);
+		};
+	}, [venceOn, vModo, vDias, vTipo, vDesde]);
+
+	const abrirVence = () => {
+		if (venceOn) return setVenceOn(false);
+		setVDesde((fecha || toLocalInput(new Date())).slice(0, 10));
+		setVFecha("");
+		setVResultado(null);
+		setVError(null);
+		setVenceOn(true);
+	};
+	const venceDia = venceOn ? (vModo === "fecha" ? (/^\d{4}-\d{2}-\d{2}$/.test(vFecha) ? vFecha : "") : vResultado?.vencimiento || "") : "";
+
+	/** Crea el vencimiento de la anotación recién guardada (noteRef). Devuelve el error, si hubo. */
+	const guardarVencimientoDeNota = async (noteId: string, t: string) => {
+		if (!venceDia) return null;
+		const groupId = getTeamIdForResource();
+		const dia = diaLocal(venceDia);
+		const titulo = t.length > 120 ? `${t.slice(0, 117)}…` : t;
+		const detalle =
+			vModo === "calcular" && vResultado ? textoVencimiento(vResultado, titulo).detalle : "Fecha de vencimiento elegida a mano.";
+		const r = (await dispatch(
+			addEvent(
+				{
+					userId,
+					...(groupId ? { groupId } : {}),
+					folderId,
+					...(folderName ? { folderName } : {}),
+					title: titulo,
+					description: detalle,
+					color: VENCIMIENTO_COLOR,
+					allDay: true,
+					start: dia,
+					end: dia,
+					type: "vencimiento",
+					noteRef: noteId,
+				},
+				{ headers: getRequestHeaders() },
+			),
+		)) as { success: boolean; error?: string };
+		return r?.success ? null : r?.error || "error";
+	};
 
 	const anotar = async () => {
 		const t = texto.trim();
@@ -372,6 +486,11 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 			const fallas = await subirArchivos(noteId, pendientes);
 			if (fallas.length) aviso(`La anotación se guardó, pero ${fallas.join(" ")}`);
 		}
+		if (noteId && venceDia) {
+			const err = await guardarVencimientoDeNota(noteId, t);
+			if (err) aviso(`La anotación se guardó, pero no el vencimiento (${err}).`);
+		}
+		setVenceOn(false);
 		setPendientes([]);
 		setGuardando(false);
 		setTexto("");
@@ -473,6 +592,9 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 		if (!borrar?.noteId) return;
 		setOcupado(borrar.id);
 		const result: any = await dispatch(deleteNote(borrar.noteId));
+		if (result?.success !== false && borrarVencimientos && borrar.vencimientos?.length) {
+			for (const v of borrar.vencimientos) await dispatch(deleteEvent(v.eventId));
+		}
 		setOcupado(null);
 		setBorrar(null);
 		if (result?.success === false) return aviso(result.error || "No se pudo eliminar la anotación.");
@@ -713,6 +835,27 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 											.join(" · ")}
 								{item.vencimiento ? ` · Vence ${fechaHora(item.vencimiento).fecha}` : ""}
 							</Typography>
+							{item.vencimientos?.length ? (
+								<Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap sx={{ mt: 0.6 }} data-testid="seguimiento-vencimientos">
+									{item.vencimientos.slice(0, 3).map((v) => (
+										<Tooltip key={v.eventId} title={v.titulo}>
+											<Chip
+												size="small"
+												icon={<Calendar1 size={13} />}
+												label={`Vence ${formatDia(diaDe(v.fecha))}`}
+												sx={{
+													height: 22,
+													fontSize: "0.72rem",
+													fontWeight: 600,
+													color: theme.palette.error.dark,
+													bgcolor: alpha(theme.palette.error.main, 0.1),
+													"& .MuiChip-icon": { color: "inherit" },
+												}}
+											/>
+										</Tooltip>
+									))}
+								</Stack>
+							) : null}
 							{esAnotacion && (item.adjuntos?.length || subiendo === item.id) ? (
 								<Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap sx={{ mt: 0.6 }} data-testid="seguimiento-adjuntos">
 									{(item.adjuntos || []).map((a) => (
@@ -741,6 +884,21 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 								</Stack>
 							) : null}
 						</>
+					)}
+				</Box>
+				{/* Agregar vencimiento (anotaciones, movimientos y cédulas): abre la calculadora con la fecha y el texto de la fila. */}
+				<Box sx={{ width: 30, flexShrink: 0, display: "flex", justifyContent: "center" }}>
+					{!enEdicion && data?.canAnotar && vinculoDe(item) && (
+						<Tooltip title="Agregar vencimiento">
+							<IconButton
+								size="small"
+								onClick={() => setVencDesde(item)}
+								aria-label="Agregar vencimiento"
+								data-testid="seguimiento-agregar-vencimiento"
+							>
+								<CalendarAdd size={16} />
+							</IconButton>
+						</Tooltip>
 					)}
 				</Box>
 				{/* Una sola acción por fila, siempre en el mismo lugar: documento (movimientos y cédulas) o menú (anotaciones). */}
@@ -892,7 +1050,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 							onKeyDown={(e) => {
 								if (e.key === "Enter" && !e.shiftKey) {
 									e.preventDefault();
-									anotar();
+									if (!venceOn || venceDia) anotar();
 								}
 							}}
 							placeholder="Anotá un movimiento: llamé al cliente, subí escrito, a despacho…"
@@ -944,18 +1102,21 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 									</IconButton>
 								</span>
 							</Tooltip>
-							<Tooltip title="Calcular un plazo y guardarlo como vencimiento de la carpeta">
+							<Tooltip title="Agregarle un vencimiento a esta anotación: se calcula en días hábiles o corridos y va a la agenda">
 								<span>
-									<IconButton
+									<Button
 										size="small"
-										onClick={() => setCalculadoraOpen(true)}
+										variant={venceOn ? "contained" : "outlined"}
+										color={venceOn ? "primary" : "secondary"}
+										onClick={abrirVence}
 										disabled={guardando}
-										aria-label="Calcular plazo"
-										data-testid="seguimiento-calcular-plazo"
-										sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 1, width: 37, height: 37 }}
+										startIcon={<CalendarAdd size={16} />}
+										aria-pressed={venceOn}
+										data-testid="seguimiento-vence"
+										sx={{ height: 37, textTransform: "none", ...(venceOn ? {} : { borderColor: theme.palette.divider }) }}
 									>
-										<Calculator size={18} />
-									</IconButton>
+										Vence
+									</Button>
 								</span>
 							</Tooltip>
 							<input
@@ -971,11 +1132,104 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 									e.target.value = "";
 								}}
 							/>
-							<Button variant="contained" size="small" onClick={anotar} disabled={!texto.trim() || guardando} sx={{ height: 37, px: 2.25 }}>
-								{guardando ? (pendientes.length ? "Subiendo…" : "Guardando…") : "Anotar"}
+							<Button
+								variant="contained"
+								size="small"
+								onClick={anotar}
+								disabled={!texto.trim() || guardando || (venceOn && !venceDia)}
+								sx={{ height: 37, px: 2.25 }}
+							>
+								{guardando ? (pendientes.length ? "Subiendo…" : "Guardando…") : venceOn ? "Anotar con vencimiento" : "Anotar"}
 							</Button>
 						</Stack>
 					</Stack>
+					{venceOn && (
+						<Box
+							data-testid="seguimiento-vence-panel"
+							sx={{
+								mt: 1.25,
+								p: 1.5,
+								borderRadius: 1.5,
+								border: `1px solid ${alpha(theme.palette.primary.main, 0.35)}`,
+								bgcolor: alpha(theme.palette.primary.main, 0.04),
+							}}
+						>
+							<Stack direction="row" spacing={1.25} alignItems="center" flexWrap="wrap" useFlexGap>
+								<ToggleButtonGroup
+									size="small"
+									exclusive
+									value={vModo}
+									onChange={(_, v) => v && setVModo(v)}
+									sx={{ "& .MuiToggleButton-root": { textTransform: "none", height: 37, px: 1.5 } }}
+								>
+									<ToggleButton value="calcular">Calcular</ToggleButton>
+									<ToggleButton value="fecha">Elegir fecha</ToggleButton>
+								</ToggleButtonGroup>
+								{vModo === "calcular" ? (
+									<>
+										<TextField
+											label="Días"
+											size="small"
+											value={vDias}
+											onChange={(e) => setVDias(e.target.value.replace(/\D/g, "").slice(0, 3))}
+											inputProps={{ inputMode: "numeric", "aria-label": "Días del plazo" }}
+											sx={{ width: 80, "& .MuiInputBase-root": { bgcolor: "background.paper" } }}
+										/>
+										<ToggleButtonGroup
+											size="small"
+											exclusive
+											value={vTipo}
+											onChange={(_, v) => v && setVTipo(v)}
+											sx={{ "& .MuiToggleButton-root": { textTransform: "none", height: 37, px: 1.5 } }}
+										>
+											<ToggleButton value="habiles">Hábiles</ToggleButton>
+											<ToggleButton value="corridos">Corridos</ToggleButton>
+										</ToggleButtonGroup>
+										<TextField
+											label="Desde la notificación del"
+											type="date"
+											size="small"
+											value={vDesde}
+											onChange={(e) => setVDesde(e.target.value)}
+											InputLabelProps={{ shrink: true }}
+											sx={{ width: 200, "& .MuiInputBase-root": { bgcolor: "background.paper" } }}
+										/>
+									</>
+								) : (
+									<TextField
+										label="Vence el"
+										type="date"
+										size="small"
+										value={vFecha}
+										onChange={(e) => setVFecha(e.target.value)}
+										InputLabelProps={{ shrink: true }}
+										sx={{ width: 180, "& .MuiInputBase-root": { bgcolor: "background.paper" } }}
+									/>
+								)}
+							</Stack>
+							<Typography sx={{ fontSize: "0.8rem", mt: 1 }} data-testid="seguimiento-vence-resultado">
+								{vError ? (
+									<Box component="span" sx={{ color: "error.main" }}>
+										{vError}
+									</Box>
+								) : venceDia ? (
+									<>
+										<strong>Vence el {formatDia(venceDia)}</strong>
+										{vModo === "calcular" && vResultado
+											? vResultado.salteados.length
+												? ` · saltea ${vResultado.salteados.length} ${vResultado.salteados.length === 1 ? "día inhábil" : "días inhábiles"}`
+												: " · sin feriados en el tramo"
+											: ""}
+										{" · se agrega a la agenda de la carpeta"}
+									</>
+								) : (
+									<Box component="span" sx={{ color: "text.secondary" }}>
+										{vModo === "fecha" ? "Elegí la fecha de vencimiento." : "Calculando…"}
+									</Box>
+								)}
+							</Typography>
+						</Box>
+					)}
 					{pendientes.length > 0 && (
 						<Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap sx={{ mt: 1 }} data-testid="seguimiento-pendientes">
 							{pendientes.map((f, i) => (
@@ -1249,7 +1503,10 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 					<MenuItem
 						dense
 						onClick={() => {
-							if (accionesMenu) setBorrar(accionesMenu.item);
+							if (accionesMenu) {
+								setBorrarVencimientos(true);
+								setBorrar(accionesMenu.item);
+							}
 							setAccionesMenu(null);
 						}}
 						sx={{ color: "error.main" }}
@@ -1314,6 +1571,17 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 				<DialogTitle>¿Eliminar esta anotación?</DialogTitle>
 				<DialogContent>
 					<Typography sx={{ fontSize: "0.86rem", color: "text.secondary", whiteSpace: "pre-wrap" }}>{borrar?.texto}</Typography>
+					{borrar?.vencimientos?.length ? (
+						<FormControlLabel
+							sx={{ mt: 1.5 }}
+							control={<Checkbox checked={borrarVencimientos} onChange={(e) => setBorrarVencimientos(e.target.checked)} />}
+							label={
+								borrar.vencimientos.length === 1
+									? `Borrar también su vencimiento del ${formatDia(diaDe(borrar.vencimientos[0].fecha), { conDia: false })}`
+									: `Borrar también sus ${borrar.vencimientos.length} vencimientos`
+							}
+						/>
+					) : null}
 				</DialogContent>
 				<DialogActions sx={{ px: 3, pb: 2 }}>
 					<Button onClick={() => setBorrar(null)} color="secondary">
@@ -1326,11 +1594,25 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 			</Dialog>
 
 			<CalculadoraPlazoDialog
-				open={calculadoraOpen}
-				onClose={() => setCalculadoraOpen(false)}
+				open={!!vencDesde}
+				onClose={() => setVencDesde(null)}
 				folderId={folderId}
 				folderName={folderName}
-				onSaved={() => (page !== 1 ? setPage(1) : refrescar())}
+				inicial={
+					vencDesde
+						? {
+								fecha: diaDe(vencDesde.fecha),
+								descripcion: vencDesde.texto.length > 120 ? `${vencDesde.texto.slice(0, 117)}…` : vencDesde.texto,
+								origen: `${
+									vencDesde.fuente === "anotacion" ? "la anotación" : vencDesde.fuente === "cedula" ? "la cédula" : "el movimiento"
+								} del ${fechaHora(vencDesde.fecha).fecha} · ${
+									vencDesde.texto.length > 80 ? `${vencDesde.texto.slice(0, 77)}…` : vencDesde.texto
+								}`,
+						  }
+						: undefined
+				}
+				vinculo={vencDesde ? vinculoDe(vencDesde) || undefined : undefined}
+				onSaved={refrescar}
 			/>
 		</Box>
 	);
