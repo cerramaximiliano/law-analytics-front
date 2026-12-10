@@ -79,7 +79,7 @@ const FeriadosJudicialesDialog = ({ open, onClose, onChanged }: Props) => {
 		if (!open || !activa) return setPlantillaDias(null);
 		let cancel = false;
 		setPlantillaDias(null);
-		getCalendarioJudicial(`${anio}-01-01`, `${anio}-12-31`).then((r) => {
+		getCalendarioJudicial(`${anio}-01-01`, `${anio}-12-31`, "pjn").then((r) => {
 			if (cancel) return;
 			if (r.success) setPlantillaDias(r.data.dias.filter((d) => d.origen === "plantilla"));
 			else setError(r.error);
@@ -150,7 +150,7 @@ const FeriadosJudicialesDialog = ({ open, onClose, onChanged }: Props) => {
 					<Stack spacing={2.5}>
 						<Box>
 							<Typography variant="subtitle1" sx={{ mb: 0.5 }}>
-								Calendario de los fueros nacionales
+								{config?.plantilla.nombre || "Justicia Nacional (PJN)"}
 							</Typography>
 							<Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
 								Feriados nacionales, ferias judiciales de enero y julio, y el Día del Trabajador Judicial. Lo mantiene Law||Analytics y se

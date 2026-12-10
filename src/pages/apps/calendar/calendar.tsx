@@ -29,6 +29,7 @@ import {
 	Chip,
 	Link,
 	MenuItem,
+	TextField,
 	Select,
 } from "@mui/material";
 import ResponsiveDialog from "components/@extended/ResponsiveDialog";
@@ -50,7 +51,17 @@ import AddEventForm from "sections/apps/calendar/AddEventForm";
 import GoogleCalendarSync from "sections/apps/calendar/GoogleCalendarSync";
 import FeriadosJudicialesDialog from "sections/apps/calendar/judicial/FeriadosJudicialesDialog";
 import CalculadoraPlazoDialog from "sections/apps/calendar/judicial/CalculadoraPlazoDialog";
-import { addDaysStr, agruparTramos, DiaInhabil, getCalendarioJudicial, toDay as toDayStr } from "api/calendarioJudicial";
+import {
+	addDaysStr,
+	agruparTramos,
+	CalendarioConfig,
+	DiaInhabil,
+	getCalendarioConfig,
+	getCalendarioJudicial,
+	opcionesDePlantilla,
+	plantillaInicial,
+	toDay as toDayStr,
+} from "api/calendarioJudicial";
 import { GuideCalendar } from "components/guides";
 import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
 
@@ -643,16 +654,36 @@ const Calendar = () => {
 		localStorage.setItem("la.calendar.feriados", mostrarFeriados ? "1" : "0");
 	}, [mostrarFeriados]);
 
+	// Plantilla con la que se sombrea la agenda: la que eligió la persona en este navegador o la de la cuenta.
+	const [calConfig, setCalConfig] = useState<CalendarioConfig | null>(null);
+	const [plantillaElegida, setPlantillaElegida] = useState<string | null>(() => localStorage.getItem("la.calendar.plantilla"));
 	useEffect(() => {
-		if (!rangoVisible || !mostrarFeriados) return setFeriados([]);
 		let cancel = false;
-		getCalendarioJudicial(rangoVisible.desde, rangoVisible.hasta).then((r) => {
+		getCalendarioConfig().then((r) => {
+			if (!cancel && r.success) setCalConfig(r.data);
+		});
+		return () => {
+			cancel = true;
+		};
+	}, [feriadosVersion]);
+	const opcionesPlantilla = useMemo(() => opcionesDePlantilla(calConfig), [calConfig]);
+	const plantillaAgenda =
+		plantillaElegida && opcionesPlantilla.some((o) => o.id === plantillaElegida) ? plantillaElegida : plantillaInicial(calConfig);
+	const elegirPlantilla = (id: string) => {
+		localStorage.setItem("la.calendar.plantilla", id);
+		setPlantillaElegida(id);
+	};
+
+	useEffect(() => {
+		if (!rangoVisible || !mostrarFeriados || !calConfig) return setFeriados([]);
+		let cancel = false;
+		getCalendarioJudicial(rangoVisible.desde, rangoVisible.hasta, plantillaAgenda).then((r) => {
 			if (!cancel && r.success) setFeriados(r.data.dias);
 		});
 		return () => {
 			cancel = true;
 		};
-	}, [rangoVisible, mostrarFeriados, feriadosVersion]);
+	}, [rangoVisible, mostrarFeriados, feriadosVersion, calConfig, plantillaAgenda]);
 
 	const [date, setDate] = useState(new Date());
 
@@ -1599,6 +1630,24 @@ const Calendar = () => {
 										<Flag size={18} variant={mostrarFeriados ? "Bulk" : "Linear"} />
 									</IconButton>
 								</Tooltip>
+								{mostrarFeriados && calConfig && (
+									<Tooltip title="Calendario de feriados con el que se sombrea la agenda">
+										<TextField
+											select
+											size="small"
+											value={plantillaAgenda}
+											onChange={(e) => elegirPlantilla(e.target.value)}
+											inputProps={{ "aria-label": "Calendario de feriados", "data-testid": "calendar-plantilla" }}
+											sx={{ minWidth: 150, maxWidth: 230, flexShrink: 0, "& .MuiInputBase-input": { py: 0.6, fontSize: "0.8125rem" } }}
+										>
+											{opcionesPlantilla.map((o) => (
+												<MenuItem key={o.id} value={o.id}>
+													{o.nombre}
+												</MenuItem>
+											))}
+										</TextField>
+									</Tooltip>
+								)}
 								<Button
 									variant="outlined"
 									color="secondary"

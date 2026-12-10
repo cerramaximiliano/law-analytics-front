@@ -27,8 +27,25 @@ export interface FeriadoPropio {
 	tipo: TipoPropio;
 }
 
+/** Id de plantilla que significa «sin plantilla»: solo fines de semana y feriados del estudio. */
+export const PLANTILLA_NINGUNA = "ninguna";
+
+export interface PlantillaCalendario {
+	id: string;
+	nombre: string;
+	descripcion: string;
+	activa: boolean;
+}
+
 export interface CalendarioConfig {
 	plantilla: { activa: boolean; ambito: "nacional"; nombre: string };
+	/** Plantillas disponibles (10/12/2026). Un hub anterior no las manda. */
+	plantillas?: PlantillaCalendario[];
+	/** La primera activa de la cuenta, o null. */
+	plantillaPorDefecto?: string | null;
+	/** Con folderId: la de la jurisdicción de la carpeta o, si no hay, la de la cuenta. */
+	plantillaSugerida?: string | null;
+	porJurisdiccion?: boolean;
 	propios: FeriadoPropio[];
 	canManage: boolean;
 	enEquipo: boolean;
@@ -44,6 +61,7 @@ export interface ResultadoPlazo {
 	tipo: TipoPlazo;
 	salteados: DiaInhabil[];
 	plantillaActiva: boolean;
+	plantilla?: { id: string; nombre: string } | null;
 	fueraDeCobertura: boolean;
 	coberturaHasta: string | null;
 	sinVerificar: string[];
@@ -64,27 +82,36 @@ const msg = (e: unknown, fallback: string) =>
 export async function getCalendarioJudicial(
 	desde: string,
 	hasta: string,
-): Promise<Result<{ plantillaActiva: boolean; coberturaHasta: string | null; canManage: boolean; dias: DiaInhabil[] }>> {
+	plantilla?: string,
+): Promise<
+	Result<{
+		plantillaActiva: boolean;
+		plantilla?: { id: string; nombre: string } | null;
+		coberturaHasta: string | null;
+		canManage: boolean;
+		dias: DiaInhabil[];
+	}>
+> {
 	try {
-		const r = await axios.get(`${API}/api/calendario-judicial`, { params: { desde, hasta } });
+		const r = await axios.get(`${API}/api/calendario-judicial`, { params: { desde, hasta, ...(plantilla ? { plantilla } : {}) } });
 		return { success: true, data: r.data };
 	} catch (e) {
 		return { success: false, error: msg(e, "No se pudo leer el calendario judicial") };
 	}
 }
 
-export async function getCalendarioConfig(): Promise<Result<CalendarioConfig>> {
+export async function getCalendarioConfig(folderId?: string): Promise<Result<CalendarioConfig>> {
 	try {
-		const r = await axios.get(`${API}/api/calendario-judicial/config`);
+		const r = await axios.get(`${API}/api/calendario-judicial/config`, { params: folderId ? { folderId } : {} });
 		return { success: true, data: r.data.config };
 	} catch (e) {
 		return { success: false, error: msg(e, "No se pudo leer la configuración del calendario") };
 	}
 }
 
-export async function setPlantillaActiva(activa: boolean): Promise<Result<CalendarioConfig>> {
+export async function setPlantillaActiva(activa: boolean, id = "pjn"): Promise<Result<CalendarioConfig>> {
 	try {
-		const r = await axios.put(`${API}/api/calendario-judicial/config/plantilla`, { activa });
+		const r = await axios.put(`${API}/api/calendario-judicial/config/plantilla`, { id, activa });
 		return { success: true, data: r.data.config };
 	} catch (e) {
 		return { success: false, error: msg(e, "No se pudo cambiar la plantilla") };
@@ -118,7 +145,13 @@ export async function deleteFeriadoPropio(id: string): Promise<Result<Calendario
 	}
 }
 
-export async function calcularPlazo(body: { fecha: string; dias: number; tipo: TipoPlazo }): Promise<Result<ResultadoPlazo>> {
+export async function calcularPlazo(body: {
+	fecha: string;
+	dias: number;
+	tipo: TipoPlazo;
+	/** Id de plantilla o PLANTILLA_NINGUNA; sin esto, la activa de la cuenta. */
+	plantilla?: string;
+}): Promise<Result<ResultadoPlazo>> {
 	try {
 		const r = await axios.post(`${API}/api/calendario-judicial/calcular`, body);
 		return { success: true, data: r.data.resultado };
@@ -166,3 +199,16 @@ export function agruparTramos(dias: DiaInhabil[]): Array<DiaInhabil & { hasta: s
 	}
 	return out;
 }
+
+/** Opciones del selector de calendario: las plantillas del hub más «sin plantilla». */
+export function opcionesDePlantilla(config: CalendarioConfig | null): Array<{ id: string; nombre: string }> {
+	const lista =
+		config?.plantillas?.map((p) => ({ id: p.id, nombre: p.nombre })) ?? (config ? [{ id: "pjn", nombre: config.plantilla.nombre }] : []);
+	return [...lista, { id: PLANTILLA_NINGUNA, nombre: "Sin plantilla (solo feriados del estudio)" }];
+}
+
+/** Plantilla que arranca seleccionada: la sugerida para la carpeta, la de la cuenta, o ninguna. */
+export const plantillaInicial = (config: CalendarioConfig | null): string =>
+	config?.plantillaSugerida ??
+	config?.plantillaPorDefecto ??
+	(config && config.plantillas === undefined && config.plantilla.activa ? "pjn" : PLANTILLA_NINGUNA);

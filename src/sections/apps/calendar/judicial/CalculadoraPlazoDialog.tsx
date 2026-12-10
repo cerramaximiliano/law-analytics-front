@@ -10,6 +10,7 @@ import {
 	DialogContent,
 	DialogTitle,
 	FormControlLabel,
+	MenuItem,
 	Stack,
 	TextField,
 	ToggleButton,
@@ -17,7 +18,19 @@ import {
 	Typography,
 } from "@mui/material";
 
-import { agruparTramos, calcularPlazo, formatDia, ResultadoPlazo, TipoPlazo, toDay } from "api/calendarioJudicial";
+import {
+	agruparTramos,
+	calcularPlazo,
+	CalendarioConfig,
+	formatDia,
+	getCalendarioConfig,
+	opcionesDePlantilla,
+	PLANTILLA_NINGUNA,
+	plantillaInicial,
+	ResultadoPlazo,
+	TipoPlazo,
+	toDay,
+} from "api/calendarioJudicial";
 
 import { useTeam } from "contexts/TeamContext";
 import type { Event } from "types/events";
@@ -73,10 +86,11 @@ export function textoVencimiento(r: ResultadoPlazo, descripcion: string) {
 				.map((t) => `${tramoTexto(t.fecha, t.hasta, false)} (${t.descripcion})`)
 				.join(", ")}.`
 		: "";
+	const calendario = r.plantilla ? ` Calendario: ${r.plantilla.nombre}.` : "";
 	return {
 		titulo: que,
-		anotacion: `Vence el ${formatDia(r.vencimiento)}: ${que} — ${base}.${salteados}`,
-		detalle: `${base}.${salteados}`,
+		anotacion: `Vence el ${formatDia(r.vencimiento)}: ${que} — ${base}.${salteados}${calendario}`,
+		detalle: `${base}.${salteados}${calendario}`,
 	};
 }
 
@@ -91,6 +105,10 @@ const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, 
 	const [descripcion, setDescripcion] = useState("");
 	const [crearEvento, setCrearEvento] = useState(true);
 	const [anotar, setAnotar] = useState(true);
+
+	// Calendario con el que se cuenta: arranca en el de la jurisdicción de la carpeta y se puede cambiar.
+	const [config, setConfig] = useState<CalendarioConfig | null>(null);
+	const [plantilla, setPlantilla] = useState<string | null>(null);
 
 	const [resultado, setResultado] = useState<ResultadoPlazo | null>(null);
 	const [calculando, setCalculando] = useState(false);
@@ -109,11 +127,23 @@ const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, 
 		setAnotar(!enlazado);
 		setResultado(null);
 		setError(null);
+		setConfig(null);
+		setPlantilla(null);
+		let cancel = false;
+		getCalendarioConfig(folderId).then((r) => {
+			if (cancel) return;
+			const cfg = r.success ? r.data : null;
+			setConfig(cfg);
+			setPlantilla(plantillaInicial(cfg));
+		});
+		return () => {
+			cancel = true;
+		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [open]);
 
 	useEffect(() => {
-		if (!open) return;
+		if (!open || !plantilla) return;
 		const n = Number(dias);
 		if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !Number.isInteger(n) || n < 1 || n > 365) {
 			setResultado(null);
@@ -123,7 +153,7 @@ const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, 
 		const id = ++pedido.current;
 		setCalculando(true);
 		const t = setTimeout(async () => {
-			const r = await calcularPlazo({ fecha, dias: n, tipo });
+			const r = await calcularPlazo({ fecha, dias: n, tipo, plantilla });
 			if (id !== pedido.current) return;
 			setCalculando(false);
 			if (r.success) {
@@ -135,7 +165,7 @@ const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, 
 			}
 		}, 300);
 		return () => clearTimeout(t);
-	}, [open, fecha, dias, tipo]);
+	}, [open, fecha, dias, tipo, plantilla]);
 
 	const conCarpeta = Boolean(folderId);
 	const guardaAlgo = enlazado || crearEvento || (conCarpeta && anotar);
@@ -243,6 +273,36 @@ const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, 
 						</ToggleButtonGroup>
 					</Stack>
 					<TextField
+						select
+						label="Calendario"
+						size="small"
+						value={plantilla ?? ""}
+						onChange={(e) => setPlantilla(e.target.value)}
+						disabled={!plantilla}
+						helperText={
+							config?.porJurisdiccion && plantilla === config.plantillaSugerida
+								? "Preseleccionado por la jurisdicción de la carpeta. Suma los feriados del estudio."
+								: plantilla === PLANTILLA_NINGUNA
+								? "Solo saltea sábados, domingos y los feriados del estudio."
+								: "Suma los feriados del estudio."
+						}
+						inputProps={{ "data-testid": "calculadora-plantilla" }}
+						fullWidth
+					>
+						{opcionesDePlantilla(config).map((o) => (
+							<MenuItem key={o.id} value={o.id}>
+								{o.nombre}
+							</MenuItem>
+						))}
+					</TextField>
+					{onOpenFeriados && (
+						<Box sx={{ mt: "-8px !important", textAlign: "right" }}>
+							<Button size="small" onClick={onOpenFeriados} sx={{ textTransform: "none" }}>
+								Ver o cargar feriados
+							</Button>
+						</Box>
+					)}
+					<TextField
 						label="Qué vence"
 						size="small"
 						value={descripcion}
@@ -289,20 +349,6 @@ const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, 
 						)}
 					</Box>
 
-					{resultado && !resultado.plantillaActiva && (
-						<Alert
-							severity="warning"
-							action={
-								onOpenFeriados ? (
-									<Button color="inherit" size="small" onClick={onOpenFeriados} sx={{ textTransform: "none" }}>
-										Configurar
-									</Button>
-								) : undefined
-							}
-						>
-							El calendario de los fueros nacionales no está activado: el cálculo solo saltea sábados, domingos y los feriados del estudio.
-						</Alert>
-					)}
 					{resultado?.fueraDeCobertura && (
 						<Alert severity="warning">
 							El vencimiento cae después del último año cargado en el calendario ({resultado.coberturaHasta?.slice(0, 4)}): revisalo.
