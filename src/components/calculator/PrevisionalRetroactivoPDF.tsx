@@ -346,7 +346,9 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 					v={`${importeHaber(input.reclamado, money)} al ${fecha(input.reclamado.fecha)} (${PISOS[pisoNormalizado(input.reclamado.piso)]})`}
 				/>
 				{pension && <KV k="Pensión derivada" v={`${numero(pension.porcentaje)} % del haber desde el ${fecha(pension.fecha)}`} />}
-				{input.zonaAustral && <KV k="Zona austral" v="Sí (suma fija de los aumentos por 1,4)" />}
+				{input.zonaAustral && (
+					<KV k="Zona austral" v="Sí: bonificación sobre el haber llevado al mínimo (20 % hasta 9/2008, 40 % desde 10/2008)" />
+				)}
 				{input.noInferiorAlPercibido && (
 					<KV k="Haber no inferior al percibido" v="Sí (si el criterio da menos que lo cobrado, se toma el percibido)" />
 				)}

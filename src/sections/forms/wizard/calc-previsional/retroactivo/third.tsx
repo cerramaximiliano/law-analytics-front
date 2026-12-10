@@ -34,7 +34,7 @@ import {
 	seleccionDeTramos,
 } from "./formModel/criteriosPorPeriodo";
 import NumberField from "components/UI/NumberField";
-import { nombreIndiceMovilidad, obtenerCatalogoMovilidad } from "services/previsionalService";
+import { AYUDA_ZONA_AUSTRAL, nombreIndiceMovilidad, obtenerCatalogoMovilidad } from "services/previsionalService";
 import type { CatalogoMovilidad } from "services/previsionalService";
 import { falloDeCriterios, tramosACriterios } from "./formModel/fallosMovilidad";
 import { detectarPatron, PATRONES, patronesDelCatalogo, patronesOfrecidos } from "./formModel/patronesMovilidad";
@@ -360,7 +360,7 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 			</Typography>
 			<FormControlLabel
 				control={<Checkbox checked={!!values.zonaAustral} onChange={(e) => setFieldValue("zonaAustral", e.target.checked)} />}
-				label="Bonificación por zona austral (las sumas fijas y el haber máximo se multiplican por 1,4)"
+				label={AYUDA_ZONA_AUSTRAL}
 			/>
 			<FormControlLabel
 				sx={{ display: "flex", mt: 0.5 }}

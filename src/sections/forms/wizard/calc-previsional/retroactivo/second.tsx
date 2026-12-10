@@ -19,7 +19,7 @@ import {
 } from "@mui/material";
 import { Add, Trash } from "iconsax-react";
 import { useFormikContext } from "formik";
-import { MONEDAS_HABER, PISOS_PERCIBIDO, pisoNormalizado } from "services/previsionalService";
+import { AYUDA_HABER_PURO, AYUDA_PISO_82, MONEDAS_HABER, PISOS_PERCIBIDO, pisoNormalizado } from "services/previsionalService";
 import NumberField from "components/UI/NumberField";
 import DateInputField from "components/UI/DateInputField";
 import PercibidosMensuales from "./components/PercibidosMensuales";
@@ -123,6 +123,7 @@ export default function SecondForm({ formField }: SecondFormProps) {
 									name={importeReajuste.name}
 									InputProps={{ startAdornment: "$" }}
 								/>
+								<FormHelperText>{AYUDA_HABER_PURO}</FormHelperText>
 							</Grid>
 
 							<Grid item xs={12} md={6}>
@@ -214,7 +215,7 @@ export default function SecondForm({ formField }: SecondFormProps) {
 				</FormControl>
 				<FormHelperText>
 					Si el haber pagado queda por debajo del mínimo del mes, ANSES paga el mínimo: el percibido se toma así. Elija &quot;Sin
-					garantía&quot; solo para beneficios que no la tienen.
+					garantía&quot; solo para beneficios que no la tienen. {AYUDA_PISO_82}
 				</FormHelperText>
 			</Box>
 
@@ -253,6 +254,7 @@ export default function SecondForm({ formField }: SecondFormProps) {
 							name={haberReclamado.name}
 							InputProps={{ startAdornment: "$" }}
 						/>
+						<FormHelperText>{AYUDA_HABER_PURO}</FormHelperText>
 					</Grid>
 
 					<Grid item xs={12} md={6}>
@@ -288,7 +290,7 @@ export default function SecondForm({ formField }: SecondFormProps) {
 								))}
 							</Select>
 						</FormControl>
-						<FormHelperText>Si el haber reclamado de un mes queda por debajo del mínimo, se toma el mínimo.</FormHelperText>
+						<FormHelperText>Si el haber reclamado de un mes queda por debajo del mínimo, se toma el mínimo. {AYUDA_PISO_82}</FormHelperText>
 					</Grid>
 				</Grid>
 			</Box>

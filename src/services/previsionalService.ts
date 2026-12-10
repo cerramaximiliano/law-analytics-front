@@ -45,6 +45,16 @@ export const PISOS_PERCIBIDO: { value: PisoPercibido; label: string }[] = [
 	{ value: "sinGarantia", label: "Sin haber mínimo garantizado: el haber informado con sus aumentos, aunque quede por debajo" },
 ];
 
+/** Cómo se carga cualquier haber del retroactivo: el motor lo lleva al mínimo y suma la bonificación por zona austral. */
+export const AYUDA_HABER_PURO =
+	"Haber puro (PBU + PC + PAP), sin el complemento al mínimo ni la bonificación por zona austral: el mínimo y la bonificación se calculan solos cada mes.";
+/** Cuándo corresponde el piso del 82 % del SMVyM. */
+export const AYUDA_PISO_82 =
+	"Con 30 años de aportes sin moratoria corresponde además el mínimo del 82 % del SMVyM (ley 27.426): elegí esa opción. Con moratoria, no.";
+/** La bonificación por zona austral: el motor la suma sobre el haber ya llevado al mínimo. */
+export const AYUDA_ZONA_AUSTRAL =
+	"Bonificación por zona austral (ley 19.485): se suma cada mes sobre el haber ya llevado al mínimo, 20 % hasta 9/2008 y 40 % desde 10/2008";
+
 /** Igual que pisoDe() del motor: el piso del mínimo se aplica solo salvo "minimo82" o "sinGarantia". */
 export const pisoNormalizado = (piso?: string): PisoPercibido => (piso === "minimo82" || piso === "sinGarantia" ? piso : "minimo");
 

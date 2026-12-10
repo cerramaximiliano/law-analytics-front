@@ -266,7 +266,8 @@ export default function PercibidosMensuales() {
 			</Typography>
 			<Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
 				Por defecto el percibido se calcula con los aumentos generales de ANSES desde el haber pagado. Si tenés lo que se cobró
-				efectivamente cada mes, podés cargarlo y se usa tal cual.
+				efectivamente cada mes, podés cargarlo y se usa tal cual. Cargalo sin la bonificación por zona austral: si corresponde, se suma
+				sola.
 			</Typography>
 			<FormControlLabel
 				control={
