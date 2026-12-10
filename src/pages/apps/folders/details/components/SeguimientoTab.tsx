@@ -200,8 +200,9 @@ const vinculoDe = (item: Item): VinculoVencimiento | null => {
 	if (item.fuente === "anotacion") return item.noteId ? { noteRef: item.noteId } : null;
 	const source = (item.origen || "manual") as VinculoVencimiento["movementSource"];
 	if (item.fuente === "movimiento") {
-		// PJN: el link del documento (misma referencia que la tabla de Movimientos). Sin link ni _id, el id de la fila.
-		const ref = (item.origen === "pjn" ? item.link || item.movementId : item.movementId || item.link) || item.id;
+		// El _id del movimiento es la referencia de Actividad → Movimientos (en PJN, "{causaId}:{sourceId}"): con él el
+		// vencimiento se ve también allá. Sin _id (movimiento repetido el mismo día), el documento o el id de la fila.
+		const ref = item.movementId || item.link || item.id;
 		return { movementRef: ref, movementSource: source };
 	}
 	if (item.fuente === "cedula") {
