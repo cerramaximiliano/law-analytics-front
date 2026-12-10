@@ -256,6 +256,8 @@ export interface RetroactivoInput {
 		hasta?: string;
 		/** Haber máximo movido con Badaro (ISAL hasta 12/2006 y después el porcentaje de la movilidad) desde esa fecha. */
 		maximoBadaro?: { desde: string } | null;
+		// con zona austral: máximo por el coeficiente de la zona desde el inicio (opción de BlueCorp); sin ella, máximo hasta 12/2015 y × 1,4 desde 1/2016
+		zonaDesdeInicio?: boolean;
 	};
 	sac?: boolean;
 	obraSocialPct?: number;
@@ -422,6 +424,7 @@ export function armarInputRetroactivo(values: any): RetroactivoInput {
 				values.tipoTope && values.tipoTope !== "no" && values.topeMaximoBadaro
 					? { desde: aISO(values.topeMaximoBadaroDesde) || "2002-01-01" }
 					: null,
+			...(values.zonaAustral && values.tipoTope && values.tipoTope !== "no" && values.topeZonaDesdeInicio ? { zonaDesdeInicio: true } : {}),
 		},
 		sac: values.sac !== false,
 		obraSocialPct: values.obraSocial === "inssjyp_pami" ? 6 : 0,

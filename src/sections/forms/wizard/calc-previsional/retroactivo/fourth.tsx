@@ -177,6 +177,24 @@ export default function FourthForm({ formField }: FourthFormProps) {
 										porcentaje de la movilidad general, en lugar del máximo de ley.
 									</Typography>
 								</Grid>
+								{values.zonaAustral && (
+									<Grid item xs={12}>
+										<FormControlLabel
+											control={
+												<Checkbox
+													checked={!!values.topeZonaDesdeInicio}
+													onChange={(e) => setFieldValue("topeZonaDesdeInicio", e.target.checked)}
+												/>
+											}
+											label="Tope de zona austral igual al tope por el coeficiente desde el inicio"
+										/>
+										<Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+											Con zona austral el tope es el haber máximo hasta 12/2015 y el máximo incrementado en el 40 % desde 1/2016 (Circular
+											ANSES 70/15). Marcada, el máximo se incrementa con el coeficiente de la zona (20 % hasta 9/2008, 40 % desde 10/2008)
+											en todos los meses.
+										</Typography>
+									</Grid>
+								)}
 								{values.topeMaximoBadaro && (
 									<Grid item xs={12} md={4}>
 										<InputLabel>Desde</InputLabel>

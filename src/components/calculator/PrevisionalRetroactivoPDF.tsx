@@ -389,6 +389,11 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 							tope.porcentaje ? `quita del ${numero(tope.porcentaje)} %` : null,
 							tope.desde || tope.hasta ? `del ${fecha(tope.desde)} al ${fecha(tope.hasta)}` : null,
 							tope.maximoBadaro ? `haber máximo movido con la movilidad del fallo Badaro desde el ${fecha(tope.maximoBadaro.desde)}` : null,
+							input.zonaAustral
+								? tope.zonaDesdeInicio
+									? "con zona austral, máximo por el coeficiente de la zona (1,2 / 1,4) desde el inicio"
+									: "con zona austral, máximo sin incrementar hasta 12/2015 y máximo × 1,4 desde 1/2016 (Circular ANSES 70/15)"
+								: null,
 						]
 							.filter(Boolean)
 							.join(", ")}
