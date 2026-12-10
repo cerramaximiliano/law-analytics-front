@@ -61,6 +61,7 @@ const previsionalFormModel = {
 		// Tope con el salario del activo (CSJN "Villanustre"); cada salario: { fecha: DD/MM/AAAA, importe }
 		topeMaximoBadaro: { name: "topeMaximoBadaro", label: "Mover el haber máximo con la movilidad del fallo Badaro" },
 		topeMaximoBadaroDesde: { name: "topeMaximoBadaroDesde", label: "Desde" },
+		topeZonaDesdeInicio: { name: "topeZonaDesdeInicio", label: "Tope de zona austral igual al tope por el coeficiente desde el inicio" },
 		villanustre: { name: "villanustre", label: "Aplicar el tope con el salario del activo (Villanustre)" },
 		villanustrePorcentaje: { name: "villanustrePorcentaje", label: "Porcentaje del salario" },
 		villanustrePauta: { name: "villanustrePauta", label: "Pauta salarial objetiva en los meses sin salario cargado" },

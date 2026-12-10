@@ -73,6 +73,7 @@ export function valoresDesdeInput(input: RetroactivoInput, datosExpediente?: any
 		topeHasta: aDDMMYYYY(input.tope?.hasta),
 		topeMaximoBadaro: !!input.tope?.maximoBadaro,
 		topeMaximoBadaroDesde: aDDMMYYYY(input.tope?.maximoBadaro?.desde) || "01/01/2002",
+		topeZonaDesdeInicio: !!input.tope?.zonaDesdeInicio,
 		monedaHaberPagado: input.percibido?.moneda || "ARS",
 		monedaReclamado: input.reclamado?.moneda || "ARS",
 		sac: input.sac !== false,
