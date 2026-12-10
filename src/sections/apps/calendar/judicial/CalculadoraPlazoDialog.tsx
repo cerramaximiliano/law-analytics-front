@@ -52,6 +52,8 @@ interface Props {
 	onSaved?: () => void;
 	/** Abre la configuración de feriados (desde el aviso de plantilla desactivada). */
 	onOpenFeriados?: () => void;
+	/** Calendario elegido donde se abre (la agenda): se usa si la carpeta no define uno por su jurisdicción. */
+	plantillaPreferida?: string;
 	/** Valores iniciales cuando se abre desde una fila del Seguimiento. */
 	inicial?: { fecha?: string; descripcion?: string; origen?: string };
 	/** Fila del Seguimiento a la que queda enlazado el vencimiento (movimiento/cédula o anotación). */
@@ -94,7 +96,17 @@ export function textoVencimiento(r: ResultadoPlazo, descripcion: string) {
 	};
 }
 
-const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, onOpenFeriados, inicial, vinculo }: Props) => {
+const CalculadoraPlazoDialog = ({
+	open,
+	onClose,
+	folderId,
+	folderName,
+	onSaved,
+	onOpenFeriados,
+	inicial,
+	vinculo,
+	plantillaPreferida,
+}: Props) => {
 	const enlazado = Boolean(vinculo && (vinculo.movementRef || vinculo.noteRef));
 	const { getTeamIdForResource, getRequestHeaders } = useTeam();
 	const userId = useSelector((state: any) => state.auth?.user?._id);
@@ -134,7 +146,8 @@ const CalculadoraPlazoDialog = ({ open, onClose, folderId, folderName, onSaved, 
 			if (cancel) return;
 			const cfg = r.success ? r.data : null;
 			setConfig(cfg);
-			setPlantilla(plantillaInicial(cfg));
+			const preferida = !cfg?.porJurisdiccion && plantillaPreferida && opcionesDePlantilla(cfg).some((o) => o.id === plantillaPreferida);
+			setPlantilla(preferida ? (plantillaPreferida as string) : plantillaInicial(cfg));
 		});
 		return () => {
 			cancel = true;

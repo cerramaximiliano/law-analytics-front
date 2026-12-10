@@ -1908,6 +1908,7 @@ const Calendar = () => {
 					onChanged={() => setFeriadosVersion((v) => v + 1)}
 				/>
 				<CalculadoraPlazoDialog
+					plantillaPreferida={mostrarFeriados ? plantillaAgenda : undefined}
 					open={calculadoraOpen}
 					onClose={() => setCalculadoraOpen(false)}
 					onOpenFeriados={() => setFeriadosOpen(true)}
