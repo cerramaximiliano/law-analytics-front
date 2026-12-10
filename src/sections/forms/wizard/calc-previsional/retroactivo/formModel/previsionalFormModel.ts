@@ -42,7 +42,10 @@ const previsionalFormModel = {
 		// Percibidos cargados mes a mes: { periodo: YYYY-MM, importe }; sin actualización automática
 		percibidoManual: { name: "percibidoManual", label: "Cargar los haberes percibidos mes a mes" },
 		percibidosMensuales: { name: "percibidosMensuales", label: "Haberes percibidos por mes" },
-		zonaAustral: { name: "zonaAustral", label: "Bonificación por zona austral (×1,4 en las sumas fijas y en el haber máximo)" },
+		zonaAustral: {
+			name: "zonaAustral",
+			label: "Bonificación por zona austral (20 % hasta 9/2008 y 40 % desde 10/2008, sobre el haber llevado al mínimo)",
+		},
 		pensionFecha: { name: "pensionFecha", label: "Fecha de fallecimiento del causante" },
 		pensionPorcentaje: { name: "pensionPorcentaje", label: "Porcentaje de la pensión" },
 		topeEvaluacion: { name: "topeEvaluacion", label: "Cómo se evalúa el tope" },
