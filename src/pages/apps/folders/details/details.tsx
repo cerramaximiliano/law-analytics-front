@@ -174,10 +174,13 @@ const Details = () => {
 	// Chat con IA sobre el expediente (feature expediente_chat): la pestaña solo
 	// existe para carpetas PJN de usuarios con acceso.
 	const chatAccess = useExpedienteChatAccess();
-	// Abrir Actividad = ver los movimientos: resetea el "N sin ver" del listado.
+	// Abrir la carpeta la da por vista: resetea el "N sin ver" del listado y la marca «Visto».
+	// Antes solo lo hacía la pestaña Actividad, y desde la lista se entra por Información General
+	// (pedido de Silvia, 10/12/2026). Se repite al entrar a Actividad por si llegó algo con la carpeta abierta.
+	const enActividad = tabValue === 1;
 	useEffect(() => {
-		if (tabValue === 1 && id) dispatch(marcarFolderVisto(id));
-	}, [tabValue, id]);
+		if (id) dispatch(marcarFolderVisto(id));
+	}, [id, enActividad]);
 	const [folderNotFound, setFolderNotFound] = useState(false);
 	const [searchParams, setSearchParams] = useSearchParams();
 	// const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false); // Removed: Using icon tabs instead
@@ -1020,7 +1023,9 @@ const Details = () => {
 
 			{/* Credencial PJN rechazada (2026-09-28): los avisos siguen para las causas
 			    públicas; las reservadas esperan la contraseña nueva. CTA al perfil. */}
-			{pjnCredErrorAffects(folder, pjnCredError.credErrorScope) && <PjnCredErrorBanner to={PJN_PROFILE_PATH} folderId={id} sx={{ mb: 1.5 }} />}
+			{pjnCredErrorAffects(folder, pjnCredError.credErrorScope) && (
+				<PjnCredErrorBanner to={PJN_PROFILE_PATH} folderId={id} sx={{ mb: 1.5 }} />
+			)}
 
 			<MainCard
 				content={false}

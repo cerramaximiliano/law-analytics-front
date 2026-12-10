@@ -153,6 +153,7 @@ import DistributeFoldersDialog from "sections/apps/teams/DistributeFoldersDialog
 import { openExpedienteExport } from "utils/expedienteExportTracker";
 import FolderActionsMenu, { FolderCreateKind } from "sections/apps/folders/FolderActionsMenu";
 import { RelacionesIcon, SinVerCount } from "sections/apps/folders/FolderNovedadesIndicators";
+import { tieneSinVer, vistoDesde } from "utils/folderVisto";
 
 // types
 import { dispatch, useSelector } from "store";
@@ -2321,7 +2322,7 @@ function ReactTable({
 													<Typography variant="caption" color="text.secondary" noWrap>
 														{lastMovStr ? `Últ. mov. ${lastMovStr}` : initDateStr ? `Inicio ${initDateStr}` : "Sin movimientos"}
 													</Typography>
-													{((folder.unseenCount || 0) > 0 || (folder.unseenOcultos || 0) > 0 || folder.relaciones) && (
+													{(tieneSinVer(folder) || folder.relaciones) && (
 														<Stack direction="row" alignItems="center" sx={{ ml: -0.75, minHeight: 22 }}>
 															<SinVerCount count={folder.unseenCount} ocultos={folder.unseenOcultos} />
 															{folder.relaciones && (
@@ -2399,7 +2400,25 @@ function ReactTable({
 											sx={{
 												cursor: disableRowSelection && disableRowNavigation ? "default" : "pointer",
 												transition: "background-color 0.15s ease",
-												bgcolor: row.isSelected ? alpha(BRAND_BLUE, isDark ? 0.14 : 0.08) : "inherit",
+												// Color de fila para recorrer las carpetas con movimientos recientes (pedido de Silvia,
+												// 10/12/2026): azul = tiene movimientos sin ver; verde = ya se abrió después de su
+												// último movimiento (utils/folderVisto). El resto queda sin color.
+												...(() => {
+													const tono =
+														(row.original as any).unseenCount > 0
+															? BRAND_BLUE
+															: vistoDesde(row.original as any)
+															? theme.palette.success.main
+															: null;
+													return {
+														bgcolor: row.isSelected
+															? alpha(BRAND_BLUE, isDark ? 0.14 : 0.08)
+															: tono
+															? alpha(tono, isDark ? 0.1 : 0.06)
+															: "inherit",
+														...(tono && { boxShadow: `inset 3px 0 0 ${tono}` }),
+													};
+												})(),
 												// Modo preview (tabla de "Carpetas que requieren tu atención"):
 												// blureamos las celdas de datos del medio, dejamos limpias la
 												// carátula (primera) y las acciones (última). Comunica visualmente

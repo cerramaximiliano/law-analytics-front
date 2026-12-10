@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
 	Alert,
 	Box,
@@ -10,7 +10,6 @@ import {
 	DialogContent,
 	DialogTitle,
 	Divider,
-	FormControlLabel,
 	IconButton,
 	MenuItem,
 	Stack,
@@ -73,13 +72,22 @@ const FeriadosJudicialesDialog = ({ open, onClose, onChanged }: Props) => {
 		cargarConfig();
 	}, [open, cargarConfig]);
 
-	const activa = !!config?.plantilla.activa;
+	// Plantillas del sistema (un hub anterior solo conoce la de PJN).
+	const plantillas = useMemo(
+		() =>
+			config?.plantillas ??
+			(config ? [{ id: "pjn", nombre: config.plantilla.nombre, descripcion: "", activa: config.plantilla.activa }] : []),
+		[config],
+	);
+	const [verId, setVerId] = useState<string | null>(null);
+	const ver = plantillas.find((p) => p.id === verId) ?? plantillas.find((p) => p.activa) ?? null;
+	const activa = !!ver;
 
 	useEffect(() => {
-		if (!open || !activa) return setPlantillaDias(null);
+		if (!open || !ver) return setPlantillaDias(null);
 		let cancel = false;
 		setPlantillaDias(null);
-		getCalendarioJudicial(`${anio}-01-01`, `${anio}-12-31`).then((r) => {
+		getCalendarioJudicial(`${anio}-01-01`, `${anio}-12-31`, ver.id).then((r) => {
 			if (cancel) return;
 			if (r.success) setPlantillaDias(r.data.dias.filter((d) => d.origen === "plantilla"));
 			else setError(r.error);
@@ -87,7 +95,8 @@ const FeriadosJudicialesDialog = ({ open, onClose, onChanged }: Props) => {
 		return () => {
 			cancel = true;
 		};
-	}, [open, activa, anio]);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [open, ver?.id, anio]);
 
 	const aplicar = (r: { success: true; data: CalendarioConfig } | { success: false; error: string }) => {
 		if (!r.success) {
@@ -100,9 +109,9 @@ const FeriadosJudicialesDialog = ({ open, onClose, onChanged }: Props) => {
 		return true;
 	};
 
-	const togglePlantilla = async (valor: boolean) => {
+	const togglePlantilla = async (id: string, valor: boolean) => {
 		setGuardando(true);
-		aplicar(await setPlantillaActiva(valor));
+		if (aplicar(await setPlantillaActiva(valor, id)) && valor) setVerId(id);
 		setGuardando(false);
 	};
 
@@ -150,16 +159,40 @@ const FeriadosJudicialesDialog = ({ open, onClose, onChanged }: Props) => {
 					<Stack spacing={2.5}>
 						<Box>
 							<Typography variant="subtitle1" sx={{ mb: 0.5 }}>
-								Calendario de los fueros nacionales
+								Calendarios judiciales
 							</Typography>
 							<Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-								Feriados nacionales, ferias judiciales de enero y julio, y el Día del Trabajador Judicial. Lo mantiene Law||Analytics y se
-								usa en la agenda y en la calculadora de plazos de todo el equipo.
+								Los mantiene Law||Analytics. Los activados se ofrecen en la agenda y en la calculadora de plazos de todo el equipo; al
+								calcular un plazo se preselecciona el de la jurisdicción de la carpeta.
 							</Typography>
-							<FormControlLabel
-								control={<Switch checked={activa} disabled={!canManage || guardando} onChange={(e) => togglePlantilla(e.target.checked)} />}
-								label={activa ? "Activado" : "Desactivado"}
-							/>
+							<Stack spacing={1}>
+								{plantillas.map((p) => (
+									<Stack key={p.id} direction="row" spacing={1} alignItems="flex-start" data-testid={`plantilla-${p.id}`}>
+										<Switch
+											checked={p.activa}
+											disabled={!canManage || guardando}
+											onChange={(e) => togglePlantilla(p.id, e.target.checked)}
+											inputProps={{ "aria-label": `Activar ${p.nombre}` }}
+										/>
+										<Box sx={{ flex: 1, pt: 0.75 }}>
+											<Typography variant="subtitle2">{p.nombre}</Typography>
+											{p.descripcion && (
+												<Typography variant="caption" color="text.secondary" component="div">
+													{p.descripcion}
+												</Typography>
+											)}
+										</Box>
+										<Button
+											size="small"
+											onClick={() => setVerId(p.id)}
+											disabled={ver?.id === p.id}
+											sx={{ textTransform: "none", flexShrink: 0, mt: 0.25 }}
+										>
+											{ver?.id === p.id ? "Viendo" : "Ver días"}
+										</Button>
+									</Stack>
+								))}
+							</Stack>
 							{!canManage && (
 								<Typography variant="caption" color="text.secondary" component="div">
 									Solo el titular o un administrador del equipo pueden cambiarlo.

@@ -49,7 +49,7 @@ import {
 	CalendarAdd,
 } from "iconsax-react";
 import CalculadoraPlazoDialog, { textoVencimiento, VinculoVencimiento } from "sections/apps/calendar/judicial/CalculadoraPlazoDialog";
-import { calcularPlazo, formatDia, ResultadoPlazo, TipoPlazo } from "api/calendarioJudicial";
+import { calcularPlazo, formatDia, getCalendarioConfig, plantillaInicial, ResultadoPlazo, TipoPlazo } from "api/calendarioJudicial";
 import { addEvent, deleteEvent } from "store/reducers/events";
 import TabEmptyState from "./TabEmptyState";
 import { dispatch } from "store";
@@ -324,6 +324,8 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 	const [vFecha, setVFecha] = useState("");
 	const [vResultado, setVResultado] = useState<ResultadoPlazo | null>(null);
 	const [vError, setVError] = useState<string | null>(null);
+	// Calendario de la jurisdicción de la carpeta (el mismo que preselecciona la calculadora).
+	const [vPlantilla, setVPlantilla] = useState<string | null>(null);
 	const [pageSize, setPageSize] = useState<number>(pageSizeInicial);
 	// Documento abierto y menús de la fila (acciones de la anotación y tipos).
 	const [accionesMenu, setAccionesMenu] = useState<{ anchor: HTMLElement; item: Item } | null>(null);
@@ -395,7 +397,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 
 	// Opción B: con «Vence» abierto, calcula el vencimiento desde la fecha elegida (sin plazo de gracia).
 	useEffect(() => {
-		if (!venceOn || vModo !== "calcular") return;
+		if (!venceOn || vModo !== "calcular" || !vPlantilla) return;
 		const n = Number(vDias);
 		if (!/^\d{4}-\d{2}-\d{2}$/.test(vDesde) || !Number.isInteger(n) || n < 1 || n > 365) {
 			setVResultado(null);
@@ -404,7 +406,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 		}
 		let vigente = true;
 		const t = setTimeout(async () => {
-			const r = await calcularPlazo({ fecha: vDesde, dias: n, tipo: vTipo });
+			const r = await calcularPlazo({ fecha: vDesde, dias: n, tipo: vTipo, plantilla: vPlantilla });
 			if (!vigente) return;
 			if (r.success) {
 				setVResultado(r.data);
@@ -418,7 +420,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 			vigente = false;
 			clearTimeout(t);
 		};
-	}, [venceOn, vModo, vDias, vTipo, vDesde]);
+	}, [venceOn, vModo, vDias, vTipo, vDesde, vPlantilla]);
 
 	const abrirVence = () => {
 		if (venceOn) return setVenceOn(false);
@@ -427,6 +429,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 		setVResultado(null);
 		setVError(null);
 		setVenceOn(true);
+		if (!vPlantilla) getCalendarioConfig(folderId).then((r) => setVPlantilla(plantillaInicial(r.success ? r.data : null)));
 	};
 	const venceDia = venceOn ? (vModo === "fecha" ? (/^\d{4}-\d{2}-\d{2}$/.test(vFecha) ? vFecha : "") : vResultado?.vencimiento || "") : "";
 
@@ -1217,9 +1220,13 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 									<>
 										<strong>Vence el {formatDia(venceDia)}</strong>
 										{vModo === "calcular" && vResultado
-											? vResultado.salteados.length
-												? ` · saltea ${vResultado.salteados.length} ${vResultado.salteados.length === 1 ? "día inhábil" : "días inhábiles"}`
-												: " · sin feriados en el tramo"
+											? `${
+													vResultado.salteados.length
+														? ` · saltea ${vResultado.salteados.length} ${
+																vResultado.salteados.length === 1 ? "día inhábil" : "días inhábiles"
+														  }`
+														: " · sin feriados en el tramo"
+											  } · ${vResultado.plantilla ? `calendario ${vResultado.plantilla.nombre}` : "sin plantilla de feriados"}`
 											: ""}
 										{" · se agrega a la agenda de la carpeta"}
 									</>

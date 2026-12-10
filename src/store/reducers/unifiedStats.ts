@@ -7,6 +7,7 @@ import { UnifiedStatsState, UnifiedStatsData, UnifiedStatsResponse } from "types
 const initialState: UnifiedStatsState = {
 	isInitialized: false,
 	lastFetchedUserId: null,
+	lastFetchedViewerId: null,
 	lastFetchTime: null,
 	isLoading: false,
 	error: null,
@@ -50,6 +51,7 @@ const slice = createSlice({
 			action: PayloadAction<{
 				data: UnifiedStatsData;
 				userId: string;
+				viewerId?: string | null;
 				dataQuality?: number;
 				lastUpdated?: string;
 				descriptions?: any;
@@ -60,7 +62,8 @@ const slice = createSlice({
 			console.log("📊 [Redux] Setting dataQuality in state:", action.payload.dataQuality);
 			state.isLoading = false;
 			state.error = null;
-			const sameUser = state.lastFetchedUserId === action.payload.userId;
+			const viewerId = action.payload.viewerId ?? null;
+			const sameUser = state.lastFetchedUserId === action.payload.userId && (state.lastFetchedViewerId ?? null) === viewerId;
 			state.restricted = action.payload.restricted ?? null;
 			state.data = action.payload.restricted
 				? ({} as UnifiedStatsData)
@@ -69,6 +72,7 @@ const slice = createSlice({
 				: action.payload.data;
 			state.dataQuality = action.payload.dataQuality || null;
 			state.lastFetchedUserId = action.payload.userId;
+			state.lastFetchedViewerId = viewerId;
 			state.lastFetchTime = Date.now();
 			state.isInitialized = true;
 			state.lastUpdated = action.payload.lastUpdated || null;
@@ -90,6 +94,7 @@ const slice = createSlice({
 		resetStats(state) {
 			state.isInitialized = false;
 			state.lastFetchedUserId = null;
+			state.lastFetchedViewerId = null;
 			state.lastFetchTime = null;
 			state.isLoading = false;
 			state.error = null;
@@ -153,12 +158,17 @@ const inFlightRequests = new Map<string, Promise<void>>();
 export function getUnifiedStats(userId: string, sections: string = "all", forceRefresh: boolean = false) {
 	return async (dispatch: any, getState: any) => {
 		const state = getState().unifiedStats;
+		// Las estadísticas se guardan por cuenta (`userId` = titular), pero dependen de QUIÉN las pide: a un
+		// integrante el hub le devuelve la vista recortada. Sin atarlas a la sesión, el titular que entraba después
+		// en el mismo navegador veía el dashboard reducido (10/12/2026; el reset del logout no cubría todos los casos).
+		const viewerId: string | null = getState().auth?.user?._id ?? null;
 
 		// Verificar si necesitamos hacer la petición
 		if (
 			!forceRefresh &&
 			state.isInitialized &&
 			state.lastFetchedUserId === userId &&
+			(state.lastFetchedViewerId ?? null) === viewerId &&
 			state.lastFetchTime &&
 			Date.now() - state.lastFetchTime < CACHE_TIME
 		) {
@@ -168,7 +178,7 @@ export function getUnifiedStats(userId: string, sections: string = "all", forceR
 
 		// Dedup: si ya hay un request en vuelo para este userId+sections, reutilizarlo.
 		// forceRefresh skipea la dedup para que el retry siempre dispare un fetch real.
-		const flightKey = `${userId}|${sections}`;
+		const flightKey = `${viewerId}|${userId}|${sections}`;
 		if (!forceRefresh) {
 			const existing = inFlightRequests.get(flightKey);
 			if (existing) return existing;
@@ -209,11 +219,15 @@ export function getUnifiedStats(userId: string, sections: string = "all", forceR
 					fullData: response.data.data,
 				});
 
+				// Respuesta de una sesión que ya no es la actual (logout o cambio de cuenta con el pedido en vuelo): se descarta.
+				if ((getState().auth?.user?._id ?? null) !== viewerId) return;
+
 				if (response.data.success && response.data.data) {
 					dispatch(
 						slice.actions.setStatsSuccess({
 							data: response.data.data,
 							userId: userId,
+							viewerId,
 							dataQuality: response.data.dataQuality,
 							lastUpdated: response.data.lastUpdated,
 							descriptions: response.data.descriptions,

@@ -211,6 +211,8 @@ export interface ActivityItem {
 export interface UnifiedStatsState {
 	isInitialized: boolean;
 	lastFetchedUserId: string | null;
+	/** Quién estaba logueado al pedirlas: las del titular las pide también un integrante, y vienen recortadas. */
+	lastFetchedViewerId?: string | null;
 	lastFetchTime: number | null;
 	isLoading: boolean;
 	error: string | null;
