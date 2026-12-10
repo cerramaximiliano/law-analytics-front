@@ -206,7 +206,7 @@ const vinculoDe = (item: Item): VinculoVencimiento | null => {
 		return { movementRef: ref, movementSource: source };
 	}
 	if (item.fuente === "cedula") {
-		return { movementRef: item.link || item.sourceId || item.id, movementSource: "pjn" };
+		return { movementRef: item.movementId || item.link || item.sourceId || item.id, movementSource: "pjn" };
 	}
 	return null;
 };
