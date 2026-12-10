@@ -48,6 +48,9 @@ import { PopupTransition } from "components/@extended/Transitions";
 import CalendarStyled from "sections/apps/calendar/CalendarStyled";
 import AddEventForm from "sections/apps/calendar/AddEventForm";
 import GoogleCalendarSync from "sections/apps/calendar/GoogleCalendarSync";
+import FeriadosJudicialesDialog from "sections/apps/calendar/judicial/FeriadosJudicialesDialog";
+import CalculadoraPlazoDialog from "sections/apps/calendar/judicial/CalculadoraPlazoDialog";
+import { addDaysStr, agruparTramos, DiaInhabil, getCalendarioJudicial, toDay as toDayStr } from "api/calendarioJudicial";
 import { GuideCalendar } from "components/guides";
 import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
 
@@ -72,6 +75,8 @@ import {
 	Grid6,
 	DocumentText,
 	Printer,
+	Calculator,
+	Flag,
 } from "iconsax-react";
 import { dispatch, useSelector } from "store";
 import { addBatchEvents, deleteEvent, getEventsByUserId, getEventsByGroupId, selectEvent, updateEvent } from "store/reducers/events";
@@ -626,6 +631,29 @@ const Calendar = () => {
 
 	const calendarRef = useRef<FullCalendar>(null);
 
+	// Calendario judicial (9/12/2026): feriados de la plantilla de fueros nacionales y del estudio, de fondo.
+	const [rangoVisible, setRangoVisible] = useState<{ desde: string; hasta: string } | null>(null);
+	const [feriados, setFeriados] = useState<DiaInhabil[]>([]);
+	const [mostrarFeriados, setMostrarFeriados] = useState(() => localStorage.getItem("la.calendar.feriados") !== "0");
+	const [feriadosOpen, setFeriadosOpen] = useState(false);
+	const [calculadoraOpen, setCalculadoraOpen] = useState(false);
+	const [feriadosVersion, setFeriadosVersion] = useState(0);
+
+	useEffect(() => {
+		localStorage.setItem("la.calendar.feriados", mostrarFeriados ? "1" : "0");
+	}, [mostrarFeriados]);
+
+	useEffect(() => {
+		if (!rangoVisible || !mostrarFeriados) return setFeriados([]);
+		let cancel = false;
+		getCalendarioJudicial(rangoVisible.desde, rangoVisible.hasta).then((r) => {
+			if (!cancel && r.success) setFeriados(r.data.dias);
+		});
+		return () => {
+			cancel = true;
+		};
+	}, [rangoVisible, mostrarFeriados, feriadosVersion]);
+
 	const [date, setDate] = useState(new Date());
 
 	// calendar toolbar events
@@ -688,6 +716,7 @@ const Calendar = () => {
 	};
 
 	const handleEventSelect = (arg: EventClickArg) => {
+		if (arg.event.extendedProps?.feriado) return;
 		// Cuando se selecciona un evento existente, ahora lo mostramos en vista de detalles
 		const eventId = arg.event.extendedProps?._id || arg.event.id;
 
@@ -1059,6 +1088,17 @@ const Calendar = () => {
 		},
 	}));
 
+	const feriadoEvents = agruparTramos(feriados).map((t) => ({
+		id: `feriado-${t.fecha}`,
+		title: t.descripcion,
+		start: t.fecha,
+		end: addDaysStr(t.hasta, 1),
+		allDay: true,
+		display: "background",
+		backgroundColor: t.origen === "propio" ? alpha(STALE_AMBER, 0.18) : alpha(theme.palette.grey[500], 0.16),
+		extendedProps: { feriado: true, origen: t.origen, etiqueta: t.etiqueta },
+	}));
+
 	// Función para manejar eventos importados de Google Calendar
 	const handleEventsImported = async (importedEvents: any[]) => {
 		if (!id || id === "undefined") return;
@@ -1369,7 +1409,17 @@ const Calendar = () => {
 			</Box>
 
 			<Box sx={{ position: "relative" }}>
-				<CalendarStyled>
+				<CalendarStyled
+					sx={
+						mostrarFeriados
+							? {
+									// Sábados y domingos son inhábiles: mismo gris que los feriados de la plantilla.
+									"& .fc-daygrid-day.fc-day-sat, & .fc-daygrid-day.fc-day-sun, & .fc-timegrid-col.fc-day-sat, & .fc-timegrid-col.fc-day-sun":
+										{ backgroundColor: alpha(theme.palette.grey[500], 0.16) },
+							  }
+							: undefined
+					}
+				>
 					{/* Barra superior integrada con todas las funciones */}
 					<Stack
 						direction={{ xs: "column", md: "row" }}
@@ -1537,6 +1587,42 @@ const Calendar = () => {
 									</>
 								)}
 
+								{/* Calendario judicial: feriados y calculadora de plazos */}
+								<Tooltip title={mostrarFeriados ? "Ocultar los feriados judiciales" : "Mostrar los feriados judiciales"}>
+									<IconButton
+										size="small"
+										color={mostrarFeriados ? "primary" : "default"}
+										onClick={() => setMostrarFeriados((v) => !v)}
+										aria-pressed={mostrarFeriados}
+										data-testid="calendar-feriados-toggle"
+									>
+										<Flag size={18} variant={mostrarFeriados ? "Bulk" : "Linear"} />
+									</IconButton>
+								</Tooltip>
+								<Button
+									variant="outlined"
+									color="secondary"
+									size="small"
+									onClick={() => setFeriadosOpen(true)}
+									data-testid="calendar-feriados-btn"
+									sx={{ textTransform: "none", whiteSpace: "nowrap", flexShrink: 0 }}
+								>
+									Feriados
+								</Button>
+								<Tooltip title="Calcular el vencimiento de un plazo en días hábiles o corridos">
+									<Button
+										variant="outlined"
+										color="secondary"
+										size="small"
+										startIcon={matchDownSM ? undefined : <Calculator size={16} />}
+										onClick={() => setCalculadoraOpen(true)}
+										data-testid="calendar-calculadora-btn"
+										sx={{ textTransform: "none", whiteSpace: "nowrap", flexShrink: 0 }}
+									>
+										{matchDownSM ? <Calculator size={18} /> : "Calcular plazo"}
+									</Button>
+								</Tooltip>
+
 								{/* Botones de acción */}
 								{canCreate &&
 									(matchDownSM ? (
@@ -1587,7 +1673,12 @@ const Calendar = () => {
 						editable={canUpdate}
 						droppable={canCreate}
 						selectable={canCreate}
-						events={formattedEvents as EventSourceInput}
+						events={[...formattedEvents, ...feriadoEvents] as EventSourceInput}
+						datesSet={(arg) => {
+							const desde = toDayStr(arg.start);
+							const hasta = toDayStr(new Date(arg.end.getTime() - 86400000));
+							setRangoVisible((prev) => (prev && prev.desde === desde && prev.hasta === hasta ? prev : { desde, hasta }));
+						}}
 						ref={calendarRef}
 						rerenderDelay={10}
 						initialDate={date}
@@ -1612,6 +1703,31 @@ const Calendar = () => {
 						showNonCurrentDates={false}
 						plugins={[listPlugin, dayGridPlugin, timelinePlugin, timeGridPlugin, interactionPlugin]}
 						eventContent={(eventArg) => {
+							if (eventArg.event.extendedProps?.feriado) {
+								return (
+									<Tooltip title={`${eventArg.event.extendedProps.etiqueta}: ${eventArg.event.title}`} placement="top" arrow>
+										<Typography
+											variant="caption"
+											sx={{
+												display: "block",
+												position: "absolute",
+												left: 0,
+												right: 0,
+												bottom: 2,
+												px: 0.5,
+												fontSize: "0.68rem",
+												fontStyle: "normal",
+												color: eventArg.event.extendedProps.origen === "propio" ? STALE_AMBER : "text.secondary",
+												whiteSpace: "nowrap",
+												overflow: "hidden",
+												textOverflow: "ellipsis",
+											}}
+										>
+											{eventArg.event.title}
+										</Typography>
+									</Tooltip>
+								);
+							}
 							const title = eventArg.event.title;
 							// timeText can be empty for all-day events; only render when present
 							const time = eventArg.timeText;
@@ -1710,6 +1826,17 @@ const Calendar = () => {
 
 				{/* Guía del Calendario */}
 				<GuideCalendar open={guideOpen} onClose={() => setGuideOpen(false)} />
+
+				<FeriadosJudicialesDialog
+					open={feriadosOpen}
+					onClose={() => setFeriadosOpen(false)}
+					onChanged={() => setFeriadosVersion((v) => v + 1)}
+				/>
+				<CalculadoraPlazoDialog
+					open={calculadoraOpen}
+					onClose={() => setCalculadoraOpen(false)}
+					onOpenFeriados={() => setFeriadosOpen(true)}
+				/>
 
 				{/* Modal para vincular evento a carpetas */}
 				<LinkFoldersModal

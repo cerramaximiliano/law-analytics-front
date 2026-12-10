@@ -42,7 +42,9 @@ import {
 	Setting2,
 	TickCircle,
 	Trash,
+	Calculator,
 } from "iconsax-react";
+import CalculadoraPlazoDialog from "sections/apps/calendar/judicial/CalculadoraPlazoDialog";
 import TabEmptyState from "./TabEmptyState";
 import { dispatch } from "store";
 import { addNote, deleteNote, updateNote } from "store/reducers/notes";
@@ -341,6 +343,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 	const tipos = useMemo(() => data?.tipos || [], [data?.tipos]);
 	const tipoPorId = useMemo(() => new Map(tipos.map((t) => [t._id as string, t])), [tipos]);
 	const refrescar = useCallback(() => setReload((n) => n + 1), []);
+	const [calculadoraOpen, setCalculadoraOpen] = useState(false);
 
 	const anotar = async () => {
 		const t = texto.trim();
@@ -941,6 +944,20 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 									</IconButton>
 								</span>
 							</Tooltip>
+							<Tooltip title="Calcular un plazo y guardarlo como vencimiento de la carpeta">
+								<span>
+									<IconButton
+										size="small"
+										onClick={() => setCalculadoraOpen(true)}
+										disabled={guardando}
+										aria-label="Calcular plazo"
+										data-testid="seguimiento-calcular-plazo"
+										sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 1, width: 37, height: 37 }}
+									>
+										<Calculator size={18} />
+									</IconButton>
+								</span>
+							</Tooltip>
 							<input
 								ref={altaFileRef}
 								aria-label="Elegir archivos para la anotación"
@@ -1307,6 +1324,14 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 					</Button>
 				</DialogActions>
 			</Dialog>
+
+			<CalculadoraPlazoDialog
+				open={calculadoraOpen}
+				onClose={() => setCalculadoraOpen(false)}
+				folderId={folderId}
+				folderName={folderName}
+				onSaved={() => (page !== 1 ? setPage(1) : refrescar())}
+			/>
 		</Box>
 	);
 };
