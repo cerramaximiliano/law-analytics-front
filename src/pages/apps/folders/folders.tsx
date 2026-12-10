@@ -152,7 +152,8 @@ import BulkResponsablesDialog from "sections/apps/folders/BulkResponsablesDialog
 import DistributeFoldersDialog from "sections/apps/teams/DistributeFoldersDialog";
 import { openExpedienteExport } from "utils/expedienteExportTracker";
 import FolderActionsMenu, { FolderCreateKind } from "sections/apps/folders/FolderActionsMenu";
-import { RelacionesIcon, SinVerCount } from "sections/apps/folders/FolderNovedadesIndicators";
+import { RelacionesIcon, SinVerCount, VistoCheck } from "sections/apps/folders/FolderNovedadesIndicators";
+import { tieneSinVer, vistoDesde } from "utils/folderVisto";
 
 // types
 import { dispatch, useSelector } from "store";
@@ -2321,9 +2322,10 @@ function ReactTable({
 													<Typography variant="caption" color="text.secondary" noWrap>
 														{lastMovStr ? `Últ. mov. ${lastMovStr}` : initDateStr ? `Inicio ${initDateStr}` : "Sin movimientos"}
 													</Typography>
-													{((folder.unseenCount || 0) > 0 || (folder.unseenOcultos || 0) > 0 || folder.relaciones) && (
+													{(tieneSinVer(folder) || vistoDesde(folder) || folder.relaciones) && (
 														<Stack direction="row" alignItems="center" sx={{ ml: -0.75, minHeight: 22 }}>
 															<SinVerCount count={folder.unseenCount} ocultos={folder.unseenOcultos} />
+															<VistoCheck folder={folder} />
 															{folder.relaciones && (
 																<Box sx={{ ml: 0.5 }} onClick={(e) => e.stopPropagation()}>
 																	<RelacionesIcon
@@ -2399,7 +2401,14 @@ function ReactTable({
 											sx={{
 												cursor: disableRowSelection && disableRowNavigation ? "default" : "pointer",
 												transition: "background-color 0.15s ease",
-												bgcolor: row.isSelected ? alpha(BRAND_BLUE, isDark ? 0.14 : 0.08) : "inherit",
+												// Con movimientos sin ver: fondo apenas teñido y filete azul, para distinguir de un
+												// vistazo las que faltan abrir de las ya vistas (pedido de Silvia, 10/12/2026).
+												bgcolor: row.isSelected
+													? alpha(BRAND_BLUE, isDark ? 0.14 : 0.08)
+													: (row.original as any).unseenCount > 0
+													? alpha(BRAND_BLUE, isDark ? 0.08 : 0.04)
+													: "inherit",
+												...((row.original as any).unseenCount > 0 && { boxShadow: `inset 3px 0 0 ${BRAND_BLUE}` }),
 												// Modo preview (tabla de "Carpetas que requieren tu atención"):
 												// blureamos las celdas de datos del medio, dejamos limpias la
 												// carátula (primera) y las acciones (última). Comunica visualmente
@@ -5066,7 +5075,12 @@ const FoldersLayout = () => {
 				Cell: ({ value, row }: { value: any; row: any }) => {
 					if (!value) return <span>-</span>;
 					// Novedad por cambio de situación (preferencia del usuario): la situación debajo, como la muestra el PJN
-					const sinVer = <SinVerCount count={row.original.unseenCount} ocultos={row.original.unseenOcultos} />;
+					const sinVer = (
+						<>
+							<SinVerCount count={row.original.unseenCount} ocultos={row.original.unseenOcultos} />
+							<VistoCheck folder={row.original} />
+						</>
+					);
 					const conSituacion = (fila: JSX.Element) =>
 						row.original.novedadSituacion && row.original.situacion ? (
 							<Stack spacing={0}>
