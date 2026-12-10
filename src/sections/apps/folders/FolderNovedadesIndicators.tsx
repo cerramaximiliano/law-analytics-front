@@ -5,13 +5,9 @@
  *  - SinVerCount: "N sin ver" (movimientos vistos por primera vez desde la última vez que se
  *    abrió la carpeta, todas las jurisdicciones); lo calcula el hub en el listado. Plan free: solo cuenta
  *    lo que ve (últimos 5); `ocultos` va al tooltip como upgrade ("+" en el texto, candado si 0).
- *  - VistoCheck: tilde gris «Visto» cuando la carpeta se abrió después de su último movimiento
- *    reciente (utils/folderVisto). Pareja del «sin ver»: una fila muestra uno u otro, nunca los dos.
  */
 import { Box, IconButton, Tooltip, Typography } from "@mui/material";
-import dayjs from "utils/dayjs-config";
-import { Link21, Lock1, TickCircle } from "iconsax-react";
-import { vistoDesde } from "utils/folderVisto";
+import { Link21, Lock1 } from "iconsax-react";
 import { BRAND_BLUE, STALE_AMBER } from "themes/dashboardTokens";
 import type { FolderData } from "types/folder";
 
@@ -64,29 +60,6 @@ export function SinVerCount({ count, ocultos }: { count?: number; ocultos?: numb
 				<Box component="span" sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: BRAND_BLUE }} />
 				<Typography component="span" variant="caption" sx={{ color: BRAND_BLUE, fontWeight: 600 }}>
 					{texto} sin ver{extra ? " +" : ""}
-				</Typography>
-			</Box>
-		</Tooltip>
-	);
-}
-
-export function VistoCheck({
-	folder,
-}: {
-	folder?: Pick<FolderData, "lastViewedAt" | "lastMovementDate" | "unseenCount" | "unseenOcultos"> | null;
-}) {
-	const desde = vistoDesde(folder);
-	if (!desde) return null;
-	return (
-		<Tooltip title={`Abierta el ${dayjs(desde).format("DD/MM [a las] HH:mm")}, después de su último movimiento`}>
-			<Box
-				component="span"
-				data-testid="folder-visto"
-				sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, ml: 0.75, whiteSpace: "nowrap", color: "text.secondary" }}
-			>
-				<TickCircle size={13} variant="Bold" color="currentColor" />
-				<Typography component="span" variant="caption" sx={{ color: "text.secondary" }}>
-					Visto
 				</Typography>
 			</Box>
 		</Tooltip>
