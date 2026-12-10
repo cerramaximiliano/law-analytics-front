@@ -1559,7 +1559,8 @@ const Calendar = () => {
 									data-testid="calendar-responsable-filter"
 									sx={{
 										minWidth: { xs: 120, sm: 170 },
-										maxWidth: { xs: 160, sm: 220 },
+										maxWidth: { xs: "none", sm: 220 },
+										flex: { xs: 1, sm: "none" },
 										"& .MuiSelect-select": { py: "5px", fontSize: "0.8125rem", fontWeight: 500 },
 									}}
 								>
@@ -1580,16 +1581,23 @@ const Calendar = () => {
 								color="secondary"
 								size="small"
 								startIcon={
-									<Flag size={16} variant={mostrarFeriados ? "Bulk" : "Linear"} color={mostrarFeriados ? BRAND_BLUE : undefined} />
+									matchDownSM ? undefined : (
+										<Flag size={16} variant={mostrarFeriados ? "Bulk" : "Linear"} color={mostrarFeriados ? BRAND_BLUE : undefined} />
+									)
 								}
-								endIcon={<ArrowDown2 size={14} />}
+								endIcon={matchDownSM ? undefined : <ArrowDown2 size={14} />}
 								onClick={(e) => setFeriadosAnchor(e.currentTarget)}
 								aria-haspopup="menu"
 								aria-expanded={Boolean(feriadosAnchor)}
+								aria-label="Feriados"
 								data-testid="calendar-feriados-btn"
-								sx={{ textTransform: "none", whiteSpace: "nowrap", flexShrink: 0 }}
+								sx={{ textTransform: "none", whiteSpace: "nowrap", flexShrink: 0, minWidth: matchDownSM ? 0 : undefined }}
 							>
-								Feriados
+								{matchDownSM ? (
+									<Flag size={18} variant={mostrarFeriados ? "Bulk" : "Linear"} color={mostrarFeriados ? BRAND_BLUE : undefined} />
+								) : (
+									"Feriados"
+								)}
 							</Button>
 							<Menu
 								anchorEl={feriadosAnchor}
@@ -1656,13 +1664,14 @@ const Calendar = () => {
 							{canCreate && (
 								<Button
 									variant="contained"
-									startIcon={<Add variant="Bulk" size={18} />}
+									startIcon={matchDownSM ? undefined : <Add variant="Bulk" size={18} />}
 									onClick={handleAddEventClick}
 									size="small"
-									sx={brandPrimaryButtonSx}
+									aria-label="Nuevo evento"
+									sx={{ ...brandPrimaryButtonSx, ...(matchDownSM ? { minWidth: 0, px: 1 } : {}) }}
 									data-testid="calendar-add-btn"
 								>
-									{matchDownSM ? "Nuevo" : "Nuevo evento"}
+									{matchDownSM ? <Add variant="Bulk" size={20} /> : "Nuevo evento"}
 								</Button>
 							)}
 
