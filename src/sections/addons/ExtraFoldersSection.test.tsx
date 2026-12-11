@@ -80,7 +80,11 @@ describe("reglas puras", () => {
 describe("ExtraFoldersSection", () => {
 	it("no renderiza nada si no corresponde", async () => {
 		mockGet.mockResolvedValue(
-			status({ plan: "standard", publicAvailable: true, blocks: { purchased: 0, scheduled: null, scheduledAt: null, granted: 0, counted: 0 } }),
+			status({
+				plan: "standard",
+				publicAvailable: true,
+				blocks: { purchased: 0, scheduled: null, scheduledAt: null, granted: 0, counted: 0 },
+			}),
 		);
 		const { container } = render(<ExtraFoldersSection />);
 		await waitFor(() => expect(mockGet).toHaveBeenCalled());
@@ -115,7 +119,9 @@ describe("ExtraFoldersSection", () => {
 		fireEvent.click(screen.getByTestId("extra-folders-apply"));
 		fireEvent.click(await screen.findByTestId("extra-folders-confirm"));
 		await waitFor(() =>
-			expect(openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining("Volvieron a estar activas 40 causas archivadas.") })),
+			expect(openSnackbar).toHaveBeenCalledWith(
+				expect.objectContaining({ message: expect.stringContaining("Volvieron a estar activas 40 causas archivadas.") }),
+			),
 		);
 	});
 
@@ -185,6 +191,12 @@ describe("ExtraFoldersPlanNote", () => {
 		mockPublicAddons = [addon];
 		render(<ExtraFoldersPlanNote />);
 		expect(screen.getByTestId("extra-folders-plan-note").textContent).toContain("+250 causas y +100 MB por US$ 9/mes");
+	});
+
+	it("si el bloque suma integrantes, los menciona", () => {
+		mockPublicAddons = [{ ...addon, block: { folders: 250, storage: 100, teamMembers: 2 } }];
+		render(<ExtraFoldersPlanNote />);
+		expect(screen.getByTestId("extra-folders-plan-note").textContent).toContain("+250 causas, +100 MB y +2 integrantes por US$ 9/mes");
 	});
 
 	it("sin Premium activo solo informa: no consulta al hub ni ofrece comprar", () => {

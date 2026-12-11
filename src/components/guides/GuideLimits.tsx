@@ -142,7 +142,7 @@ const PlansComparisonContent = () => {
 	return (
 		<Stack spacing={{ xs: 1.5, sm: 2, md: 3 }}>
 			<Typography paragraph>
-				Compara los límites y características de cada plan para elegir el que mejor se adapte a tus necesidades. En Premium puedes sumar bloques de «Causas adicionales» (+250 causas y +100 MB por bloque) desde Cuenta → Suscripción.
+				Compara los límites y características de cada plan para elegir el que mejor se adapte a tus necesidades. En Premium puedes sumar bloques de «Causas adicionales» (+250 causas, +100 MB y +2 integrantes del equipo por bloque) desde Cuenta → Suscripción.
 			</Typography>
 
 			<TableContainer component={Paper}>

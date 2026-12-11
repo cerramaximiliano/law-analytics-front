@@ -21,6 +21,7 @@ import {
 	Tooltip,
 	Typography,
 } from "@mui/material";
+import { useTeam } from "contexts/TeamContext";
 import { alpha, useTheme } from "@mui/material/styles";
 import { ArrowLeft2, CloseSquare, DocumentText, MagicStar, Refresh, Save2, Setting4, Warning2 } from "iconsax-react";
 import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
@@ -248,6 +249,11 @@ const DocumentEditorPage = () => {
 
 	const [title, setTitle] = useState("");
 	const [status, setStatus] = useState<RichTextDocumentStatus>("draft");
+	// En equipo, cada escrito puede ser de todo el equipo o solo de quien lo crea (mismo criterio que los
+	// modelos). Solo quien lo creó puede dejarlo «Solo yo»; para el resto el selector queda fijo.
+	const { activeTeam } = useTeam();
+	const [personal, setPersonal] = useState(false);
+	const [puedeCambiarVisibilidad, setPuedeCambiarVisibilidad] = useState(true);
 	const [selectedFolder, setSelectedFolder] = useState<FolderData | null>(null);
 	const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
 	const [selectedContraparte, setSelectedContraparte] = useState<Contact | null>(null);
@@ -368,6 +374,8 @@ const DocumentEditorPage = () => {
 				const doc = result.document;
 				setTitle(doc.title ?? "");
 				setStatus(doc.status ?? "draft");
+				setPersonal(Boolean(doc.personal));
+				setPuedeCambiarVisibilidad(String(doc.createdBy || doc.userId) === String(userId));
 				setTemplateName(doc.templateName ?? "");
 				setTemplateCategory(doc.templateCategory ?? "");
 				// Guardar los IDs para pre-poblar cuando las listas estén disponibles
@@ -706,6 +714,7 @@ const DocumentEditorPage = () => {
 			status,
 			linkedFolderId: selectedFolder?._id,
 			linkedContactId: selectedContact?._id,
+			...(activeTeam && puedeCambiarVisibilidad ? { personal } : {}),
 		};
 
 		let result;
@@ -962,14 +971,28 @@ const DocumentEditorPage = () => {
 
 					{/* Acciones */}
 					<Stack direction="row" alignItems="center" spacing={1} sx={{ flexShrink: 0 }}>
+						{activeTeam && (
+							<Tooltip title={puedeCambiarVisibilidad ? "" : "Solo quien creó el escrito puede cambiar quién lo ve"} placement="bottom">
+								<FormControl size="small" sx={{ minWidth: 160 }}>
+									<InputLabel>Quién lo ve</InputLabel>
+									<Select
+										label="Quién lo ve"
+										value={personal ? "personal" : "equipo"}
+										onChange={(e) => setPersonal(e.target.value === "personal")}
+										disabled={!puedeCambiarVisibilidad}
+										inputProps={{ "data-testid": "escrito-visibilidad" }}
+										sx={selectSx}
+									>
+										<MenuItem value="equipo">Todo el equipo</MenuItem>
+										<MenuItem value="personal">Solo yo</MenuItem>
+									</Select>
+								</FormControl>
+							</Tooltip>
+						)}
+
 						<FormControl size="small" sx={{ minWidth: 130 }}>
 							<InputLabel>Estado</InputLabel>
-							<Select
-								label="Estado"
-								value={status}
-								onChange={(e) => setStatus(e.target.value as RichTextDocumentStatus)}
-								sx={selectSx}
-							>
+							<Select label="Estado" value={status} onChange={(e) => setStatus(e.target.value as RichTextDocumentStatus)} sx={selectSx}>
 								<MenuItem value="draft">Borrador</MenuItem>
 								<MenuItem value="final">Final</MenuItem>
 							</Select>
@@ -1457,7 +1480,9 @@ const DocumentEditorPage = () => {
 												}}
 											>
 												<Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: STALE_AMBER }} />
-												<Typography sx={{ fontSize: "0.68rem", fontWeight: 600, color: STALE_AMBER, letterSpacing: "0.01em", lineHeight: 1 }}>
+												<Typography
+													sx={{ fontSize: "0.68rem", fontWeight: 600, color: STALE_AMBER, letterSpacing: "0.01em", lineHeight: 1 }}
+												>
 													{pendingFields} campo{pendingFields !== 1 ? "s" : ""} sin resolver
 												</Typography>
 											</Box>
@@ -1477,7 +1502,9 @@ const DocumentEditorPage = () => {
 												}}
 											>
 												<Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: LIVE_GREEN }} />
-												<Typography sx={{ fontSize: "0.68rem", fontWeight: 600, color: LIVE_GREEN, letterSpacing: "0.01em", lineHeight: 1 }}>
+												<Typography
+													sx={{ fontSize: "0.68rem", fontWeight: 600, color: LIVE_GREEN, letterSpacing: "0.01em", lineHeight: 1 }}
+												>
 													{resolvedCount} campo{resolvedCount !== 1 ? "s" : ""} resuelto{resolvedCount !== 1 ? "s" : ""}
 												</Typography>
 											</Box>
