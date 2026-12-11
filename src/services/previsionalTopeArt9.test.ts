@@ -19,12 +19,10 @@ const base = {
 	topeEvaluacion: "mes",
 	topeMes: "15/02/2020",
 	topePeriodosExtra: [{ desde: "01/06/2020", hasta: "31/07/2020" }],
-	deduccionInc2: "comparar",
-	deduccionInc2Desde: "01/03/2020",
 };
 
-describe("tope art. 9 y deducción del inc. 2 en la entrada del retroactivo", () => {
-	it("variante inc. 2, mes de evaluación, períodos y deducción", () => {
+describe("tope art. 9 en la entrada del retroactivo", () => {
+	it("variante inc. 2, mes de evaluación y períodos", () => {
 		const i = armarInputRetroactivo(base);
 		expect(i.tope).toMatchObject({
 			tipo: "menor_15_sino_inc2",
@@ -35,14 +33,12 @@ describe("tope art. 9 y deducción del inc. 2 en la entrada del retroactivo", ()
 				{ desde: "2020-06-01", hasta: "2020-07-31" },
 			],
 		});
-		expect(i.deduccionInc2).toEqual({ tipo: "comparar", desde: "2020-03-01" });
 	});
 
-	it("sin períodos extra ni deducción no se mandan", () => {
-		const i = armarInputRetroactivo({ ...base, topeEvaluacion: "cadaPeriodo", topePeriodosExtra: [], deduccionInc2: "no" });
+	it("sin períodos extra no se mandan", () => {
+		const i = armarInputRetroactivo({ ...base, topeEvaluacion: "cadaPeriodo", topePeriodosExtra: [] });
 		expect(i.tope?.periodos).toBeUndefined();
 		expect(i.tope?.mes).toBeUndefined();
-		expect(i.deduccionInc2).toBeUndefined();
 	});
 
 	it("un guardado vuelve al formulario con las mismas opciones", () => {
@@ -52,8 +48,6 @@ describe("tope art. 9 y deducción del inc. 2 en la entrada del retroactivo", ()
 			topeHasta: "31/03/2020",
 			topeMes: "01/02/2020",
 			topePeriodosExtra: [{ desde: "01/06/2020", hasta: "31/07/2020" }],
-			deduccionInc2: "comparar",
-			deduccionInc2Desde: "01/03/2020",
 		});
 	});
 });

@@ -39,7 +39,6 @@ export interface PagoACuenta {
 export type PisoPercibido = "no" | "minimo" | "minimo82" | "sinGarantia";
 export type TipoTope = "no" | "si" | "actis_caporale_menor_15" | "actis_caporale_menor_15_sino_descuenta" | "menor_15_sino_inc2";
 /** Deducción del art. 9 inc. 2 Ley 24.463 (como BlueCorp: el 15 % del excedente sobre el haber máximo). */
-export type TipoDeduccionInc2 = "no" | "si" | "menor15" | "comparar";
 
 export const PISOS_PERCIBIDO: { value: PisoPercibido; label: string }[] = [
 	{ value: "minimo", label: "Haber mínimo garantizado" },
@@ -322,7 +321,6 @@ export interface RetroactivoInput {
 		// con zona austral: máximo por el coeficiente de la zona desde el inicio (opción de BlueCorp); sin ella, máximo hasta 12/2015 y × 1,4 desde 1/2016
 		zonaDesdeInicio?: boolean;
 	};
-	deduccionInc2?: { tipo: TipoDeduccionInc2; desde?: string; hasta?: string } | null;
 	sac?: boolean;
 	obraSocialPct?: number;
 	tasa?: string;
@@ -347,9 +345,6 @@ export interface FilaRetroactivo {
 	diferencia: number;
 	haberMaximo: number | null;
 	quitaTope: number;
-	/** Deducción del art. 9 inc. 2 Ley 24.463; con `deduccionInc2Comparativa` solo se muestra, no se descuenta. */
-	deduccionInc2?: number;
-	deduccionInc2Comparativa?: boolean;
 	diferenciaMenosTope: number;
 	sac: number;
 	obraSocial: number;
@@ -519,15 +514,6 @@ export function armarInputRetroactivo(values: any): RetroactivoInput {
 					: null,
 			...(values.zonaAustral && values.tipoTope && values.tipoTope !== "no" && values.topeZonaDesdeInicio ? { zonaDesdeInicio: true } : {}),
 		},
-		...(values.deduccionInc2 && values.deduccionInc2 !== "no"
-			? {
-					deduccionInc2: {
-						tipo: values.deduccionInc2,
-						...(aISO(values.deduccionInc2Desde) ? { desde: aISO(values.deduccionInc2Desde) } : {}),
-						...(aISO(values.deduccionInc2Hasta) ? { hasta: aISO(values.deduccionInc2Hasta) } : {}),
-					},
-			  }
-			: {}),
 		sac: values.sac !== false,
 		obraSocialPct: values.obraSocial === "inssjyp_pami" ? 6 : 0,
 		tasa: values.tasaInteresSentencia || "tasaPasivaBCRA",

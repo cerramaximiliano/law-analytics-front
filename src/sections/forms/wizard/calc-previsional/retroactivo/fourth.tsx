@@ -39,13 +39,6 @@ const TIPO_TOPE_OPCIONES = [
 	},
 ];
 
-const DEDUCCION_INC2_OPCIONES = [
-	{ value: "no", label: "No" },
-	{ value: "si", label: "Sí" },
-	{ value: "menor15", label: "Solo si es menor al 15% del haber" },
-	{ value: "comparar", label: "Solo comparar (se muestra y no se descuenta)" },
-];
-
 const EVALUACION_OPCIONES = [
 	{ value: "cadaPeriodo", label: "En cada período: quita = haber reclamado − haber máximo del mes" },
 	{ value: "haberActual", label: "En el haber actual: el porcentaje de quita a la fecha de cierre se aplica a todo el período" },
@@ -242,8 +235,6 @@ export default function FourthForm({ formField }: FourthFormProps) {
 				)}
 			</Grid>
 
-			<DeduccionInc2Seccion />
-
 			<VillanustreSeccion />
 		</>
 	);
@@ -290,43 +281,6 @@ function PeriodosExtra() {
 				</Button>
 			)}
 		</Box>
-	);
-}
-
-/** Deducción del art. 9 inc. 2 Ley 24.463 (BlueCorp: Sí / No / menor al 15 % / solo comparar). */
-function DeduccionInc2Seccion() {
-	const { values, setFieldValue } = useFormikContext<any>();
-	const activa = values.deduccionInc2 && values.deduccionInc2 !== "no";
-	return (
-		<Grid container spacing={2.5} sx={{ mt: 1 }}>
-			<Grid item xs={12} md={8}>
-				<InputLabel>Aplica la deducción del art. 9 inc. 2 Ley 24.463</InputLabel>
-				<FormControl fullWidth>
-					<Select value={values.deduccionInc2 || "no"} onChange={(e) => setFieldValue("deduccionInc2", e.target.value)}>
-						{DEDUCCION_INC2_OPCIONES.map((o) => (
-							<MenuItem key={o.value} value={o.value}>
-								{o.label}
-							</MenuItem>
-						))}
-					</Select>
-				</FormControl>
-				<Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-					Como la liquida BlueCorp: el 15 % de lo que el haber reclamado, ya con el tope, excede el haber máximo del mes.
-				</Typography>
-			</Grid>
-			{activa && (
-				<>
-					<Grid item xs={12} md={6}>
-						<InputLabel>Desde (opcional)</InputLabel>
-						<DateInputField name="deduccionInc2Desde" />
-					</Grid>
-					<Grid item xs={12} md={6}>
-						<InputLabel>Hasta (opcional)</InputLabel>
-						<DateInputField name="deduccionInc2Hasta" />
-					</Grid>
-				</>
-			)}
-		</Grid>
 	);
 }
 

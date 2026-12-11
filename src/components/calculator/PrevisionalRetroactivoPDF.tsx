@@ -178,12 +178,6 @@ const PISOS: Record<string, string> = {
 	sinGarantia: "sin garantía del haber mínimo",
 };
 
-const DEDUCCION_INC2: Record<string, string> = {
-	si: "15 % de lo que el haber, con el tope, excede el haber máximo del mes",
-	menor15: "15 % del excedente sobre el haber máximo, solo si es menor al 15 % del haber",
-	comparar: "solo comparativa: se muestra y no se descuenta",
-};
-
 const EVALUACION_TOPE: Record<string, string> = {
 	cadaPeriodo: "evaluado en cada período",
 	haberActual: "porcentaje de quita a la fecha de cierre aplicado a todo el período",
@@ -195,8 +189,6 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 	const filas = r.filas || [];
 	const ultimoPeriodo = filas.length ? filas[filas.length - 1].periodo : r.haberReajustado?.periodo;
 	const conTope = filas.some((f) => f.quitaTope);
-	const conInc2 = filas.some((f) => f.deduccionInc2 !== undefined);
-	const inc2Comparativa = filas.some((f) => f.deduccionInc2Comparativa);
 	const conBono = filas.some((f) => f.bonoPercibido || f.bonoReclamado);
 	const bonoAparte = conBono && r.bono?.tratamiento !== "integrado";
 	const conVillanustre = filas.some((f) => f.limiteVillanustre);
@@ -222,10 +214,8 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 		.join(" · ");
 	const tituloDoc = datos.titular ? `Retroactivo previsional - ${datos.titular}` : "Retroactivo previsional";
 	const notaCapital = `Importes en pesos. Capital = diferencia${conTope ? " menos la quita por tope" : ""}${
-		conInc2 && !inc2Comparativa ? " menos la deducción del art. 9 inc. 2" : ""
-	}${conVillanustre ? " menos lo que excede el límite Villanustre (* el haber computado es el límite; (P) con pauta salarial)" : ""}${
-		bonoAparte ? " más la diferencia de refuerzos" : ""
-	} + SAC - obra social.`;
+		conVillanustre ? " menos lo que excede el límite Villanustre (* el haber computado es el límite; (P) con pauta salarial)" : ""
+	}${bonoAparte ? " más la diferencia de refuerzos" : ""} + SAC - obra social.`;
 
 	const Pie = () => (
 		<Text
@@ -246,7 +236,6 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 			<Text style={s.derecha}>Reclamado</Text>
 			<Text style={s.derecha}>Diferencia</Text>
 			{conTope && <Text style={s.derecha}>Quita tope</Text>}
-			{conInc2 && <Text style={s.derecha}>{inc2Comparativa ? "Ded. inc. 2 (comparativa)" : "Deducción inc. 2"}</Text>}
 			{conVillanustre && <Text style={s.derecha}>Límite Villanustre</Text>}
 			{conBono && <Text style={s.derecha}>Ref. percibido</Text>}
 			{conBono && <Text style={s.derecha}>Ref. reclamado</Text>}
@@ -265,7 +254,6 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 			<Text style={s.derecha}>{importe(f.reclamado)}</Text>
 			<Text style={s.derecha}>{importe(f.diferencia)}</Text>
 			{conTope && <Text style={s.derecha}>{importeOGuion(f.quitaTope)}</Text>}
-			{conInc2 && <Text style={s.derecha}>{importeOGuion(f.deduccionInc2)}</Text>}
 			{conVillanustre && (
 				<Text style={s.derecha}>
 					{f.limiteVillanustre ? `${f.quitaVillanustre ? "* " : ""}${importe(f.limiteVillanustre)}${f.pautaSalarial ? " (P)" : ""}` : "-"}
@@ -412,19 +400,6 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 								? tope.zonaDesdeInicio
 									? "con zona austral, máximo por el coeficiente de la zona (1,2 / 1,4) desde el inicio"
 									: "con zona austral, máximo sin incrementar hasta 12/2015 y máximo × 1,4 desde 1/2016 (Circular ANSES 70/15)"
-								: null,
-						]
-							.filter(Boolean)
-							.join(", ")}
-					/>
-				)}
-				{input.deduccionInc2 && input.deduccionInc2.tipo !== "no" && (
-					<KV
-						k="Deducción art. 9 inc. 2 ley 24.463"
-						v={[
-							DEDUCCION_INC2[input.deduccionInc2.tipo] || input.deduccionInc2.tipo,
-							input.deduccionInc2.desde || input.deduccionInc2.hasta
-								? `del ${fecha(input.deduccionInc2.desde)} al ${fecha(input.deduccionInc2.hasta)}`
 								: null,
 						]
 							.filter(Boolean)

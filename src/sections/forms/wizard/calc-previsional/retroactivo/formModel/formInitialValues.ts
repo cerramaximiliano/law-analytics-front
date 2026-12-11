@@ -103,9 +103,6 @@ const formInitialValues = {
 	// mes de evaluación del tope (evaluación "mes"), períodos de aplicación además del primero y deducción del art. 9 inc. 2
 	topeMes: "",
 	topePeriodosExtra: [],
-	deduccionInc2: "no",
-	deduccionInc2Desde: "",
-	deduccionInc2Hasta: "",
 	[villanustre.name]: false,
 	[villanustrePorcentaje.name]: 70,
 	[villanustrePauta.name]: false,
