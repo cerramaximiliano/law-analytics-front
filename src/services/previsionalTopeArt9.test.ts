@@ -13,7 +13,7 @@ const base = {
 	haberPagadoAnses: 800,
 	haberPagadoAl: "01/12/2019",
 	haberReclamado: 1200,
-	tipoTope: "menor_15_sino_inc2",
+	tipoTope: "actis_caporale_menor_15",
 	topeDesde: "01/01/2020",
 	topeHasta: "31/03/2020",
 	topeEvaluacion: "mes",
@@ -22,10 +22,10 @@ const base = {
 };
 
 describe("tope art. 9 en la entrada del retroactivo", () => {
-	it("variante inc. 2, mes de evaluación y períodos", () => {
+	it("mes de evaluación y períodos", () => {
 		const i = armarInputRetroactivo(base);
 		expect(i.tope).toMatchObject({
-			tipo: "menor_15_sino_inc2",
+			tipo: "actis_caporale_menor_15",
 			evaluacion: "mes",
 			mes: "2020-02",
 			periodos: [

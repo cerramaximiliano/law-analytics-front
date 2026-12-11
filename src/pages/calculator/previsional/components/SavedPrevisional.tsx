@@ -82,7 +82,6 @@ const TOPE_LABELS: Record<string, string> = {
 	si: "Sí",
 	actis_caporale_menor_15: '"Actis Caporale" — si el tope es menor al 15%',
 	actis_caporale_menor_15_sino_descuenta: '"Actis Caporale" — si es menor al 15%, sino descuenta el 15%',
-	menor_15_sino_inc2: "Si es menor al 15% del haber; si es mayor, la deducción del art. 9 inc. 2",
 };
 
 // Las tasas vienen dinámicamente del store; este mapa es sólo fallback para

@@ -33,10 +33,6 @@ const TIPO_TOPE_OPCIONES = [
 		value: "actis_caporale_menor_15_sino_descuenta",
 		label: '"Actis Caporale" — si es menor al 15%, sino descuenta el 15%',
 	},
-	{
-		value: "menor_15_sino_inc2",
-		label: "Si es menor al 15% del haber; si es mayor, la deducción del art. 9 inc. 2",
-	},
 ];
 
 const EVALUACION_OPCIONES = [
