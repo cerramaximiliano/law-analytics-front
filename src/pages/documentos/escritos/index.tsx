@@ -307,6 +307,12 @@ const TypePill = ({ docKind }: { docKind?: "formulario" | "documento" }) => {
 	);
 };
 
+/** Escrito «Solo yo»: lo ve únicamente quien lo creó, aunque trabaje en un equipo. */
+const SoloYoPill = () => {
+	const theme = useTheme();
+	return <BrandPill color={theme.palette.text.secondary} label="Solo yo" dot={false} />;
+};
+
 const TrackingMicroPill = () => {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
@@ -1974,6 +1980,7 @@ const EscritosPage = () => {
 
 											<Stack direction="row" spacing={0.75} flexWrap="wrap" alignItems="center" useFlexGap>
 												{isPostal ? <PostalStatusPill value={row.status} /> : <RichTextStatusPill value={row.status} />}
+												{row.rawRichText?.personal && <SoloYoPill />}
 												{hasTracking && <TrackingMicroPill />}
 											</Stack>
 
@@ -2087,16 +2094,16 @@ const EscritosPage = () => {
 												</IconButton>
 											</Tooltip>
 											{canDeleteEscritos && (
-<Tooltip title="Eliminar">
-												<IconButton
-													sx={iconBtnDestructiveSx}
-													onClick={() => setDeleteTarget({ kind: row.kind, id: row.id, title: row.title })}
-													data-testid="escritos-delete-btn"
-												>
-													<Trash size={16} variant="Linear" />
-												</IconButton>
-											</Tooltip>
-)}
+												<Tooltip title="Eliminar">
+													<IconButton
+														sx={iconBtnDestructiveSx}
+														onClick={() => setDeleteTarget({ kind: row.kind, id: row.id, title: row.title })}
+														data-testid="escritos-delete-btn"
+													>
+														<Trash size={16} variant="Linear" />
+													</IconButton>
+												</Tooltip>
+											)}
 										</Stack>
 									</Box>
 								);
@@ -2177,7 +2184,10 @@ const EscritosPage = () => {
 													</Typography>
 												</TableCell>
 												<TableCell>
-													{isPostal ? <PostalStatusPill value={row.status} /> : <RichTextStatusPill value={row.status} />}
+													<Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
+														{isPostal ? <PostalStatusPill value={row.status} /> : <RichTextStatusPill value={row.status} />}
+														{row.rawRichText?.personal && <SoloYoPill />}
+													</Stack>
 												</TableCell>
 												<TableCell>
 													{linkedFolder ? (
@@ -2267,16 +2277,16 @@ const EscritosPage = () => {
 															</IconButton>
 														</Tooltip>
 														{canDeleteEscritos && (
-<Tooltip title="Eliminar">
-															<IconButton
-																sx={iconBtnDestructiveSx}
-																onClick={() => setDeleteTarget({ kind: row.kind, id: row.id, title: row.title })}
-																data-testid="escritos-delete-btn"
-															>
-																<Trash size={16} variant="Linear" />
-															</IconButton>
-														</Tooltip>
-)}
+															<Tooltip title="Eliminar">
+																<IconButton
+																	sx={iconBtnDestructiveSx}
+																	onClick={() => setDeleteTarget({ kind: row.kind, id: row.id, title: row.title })}
+																	data-testid="escritos-delete-btn"
+																>
+																	<Trash size={16} variant="Linear" />
+																</IconButton>
+															</Tooltip>
+														)}
 													</Stack>
 												</TableCell>
 											</TableRow>
