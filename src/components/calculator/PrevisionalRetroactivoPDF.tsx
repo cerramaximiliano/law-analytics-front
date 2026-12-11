@@ -181,6 +181,8 @@ const PISOS: Record<string, string> = {
 const EVALUACION_TOPE: Record<string, string> = {
 	cadaPeriodo: "evaluado en cada período",
 	haberActual: "porcentaje de quita a la fecha de cierre aplicado a todo el período",
+	haberInicial: "porcentaje de quita del primer mes aplicado a todo el período",
+	mes: "porcentaje de quita del mes elegido aplicado a todo el período",
 };
 
 const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: Props) => {
@@ -386,8 +388,13 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 						v={[
 							(datos.topeLabels || {})[tope.tipo] || tope.tipo,
 							tope.evaluacion && EVALUACION_TOPE[tope.evaluacion],
+							tope.evaluacion === "mes" && tope.mes ? `mes de evaluación ${periodoCorto(tope.mes)}` : null,
 							tope.porcentaje ? `quita del ${numero(tope.porcentaje)} %` : null,
-							tope.desde || tope.hasta ? `del ${fecha(tope.desde)} al ${fecha(tope.hasta)}` : null,
+							tope.periodos && tope.periodos.length
+								? tope.periodos.map((x: { desde?: string; hasta?: string }) => `del ${fecha(x.desde)} al ${fecha(x.hasta)}`).join("; ")
+								: tope.desde || tope.hasta
+								? `del ${fecha(tope.desde)} al ${fecha(tope.hasta)}`
+								: null,
 							tope.maximoBadaro ? `haber máximo movido con la movilidad del fallo Badaro desde el ${fecha(tope.maximoBadaro.desde)}` : null,
 							input.zonaAustral
 								? tope.zonaDesdeInicio

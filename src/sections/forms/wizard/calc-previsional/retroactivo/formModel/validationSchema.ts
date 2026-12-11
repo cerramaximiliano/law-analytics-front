@@ -132,6 +132,11 @@ const validationSchema = [
 			then: (schema) => schema.required("Ingrese la fecha de fin de aplicación del tope"),
 			otherwise: (schema) => schema.notRequired(),
 		}),
+		topeMes: Yup.string().when(["tipoTope", "topeEvaluacion"], {
+			is: (tipo: string, evaluacion: string) => tipo && tipo !== "no" && evaluacion === "mes",
+			then: (schema) => schema.required("Ingrese el mes en que se evalúa el tope"),
+			otherwise: (schema) => schema.notRequired(),
+		}),
 		villanustrePorcentaje: Yup.mixed().when("villanustre", {
 			is: true,
 			then: () =>

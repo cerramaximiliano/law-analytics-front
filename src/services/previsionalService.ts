@@ -250,10 +250,14 @@ export interface RetroactivoInput {
 	zonaAustral?: boolean;
 	tope?: {
 		tipo: TipoTope;
-		evaluacion?: "cadaPeriodo" | "haberActual";
+		evaluacion?: "cadaPeriodo" | "haberActual" | "haberInicial" | "mes";
+		/** Mes en que se evalúa el tope (AAAA-MM), con evaluacion "mes". */
+		mes?: string;
 		porcentaje?: number | null;
 		desde?: string;
 		hasta?: string;
+		/** Hasta tres períodos de aplicación; si vienen, reemplazan a desde/hasta. */
+		periodos?: { desde?: string; hasta?: string }[];
 		/** Haber máximo movido con Badaro (ISAL hasta 12/2006 y después el porcentaje de la movilidad) desde esa fecha. */
 		maximoBadaro?: { desde: string } | null;
 		// con zona austral: máximo por el coeficiente de la zona desde el inicio (opción de BlueCorp); sin ella, máximo hasta 12/2015 y × 1,4 desde 1/2016
@@ -380,6 +384,15 @@ function percibidosDelPeriodo(values: any): PercibidoMensual[] {
 		.map((periodo) => ({ periodo, importe: m.get(periodo) as number }));
 }
 
+/** Períodos de aplicación del tope además del primero (BlueCorp admite hasta tres). */
+function periodosExtra(values: any): { desde?: string; hasta?: string }[] {
+	if (!values.tipoTope || values.tipoTope === "no") return [];
+	return (values.topePeriodosExtra || [])
+		.filter((x: any) => x && (x.desde || x.hasta))
+		.slice(0, 2)
+		.map((x: any) => ({ desde: aISO(x.desde) || undefined, hasta: aISO(x.hasta) || undefined }));
+}
+
 /** Arma el input del motor a partir de los valores del wizard. */
 export function armarInputRetroactivo(values: any): RetroactivoInput {
 	const fechaPercibido = aISO(values.haberPagadoAl);
@@ -420,6 +433,15 @@ export function armarInputRetroactivo(values: any): RetroactivoInput {
 			porcentaje: Number.isFinite(topePct) && topePct > 0 ? topePct : null,
 			desde: aISO(values.topeDesde) || undefined,
 			hasta: aISO(values.topeHasta) || undefined,
+			...(values.topeEvaluacion === "mes" && aISO(values.topeMes) ? { mes: aISO(values.topeMes).slice(0, 7) } : {}),
+			...(periodosExtra(values).length
+				? {
+						periodos: [
+							{ desde: aISO(values.topeDesde) || undefined, hasta: aISO(values.topeHasta) || undefined },
+							...periodosExtra(values),
+						],
+				  }
+				: {}),
 			maximoBadaro:
 				values.tipoTope && values.tipoTope !== "no" && values.topeMaximoBadaro
 					? { desde: aISO(values.topeMaximoBadaroDesde) || "2002-01-01" }

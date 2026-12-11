@@ -21,24 +21,7 @@ import { useFormikContext } from "formik";
 import DateInputField from "components/UI/DateInputField";
 import NumberField from "components/UI/NumberField";
 import { Add, InfoCircle, Trash } from "iconsax-react";
-
-const TIPO_TOPE_OPCIONES = [
-	{ value: "no", label: "No" },
-	{ value: "si", label: "Sí" },
-	{
-		value: "actis_caporale_menor_15",
-		label: '"Actis Caporale" — si el tope es menor al 15% del haber',
-	},
-	{
-		value: "actis_caporale_menor_15_sino_descuenta",
-		label: '"Actis Caporale" — si es menor al 15%, sino descuenta el 15%',
-	},
-];
-
-const EVALUACION_OPCIONES = [
-	{ value: "cadaPeriodo", label: "En cada período: quita = haber reclamado − haber máximo del mes" },
-	{ value: "haberActual", label: "En el haber actual: el porcentaje de quita a la fecha de cierre se aplica a todo el período" },
-];
+import { EVALUACION_FIJA, EVALUACION_OPCIONES, TIPO_TOPE_OPCIONES } from "./formModel/opcionesTope";
 
 interface FourthFormProps {
 	formField: any;
@@ -149,6 +132,7 @@ export default function FourthForm({ formField }: FourthFormProps) {
 									)}
 								</Grid>
 							</Grid>
+							<PeriodosExtra />
 							<Grid container spacing={2.5} sx={{ mt: 0.5 }}>
 								<Grid item xs={12} md={8}>
 									<InputLabel>Cómo se evalúa el tope</InputLabel>
@@ -201,7 +185,13 @@ export default function FourthForm({ formField }: FourthFormProps) {
 										<DateInputField name="topeMaximoBadaroDesde" />
 									</Grid>
 								)}
-								{values.topeEvaluacion === "haberActual" && (
+								{values.topeEvaluacion === "mes" && (
+									<Grid item xs={12} md={4}>
+										<InputLabel>Mes en que se evalúa</InputLabel>
+										<DateInputField name="topeMes" />
+									</Grid>
+								)}
+								{EVALUACION_FIJA.includes(values.topeEvaluacion) && (
 									<Grid item xs={12} md={4}>
 										<InputLabel>Porcentaje de quita (opcional)</InputLabel>
 										<NumberField
@@ -222,6 +212,50 @@ export default function FourthForm({ formField }: FourthFormProps) {
 
 			<VillanustreSeccion />
 		</>
+	);
+}
+
+/** Hasta dos períodos de aplicación del tope además del primero (BlueCorp admite tres). */
+function PeriodosExtra() {
+	const { values, setFieldValue } = useFormikContext<any>();
+	const extra: { desde: string; hasta: string }[] = values.topePeriodosExtra || [];
+	return (
+		<Box sx={{ mt: 2 }}>
+			{extra.map((_, i) => (
+				<Grid container spacing={2.5} key={i} sx={{ mb: 1 }} alignItems="flex-end">
+					<Grid item xs={12} md={5}>
+						<InputLabel>Desde fecha (período {i + 2})</InputLabel>
+						<DateInputField name={`topePeriodosExtra[${i}].desde`} />
+					</Grid>
+					<Grid item xs={12} md={5}>
+						<InputLabel>Hasta fecha (período {i + 2})</InputLabel>
+						<DateInputField name={`topePeriodosExtra[${i}].hasta`} />
+					</Grid>
+					<Grid item xs={12} md={2}>
+						<IconButton
+							aria-label="Quitar período"
+							onClick={() =>
+								setFieldValue(
+									"topePeriodosExtra",
+									extra.filter((__, j) => j !== i),
+								)
+							}
+						>
+							<Trash size={18} />
+						</IconButton>
+					</Grid>
+				</Grid>
+			))}
+			{extra.length < 2 && (
+				<Button
+					size="small"
+					startIcon={<Add size={16} />}
+					onClick={() => setFieldValue("topePeriodosExtra", [...extra, { desde: "", hasta: "" }])}
+				>
+					Agregar otro período
+				</Button>
+			)}
+		</Box>
 	);
 }
 
