@@ -100,7 +100,7 @@ const formInitialValues = {
 	[topeMaximoBadaro.name]: false,
 	[topeMaximoBadaroDesde.name]: "01/01/2002",
 	[topeZonaDesdeInicio.name]: false,
-	// mes de evaluación del tope (evaluación "mes"), períodos de aplicación además del primero y deducción del art. 9 inc. 2
+	// mes de evaluación del tope (evaluación "mes"), y períodos de aplicación además del primero
 	topeMes: "",
 	topePeriodosExtra: [],
 	[villanustre.name]: false,

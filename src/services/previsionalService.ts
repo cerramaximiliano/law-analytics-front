@@ -38,7 +38,6 @@ export interface PagoACuenta {
 /** Piso del haber mínimo (percibido y reclamado). "no" solo aparece en guardados anteriores al 20/10/2026: vale como "minimo". */
 export type PisoPercibido = "no" | "minimo" | "minimo82" | "sinGarantia";
 export type TipoTope = "no" | "si" | "actis_caporale_menor_15" | "actis_caporale_menor_15_sino_descuenta";
-/** Deducción del art. 9 inc. 2 Ley 24.463 (como BlueCorp: el 15 % del excedente sobre el haber máximo). */
 
 export const PISOS_PERCIBIDO: { value: PisoPercibido; label: string }[] = [
 	{ value: "minimo", label: "Haber mínimo garantizado" },
