@@ -1,3 +1,4 @@
+import { topeParaRetroactivo } from "services/haberReajustadoService";
 import type { OpcionesReajuste } from "services/haberReajustadoService";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -772,6 +773,7 @@ export default function HaberCajaResultado({
 						irAlRetroactivo(null, {
 							entradaRetroactivo: resp.entradaRetroactivo as any,
 							confiscatoriedad: opciones.confiscatoriedad || undefined,
+							tope: topeParaRetroactivo(opciones),
 						})
 					}
 				/>

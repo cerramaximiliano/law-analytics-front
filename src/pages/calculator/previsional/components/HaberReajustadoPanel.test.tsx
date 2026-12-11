@@ -65,7 +65,11 @@ const respuesta = {
 describe("haber reajustado: opciones → bloque `reajuste`", () => {
 	it("PBU con Quintana y el índice Badaro armado", () => {
 		expect(armarReajuste({ ...OPCIONES_REAJUSTE_INICIALES, pbu: "quintana", pbuIndice: "badaro" }).pbu).toEqual({
-			tramos: [{ indice: "sinVariacion", hasta: "2001-12" }, { indice: "salariosIndecAnual", hasta: "2006-12" }, { indice: "aumentosAnses" }],
+			tramos: [
+				{ indice: "sinVariacion", hasta: "2001-12" },
+				{ indice: "salariosIndecAnual", hasta: "2006-12" },
+				{ indice: "aumentosAnses" },
+			],
 			criterio: "quintana",
 		});
 	});
@@ -93,7 +97,14 @@ describe("haber reajustado: opciones → bloque `reajuste`", () => {
 		).toEqual({
 			falloRemuneraciones: "elliff",
 			// «salarios» (guardados anteriores) se lee como Badaro, cortado en 12/2006
-			pbu: { tramos: [{ indice: "sinVariacion", hasta: "2001-12" }, { indice: "salariosIndecAnual", hasta: "2006-12" }, { indice: "aumentosAnses" }], criterio: "vargas" },
+			pbu: {
+				tramos: [
+					{ indice: "sinVariacion", hasta: "2001-12" },
+					{ indice: "salariosIndecAnual", hasta: "2006-12" },
+					{ indice: "aumentosAnses" },
+				],
+				criterio: "vargas",
+			},
 			pbu364: true,
 			topes: { art9: false, art26: false },
 			promedio: { ventana: "todas" },
@@ -183,20 +194,68 @@ describe("haber reajustado: panel", { timeout: 60000 }, () => {
 		expect(screen.queryByRole("button", { name: /Llevar los dos haberes/ })).toBeNull();
 	});
 
+	it("el tope del haber máximo se elige en el reajuste, no deja viejo el resultado y viaja al retroactivo", async () => {
+		post.mockResolvedValue({ data: respuesta });
+		const alRetro = vi.fn();
+		render(<HaberReajustadoPanel entrada={{ prestacion: "jubilacion" } as any} caja={caja} onIrAlRetroactivo={alRetro} />);
+		fireEvent.click(await screen.findByRole("button", { name: /Calcular el haber reajustado/ }));
+		await waitFor(() => expect(post).toHaveBeenCalled());
+		await screen.findByRole("button", { name: /Llevar los dos haberes al retroactivo/ });
+		fireEvent.mouseDown(screen.getByLabelText("Tope del haber máximo").parentElement!.querySelector("[role]")!);
+		fireEvent.click(await screen.findByRole("option", { name: /si el tope es menor al 15% del haber/ }));
+		fireEvent.change(screen.getByLabelText("Período 1 del tope: desde"), { target: { value: "2019-01-14" } });
+		fireEvent.change(screen.getByLabelText("Período 1 del tope: hasta"), { target: { value: "2026-08-31" } });
+		// no toca el haber reajustado: el motor no se vuelve a llamar ni se pierde el resultado
+		expect(post.mock.calls.length).toBe(1);
+		fireEvent.click(screen.getByRole("button", { name: /Llevar los dos haberes al retroactivo/ }));
+		expect(alRetro.mock.calls[0][1]).toMatchObject({
+			topeTipo: "actis_caporale_menor_15",
+			topePeriodos: [{ desde: "2019-01-14", hasta: "2026-08-31" }],
+		});
+	});
+
 	it("genera la movilidad mensual del reajustado, la muestra y la manda como anexo del PDF", async () => {
 		const serie = {
 			desde: "2018-02",
 			hasta: "2018-03",
 			mesParametros: "2018-02",
 			filas: [
-				{ mes: "2018-02", PBU: 400, PC: 600, PAP: 100, suplemento: 0, sumaFija: 0, haberPuro: 1100, descuentoMaximo: 0, complementoMinimo: 0, haberAlPago: 1100, haberNeto: 1067 },
-				{ mes: "2018-03", PBU: 456, PC: 684, PAP: 114, suplemento: 0, sumaFija: 0, haberPuro: 1254, descuentoMaximo: 0, complementoMinimo: 0, haberAlPago: 1254, haberNeto: 1216.38 },
+				{
+					mes: "2018-02",
+					PBU: 400,
+					PC: 600,
+					PAP: 100,
+					suplemento: 0,
+					sumaFija: 0,
+					haberPuro: 1100,
+					descuentoMaximo: 0,
+					complementoMinimo: 0,
+					haberAlPago: 1100,
+					haberNeto: 1067,
+				},
+				{
+					mes: "2018-03",
+					PBU: 456,
+					PC: 684,
+					PAP: 114,
+					suplemento: 0,
+					sumaFija: 0,
+					haberPuro: 1254,
+					descuentoMaximo: 0,
+					complementoMinimo: 0,
+					haberAlPago: 1254,
+					haberNeto: 1216.38,
+				},
 			],
 			avisos: ["Con esta movilidad el haber reajustado se mueve entero."],
 		};
-		post.mockImplementation(async (url: string) => (url.endsWith("/serie-mensual") ? { data: { success: true, datosVersion: "v1", serie } } : { data: respuesta }));
+		post.mockImplementation(async (url: string) =>
+			url.endsWith("/serie-mensual") ? { data: { success: true, datosVersion: "v1", serie } } : { data: respuesta },
+		);
 		const pdf = vi.fn();
-		render(<HaberReajustadoPanel entrada={{ prestacion: "jubilacion" } as any} caja={caja} onIrAlRetroactivo={vi.fn()} onDescargarPdf={pdf} />);
+		render(
+			<HaberReajustadoPanel entrada={{ prestacion: "jubilacion" } as any} caja={caja} onIrAlRetroactivo={vi.fn()} onDescargarPdf={pdf} />,
+		);
 		fireEvent.click(await screen.findByRole("button", { name: /Calcular el haber reajustado/ }));
 		fireEvent.click(await screen.findByRole("button", { name: /Generar la movilidad mensual/ }));
 		expect(await screen.findByText("03/2018")).toBeInTheDocument();

@@ -39,6 +39,11 @@ import {
 	serieMensualHaberReajustado,
 } from "services/haberReajustadoService";
 import type { CatalogoReajuste, HaberReajustadoRespuesta, OpcionesReajuste } from "services/haberReajustadoService";
+import {
+	EVALUACION_FIJA,
+	EVALUACION_OPCIONES,
+	TIPO_TOPE_OPCIONES,
+} from "sections/forms/wizard/calc-previsional/retroactivo/formModel/opcionesTope";
 
 interface Props {
 	/** Entrada con que se calculó el haber de caja (la que devolvió el hub). */
@@ -159,6 +164,11 @@ export default function HaberReajustadoPanel({
 		setSerie(null);
 		setErrorSerie(null);
 	};
+	// el tope del haber máximo no cambia el haber reajustado (se aplica en el retroactivo): no deja viejo el resultado
+	const cambiarTope = (cambio: Partial<OpcionesReajuste>) => setO((previo) => ({ ...previo, ...cambio }));
+	const periodosTope = o.topePeriodos && o.topePeriodos.length ? o.topePeriodos : [{ desde: "", hasta: "" }];
+	const cambiarPeriodoTope = (i: number, campo: "desde" | "hasta", valor: string) =>
+		cambiarTope({ topePeriodos: periodosTope.map((p, j) => (j === i ? { ...p, [campo]: valor } : p)) });
 	const generarSerie = async () => {
 		if (sinAcceso) return onSinAcceso && onSinAcceso();
 		setGenerandoSerie(true);
@@ -549,9 +559,155 @@ export default function HaberReajustadoPanel({
 							))}
 					</TextField>
 				</Grid>
+				<Grid item xs={12}>
+					<Typography variant="subtitle2" sx={{ mt: 1, mb: 0.5 }}>
+						Tope del haber máximo (art. 9 inc. 3 Ley 24.463)
+					</Typography>
+					<Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
+						No cambia el haber reajustado: se aplica mes a mes en el retroactivo, que lo recibe ya elegido en el paso 4.
+					</Typography>
+				</Grid>
+				<Grid item xs={12} md={6}>
+					<InputLabel sx={{ mb: 0.5 }}>¿Aplica el tope del haber máximo?</InputLabel>
+					<TextField
+						select
+						size="small"
+						fullWidth
+						value={o.topeTipo || "no"}
+						onChange={(e) => cambiarTope({ topeTipo: e.target.value })}
+						inputProps={{ "aria-label": "Tope del haber máximo" }}
+					>
+						{TIPO_TOPE_OPCIONES.map((t) => (
+							<MenuItem key={t.value} value={t.value}>
+								{t.label}
+							</MenuItem>
+						))}
+					</TextField>
+				</Grid>
+				{o.topeTipo && o.topeTipo !== "no" && (
+					<>
+						<Grid item xs={12} md={6}>
+							<InputLabel sx={{ mb: 0.5 }}>Cómo se evalúa el tope</InputLabel>
+							<TextField
+								select
+								size="small"
+								fullWidth
+								value={o.topeEvaluacion || "cadaPeriodo"}
+								onChange={(e) => cambiarTope({ topeEvaluacion: e.target.value })}
+								inputProps={{ "aria-label": "Cómo se evalúa el tope" }}
+							>
+								{EVALUACION_OPCIONES.map((t) => (
+									<MenuItem key={t.value} value={t.value}>
+										{t.label}
+									</MenuItem>
+								))}
+							</TextField>
+						</Grid>
+						{o.topeEvaluacion === "mes" && (
+							<Grid item xs={12} md={4}>
+								<InputLabel sx={{ mb: 0.5 }}>Mes en que se evalúa</InputLabel>
+								<TextField
+									type="month"
+									size="small"
+									fullWidth
+									value={o.topeMes || ""}
+									onChange={(e) => cambiarTope({ topeMes: e.target.value })}
+									inputProps={{ "aria-label": "Mes en que se evalúa el tope" }}
+								/>
+							</Grid>
+						)}
+						{EVALUACION_FIJA.includes(o.topeEvaluacion) && (
+							<Grid item xs={12} md={4}>
+								<InputLabel sx={{ mb: 0.5 }}>Porcentaje de quita (opcional)</InputLabel>
+								<TextField
+									type="number"
+									size="small"
+									fullWidth
+									placeholder="Se calcula solo"
+									value={o.topePorcentaje || ""}
+									onChange={(e) => cambiarTope({ topePorcentaje: e.target.value })}
+									inputProps={{ "aria-label": "Porcentaje de quita del tope", min: 0, step: "0.01" }}
+								/>
+							</Grid>
+						)}
+						<Grid item xs={12}>
+							<InputLabel sx={{ mb: 0.5 }}>Períodos de aplicación (hasta tres)</InputLabel>
+							{periodosTope.map((p, i) => (
+								<Stack key={i} direction="row" spacing={1} alignItems="center" sx={{ mb: 1, maxWidth: 560 }}>
+									<TextField
+										type="date"
+										size="small"
+										fullWidth
+										value={p.desde}
+										onChange={(e) => cambiarPeriodoTope(i, "desde", e.target.value)}
+										inputProps={{ "aria-label": `Período ${i + 1} del tope: desde` }}
+									/>
+									<TextField
+										type="date"
+										size="small"
+										fullWidth
+										value={p.hasta}
+										onChange={(e) => cambiarPeriodoTope(i, "hasta", e.target.value)}
+										inputProps={{ "aria-label": `Período ${i + 1} del tope: hasta` }}
+									/>
+									{i > 0 && (
+										<Button
+											size="small"
+											color="error"
+											onClick={() => cambiarTope({ topePeriodos: periodosTope.filter((_, j) => j !== i) })}
+										>
+											Quitar
+										</Button>
+									)}
+								</Stack>
+							))}
+							{periodosTope.length < 3 && (
+								<Button size="small" onClick={() => cambiarTope({ topePeriodos: [...periodosTope, { desde: "", hasta: "" }] })}>
+									Agregar período
+								</Button>
+							)}
+						</Grid>
+						<Grid item xs={12} md={6}>
+							<FormControlLabel
+								control={
+									<Checkbox
+										size="small"
+										checked={!!o.topeMaximoBadaro}
+										onChange={(e) => cambiarTope({ topeMaximoBadaro: e.target.checked })}
+									/>
+								}
+								label="Mover el haber máximo con la movilidad del fallo Badaro"
+							/>
+							{o.topeMaximoBadaro && (
+								<TextField
+									type="date"
+									size="small"
+									sx={{ ml: 3.5, maxWidth: 220 }}
+									value={o.topeMaximoBadaroDesde || ""}
+									onChange={(e) => cambiarTope({ topeMaximoBadaroDesde: e.target.value })}
+									inputProps={{ "aria-label": "Haber máximo con Badaro desde" }}
+								/>
+							)}
+						</Grid>
+						{entrada?.zonaAustral && (
+							<Grid item xs={12} md={6}>
+								<FormControlLabel
+									control={
+										<Checkbox
+											size="small"
+											checked={!!o.topeZonaDesdeInicio}
+											onChange={(e) => cambiarTope({ topeZonaDesdeInicio: e.target.checked })}
+										/>
+									}
+									label="Tope de zona austral igual al tope por el coeficiente desde el inicio"
+								/>
+							</Grid>
+						)}
+					</>
+				)}
 			</Grid>
 			<Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-				El mínimo, los refuerzos y la confiscatoriedad se aplican en el retroactivo, mes a mes.
+				El mínimo, los refuerzos, la confiscatoriedad y el tope del haber máximo se aplican en el retroactivo, mes a mes.
 			</Typography>
 
 			<Stack direction="row" spacing={1.5} sx={{ mt: 2 }}>

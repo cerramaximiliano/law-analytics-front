@@ -2,7 +2,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { armarInputRetroactivo } from "services/previsionalService";
-import { armarReajuste, OPCIONES_REAJUSTE_INICIALES } from "services/haberReajustadoService";
+import { armarReajuste, OPCIONES_REAJUSTE_INICIALES, topeParaRetroactivo } from "services/haberReajustadoService";
+import { precargaConReajustado } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
 import { valoresDesdeInput } from "sections/forms/wizard/calc-previsional/retroactivo/formModel/valoresDesdeGuardado";
 
 vi.mock("utils/axios", () => ({ default: { post: vi.fn() } }));
@@ -56,5 +57,61 @@ describe("haber reajustado: Actis Caporale en los topes", () => {
 	it("'si15' si el tope no se quita; quitar el tope manda", () => {
 		const o = { ...OPCIONES_REAJUSTE_INICIALES, actisArt9: true, actisArt14: true, sinTopeArt26: true, actisArt26: true };
 		expect(armarReajuste(o).topes).toEqual({ art9: "si15", art14: "si15", art26: false });
+	});
+});
+
+describe("haber reajustado → retroactivo: el tope llega ya elegido al paso 4", () => {
+	it("sin tope elegido no precarga nada", () => {
+		expect(topeParaRetroactivo(OPCIONES_REAJUSTE_INICIALES)).toEqual({});
+	});
+
+	it("tipo, evaluación en un mes, porcentaje, períodos y Badaro en los campos del formulario", () => {
+		const t = topeParaRetroactivo({
+			...OPCIONES_REAJUSTE_INICIALES,
+			topeTipo: "actis_caporale_menor_15",
+			topeEvaluacion: "mes",
+			topeMes: "2019-12",
+			topePorcentaje: "12.5",
+			topePeriodos: [
+				{ desde: "2019-01-14", hasta: "2020-12-31" },
+				{ desde: "2022-01-01", hasta: "2026-08-31" },
+				{ desde: "", hasta: "" },
+			],
+			topeMaximoBadaro: true,
+		});
+		expect(t).toEqual({
+			tipoTope: "actis_caporale_menor_15",
+			topeEvaluacion: "mes",
+			topeDesde: "14/01/2019",
+			topeHasta: "31/12/2020",
+			topePeriodosExtra: [{ desde: "01/01/2022", hasta: "31/08/2026" }],
+			topeMes: "01/12/2019",
+			topePorcentaje: "12.5",
+			topeMaximoBadaro: true,
+			topeMaximoBadaroDesde: "01/01/2002",
+			topeZonaDesdeInicio: false,
+		});
+		// y el retroactivo lo manda al motor igual que si se hubiera cargado a mano
+		const i = armarInputRetroactivo({ ...base, ...t });
+		expect(i.tope).toMatchObject({
+			tipo: "actis_caporale_menor_15",
+			evaluacion: "mes",
+			mes: "2019-12",
+			periodos: [
+				{ desde: "2019-01-14", hasta: "2020-12-31" },
+				{ desde: "2022-01-01", hasta: "2026-08-31" },
+			],
+		});
+	});
+
+	it("precargaConReajustado lo suma a los valores del retroactivo", () => {
+		const p = precargaConReajustado(
+			{ origen: { etapa: "haberCaja" } as any, valores: { haberPagadoAnses: 800 } },
+			{
+				entradaRetroactivo: { reclamado: { importe: 1000, fecha: "2019-01-01", criterios: [] } },
+				tope: { tipoTope: "si", topeEvaluacion: "cadaPeriodo", topeDesde: "14/01/2019", topeHasta: "31/08/2026" },
+			},
+		);
+		expect(p.valores).toMatchObject({ haberPagadoAnses: 800, haberReclamado: 1000, tipoTope: "si", topeDesde: "14/01/2019" });
 	});
 });

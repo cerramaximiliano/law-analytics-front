@@ -21,28 +21,7 @@ import { useFormikContext } from "formik";
 import DateInputField from "components/UI/DateInputField";
 import NumberField from "components/UI/NumberField";
 import { Add, InfoCircle, Trash } from "iconsax-react";
-
-const TIPO_TOPE_OPCIONES = [
-	{ value: "no", label: "No" },
-	{ value: "si", label: "Sí" },
-	{
-		value: "actis_caporale_menor_15",
-		label: '"Actis Caporale" — si el tope es menor al 15% del haber',
-	},
-	{
-		value: "actis_caporale_menor_15_sino_descuenta",
-		label: '"Actis Caporale" — si es menor al 15%, sino descuenta el 15%',
-	},
-];
-
-const EVALUACION_OPCIONES = [
-	{ value: "cadaPeriodo", label: "En cada período: quita = haber reclamado − haber máximo del mes" },
-	{ value: "haberActual", label: "En el haber actual: el porcentaje de quita a la fecha de cierre se aplica a todo el período" },
-	{ value: "haberInicial", label: "En el haber inicial: el porcentaje de quita del primer mes se aplica a todo el período" },
-	{ value: "mes", label: "En un mes elegido: el porcentaje de quita de ese mes se aplica a todo el período" },
-];
-
-const EVALUACION_FIJA = ["haberActual", "haberInicial", "mes"];
+import { EVALUACION_FIJA, EVALUACION_OPCIONES, TIPO_TOPE_OPCIONES } from "./formModel/opcionesTope";
 
 interface FourthFormProps {
 	formField: any;

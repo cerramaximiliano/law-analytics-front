@@ -318,6 +318,8 @@ export interface ReclamadoReajustado {
 	};
 	/** Criterio de confiscatoriedad admitida elegido en la pantalla del reajuste (id del catálogo). */
 	confiscatoriedad?: string;
+	/** Tope del haber máximo elegido en la pantalla del reajuste, ya en los campos del paso 4 (`topeParaRetroactivo`). */
+	tope?: Record<string, unknown>;
 }
 
 /**
@@ -349,6 +351,7 @@ export function precargaConReajustado(precarga: PrecargaRetroactivo, r: Reclamad
 			...(bono !== "no" ? { bono, bonoTratamiento: "decreto", bonoSubsidios2019y2021: false } : {}),
 			...(e.zonaAustral ? { zonaAustral: true } : {}),
 			...(r.confiscatoriedad ? { confiscatoriedad: r.confiscatoriedad } : {}),
+			...(r.tope || {}),
 		},
 	};
 }

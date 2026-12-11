@@ -172,6 +172,19 @@ export interface OpcionesReajuste {
 	/** BlueCorp: «¿Aumento de PAP del 7/2007 en la parte proporcional de la movilidad?» (Sí = "proporcional"). */
 	pap2007: "proporcional" | "general";
 	confiscatoriedad: string;
+	/**
+	 * Tope del haber máximo (art. 9 inc. 3 Ley 24.463), como en la pantalla del reajuste de BlueCorp. No cambia el haber
+	 * reajustado: se aplica en el retroactivo, que lo recibe ya elegido. Fechas AAAA-MM-DD; `topeMes` AAAA-MM.
+	 */
+	topeTipo: string;
+	topeEvaluacion: string;
+	topePorcentaje: string;
+	topeMes: string;
+	/** Hasta tres períodos de aplicación. */
+	topePeriodos: { desde: string; hasta: string }[];
+	topeMaximoBadaro: boolean;
+	topeMaximoBadaroDesde: string;
+	topeZonaDesdeInicio: boolean;
 }
 
 export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
@@ -202,7 +215,44 @@ export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
 	pensionPct: 70,
 	pap2007: "proporcional",
 	confiscatoriedad: "",
+	topeTipo: "no",
+	topeEvaluacion: "cadaPeriodo",
+	topePorcentaje: "",
+	topeMes: "",
+	topePeriodos: [{ desde: "", hasta: "" }],
+	topeMaximoBadaro: false,
+	topeMaximoBadaroDesde: "2002-01-01",
+	topeZonaDesdeInicio: false,
 };
+
+/** AAAA-MM-DD (o AAAA-MM) → DD/MM/AAAA, el formato de las fechas del formulario del retroactivo. */
+const aFormulario = (iso: string) => {
+	const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(String(iso || "").trim());
+	return m ? `${m[3] || "01"}/${m[2]}/${m[1]}` : "";
+};
+
+/**
+ * Valores del paso 4 del retroactivo (tope del haber máximo) a partir de lo elegido en el haber reajustado. Sin tope
+ * elegido no se precarga nada: el retroactivo queda como uno independiente.
+ */
+export function topeParaRetroactivo(o: Partial<OpcionesReajuste>): Record<string, unknown> {
+	if (!o.topeTipo || o.topeTipo === "no") return {};
+	const periodos = (o.topePeriodos || []).filter((p) => p && (p.desde || p.hasta)).slice(0, 3);
+	const [primero, ...extra] = periodos;
+	const fija = o.topeEvaluacion === "haberActual" || o.topeEvaluacion === "haberInicial" || o.topeEvaluacion === "mes";
+	return {
+		tipoTope: o.topeTipo,
+		topeEvaluacion: o.topeEvaluacion || "cadaPeriodo",
+		topeDesde: aFormulario(primero?.desde || ""),
+		topeHasta: aFormulario(primero?.hasta || ""),
+		topePeriodosExtra: extra.map((p) => ({ desde: aFormulario(p.desde), hasta: aFormulario(p.hasta) })),
+		topeMes: o.topeEvaluacion === "mes" ? aFormulario(o.topeMes || "") : "",
+		topePorcentaje: fija && o.topePorcentaje !== undefined ? o.topePorcentaje : "",
+		topeMaximoBadaro: !!o.topeMaximoBadaro,
+		...(o.topeMaximoBadaro ? { topeMaximoBadaroDesde: aFormulario(o.topeMaximoBadaroDesde || "") || "01/01/2002" } : {}),
+		topeZonaDesdeInicio: !!o.topeZonaDesdeInicio,
+	};
+}
 
 /** Bloque `reajuste` de la entrada a partir de las opciones de la pantalla (solo lo que se aparta del haber de caja). */
 export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
