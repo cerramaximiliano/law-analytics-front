@@ -37,10 +37,18 @@ export interface TipoAnotacion {
 	color: string;
 }
 
+interface Fijadas {
+	visibilidad: "todos" | "propio";
+	desfijan: "admins" | "editores";
+}
+const FIJADAS_DEFAULT: Fijadas = { visibilidad: "todos", desfijan: "admins" };
+
 interface Config {
 	tipos: TipoAnotacion[];
 	estados: Etiqueta[];
 	quienConfigura: "admins" | "editores";
+	/** Anotaciones fijadas: quién las ve fijadas y quién puede quitarlas. */
+	fijadas?: Fijadas;
 	uso: { estados: Record<string, number>; tipos: Record<string, number> };
 	canConfig: boolean;
 	canPermisos: boolean;
@@ -158,6 +166,7 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 	const [etiquetas, setEtiquetas] = useState<Etiqueta[]>([]);
 	const [tipos, setTipos] = useState<TipoAnotacion[]>([]);
 	const [quien, setQuien] = useState<"admins" | "editores">("admins");
+	const [fijadas, setFijadas] = useState<Fijadas>(FIJADAS_DEFAULT);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
@@ -174,6 +183,7 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 				setEtiquetas((res.data.estados || []).map((e: Etiqueta) => ({ ...e })));
 				setTipos((res.data.tipos || []).map((t: TipoAnotacion) => ({ ...t })));
 				setQuien(res.data.quienConfigura || "admins");
+				setFijadas({ ...FIJADAS_DEFAULT, ...(res.data.fijadas || {}) });
 			})
 			.catch((e) => !cancelled && setError(e?.response?.data?.message || "No se pudo cargar la configuración."));
 		return () => {
@@ -201,6 +211,8 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 			}
 			if (cfg.canPermisos && quien !== cfg.quienConfigura)
 				await axios.put(`${API}/api/seguimiento/config`, { quienConfigura: quien }, { headers });
+			if (cfg.canPermisos && cambio(fijadas, { ...FIJADAS_DEFAULT, ...(cfg.fijadas || {}) }))
+				await axios.put(`${API}/api/seguimiento/config`, { fijadas }, { headers });
 			dispatch(
 				openSnackbar({ open: true, message: "Configuración guardada.", variant: "alert", alert: { color: "success" }, close: true }),
 			);
@@ -367,6 +379,39 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 									<MenuItem value="admins">Solo el titular y los administradores</MenuItem>
 									<MenuItem value="editores">También los editores</MenuItem>
 								</TextField>
+							</Seccion>
+						)}
+
+						{cfg.canPermisos && (
+							<Seccion titulo="Anotaciones fijadas" ayuda="Las anotaciones fijadas quedan arriba en la solapa Seguimiento de cada carpeta.">
+								<Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+									<TextField
+										select
+										size="small"
+										label="Quién las ve fijadas"
+										value={fijadas.visibilidad}
+										onChange={(e) => setFijadas((f) => ({ ...f, visibilidad: e.target.value as Fijadas["visibilidad"] }))}
+										inputProps={{ "data-testid": "fijadas-visibilidad" }}
+										sx={{ minWidth: 300 }}
+									>
+										<MenuItem value="todos">Todos los que acceden a la carpeta</MenuItem>
+										<MenuItem value="propio">Solo quien la fijó</MenuItem>
+									</TextField>
+									{fijadas.visibilidad === "todos" && (
+										<TextField
+											select
+											size="small"
+											label="Quién puede quitarlas"
+											value={fijadas.desfijan}
+											onChange={(e) => setFijadas((f) => ({ ...f, desfijan: e.target.value as Fijadas["desfijan"] }))}
+											inputProps={{ "data-testid": "fijadas-desfijan" }}
+											sx={{ minWidth: 300 }}
+										>
+											<MenuItem value="admins">Solo el titular y los administradores</MenuItem>
+											<MenuItem value="editores">También los editores</MenuItem>
+										</TextField>
+									)}
+								</Stack>
 							</Seccion>
 						)}
 					</>
