@@ -727,9 +727,14 @@ const UnificarContent = () => (
 		</Typography>
 		<Bloque titulo="Cómo unificar">
 			<Punto titulo="Desde cualquiera de las dos carpetas">
-				Abrí la carpeta del expediente o la manual y tocá el botón de unificar, junto al de descargar el expediente. Desde la carpeta
-				vinculada elegís la manual que se le une; desde la manual, la vinculada a la que se une. En los dos casos queda la carpeta
-				vinculada.
+				Abrí la carpeta del expediente o la manual, tocá «Más acciones» (los tres puntos, al final de la fila de botones) y elegí la opción
+				de unir. Desde la carpeta vinculada elegís la manual que se le une; desde la manual, la vinculada a la que se une. En los dos casos
+				queda la carpeta vinculada.
+			</Punto>
+			<Punto titulo="Reglas del equipo distintas">
+				Si las dos carpetas tienen responsables distintos, otra regla de avisos u otra nota de expediente importante, el sistema no elige
+				por vos: antes de confirmar te muestra cada diferencia y decidís cuál queda. También avisa si quien creó la carpeta manual dejaría
+				de verla, para que puedas sumarlo como responsable.
 			</Punto>
 			<Punto titulo="Qué datos quedan">
 				La carpeta resultante tiene los datos del expediente: carátula, número, fuero, jurisdicción, juzgado, estado y sincronización con el

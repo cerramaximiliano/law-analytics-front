@@ -11,6 +11,9 @@ import {
 	DialogActions,
 	DialogContent,
 	DialogTitle,
+	FormControlLabel,
+	Radio,
+	RadioGroup,
 	Stack,
 	TextField,
 	Typography,
@@ -31,6 +34,57 @@ import { useTeam } from "contexts/TeamContext";
 const API = import.meta.env.VITE_BASE_URL;
 
 export type ModoUnificar = "recibe" | "se_une";
+
+// Reglas del equipo en que las dos carpetas se contradicen (responsables, regla de avisos, nota de «importante»,
+// creador de la manual). El servidor no las resuelve solo: hay que mandar una decisión por cada una.
+interface Conflicto {
+	tipo: "responsables" | "avisos" | "importante" | "creador";
+	vinculada?: string[] | string;
+	manual?: string[] | string;
+	opciones: string[];
+	nombres?: Record<string, string>;
+}
+
+// Mismos rótulos que el selector de avisos de la carpeta (FolderTeamPanel).
+const POLITICA: Record<string, string> = { equipo: "Según el equipo", responsables: "Solo responsables", todos: "Todos" };
+
+function textoConflicto(c: Conflicto): { titulo: string; ayuda: string; opciones: Record<string, string> } {
+	const nombres = (v: unknown) => (Array.isArray(v) ? v.map((id) => c.nombres?.[id] || "Integrante").join(", ") : "");
+	if (c.tipo === "responsables") {
+		return {
+			titulo: "Responsables",
+			ayuda: "Son quienes reciben los avisos y, con visibilidad «Solo lo suyo», quienes ven la carpeta.",
+			opciones: {
+				unir: `Los de las dos (${[...new Set(`${nombres(c.vinculada)}, ${nombres(c.manual)}`.split(", "))].join(", ")})`,
+				vinculada: `Solo los de la vinculada (${nombres(c.vinculada)})`,
+				manual: `Solo los de la manual (${nombres(c.manual)})`,
+			},
+		};
+	}
+	if (c.tipo === "avisos") {
+		return {
+			titulo: "Avisos de la carpeta",
+			ayuda: "A quién se le avisan los movimientos y vencimientos de esta carpeta.",
+			opciones: {
+				vinculada: `Como en la vinculada: «${POLITICA[String(c.vinculada)] || c.vinculada}»`,
+				manual: `Como en la manual: «${POLITICA[String(c.manual)] || c.manual}»`,
+			},
+		};
+	}
+	if (c.tipo === "importante") {
+		return {
+			titulo: "Nota de expediente importante",
+			ayuda: "Las dos están marcadas como importantes, con notas distintas.",
+			opciones: { vinculada: `La de la vinculada: «${c.vinculada || "sin nota"}»`, manual: `La de la manual: «${c.manual}»` },
+		};
+	}
+	const quien = c.nombres?.[String(c.manual)] || "Un integrante";
+	return {
+		titulo: "Quien creó la carpeta manual",
+		ayuda: `${quien} creó la carpeta manual y no es responsable de ninguna de las dos. Si tiene visibilidad «Solo lo suyo», deja de ver lo que cargó.`,
+		opciones: { sumar: `Sumar a ${quien} como responsable`, no: "No sumarlo" },
+	};
+}
 
 export interface CarpetaManual {
 	_id: string;
@@ -181,6 +235,9 @@ const UnificarDialog: React.FC<{
 	const [cargando, setCargando] = useState(false);
 	const [guardando, setGuardando] = useState(false);
 	const [error, setError] = useState("");
+	const [conflictos, setConflictos] = useState<Conflicto[]>([]);
+	const [decisiones, setDecisiones] = useState<Record<string, string>>({});
+	const faltaDecidir = conflictos.some((c) => !decisiones[c.tipo]);
 	const seUne = modo === "se_une";
 	// Quién queda (la vinculada) y quién se une (la manual), según desde dónde se abrió.
 	const par = (otra: CarpetaManual) => (seUne ? { destinoId: otra._id, origenId: folderId } : { destinoId: folderId, origenId: otra._id });
@@ -211,6 +268,8 @@ const UnificarDialog: React.FC<{
 
 	useEffect(() => {
 		setContenido(null);
+		setConflictos([]);
+		setDecisiones({});
 		setError("");
 		if (!origen) return;
 		let vigente = true;
@@ -221,7 +280,11 @@ const UnificarDialog: React.FC<{
 				headers: getRequestHeaders(),
 				withCredentials: true,
 			})
-			.then((res) => vigente && setContenido(res.data?.contenido || {}))
+			.then((res) => {
+				if (!vigente) return;
+				setConflictos(res.data?.conflictos || []);
+				setContenido(res.data?.contenido || {});
+			})
 			.catch((e) => vigente && setError(e?.response?.data?.message || "No se pudo leer la carpeta."));
 		return () => {
 			vigente = false;
@@ -235,7 +298,11 @@ const UnificarDialog: React.FC<{
 		setError("");
 		const { destinoId, origenId } = par(origen);
 		try {
-			await axios.post(`${API}/api/folders/${destinoId}/unificar`, { origenId }, { headers: getRequestHeaders(), withCredentials: true });
+			await axios.post(
+				`${API}/api/folders/${destinoId}/unificar`,
+				{ origenId, decisiones },
+				{ headers: getRequestHeaders(), withCredentials: true },
+			);
 			dispatch(
 				openSnackbar({
 					open: true,
@@ -247,6 +314,7 @@ const UnificarDialog: React.FC<{
 			);
 			onUnificada(destinoId);
 		} catch (e: any) {
+			if (Array.isArray(e?.response?.data?.conflictos)) setConflictos(e.response.data.conflictos);
 			setError(e?.response?.data?.message || "No se pudieron unificar las carpetas.");
 		} finally {
 			setGuardando(false);
@@ -313,6 +381,38 @@ const UnificarDialog: React.FC<{
 							<strong>No se puede deshacer.</strong>
 						</Alert>
 					)}
+					{origen && contenido && conflictos.length > 0 && (
+						<Stack spacing={1.5} data-testid="unificar-conflictos">
+							<Typography variant="subtitle2">Las dos carpetas tienen reglas del equipo distintas. Elegí cuál queda:</Typography>
+							{conflictos.map((c) => {
+								const t = textoConflicto(c);
+								return (
+									<Box key={c.tipo} sx={{ border: 1, borderColor: "divider", borderRadius: 1, p: 1.5 }}>
+										<Typography variant="body2" sx={{ fontWeight: 600 }}>
+											{t.titulo}
+										</Typography>
+										<Typography variant="caption" color="text.secondary">
+											{t.ayuda}
+										</Typography>
+										<RadioGroup
+											value={decisiones[c.tipo] || ""}
+											onChange={(e) => setDecisiones((prev) => ({ ...prev, [c.tipo]: e.target.value }))}
+											aria-label={t.titulo}
+										>
+											{c.opciones.map((o) => (
+												<FormControlLabel
+													key={o}
+													value={o}
+													control={<Radio size="small" inputProps={{ "data-testid": `unificar-${c.tipo}-${o}` } as any} />}
+													label={<Typography variant="body2">{t.opciones[o] || o}</Typography>}
+												/>
+											))}
+										</RadioGroup>
+									</Box>
+								);
+							})}
+						</Stack>
+					)}
 					{error && (
 						<Alert severity="error" data-testid="unificar-error">
 							{error}
@@ -324,7 +424,12 @@ const UnificarDialog: React.FC<{
 				<Button onClick={onClose} disabled={guardando} color="inherit">
 					Cancelar
 				</Button>
-				<Button variant="contained" onClick={unificar} disabled={!origen || !contenido || guardando} data-testid="unificar-confirmar">
+				<Button
+					variant="contained"
+					onClick={unificar}
+					disabled={!origen || !contenido || guardando || faltaDecidir}
+					data-testid="unificar-confirmar"
+				>
 					{guardando ? "Unificando…" : "Unificar carpetas"}
 				</Button>
 			</DialogActions>

@@ -15,6 +15,10 @@ import {
 	Tooltip,
 	Button,
 	useMediaQuery,
+	Menu,
+	MenuItem,
+	ListItemIcon,
+	ListItemText,
 } from "@mui/material";
 import {
 	ExportSquare,
@@ -34,6 +38,7 @@ import {
 	DocumentDownload,
 	Star1,
 	FolderConnection,
+	More,
 } from "iconsax-react";
 import MainCard from "components/MainCard";
 import { useBreadcrumb } from "contexts/BreadcrumbContext";
@@ -244,6 +249,7 @@ const Details = () => {
 			else window.location.assign(`/apps/folders/details/${quedaId}`);
 		}, 1500);
 	});
+	const [accionesAnchor, setAccionesAnchor] = useState<null | HTMLElement>(null);
 	const [unarchiving, setUnarchiving] = useState(false);
 	const handleUnarchiveFromBanner = useCallback(async () => {
 		if (!userId || !id || unarchiving) return;
@@ -1356,37 +1362,63 @@ const Details = () => {
 										></Button>
 									</Tooltip>
 								)}
+								{/* Menú de acciones de la carpeta: lo que no es de uso diario (hoy, unificar). */}
 								{unificar.canUnificar && (
-									<Tooltip
-										title={
-											unificar.modo === "se_une"
-												? "Unir esta carpeta a una vinculada a un portal judicial"
-												: "Unir a esta carpeta una carpeta manual (por ejemplo, la de la etapa administrativa)"
-										}
-									>
-										<Button
-											size="small"
-											variant="outlined"
-											startIcon={<FolderConnection size={14} variant="Bulk" />}
-											onClick={() => unificar.abrir()}
-											data-testid="folder-detail-unificar"
-											aria-label={unificar.modo === "se_une" ? "Unir esta carpeta a una vinculada" : "Unir una carpeta manual a esta"}
-											sx={{
-												height: 32,
-												...MOBILE_ICON_ONLY_SX,
-												flexShrink: 0,
-												borderRadius: 1,
-												bgcolor: theme.palette.background.paper,
-												color: theme.palette.text.secondary,
-												border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.22 : 0.14)}`,
-												"&:hover": {
-													bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
-													borderColor: alpha(BRAND_BLUE, isDark ? 0.32 : 0.22),
-													color: BRAND_BLUE,
-												},
-											}}
-										></Button>
-									</Tooltip>
+									<>
+										<Tooltip title="Más acciones">
+											<Button
+												size="small"
+												variant="outlined"
+												startIcon={<More size={14} />}
+												onClick={(e) => setAccionesAnchor(e.currentTarget)}
+												data-testid="folder-detail-acciones"
+												aria-label="Más acciones de la carpeta"
+												aria-haspopup="menu"
+												aria-expanded={!!accionesAnchor}
+												sx={{
+													height: 32,
+													...MOBILE_ICON_ONLY_SX,
+													flexShrink: 0,
+													borderRadius: 1,
+													bgcolor: theme.palette.background.paper,
+													color: theme.palette.text.secondary,
+													border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.22 : 0.14)}`,
+													"&:hover": {
+														bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
+														borderColor: alpha(BRAND_BLUE, isDark ? 0.32 : 0.22),
+														color: BRAND_BLUE,
+													},
+												}}
+											></Button>
+										</Tooltip>
+										<Menu
+											anchorEl={accionesAnchor}
+											open={!!accionesAnchor}
+											onClose={() => setAccionesAnchor(null)}
+											anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+											transformOrigin={{ vertical: "top", horizontal: "right" }}
+										>
+											<MenuItem
+												data-testid="folder-detail-unificar"
+												onClick={() => {
+													setAccionesAnchor(null);
+													unificar.abrir();
+												}}
+											>
+												<ListItemIcon>
+													<FolderConnection size={18} variant="Bulk" />
+												</ListItemIcon>
+												<ListItemText
+													primary={unificar.modo === "se_une" ? "Unir esta carpeta a una vinculada" : "Unir una carpeta manual a esta"}
+													secondary={
+														unificar.modo === "se_une"
+															? "Pasa todo lo cargado acá a la carpeta del expediente"
+															: "Por ejemplo, la de la etapa administrativa"
+													}
+												/>
+											</MenuItem>
+										</Menu>
+									</>
 								)}
 							</Box>
 						</Box>
