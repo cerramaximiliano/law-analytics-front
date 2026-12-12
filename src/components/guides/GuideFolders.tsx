@@ -727,8 +727,8 @@ const UnificarContent = () => (
 		</Typography>
 		<Bloque titulo="Cómo unificar">
 			<Punto titulo="Desde la carpeta que querés conservar">
-				Abrí la carpeta del expediente y tocá el botón «Unificar con otra carpeta», junto al de descargar el expediente. Buscá la carpeta
-				manual por su nombre y confirmá.
+				Abrí la carpeta del expediente y tocá el botón «Unir una carpeta manual a esta», junto al de descargar el expediente. Buscá la
+				carpeta manual por su nombre y confirmá.
 			</Punto>
 			<Punto titulo="Qué pasa con lo cargado">
 				Todo lo de la carpeta manual pasa a la del expediente: anotaciones (con sus adjuntos y fijadas), movimientos, vencimientos y
@@ -739,7 +739,9 @@ const UnificarContent = () => (
 				deshacer.
 			</Punto>
 			<Punto titulo="Qué carpetas se pueden unir">
-				Solo las manuales: una carpeta vinculada a un expediente no se puede unir a otra. La carpeta que queda no puede estar archivada.
+				Una carpeta manual se une a una carpeta vinculada a un portal judicial (PJN, SCBA, EJE y los demás). No se unen dos carpetas
+				manuales entre sí ni dos vinculadas: por eso el botón solo aparece en las carpetas vinculadas. La carpeta que queda no puede estar
+				archivada.
 			</Punto>
 		</Bloque>
 		<Bloque titulo="Sugerencia automática">

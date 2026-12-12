@@ -1348,14 +1348,14 @@ const Details = () => {
 									</Tooltip>
 								)}
 								{unificar.canUnificar && (
-									<Tooltip title="Unificar con otra carpeta (por ejemplo, la de la etapa administrativa)">
+									<Tooltip title="Unir a esta carpeta una carpeta manual (por ejemplo, la de la etapa administrativa)">
 										<Button
 											size="small"
 											variant="outlined"
 											startIcon={<FolderConnection size={14} variant="Bulk" />}
 											onClick={() => unificar.abrir()}
 											data-testid="folder-detail-unificar"
-											aria-label="Unificar con otra carpeta"
+											aria-label="Unir una carpeta manual a esta"
 											sx={{
 												height: 32,
 												...MOBILE_ICON_ONLY_SX,

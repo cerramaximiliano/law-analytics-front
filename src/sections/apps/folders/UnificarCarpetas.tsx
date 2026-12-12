@@ -22,7 +22,8 @@ import { useTeam } from "contexts/TeamContext";
 // ==============================|| UNIFICAR UNA CARPETA MANUAL CON ESTA ||============================== //
 // La carpeta manual (por ejemplo, la de la etapa administrativa) se une a la del expediente: todo lo cargado pasa
 // a esta y la manual desaparece. El servidor sugiere candidatas por documento o por nombre; nunca unifica solo.
-// Solo titular y administradores (lo decide el servidor: `canUnificar`).
+// Solo desde una carpeta vinculada a un portal judicial (dos manuales no se unen) y solo titular y administradores;
+// las dos cosas las decide el servidor: `canUnificar`.
 
 const API = import.meta.env.VITE_BASE_URL;
 
@@ -241,7 +242,7 @@ const UnificarDialog: React.FC<{ folderId: string; inicial: CarpetaManual | null
 
 	return (
 		<Dialog open onClose={guardando ? undefined : onClose} maxWidth="sm" fullWidth data-testid="unificar-dialog">
-			<DialogTitle>Unificar con otra carpeta</DialogTitle>
+			<DialogTitle>Unir una carpeta manual a esta</DialogTitle>
 			<DialogContent dividers>
 				<Stack spacing={2}>
 					<Typography variant="body2" color="text.secondary">
