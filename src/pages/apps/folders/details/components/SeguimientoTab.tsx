@@ -138,6 +138,11 @@ interface Respuesta {
 	canAnotar: boolean;
 	canEditar: boolean;
 	canEliminar: boolean;
+	/** Fijadas: quién fija y quién desfija lo decide la cuenta (Etiquetas y categorías → permisos). */
+	canFijar?: boolean;
+	canDesfijar?: boolean;
+	/** 'todos' = la fijada la ve todo el equipo; 'propio' = solo quien la fijó. */
+	fijadasVisibilidad?: "todos" | "propio";
 }
 
 interface SeguimientoTabProps {
@@ -504,7 +509,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 			const err = await guardarVencimientoDeNota(noteId, t);
 			if (err) aviso(`La anotación se guardó, pero no el vencimiento (${err}).`);
 		}
-		if (noteId && fijarNueva) {
+		if (noteId && fijarNueva && data?.canFijar) {
 			const r = await setNoteFijada(folderId, noteId, true, getRequestHeaders());
 			if (!r.success) aviso(`La anotación se guardó, pero no quedó fijada (${r.error}).`);
 		}
@@ -945,8 +950,8 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 				</Box>
 				{/* Una sola acción por fila, siempre en el mismo lugar: documento (movimientos y cédulas) o menú (anotaciones). */}
 				<Box sx={{ width: 30, flexShrink: 0, display: "flex", justifyContent: "center" }}>
-					{!enEdicion && esAnotacion && (data?.canEditar || data?.canEliminar) && (
-						<Tooltip title="Modificar o eliminar">
+					{!enEdicion && esAnotacion && (data?.canEditar || data?.canEliminar || (item.fijada ? data?.canDesfijar : data?.canFijar)) && (
+						<Tooltip title="Acciones de la anotación">
 							<IconButton
 								size="small"
 								onClick={(e) => setAccionesMenu({ anchor: e.currentTarget, item })}
@@ -1144,29 +1149,37 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 									</IconButton>
 								</span>
 							</Tooltip>
-							<Tooltip
-								title={fijarNueva ? "La anotación va a quedar fijada arriba de la lista" : "Fijar esta anotación arriba de la lista"}
-							>
-								<span>
-									<IconButton
-										size="small"
-										onClick={() => setFijarNueva((v) => !v)}
-										disabled={guardando}
-										aria-label="Fijar la anotación arriba"
-										aria-pressed={fijarNueva}
-										data-testid="seguimiento-fijar-nueva"
-										sx={{
-											border: `1px solid ${fijarNueva ? theme.palette.warning.main : theme.palette.divider}`,
-											borderRadius: 1,
-											width: 37,
-											height: 37,
-											...(fijarNueva ? { color: "warning.dark", bgcolor: alpha(theme.palette.warning.main, 0.12) } : {}),
-										}}
-									>
-										<Bookmark size={18} variant={fijarNueva ? "Bold" : "Linear"} />
-									</IconButton>
-								</span>
-							</Tooltip>
+							{data?.canFijar && (
+								<Tooltip
+									title={
+										fijarNueva
+											? "La anotación va a quedar fijada arriba de la lista"
+											: data.fijadasVisibilidad === "propio"
+											? "Fijar esta anotación arriba de la lista (solo para vos)"
+											: "Fijar esta anotación arriba de la lista, para todo el equipo"
+									}
+								>
+									<span>
+										<IconButton
+											size="small"
+											onClick={() => setFijarNueva((v) => !v)}
+											disabled={guardando}
+											aria-label="Fijar la anotación arriba"
+											aria-pressed={fijarNueva}
+											data-testid="seguimiento-fijar-nueva"
+											sx={{
+												border: `1px solid ${fijarNueva ? theme.palette.warning.main : theme.palette.divider}`,
+												borderRadius: 1,
+												width: 37,
+												height: 37,
+												...(fijarNueva ? { color: "warning.dark", bgcolor: alpha(theme.palette.warning.main, 0.12) } : {}),
+											}}
+										>
+											<Bookmark size={18} variant={fijarNueva ? "Bold" : "Linear"} />
+										</IconButton>
+									</span>
+								</Tooltip>
+							)}
 							<Tooltip title="Agregarle un vencimiento a esta anotación: se calcula en días hábiles o corridos y va a la agenda">
 								<span>
 									<Button
@@ -1566,7 +1579,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 						Modificar
 					</MenuItem>
 				)}
-				{data?.canEditar && (
+				{(accionesMenu?.item.fijada ? data?.canDesfijar : data?.canFijar) && (
 					<MenuItem
 						dense
 						data-testid="seguimiento-fijar"

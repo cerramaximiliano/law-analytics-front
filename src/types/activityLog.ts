@@ -26,7 +26,9 @@ export type ActivityAction =
 	| "unshared"
 	| "commented"
 	| "attached"
-	| "detached";
+	| "detached"
+	| "pinned"
+	| "unpinned";
 
 export interface ActivityChange {
 	field: string;
@@ -136,6 +138,8 @@ export const ACTION_LABELS: Record<ActivityAction, string> = {
 	commented: "comentó en",
 	attached: "vinculó",
 	detached: "desvinculó",
+	pinned: "fijó",
+	unpinned: "quitó de fijadas",
 };
 
 export const ACTION_COLORS: Record<ActivityAction, "success" | "info" | "warning" | "error" | "default"> = {
@@ -151,6 +155,8 @@ export const ACTION_COLORS: Record<ActivityAction, "success" | "info" | "warning
 	commented: "info",
 	attached: "info",
 	detached: "warning",
+	pinned: "info",
+	unpinned: "warning",
 };
 
 // Helper function to format user name
