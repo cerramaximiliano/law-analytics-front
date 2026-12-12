@@ -308,8 +308,8 @@ const UnificarDialog: React.FC<{
 							{partes.length
 								? `Pasan a ${seUne ? "esa" : "esta"} carpeta: ${partes.join(", ")}.`
 								: `${seUne ? "Esta carpeta" : "La carpeta manual"} no tiene nada cargado.`}{" "}
-							También se conserva su historial y una ficha con su nombre, descripción y fechas.{" "}
-							{seUne ? "Esta carpeta deja de existir. " : ""}
+							La carpeta queda con los datos del expediente (carátula, número, fuero, jurisdicción y juzgado). De la manual se conserva el
+							historial y una ficha con su nombre, descripción y fechas. {seUne ? "Esta carpeta deja de existir. " : ""}
 							<strong>No se puede deshacer.</strong>
 						</Alert>
 					)}

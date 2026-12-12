@@ -731,6 +731,11 @@ const UnificarContent = () => (
 				vinculada elegís la manual que se le une; desde la manual, la vinculada a la que se une. En los dos casos queda la carpeta
 				vinculada.
 			</Punto>
+			<Punto titulo="Qué datos quedan">
+				La carpeta resultante tiene los datos del expediente: carátula, número, fuero, jurisdicción, juzgado, estado y sincronización con el
+				portal. De la manual se toma solo lo que la vinculada no tenía: descripción, datos de la etapa previa, monto, la marca de expediente
+				importante y la regla de avisos; además se suman sus responsables y estados.
+			</Punto>
 			<Punto titulo="Qué pasa con lo cargado">
 				Todo lo de la carpeta manual pasa a la del expediente: anotaciones (con sus adjuntos y fijadas), movimientos, vencimientos y
 				eventos, tareas, cálculos, contactos, documentos y escritos. Antes de confirmar ves el detalle de lo que se mueve.
