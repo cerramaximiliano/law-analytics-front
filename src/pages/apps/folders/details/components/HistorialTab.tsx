@@ -56,6 +56,7 @@ import {
 	Refresh2,
 	SearchNormal1,
 	CloseCircle,
+	Bookmark,
 } from "iconsax-react";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
@@ -149,6 +150,8 @@ const ACTION_ICONS: Record<ActivityAction, React.ElementType> = {
 	commented: Message,
 	attached: Link21,
 	detached: Link21,
+	pinned: Bookmark,
+	unpinned: Bookmark,
 };
 
 // Field names to human-readable labels mapping
@@ -359,7 +362,6 @@ const HistorialTab: React.FC<HistorialTabProps> = ({ folderId }) => {
 		return () => clearTimeout(t);
 	}, [search]);
 
-
 	const ITEMS_PER_PAGE = 10;
 
 	// Selectors
@@ -503,8 +505,7 @@ const HistorialTab: React.FC<HistorialTabProps> = ({ folderId }) => {
 							alignItems: "flex-start",
 							gap: 1,
 							py: 0.5,
-							borderBottom:
-								index < changes.length - 1 ? `1px dashed ${alpha(BRAND_BLUE, isDarkLocal ? 0.18 : 0.12)}` : "none",
+							borderBottom: index < changes.length - 1 ? `1px dashed ${alpha(BRAND_BLUE, isDarkLocal ? 0.18 : 0.12)}` : "none",
 						}}
 					>
 						<Typography

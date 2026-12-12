@@ -31,6 +31,7 @@ import {
 	ArrowDown,
 	Calendar1,
 	ArrowUp,
+	Bookmark,
 	CloseCircle,
 	DocumentDownload,
 	Edit2,
@@ -73,6 +74,7 @@ import {
 	formatBytes,
 	getAttachmentUrl,
 	getAttachmentViewUrl,
+	setNoteFijada,
 	uploadNoteAttachment,
 } from "api/folderAttachments";
 import AttachmentViewer, { AttachmentToView } from "sections/apps/folders/attachments/AttachmentViewer";
@@ -116,12 +118,16 @@ interface Item {
 	todoElDia?: boolean;
 	/** Anotaciones: archivos adjuntos (9/12/2026). */
 	adjuntos?: NoteAttachment[];
+	/** Anotación fijada (12/12/2026): queda arriba de la lista. */
+	fijada?: boolean;
 }
 
 interface Respuesta {
 	items: Item[];
 	pagination: { total: number; page: number; limit: number; pages: number };
 	conteo: Record<Fuente, number>;
+	/** Cuántas anotaciones fijadas tiene la carpeta. */
+	fijadas?: number;
 	avisos: string[];
 	/** Plan sin movimientos judiciales: el mismo dato de acceso que usa Actividad. */
 	accesos?: PjnAccess[];
@@ -132,6 +138,11 @@ interface Respuesta {
 	canAnotar: boolean;
 	canEditar: boolean;
 	canEliminar: boolean;
+	/** Fijadas: quién fija y quién desfija lo decide la cuenta (Etiquetas y categorías → permisos). */
+	canFijar?: boolean;
+	canDesfijar?: boolean;
+	/** 'todos' = la fijada la ve todo el equipo; 'propio' = solo quien la fijó. */
+	fijadasVisibilidad?: "todos" | "propio";
 }
 
 interface SeguimientoTabProps {
@@ -296,6 +307,9 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 	const [order, setOrder] = useState<"desc" | "asc">("desc");
 	const [fuentes, setFuentes] = useState<Fuente[]>([]);
 	const [tipoFiltro, setTipoFiltro] = useState<string>("");
+	// Fijadas (12/12/2026, pedido de Estudio FS): el filtro y si la anotación que se está escribiendo nace fijada.
+	const [soloFijadas, setSoloFijadas] = useState(false);
+	const [fijarNueva, setFijarNueva] = useState(false);
 	const [search, setSearch] = useState("");
 	const [searchDebounced, setSearchDebounced] = useState("");
 	const [reload, setReload] = useState(0);
@@ -352,7 +366,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 
 	useEffect(() => {
 		setPage(1);
-	}, [order, fuentes, tipoFiltro, searchDebounced, folderId, pageSize]);
+	}, [order, fuentes, tipoFiltro, soloFijadas, searchDebounced, folderId, pageSize]);
 
 	const params = useMemo(
 		() => ({
@@ -360,8 +374,9 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 			...(fuentes.length ? { fuentes: fuentes.join(",") } : {}),
 			...(tipoFiltro ? { tipo: tipoFiltro } : {}),
 			...(searchDebounced ? { search: searchDebounced } : {}),
+			...(soloFijadas ? { fijadas: "1" } : {}),
 		}),
-		[order, fuentes, tipoFiltro, searchDebounced],
+		[order, fuentes, tipoFiltro, searchDebounced, soloFijadas],
 	);
 
 	useEffect(() => {
@@ -494,6 +509,11 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 			const err = await guardarVencimientoDeNota(noteId, t);
 			if (err) aviso(`La anotación se guardó, pero no el vencimiento (${err}).`);
 		}
+		if (noteId && fijarNueva && data?.canFijar) {
+			const r = await setNoteFijada(folderId, noteId, true, getRequestHeaders());
+			if (!r.success) aviso(`La anotación se guardó, pero no quedó fijada (${r.error}).`);
+		}
+		setFijarNueva(false);
 		setVenceOn(false);
 		setPendientes([]);
 		setGuardando(false);
@@ -523,6 +543,15 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 		const problemas = files.map(attachmentProblem).filter(Boolean) as string[];
 		if (problemas.length) aviso(problemas.join(". "));
 		return files.filter((f) => !attachmentProblem(f));
+	};
+
+	const fijarFila = async (item: Item) => {
+		if (!item.noteId) return;
+		setOcupado(item.id);
+		const r = await setNoteFijada(folderId, item.noteId, !item.fijada, getRequestHeaders());
+		setOcupado(null);
+		if (!r.success) return aviso(r.error);
+		refrescar();
 	};
 
 	const adjuntarAFila = async (item: Item, list: FileList | null) => {
@@ -710,7 +739,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 		"&:hover": { bgcolor: alpha(BRAND_BLUE, isDark ? 0.18 : 0.1) },
 	};
 
-	const hayFiltros = fuentes.length > 0 || !!tipoFiltro || !!searchDebounced;
+	const hayFiltros = fuentes.length > 0 || !!tipoFiltro || !!searchDebounced || soloFijadas;
 	// Movimientos del portal que el plan no muestra (solo sin búsqueda ni filtro de tipo, que no los alcanzan).
 	const bloqueados = !tipoFiltro && !searchDebounced ? data?.accesos?.[0]?.availableMovements || 0 : 0;
 	const total = data?.pagination.total ?? 0;
@@ -737,7 +766,11 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 					py: 0.9,
 					borderBottom: `1px solid ${theme.palette.divider}`,
 					borderLeft: `3px solid ${tipo ? colorVisible(tipo.color, isDark) : esAnotacion ? alpha(BRAND_BLUE, 0.5) : "transparent"}`,
-					bgcolor: esAnotacion ? "transparent" : alpha(theme.palette.text.primary, isDark ? 0.04 : 0.025),
+					bgcolor: item.fijada
+						? alpha(theme.palette.warning.main, isDark ? 0.12 : 0.08)
+						: esAnotacion
+						? "transparent"
+						: alpha(theme.palette.text.primary, isDark ? 0.04 : 0.025),
 					opacity: ocupado === item.id ? 0.55 : 1,
 				}}
 			>
@@ -832,6 +865,16 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 								{item.texto || "—"}
 							</Typography>
 							<Typography sx={{ fontSize: "0.72rem", color: "text.secondary", mt: 0.2, lineHeight: 1.35 }}>
+								{item.fijada && (
+									<Box
+										component="span"
+										data-testid="seguimiento-fijada"
+										sx={{ display: "inline-flex", alignItems: "center", gap: 0.4, mr: 0.75, fontWeight: 600, color: "warning.dark" }}
+									>
+										<Bookmark size={12} variant="Bold" />
+										Fijada ·
+									</Box>
+								)}
 								{esAnotacion
 									? [tipo?.nombre, item.autor].filter(Boolean).join(" · ") || "Anotación"
 									: [FUENTE_SINGULAR[item.fuente], item.origen ? ORIGEN_LABEL[item.origen] || item.origen : null, item.detalle]
@@ -907,8 +950,8 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 				</Box>
 				{/* Una sola acción por fila, siempre en el mismo lugar: documento (movimientos y cédulas) o menú (anotaciones). */}
 				<Box sx={{ width: 30, flexShrink: 0, display: "flex", justifyContent: "center" }}>
-					{!enEdicion && esAnotacion && (data?.canEditar || data?.canEliminar) && (
-						<Tooltip title="Modificar o eliminar">
+					{!enEdicion && esAnotacion && (data?.canEditar || data?.canEliminar || (item.fijada ? data?.canDesfijar : data?.canFijar)) && (
+						<Tooltip title="Acciones de la anotación">
 							<IconButton
 								size="small"
 								onClick={(e) => setAccionesMenu({ anchor: e.currentTarget, item })}
@@ -1106,6 +1149,37 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 									</IconButton>
 								</span>
 							</Tooltip>
+							{data?.canFijar && (
+								<Tooltip
+									title={
+										fijarNueva
+											? "La anotación va a quedar fijada arriba de la lista"
+											: data.fijadasVisibilidad === "propio"
+											? "Fijar esta anotación arriba de la lista (solo para vos)"
+											: "Fijar esta anotación arriba de la lista, para todo el equipo"
+									}
+								>
+									<span>
+										<IconButton
+											size="small"
+											onClick={() => setFijarNueva((v) => !v)}
+											disabled={guardando}
+											aria-label="Fijar la anotación arriba"
+											aria-pressed={fijarNueva}
+											data-testid="seguimiento-fijar-nueva"
+											sx={{
+												border: `1px solid ${fijarNueva ? theme.palette.warning.main : theme.palette.divider}`,
+												borderRadius: 1,
+												width: 37,
+												height: 37,
+												...(fijarNueva ? { color: "warning.dark", bgcolor: alpha(theme.palette.warning.main, 0.12) } : {}),
+											}}
+										>
+											<Bookmark size={18} variant={fijarNueva ? "Bold" : "Linear"} />
+										</IconButton>
+									</span>
+								</Tooltip>
+							)}
 							<Tooltip title="Agregarle un vencimiento a esta anotación: se calcula en días hábiles o corridos y va a la agenda">
 								<span>
 									<Button
@@ -1269,8 +1343,9 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 					onClick={() => {
 						setFuentes([]);
 						setTipoFiltro("");
+						setSoloFijadas(false);
 					}}
-					sx={chipSx(fuentes.length === 0 && !tipoFiltro)}
+					sx={chipSx(fuentes.length === 0 && !tipoFiltro && !soloFijadas)}
 				/>
 				{(Object.keys(FUENTE_LABEL) as Fuente[]).map((f) => (
 					<Chip
@@ -1283,6 +1358,18 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 						sx={chipSx(fuentes.includes(f))}
 					/>
 				))}
+				{/* Solo si hay alguna fijada (o el filtro quedó puesto y se desfijó la última). */}
+				{((data?.fijadas ?? 0) > 0 || soloFijadas) && (
+					<Chip
+						size="small"
+						clickable
+						icon={<Bookmark size={13} variant={soloFijadas ? "Bold" : "Linear"} />}
+						data-testid="seguimiento-fijadas"
+						label={`Fijadas (${data?.fijadas ?? 0})`}
+						onClick={() => setSoloFijadas((v) => !v)}
+						sx={{ ...chipSx(soloFijadas), "& .MuiChip-icon": { color: "inherit", ml: 0.75 } }}
+					/>
+				)}
 				{tipos.length > 0 && (
 					<>
 						<Box sx={{ width: "1px", height: 18, bgcolor: "divider", mx: 0.5 }} />
@@ -1490,6 +1577,19 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 					>
 						<Edit2 size={15} style={{ marginRight: 8 }} />
 						Modificar
+					</MenuItem>
+				)}
+				{(accionesMenu?.item.fijada ? data?.canDesfijar : data?.canFijar) && (
+					<MenuItem
+						dense
+						data-testid="seguimiento-fijar"
+						onClick={() => {
+							if (accionesMenu) fijarFila(accionesMenu.item);
+							setAccionesMenu(null);
+						}}
+					>
+						<Bookmark size={15} variant={accionesMenu?.item.fijada ? "Bold" : "Linear"} style={{ marginRight: 8 }} />
+						{accionesMenu?.item.fijada ? "Quitar de fijadas" : "Fijar arriba"}
 					</MenuItem>
 				)}
 				{data?.canEditar && (

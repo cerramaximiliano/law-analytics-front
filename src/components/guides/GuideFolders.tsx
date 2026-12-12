@@ -659,14 +659,42 @@ const SeguimientoContent = () => (
 			<Punto titulo="Cambiá la fecha si hace falta">
 				Viene con la fecha y hora del momento. Podés cambiarla para anotar algo de otro día o dejar un pendiente a futuro.
 			</Punto>
+			<Punto titulo="Adjuntá archivos">
+				Con el clip sumás un PDF o una foto a la anotación (DNI, CBU, una resolución), hasta 10 MB cada uno. Todos los archivos de la
+				carpeta se ven juntos en Recursos → Documentación.
+			</Punto>
+			<Punto titulo="Agregale un vencimiento">
+				El botón «Vence» calcula el plazo en días hábiles o corridos, o te deja elegir la fecha, y lo lleva a la agenda. También podés
+				agregarlo después desde el ícono de calendario de cualquier fila.
+			</Punto>
 			<Punto titulo="Corregí después">
 				Con un clic en la letra de la anotación le cambiás la categoría (por ejemplo, un pendiente que ya se cumplió). Desde el menú de la
 				fila la modificás o la eliminás.
 			</Punto>
 		</Bloque>
 
+		<Bloque titulo="Anotaciones fijadas">
+			<Punto titulo="Para qué sirven">
+				Una anotación fijada queda siempre arriba de la lista, sin importar su fecha. Sirve para los datos que se consultan seguido: el CBU
+				del cliente, un teléfono, una indicación para todo el equipo.
+			</Punto>
+			<Punto titulo="Cómo fijar">
+				Al escribir la anotación, con el botón del señalador que está al lado del clip. En una anotación ya cargada, desde el menú de la
+				fila: «Fijar arriba» o «Quitar de fijadas».
+			</Punto>
+			<Punto titulo="Cómo verlas juntas">
+				Cuando hay alguna fijada aparece el filtro «Fijadas» junto a los demás; muestra solo esas anotaciones.
+			</Punto>
+			<Punto titulo="Quién las ve y quién las quita">
+				Por defecto una fijada la ve todo el que accede a la carpeta, la fija cualquiera que pueda editarla y la quitan el titular y los
+				administradores. Cada estudio puede cambiarlo; se explica en «Etiquetas y Categorías de Anotaciones».
+			</Punto>
+		</Bloque>
+
 		<Bloque titulo="Cómo encontrar y sacar la información">
-			<Punto titulo="Filtros">Mostrá solo anotaciones, movimientos, cédulas o eventos, o solo las anotaciones de una categoría.</Punto>
+			<Punto titulo="Filtros">
+				Mostrá solo anotaciones, movimientos, cédulas o eventos, solo las anotaciones de una categoría o solo las fijadas.
+			</Punto>
 			<Punto titulo="Buscador y orden">
 				Buscá por cualquier palabra. Con la flecha elegís si querés lo más nuevo arriba o lo más viejo arriba.
 			</Punto>
@@ -677,7 +705,7 @@ const SeguimientoContent = () => (
 			<AlertTitle>Seguimiento e Historial no son lo mismo</AlertTitle>
 			<Typography>
 				Seguimiento es el día a día del expediente. El <strong>Historial</strong>, la última solapa, es el registro de lo que se hizo dentro
-				del sistema: quién creó, modificó o eliminó cada cosa.
+				del sistema: quién creó, modificó o eliminó cada cosa, y quién fijó o quitó una anotación fijada.
 			</Typography>
 		</Alert>
 
@@ -728,6 +756,11 @@ const EtiquetasTiposContent = () => (
 			<Punto titulo="Permisos en un equipo">
 				Por defecto las crean y modifican el titular y los administradores. Ellos pueden habilitar también a los editores. Un lector nunca
 				puede. Poner y quitar etiquetas en una carpeta lo hace cualquiera que pueda editarla.
+			</Punto>
+			<Punto titulo="Anotaciones fijadas">
+				En la misma pantalla, el titular y los administradores eligen quién ve las fijadas: todos los que acceden a la carpeta, o solo quien
+				la fijó (cada integrante maneja las suyas). Cuando las ven todos, también eligen quién puede quitarlas: solo el titular y los
+				administradores, o también los editores.
 			</Punto>
 			<Punto titulo="Si borrás una">
 				Una etiqueta borrada se quita de las carpetas que la tenían. Las anotaciones de una categoría borrada quedan sin categoría; no se
