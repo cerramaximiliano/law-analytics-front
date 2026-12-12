@@ -719,6 +719,49 @@ const SeguimientoContent = () => (
 	</Stack>
 );
 
+const UnificarContent = () => (
+	<Stack spacing={{ xs: 1.5, sm: 2, md: 3 }}>
+		<Typography paragraph>
+			Si llevaste una etapa previa en una carpeta manual (por ejemplo, el reclamo administrativo) y después entró el expediente judicial,
+			podés unir las dos carpetas y quedarte con una sola que conserva todo.
+		</Typography>
+		<Bloque titulo="Cómo unificar">
+			<Punto titulo="Desde la carpeta que querés conservar">
+				Abrí la carpeta del expediente y tocá el botón «Unificar con otra carpeta», junto al de descargar el expediente. Buscá la carpeta
+				manual por su nombre y confirmá.
+			</Punto>
+			<Punto titulo="Qué pasa con lo cargado">
+				Todo lo de la carpeta manual pasa a la del expediente: anotaciones (con sus adjuntos y fijadas), movimientos, vencimientos y
+				eventos, tareas, cálculos, contactos, documentos y escritos. Antes de confirmar ves el detalle de lo que se mueve.
+			</Punto>
+			<Punto titulo="Qué pasa con la carpeta manual">
+				Deja de existir. En el Historial de la carpeta que queda se registra la unificación con el nombre de la manual. No se puede
+				deshacer.
+			</Punto>
+			<Punto titulo="Qué carpetas se pueden unir">
+				Solo las manuales: una carpeta vinculada a un expediente no se puede unir a otra. La carpeta que queda no puede estar archivada.
+			</Punto>
+		</Bloque>
+		<Bloque titulo="Sugerencia automática">
+			<Punto titulo="Cuándo aparece">
+				Al abrir una carpeta judicial, si hay una carpeta manual de la misma persona, aparece un aviso arriba. Se detecta por el CUIT/CUIL o
+				DNI de las partes del expediente y de los contactos de la carpeta manual, o porque el nombre de la carpeta manual coincide con la
+				parte actora.
+			</Punto>
+			<Punto titulo="Qué podés hacer">
+				«Unificar» abre la confirmación con esa carpeta ya elegida. «Son distintas» descarta la sugerencia y no vuelve a aparecer. Nunca se
+				unifica sin tu confirmación.
+			</Punto>
+		</Bloque>
+		<Alert severity="info">
+			<Typography variant="body2">
+				En un equipo, unifican el titular y los administradores. Para que la sugerencia por documento funcione, cargá el CUIT/CUIL o el DNI
+				del cliente como contacto en la carpeta manual.
+			</Typography>
+		</Alert>
+	</Stack>
+);
+
 const EtiquetasTiposContent = () => (
 	<Stack spacing={{ xs: 1.5, sm: 2, md: 3 }}>
 		<Typography paragraph>
@@ -956,6 +999,7 @@ const GuideFolders: React.FC<GuideFoldersProps> = ({ open, onClose }) => {
 		{ title: "Creación de Nuevas Carpetas", content: <CreationContent /> },
 		{ title: "Importación Automática de Carpetas", content: <ImportContent /> },
 		{ title: "Vinculación con Poder Judicial", content: <LinkingContent /> },
+		{ title: "Unificar Carpetas", content: <UnificarContent /> },
 		{ title: "Campos del Formulario de Carpeta", content: <FormFieldsContent /> },
 		{ title: "Gestión de Carpetas", content: <ManagementContent /> },
 		{ title: "Vista Detallada de Carpeta", content: <DetailedViewContent /> },

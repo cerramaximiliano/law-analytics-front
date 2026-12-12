@@ -57,6 +57,7 @@ import {
 	SearchNormal1,
 	CloseCircle,
 	Bookmark,
+	FolderConnection,
 } from "iconsax-react";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
@@ -152,6 +153,7 @@ const ACTION_ICONS: Record<ActivityAction, React.ElementType> = {
 	detached: Link21,
 	pinned: Bookmark,
 	unpinned: Bookmark,
+	merged: FolderConnection,
 };
 
 // Field names to human-readable labels mapping
@@ -667,6 +669,11 @@ const HistorialTab: React.FC<HistorialTabProps> = ({ folderId }) => {
 											{KIND_LABELS[entry.metadata?.kind] || RESOURCE_TYPE_LABELS[entry.resourceType] || entry.resourceType}
 										</Typography>
 									</Box>
+									{entry.action === "merged" && entry.metadata?.origenNombre && (
+										<Typography variant="caption" color="text.secondary" display="block">
+											Se unió la carpeta manual «{entry.metadata.origenNombre}» con todo su contenido.
+										</Typography>
+									)}
 									{entry.resourceName && entry.metadata?.kind !== "anotacion" && (
 										<Typography
 											sx={{

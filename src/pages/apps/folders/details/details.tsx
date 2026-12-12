@@ -33,6 +33,7 @@ import {
 	MessageText1,
 	DocumentDownload,
 	Star1,
+	FolderConnection,
 } from "iconsax-react";
 import MainCard from "components/MainCard";
 import { useBreadcrumb } from "contexts/BreadcrumbContext";
@@ -56,6 +57,7 @@ import FolderPreJudDataImproved from "./components/FolderPreJudDataImproved";
 import FolderJudDataImproved from "./components/FolderJudDataImproved";
 import ActivityTables from "./components/ActivityTables";
 import PjnCredErrorBanner from "sections/apps/folders/PjnCredErrorBanner";
+import { UnificarSugerencia, useUnificarCarpetas } from "sections/apps/folders/UnificarCarpetas";
 import ExpedientesRelacionadosTab from "./components/ExpedientesRelacionadosTab";
 import FolderChatTab from "./components/FolderChatTab";
 import { openExpedienteExport } from "utils/expedienteExportTracker";
@@ -233,6 +235,11 @@ const Details = () => {
 			}),
 		);
 	}, [id, folder, getRequestHeaders]);
+	// Unificar una carpeta manual con esta (solo titular y administradores; lo decide el servidor).
+	// Al terminar se recarga la página: tareas, eventos, contactos y cálculos de la carpeta cambiaron todos juntos.
+	const unificar = useUnificarCarpetas(id, !!folder && String(folder._id) === id && !folder.archived, () => {
+		setTimeout(() => window.location.reload(), 1500);
+	});
 	const [unarchiving, setUnarchiving] = useState(false);
 	const handleUnarchiveFromBanner = useCallback(async () => {
 		if (!userId || !id || unarchiving) return;
@@ -1026,6 +1033,10 @@ const Details = () => {
 			{pjnCredErrorAffects(folder, pjnCredError.credErrorScope) && (
 				<PjnCredErrorBanner to={PJN_PROFILE_PATH} folderId={id} sx={{ mb: 1.5 }} />
 			)}
+			{unificar.sugerencias.length > 0 && (
+				<UnificarSugerencia sugerencias={unificar.sugerencias} onUnificar={unificar.abrir} onDescartar={unificar.descartar} />
+			)}
+			{unificar.dialog}
 
 			<MainCard
 				content={false}
@@ -1327,6 +1338,32 @@ const Details = () => {
 												color: theme.palette.text.secondary,
 												border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.22 : 0.14)}`,
 												transition: "all 180ms ease",
+												"&:hover": {
+													bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
+													borderColor: alpha(BRAND_BLUE, isDark ? 0.32 : 0.22),
+													color: BRAND_BLUE,
+												},
+											}}
+										></Button>
+									</Tooltip>
+								)}
+								{unificar.canUnificar && (
+									<Tooltip title="Unificar con otra carpeta (por ejemplo, la de la etapa administrativa)">
+										<Button
+											size="small"
+											variant="outlined"
+											startIcon={<FolderConnection size={14} variant="Bulk" />}
+											onClick={() => unificar.abrir()}
+											data-testid="folder-detail-unificar"
+											aria-label="Unificar con otra carpeta"
+											sx={{
+												height: 32,
+												...MOBILE_ICON_ONLY_SX,
+												flexShrink: 0,
+												borderRadius: 1,
+												bgcolor: theme.palette.background.paper,
+												color: theme.palette.text.secondary,
+												border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.22 : 0.14)}`,
 												"&:hover": {
 													bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
 													borderColor: alpha(BRAND_BLUE, isDark ? 0.32 : 0.22),

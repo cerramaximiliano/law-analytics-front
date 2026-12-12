@@ -1,0 +1,310 @@
+import React, { useCallback, useEffect, useState } from "react";
+import axios from "axios";
+import {
+	Alert,
+	Autocomplete,
+	Box,
+	Button,
+	Chip,
+	CircularProgress,
+	Dialog,
+	DialogActions,
+	DialogContent,
+	DialogTitle,
+	Stack,
+	TextField,
+	Typography,
+} from "@mui/material";
+import { dispatch } from "store";
+import { openSnackbar } from "store/reducers/snackbar";
+import { useTeam } from "contexts/TeamContext";
+
+// ==============================|| UNIFICAR UNA CARPETA MANUAL CON ESTA ||============================== //
+// La carpeta manual (por ejemplo, la de la etapa administrativa) se une a la del expediente: todo lo cargado pasa
+// a esta y la manual desaparece. El servidor sugiere candidatas por documento o por nombre; nunca unifica solo.
+// Solo titular y administradores (lo decide el servidor: `canUnificar`).
+
+const API = import.meta.env.VITE_BASE_URL;
+
+export interface CarpetaManual {
+	_id: string;
+	folderName: string;
+	materia?: string | null;
+	archived?: boolean;
+	motivo?: "documento" | "nombre";
+	detalle?: string;
+}
+
+const ETIQUETAS: [string, string, string][] = [
+	["anotaciones", "anotación", "anotaciones"],
+	["movimientos", "movimiento", "movimientos"],
+	["eventos", "evento o vencimiento", "eventos y vencimientos"],
+	["tareas", "tarea", "tareas"],
+	["calculos", "cálculo", "cálculos"],
+	["contactos", "contacto", "contactos"],
+	["documentos", "documento", "documentos"],
+	["escritos", "escrito", "escritos"],
+	["cartas", "carta", "cartas"],
+];
+
+export function useUnificarCarpetas(folderId: string | undefined, habilitado: boolean, onUnificada: () => void) {
+	const { getRequestHeaders } = useTeam();
+	const [canUnificar, setCanUnificar] = useState(false);
+	const [sugerencias, setSugerencias] = useState<CarpetaManual[]>([]);
+	const [open, setOpen] = useState(false);
+	const [inicial, setInicial] = useState<CarpetaManual | null>(null);
+
+	const cargar = useCallback(async () => {
+		if (!folderId || !habilitado) {
+			setCanUnificar(false);
+			setSugerencias([]);
+			return;
+		}
+		try {
+			const res = await axios.get(`${API}/api/folders/${folderId}/unificar/candidatas?sugerencias=1`, {
+				headers: getRequestHeaders(),
+				withCredentials: true,
+			});
+			setCanUnificar(!!res.data?.canUnificar);
+			setSugerencias(res.data?.sugerencias || []);
+		} catch {
+			setCanUnificar(false);
+			setSugerencias([]);
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [folderId, habilitado]);
+
+	useEffect(() => {
+		cargar();
+	}, [cargar]);
+
+	const abrir = (origen: CarpetaManual | null = null) => {
+		setInicial(origen);
+		setOpen(true);
+	};
+
+	const descartar = async (origen: CarpetaManual) => {
+		setSugerencias((prev) => prev.filter((s) => s._id !== origen._id));
+		try {
+			await axios.post(
+				`${API}/api/folders/${folderId}/unificar/descartar`,
+				{ origenId: origen._id },
+				{ headers: getRequestHeaders(), withCredentials: true },
+			);
+		} catch {
+			cargar();
+		}
+	};
+
+	const dialog =
+		folderId && open ? (
+			<UnificarDialog
+				folderId={folderId}
+				inicial={inicial}
+				onClose={() => setOpen(false)}
+				onUnificada={() => {
+					setOpen(false);
+					cargar();
+					onUnificada();
+				}}
+			/>
+		) : null;
+
+	return { canUnificar, sugerencias, abrir, descartar, dialog };
+}
+
+export const UnificarSugerencia: React.FC<{
+	sugerencias: CarpetaManual[];
+	onUnificar: (c: CarpetaManual) => void;
+	onDescartar: (c: CarpetaManual) => void;
+}> = ({ sugerencias, onUnificar, onDescartar }) => (
+	<Stack spacing={1} sx={{ mb: 1.5 }}>
+		{sugerencias.map((s) => (
+			<Alert
+				key={s._id}
+				severity="info"
+				data-testid="unificar-sugerencia"
+				action={
+					<Stack direction="row" spacing={0.5}>
+						<Button color="inherit" size="small" onClick={() => onDescartar(s)} sx={{ textTransform: "none" }}>
+							Son distintas
+						</Button>
+						<Button
+							variant="contained"
+							size="small"
+							onClick={() => onUnificar(s)}
+							sx={{ textTransform: "none" }}
+							data-testid="unificar-sugerencia-ok"
+						>
+							Unificar
+						</Button>
+					</Stack>
+				}
+			>
+				Tenés una carpeta manual que parece de la misma persona: <strong>{s.folderName}</strong>
+				{s.archived ? " (archivada)" : ""}
+				{s.motivo === "documento" ? ` — mismo CUIT/DNI que ${s.detalle}.` : " — mismo nombre que la parte actora."} Podés unirla a esta y
+				conservar todo lo que cargaste.
+			</Alert>
+		))}
+	</Stack>
+);
+
+const UnificarDialog: React.FC<{ folderId: string; inicial: CarpetaManual | null; onClose: () => void; onUnificada: () => void }> = ({
+	folderId,
+	inicial,
+	onClose,
+	onUnificada,
+}) => {
+	const { getRequestHeaders } = useTeam();
+	const [opciones, setOpciones] = useState<CarpetaManual[]>(inicial ? [inicial] : []);
+	const [buscar, setBuscar] = useState("");
+	const [origen, setOrigen] = useState<CarpetaManual | null>(inicial);
+	const [contenido, setContenido] = useState<Record<string, number> | null>(null);
+	const [cargando, setCargando] = useState(false);
+	const [guardando, setGuardando] = useState(false);
+	const [error, setError] = useState("");
+
+	useEffect(() => {
+		let vigente = true;
+		const t = setTimeout(async () => {
+			setCargando(true);
+			try {
+				const res = await axios.get(`${API}/api/folders/${folderId}/unificar/candidatas`, {
+					params: { buscar },
+					headers: getRequestHeaders(),
+					withCredentials: true,
+				});
+				if (vigente) setOpciones(res.data?.carpetas || []);
+			} catch {
+				if (vigente) setOpciones([]);
+			} finally {
+				if (vigente) setCargando(false);
+			}
+		}, 300);
+		return () => {
+			vigente = false;
+			clearTimeout(t);
+		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [folderId, buscar]);
+
+	useEffect(() => {
+		setContenido(null);
+		setError("");
+		if (!origen) return;
+		let vigente = true;
+		axios
+			.get(`${API}/api/folders/${folderId}/unificar/previa`, {
+				params: { origen: origen._id },
+				headers: getRequestHeaders(),
+				withCredentials: true,
+			})
+			.then((res) => vigente && setContenido(res.data?.contenido || {}))
+			.catch((e) => vigente && setError(e?.response?.data?.message || "No se pudo leer la carpeta."));
+		return () => {
+			vigente = false;
+		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [folderId, origen?._id]);
+
+	const unificar = async () => {
+		if (!origen) return;
+		setGuardando(true);
+		setError("");
+		try {
+			await axios.post(
+				`${API}/api/folders/${folderId}/unificar`,
+				{ origenId: origen._id },
+				{ headers: getRequestHeaders(), withCredentials: true },
+			);
+			dispatch(
+				openSnackbar({
+					open: true,
+					message: `«${origen.folderName}» quedó unida a esta carpeta.`,
+					variant: "alert",
+					alert: { color: "success" },
+					close: true,
+				}),
+			);
+			onUnificada();
+		} catch (e: any) {
+			setError(e?.response?.data?.message || "No se pudieron unificar las carpetas.");
+		} finally {
+			setGuardando(false);
+		}
+	};
+
+	const partes = contenido
+		? ETIQUETAS.filter(([k]) => contenido[k] > 0).map(([k, uno, varios]) => `${contenido[k]} ${contenido[k] === 1 ? uno : varios}`)
+		: [];
+
+	return (
+		<Dialog open onClose={guardando ? undefined : onClose} maxWidth="sm" fullWidth data-testid="unificar-dialog">
+			<DialogTitle>Unificar con otra carpeta</DialogTitle>
+			<DialogContent dividers>
+				<Stack spacing={2}>
+					<Typography variant="body2" color="text.secondary">
+						Elegí la carpeta manual que querés unir a esta (por ejemplo, la de la etapa administrativa). Todo lo que cargaste ahí pasa a
+						esta carpeta y la manual deja de existir.
+					</Typography>
+					<Autocomplete
+						options={opciones}
+						value={origen}
+						loading={cargando}
+						onChange={(_e, v) => setOrigen(v)}
+						onInputChange={(_e, v, motivo) => motivo === "input" && setBuscar(v)}
+						filterOptions={(x) => x}
+						getOptionLabel={(o) => o.folderName || ""}
+						isOptionEqualToValue={(a, b) => a._id === b._id}
+						noOptionsText="No hay carpetas manuales con ese nombre"
+						loadingText="Buscando…"
+						renderOption={(props, o) => (
+							<li {...props} key={o._id}>
+								<Box sx={{ flex: 1, minWidth: 0 }}>
+									<Typography variant="body2" noWrap>
+										{o.folderName}
+									</Typography>
+									{o.materia && (
+										<Typography variant="caption" color="text.secondary" noWrap>
+											{o.materia}
+										</Typography>
+									)}
+								</Box>
+								{o.archived && <Chip size="small" label="Archivada" sx={{ ml: 1 }} />}
+							</li>
+						)}
+						renderInput={(params) => (
+							<TextField
+								{...params}
+								label="Carpeta manual"
+								placeholder="Buscá por nombre"
+								inputProps={{ ...params.inputProps, "data-testid": "unificar-buscar" }}
+							/>
+						)}
+					/>
+					{origen && !contenido && !error && <CircularProgress size={20} />}
+					{origen && contenido && (
+						<Alert severity="warning" data-testid="unificar-previa">
+							{partes.length ? `Pasan a esta carpeta: ${partes.join(", ")}.` : "La carpeta manual no tiene nada cargado."} También se
+							conserva su historial y una ficha con su nombre, descripción y fechas. <strong>No se puede deshacer.</strong>
+						</Alert>
+					)}
+					{error && (
+						<Alert severity="error" data-testid="unificar-error">
+							{error}
+						</Alert>
+					)}
+				</Stack>
+			</DialogContent>
+			<DialogActions>
+				<Button onClick={onClose} disabled={guardando} color="inherit">
+					Cancelar
+				</Button>
+				<Button variant="contained" onClick={unificar} disabled={!origen || !contenido || guardando} data-testid="unificar-confirmar">
+					{guardando ? "Unificando…" : "Unificar carpetas"}
+				</Button>
+			</DialogActions>
+		</Dialog>
+	);
+};
