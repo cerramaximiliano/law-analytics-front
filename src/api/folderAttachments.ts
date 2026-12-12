@@ -72,6 +72,19 @@ export async function deleteNoteAttachment(folderId: string, noteId: string, att
 	}
 }
 
+/** Fija o desfija una anotación: las fijadas quedan arriba en Seguimiento, para todo el equipo. */
+export async function setNoteFijada(folderId: string, noteId: string, fijada: boolean, headers?: Record<string, string>) {
+	try {
+		await axios.put(`${API}/api/folders/${folderId}/notes/${noteId}/fijar`, { fijada }, { headers, withCredentials: true });
+		return { success: true as const };
+	} catch (err) {
+		return {
+			success: false as const,
+			error: errorMessage(err, fijada ? "No pudimos fijar la anotación" : "No pudimos desfijar la anotación"),
+		};
+	}
+}
+
 /** Ruta relativa del archivo servido por el hub: el visor de PDF de la app la carga con la sesión (la URL firmada
  *  de S3 no le sirve porque antes hace HEAD). */
 export const attachmentFilePath = (folderId: string, attachmentId: string) => `/api/folders/${folderId}/attachments/${attachmentId}/file`;
