@@ -726,9 +726,10 @@ const UnificarContent = () => (
 			podés unir las dos carpetas y quedarte con una sola que conserva todo.
 		</Typography>
 		<Bloque titulo="Cómo unificar">
-			<Punto titulo="Desde la carpeta que querés conservar">
-				Abrí la carpeta del expediente y tocá el botón «Unir una carpeta manual a esta», junto al de descargar el expediente. Buscá la
-				carpeta manual por su nombre y confirmá.
+			<Punto titulo="Desde cualquiera de las dos carpetas">
+				Abrí la carpeta del expediente o la manual y tocá el botón de unificar, junto al de descargar el expediente. Desde la carpeta
+				vinculada elegís la manual que se le une; desde la manual, la vinculada a la que se une. En los dos casos queda la carpeta
+				vinculada.
 			</Punto>
 			<Punto titulo="Qué pasa con lo cargado">
 				Todo lo de la carpeta manual pasa a la del expediente: anotaciones (con sus adjuntos y fijadas), movimientos, vencimientos y
@@ -739,16 +740,15 @@ const UnificarContent = () => (
 				deshacer.
 			</Punto>
 			<Punto titulo="Qué carpetas se pueden unir">
-				Una carpeta manual se une a una carpeta vinculada a un portal judicial (PJN, SCBA, EJE y los demás). No se unen dos carpetas
-				manuales entre sí ni dos vinculadas: por eso el botón solo aparece en las carpetas vinculadas. La carpeta que queda no puede estar
-				archivada.
+				Siempre una manual con una vinculada a un portal judicial (PJN, SCBA, EJE y los demás). No se unen dos carpetas manuales entre sí ni
+				dos vinculadas. La carpeta vinculada no puede estar archivada.
 			</Punto>
 		</Bloque>
 		<Bloque titulo="Sugerencia automática">
 			<Punto titulo="Cuándo aparece">
-				Al abrir una carpeta judicial, si hay una carpeta manual de la misma persona, aparece un aviso arriba. Se detecta por el CUIT/CUIL o
-				DNI de las partes del expediente y de los contactos de la carpeta manual, o porque el nombre de la carpeta manual coincide con la
-				parte actora.
+				Al abrir una carpeta vinculada, si hay una manual de la misma persona, aparece un aviso arriba; lo mismo al abrir la manual, si ya
+				existe la vinculada. Se detecta por el CUIT/CUIL o DNI de las partes del expediente y de los contactos de la carpeta manual, o
+				porque el nombre de la carpeta manual coincide con la parte actora.
 			</Punto>
 			<Punto titulo="Qué podés hacer">
 				«Unificar» abre la confirmación con esa carpeta ya elegida. «Son distintas» descarta la sugerencia y no vuelve a aparecer. Nunca se

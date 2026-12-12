@@ -22,10 +22,15 @@ import { useTeam } from "contexts/TeamContext";
 // ==============================|| UNIFICAR UNA CARPETA MANUAL CON ESTA ||============================== //
 // La carpeta manual (por ejemplo, la de la etapa administrativa) se une a la del expediente: todo lo cargado pasa
 // a esta y la manual desaparece. El servidor sugiere candidatas por documento o por nombre; nunca unifica solo.
-// Solo desde una carpeta vinculada a un portal judicial (dos manuales no se unen) y solo titular y administradores;
-// las dos cosas las decide el servidor: `canUnificar`.
+// El par es siempre una manual + una vinculada a un portal, y queda la vinculada. Se inicia desde cualquiera de las
+// dos: el servidor dice qué es la carpeta abierta (`modo`) y devuelve las del otro tipo.
+//   "recibe"  → carpeta vinculada: se elige la manual que se le une.
+//   "se_une"  → carpeta manual: se elige la vinculada que queda; al terminar se navega a ella.
+// Solo titular y administradores (`canUnificar`).
 
 const API = import.meta.env.VITE_BASE_URL;
+
+export type ModoUnificar = "recibe" | "se_une";
 
 export interface CarpetaManual {
 	_id: string;
@@ -48,9 +53,10 @@ const ETIQUETAS: [string, string, string][] = [
 	["cartas", "carta", "cartas"],
 ];
 
-export function useUnificarCarpetas(folderId: string | undefined, habilitado: boolean, onUnificada: () => void) {
+export function useUnificarCarpetas(folderId: string | undefined, habilitado: boolean, onUnificada: (quedaId: string) => void) {
 	const { getRequestHeaders } = useTeam();
 	const [canUnificar, setCanUnificar] = useState(false);
+	const [modo, setModo] = useState<ModoUnificar>("recibe");
 	const [sugerencias, setSugerencias] = useState<CarpetaManual[]>([]);
 	const [open, setOpen] = useState(false);
 	const [inicial, setInicial] = useState<CarpetaManual | null>(null);
@@ -67,6 +73,7 @@ export function useUnificarCarpetas(folderId: string | undefined, habilitado: bo
 				withCredentials: true,
 			});
 			setCanUnificar(!!res.data?.canUnificar);
+			setModo(res.data?.modo === "se_une" ? "se_une" : "recibe");
 			setSugerencias(res.data?.sugerencias || []);
 		} catch {
 			setCanUnificar(false);
@@ -86,10 +93,12 @@ export function useUnificarCarpetas(folderId: string | undefined, habilitado: bo
 
 	const descartar = async (origen: CarpetaManual) => {
 		setSugerencias((prev) => prev.filter((s) => s._id !== origen._id));
+		// La marca se guarda en la vinculada, se descarte desde el lado que sea.
+		const [vinculadaId, manualId] = modo === "se_une" ? [origen._id, folderId] : [folderId, origen._id];
 		try {
 			await axios.post(
-				`${API}/api/folders/${folderId}/unificar/descartar`,
-				{ origenId: origen._id },
+				`${API}/api/folders/${vinculadaId}/unificar/descartar`,
+				{ origenId: manualId },
 				{ headers: getRequestHeaders(), withCredentials: true },
 			);
 		} catch {
@@ -101,24 +110,25 @@ export function useUnificarCarpetas(folderId: string | undefined, habilitado: bo
 		folderId && open ? (
 			<UnificarDialog
 				folderId={folderId}
+				modo={modo}
 				inicial={inicial}
 				onClose={() => setOpen(false)}
-				onUnificada={() => {
+				onUnificada={(quedaId) => {
 					setOpen(false);
-					cargar();
-					onUnificada();
+					onUnificada(quedaId);
 				}}
 			/>
 		) : null;
 
-	return { canUnificar, sugerencias, abrir, descartar, dialog };
+	return { canUnificar, modo, sugerencias, abrir, descartar, dialog };
 }
 
 export const UnificarSugerencia: React.FC<{
+	modo: ModoUnificar;
 	sugerencias: CarpetaManual[];
 	onUnificar: (c: CarpetaManual) => void;
 	onDescartar: (c: CarpetaManual) => void;
-}> = ({ sugerencias, onUnificar, onDescartar }) => (
+}> = ({ modo, sugerencias, onUnificar, onDescartar }) => (
 	<Stack spacing={1} sx={{ mb: 1.5 }}>
 		{sugerencias.map((s) => (
 			<Alert
@@ -142,21 +152,27 @@ export const UnificarSugerencia: React.FC<{
 					</Stack>
 				}
 			>
-				Tenés una carpeta manual que parece de la misma persona: <strong>{s.folderName}</strong>
+				{modo === "se_une"
+					? "Hay una carpeta vinculada que parece de la misma persona: "
+					: "Tenés una carpeta manual que parece de la misma persona: "}
+				<strong>{s.folderName}</strong>
 				{s.archived ? " (archivada)" : ""}
-				{s.motivo === "documento" ? ` — mismo CUIT/DNI que ${s.detalle}.` : " — mismo nombre que la parte actora."} Podés unirla a esta y
-				conservar todo lo que cargaste.
+				{s.motivo === "documento" ? ` — mismo CUIT/DNI que ${s.detalle}. ` : " — mismo nombre que la parte actora. "}
+				{modo === "se_une"
+					? "Podés unir esta carpeta a esa y conservar todo lo que cargaste."
+					: "Podés unirla a esta y conservar todo lo que cargaste."}
 			</Alert>
 		))}
 	</Stack>
 );
 
-const UnificarDialog: React.FC<{ folderId: string; inicial: CarpetaManual | null; onClose: () => void; onUnificada: () => void }> = ({
-	folderId,
-	inicial,
-	onClose,
-	onUnificada,
-}) => {
+const UnificarDialog: React.FC<{
+	folderId: string;
+	modo: ModoUnificar;
+	inicial: CarpetaManual | null;
+	onClose: () => void;
+	onUnificada: (quedaId: string) => void;
+}> = ({ folderId, modo, inicial, onClose, onUnificada }) => {
 	const { getRequestHeaders } = useTeam();
 	const [opciones, setOpciones] = useState<CarpetaManual[]>(inicial ? [inicial] : []);
 	const [buscar, setBuscar] = useState("");
@@ -165,6 +181,9 @@ const UnificarDialog: React.FC<{ folderId: string; inicial: CarpetaManual | null
 	const [cargando, setCargando] = useState(false);
 	const [guardando, setGuardando] = useState(false);
 	const [error, setError] = useState("");
+	const seUne = modo === "se_une";
+	// Quién queda (la vinculada) y quién se une (la manual), según desde dónde se abrió.
+	const par = (otra: CarpetaManual) => (seUne ? { destinoId: otra._id, origenId: folderId } : { destinoId: folderId, origenId: otra._id });
 
 	useEffect(() => {
 		let vigente = true;
@@ -195,9 +214,10 @@ const UnificarDialog: React.FC<{ folderId: string; inicial: CarpetaManual | null
 		setError("");
 		if (!origen) return;
 		let vigente = true;
+		const { destinoId, origenId } = par(origen);
 		axios
-			.get(`${API}/api/folders/${folderId}/unificar/previa`, {
-				params: { origen: origen._id },
+			.get(`${API}/api/folders/${destinoId}/unificar/previa`, {
+				params: { origen: origenId },
 				headers: getRequestHeaders(),
 				withCredentials: true,
 			})
@@ -213,22 +233,19 @@ const UnificarDialog: React.FC<{ folderId: string; inicial: CarpetaManual | null
 		if (!origen) return;
 		setGuardando(true);
 		setError("");
+		const { destinoId, origenId } = par(origen);
 		try {
-			await axios.post(
-				`${API}/api/folders/${folderId}/unificar`,
-				{ origenId: origen._id },
-				{ headers: getRequestHeaders(), withCredentials: true },
-			);
+			await axios.post(`${API}/api/folders/${destinoId}/unificar`, { origenId }, { headers: getRequestHeaders(), withCredentials: true });
 			dispatch(
 				openSnackbar({
 					open: true,
-					message: `«${origen.folderName}» quedó unida a esta carpeta.`,
+					message: seUne ? `Esta carpeta quedó unida a «${origen.folderName}».` : `«${origen.folderName}» quedó unida a esta carpeta.`,
 					variant: "alert",
 					alert: { color: "success" },
 					close: true,
 				}),
 			);
-			onUnificada();
+			onUnificada(destinoId);
 		} catch (e: any) {
 			setError(e?.response?.data?.message || "No se pudieron unificar las carpetas.");
 		} finally {
@@ -242,12 +259,13 @@ const UnificarDialog: React.FC<{ folderId: string; inicial: CarpetaManual | null
 
 	return (
 		<Dialog open onClose={guardando ? undefined : onClose} maxWidth="sm" fullWidth data-testid="unificar-dialog">
-			<DialogTitle>Unir una carpeta manual a esta</DialogTitle>
+			<DialogTitle>{seUne ? "Unir esta carpeta a una vinculada" : "Unir una carpeta manual a esta"}</DialogTitle>
 			<DialogContent dividers>
 				<Stack spacing={2}>
 					<Typography variant="body2" color="text.secondary">
-						Elegí la carpeta manual que querés unir a esta (por ejemplo, la de la etapa administrativa). Todo lo que cargaste ahí pasa a
-						esta carpeta y la manual deja de existir.
+						{seUne
+							? "Elegí la carpeta vinculada a un portal judicial a la que querés unir esta. Todo lo que cargaste acá pasa a esa carpeta y esta deja de existir."
+							: "Elegí la carpeta manual que querés unir a esta (por ejemplo, la de la etapa administrativa). Todo lo que cargaste ahí pasa a esta carpeta y la manual deja de existir."}
 					</Typography>
 					<Autocomplete
 						options={opciones}
@@ -258,7 +276,7 @@ const UnificarDialog: React.FC<{ folderId: string; inicial: CarpetaManual | null
 						filterOptions={(x) => x}
 						getOptionLabel={(o) => o.folderName || ""}
 						isOptionEqualToValue={(a, b) => a._id === b._id}
-						noOptionsText="No hay carpetas manuales con ese nombre"
+						noOptionsText={seUne ? "No hay carpetas vinculadas con ese nombre" : "No hay carpetas manuales con ese nombre"}
 						loadingText="Buscando…"
 						renderOption={(props, o) => (
 							<li {...props} key={o._id}>
@@ -278,7 +296,7 @@ const UnificarDialog: React.FC<{ folderId: string; inicial: CarpetaManual | null
 						renderInput={(params) => (
 							<TextField
 								{...params}
-								label="Carpeta manual"
+								label={seUne ? "Carpeta vinculada" : "Carpeta manual"}
 								placeholder="Buscá por nombre"
 								inputProps={{ ...params.inputProps, "data-testid": "unificar-buscar" }}
 							/>
@@ -287,8 +305,12 @@ const UnificarDialog: React.FC<{ folderId: string; inicial: CarpetaManual | null
 					{origen && !contenido && !error && <CircularProgress size={20} />}
 					{origen && contenido && (
 						<Alert severity="warning" data-testid="unificar-previa">
-							{partes.length ? `Pasan a esta carpeta: ${partes.join(", ")}.` : "La carpeta manual no tiene nada cargado."} También se
-							conserva su historial y una ficha con su nombre, descripción y fechas. <strong>No se puede deshacer.</strong>
+							{partes.length
+								? `Pasan a ${seUne ? "esa" : "esta"} carpeta: ${partes.join(", ")}.`
+								: `${seUne ? "Esta carpeta" : "La carpeta manual"} no tiene nada cargado.`}{" "}
+							También se conserva su historial y una ficha con su nombre, descripción y fechas.{" "}
+							{seUne ? "Esta carpeta deja de existir. " : ""}
+							<strong>No se puede deshacer.</strong>
 						</Alert>
 					)}
 					{error && (

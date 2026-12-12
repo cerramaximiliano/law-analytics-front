@@ -235,10 +235,14 @@ const Details = () => {
 			}),
 		);
 	}, [id, folder, getRequestHeaders]);
-	// Unificar una carpeta manual con esta (solo titular y administradores; lo decide el servidor).
-	// Al terminar se recarga la página: tareas, eventos, contactos y cálculos de la carpeta cambiaron todos juntos.
-	const unificar = useUnificarCarpetas(id, !!folder && String(folder._id) === id && !folder.archived, () => {
-		setTimeout(() => window.location.reload(), 1500);
+	// Unificar una carpeta manual con una vinculada a un portal (se inicia desde cualquiera de las dos; solo titular
+	// y administradores, lo decide el servidor). Queda la vinculada: al terminar se carga esa, con recarga completa
+	// porque tareas, eventos, contactos y cálculos cambiaron todos juntos.
+	const unificar = useUnificarCarpetas(id, !!folder && String(folder._id) === id && !folder.archived, (quedaId) => {
+		setTimeout(() => {
+			if (quedaId === id) window.location.reload();
+			else window.location.assign(`/apps/folders/details/${quedaId}`);
+		}, 1500);
 	});
 	const [unarchiving, setUnarchiving] = useState(false);
 	const handleUnarchiveFromBanner = useCallback(async () => {
@@ -1034,7 +1038,12 @@ const Details = () => {
 				<PjnCredErrorBanner to={PJN_PROFILE_PATH} folderId={id} sx={{ mb: 1.5 }} />
 			)}
 			{unificar.sugerencias.length > 0 && (
-				<UnificarSugerencia sugerencias={unificar.sugerencias} onUnificar={unificar.abrir} onDescartar={unificar.descartar} />
+				<UnificarSugerencia
+					modo={unificar.modo}
+					sugerencias={unificar.sugerencias}
+					onUnificar={unificar.abrir}
+					onDescartar={unificar.descartar}
+				/>
 			)}
 			{unificar.dialog}
 
@@ -1348,14 +1357,20 @@ const Details = () => {
 									</Tooltip>
 								)}
 								{unificar.canUnificar && (
-									<Tooltip title="Unir a esta carpeta una carpeta manual (por ejemplo, la de la etapa administrativa)">
+									<Tooltip
+										title={
+											unificar.modo === "se_une"
+												? "Unir esta carpeta a una vinculada a un portal judicial"
+												: "Unir a esta carpeta una carpeta manual (por ejemplo, la de la etapa administrativa)"
+										}
+									>
 										<Button
 											size="small"
 											variant="outlined"
 											startIcon={<FolderConnection size={14} variant="Bulk" />}
 											onClick={() => unificar.abrir()}
 											data-testid="folder-detail-unificar"
-											aria-label="Unir una carpeta manual a esta"
+											aria-label={unificar.modo === "se_une" ? "Unir esta carpeta a una vinculada" : "Unir una carpeta manual a esta"}
 											sx={{
 												height: 32,
 												...MOBILE_ICON_ONLY_SX,
