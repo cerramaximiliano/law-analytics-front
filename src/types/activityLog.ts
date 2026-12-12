@@ -28,7 +28,8 @@ export type ActivityAction =
 	| "attached"
 	| "detached"
 	| "pinned"
-	| "unpinned";
+	| "unpinned"
+	| "merged";
 
 export interface ActivityChange {
 	field: string;
@@ -140,6 +141,7 @@ export const ACTION_LABELS: Record<ActivityAction, string> = {
 	detached: "desvinculó",
 	pinned: "fijó",
 	unpinned: "quitó de fijadas",
+	merged: "unificó con otra carpeta",
 };
 
 export const ACTION_COLORS: Record<ActivityAction, "success" | "info" | "warning" | "error" | "default"> = {
@@ -157,6 +159,7 @@ export const ACTION_COLORS: Record<ActivityAction, "success" | "info" | "warning
 	detached: "warning",
 	pinned: "info",
 	unpinned: "warning",
+	merged: "info",
 };
 
 // Helper function to format user name

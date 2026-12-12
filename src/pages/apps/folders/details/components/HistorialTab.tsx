@@ -57,6 +57,7 @@ import {
 	SearchNormal1,
 	CloseCircle,
 	Bookmark,
+	FolderConnection,
 } from "iconsax-react";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
@@ -152,6 +153,21 @@ const ACTION_ICONS: Record<ActivityAction, React.ElementType> = {
 	detached: Link21,
 	pinned: Bookmark,
 	unpinned: Bookmark,
+	merged: FolderConnection,
+};
+
+// Unificación de carpetas: qué se eligió donde las reglas del equipo de las dos carpetas se contradecían.
+const DECISION_UNIFICAR: Record<string, Record<string, string>> = {
+	responsables: { unir: "responsables de las dos", vinculada: "responsables de la vinculada", manual: "responsables de la manual" },
+	avisos: { vinculada: "avisos como en la vinculada", manual: "avisos como en la manual" },
+	importante: { vinculada: "nota de importante de la vinculada", manual: "nota de importante de la manual" },
+	creador: { sumar: "quien creó la manual quedó como responsable", no: "quien creó la manual no se sumó como responsable" },
+};
+const decisionesUnificar = (d?: Record<string, string>): string => {
+	const partes = Object.entries(d || {})
+		.map(([k, v]) => DECISION_UNIFICAR[k]?.[v])
+		.filter(Boolean);
+	return partes.length ? ` Se eligió: ${partes.join("; ")}.` : "";
 };
 
 // Field names to human-readable labels mapping
@@ -667,6 +683,12 @@ const HistorialTab: React.FC<HistorialTabProps> = ({ folderId }) => {
 											{KIND_LABELS[entry.metadata?.kind] || RESOURCE_TYPE_LABELS[entry.resourceType] || entry.resourceType}
 										</Typography>
 									</Box>
+									{entry.action === "merged" && entry.metadata?.origenNombre && (
+										<Typography variant="caption" color="text.secondary" display="block">
+											Se unió la carpeta manual «{entry.metadata.origenNombre}» con todo su contenido.
+											{decisionesUnificar(entry.metadata.decisiones)}
+										</Typography>
+									)}
 									{entry.resourceName && entry.metadata?.kind !== "anotacion" && (
 										<Typography
 											sx={{

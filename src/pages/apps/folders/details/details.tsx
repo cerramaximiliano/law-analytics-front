@@ -15,6 +15,10 @@ import {
 	Tooltip,
 	Button,
 	useMediaQuery,
+	Menu,
+	MenuItem,
+	ListItemIcon,
+	ListItemText,
 } from "@mui/material";
 import {
 	ExportSquare,
@@ -33,6 +37,8 @@ import {
 	MessageText1,
 	DocumentDownload,
 	Star1,
+	FolderConnection,
+	More,
 } from "iconsax-react";
 import MainCard from "components/MainCard";
 import { useBreadcrumb } from "contexts/BreadcrumbContext";
@@ -56,6 +62,7 @@ import FolderPreJudDataImproved from "./components/FolderPreJudDataImproved";
 import FolderJudDataImproved from "./components/FolderJudDataImproved";
 import ActivityTables from "./components/ActivityTables";
 import PjnCredErrorBanner from "sections/apps/folders/PjnCredErrorBanner";
+import { UnificarSugerencia, useUnificarCarpetas } from "sections/apps/folders/UnificarCarpetas";
 import ExpedientesRelacionadosTab from "./components/ExpedientesRelacionadosTab";
 import FolderChatTab from "./components/FolderChatTab";
 import { openExpedienteExport } from "utils/expedienteExportTracker";
@@ -233,6 +240,16 @@ const Details = () => {
 			}),
 		);
 	}, [id, folder, getRequestHeaders]);
+	// Unificar una carpeta manual con una vinculada a un portal (se inicia desde cualquiera de las dos; solo titular
+	// y administradores, lo decide el servidor). Queda la vinculada: al terminar se carga esa, con recarga completa
+	// porque tareas, eventos, contactos y cálculos cambiaron todos juntos.
+	const unificar = useUnificarCarpetas(id, !!folder && String(folder._id) === id && !folder.archived, (quedaId) => {
+		setTimeout(() => {
+			if (quedaId === id) window.location.reload();
+			else window.location.assign(`/apps/folders/details/${quedaId}`);
+		}, 1500);
+	});
+	const [accionesAnchor, setAccionesAnchor] = useState<null | HTMLElement>(null);
 	const [unarchiving, setUnarchiving] = useState(false);
 	const handleUnarchiveFromBanner = useCallback(async () => {
 		if (!userId || !id || unarchiving) return;
@@ -1026,6 +1043,15 @@ const Details = () => {
 			{pjnCredErrorAffects(folder, pjnCredError.credErrorScope) && (
 				<PjnCredErrorBanner to={PJN_PROFILE_PATH} folderId={id} sx={{ mb: 1.5 }} />
 			)}
+			{unificar.sugerencias.length > 0 && (
+				<UnificarSugerencia
+					modo={unificar.modo}
+					sugerencias={unificar.sugerencias}
+					onUnificar={unificar.abrir}
+					onDescartar={unificar.descartar}
+				/>
+			)}
+			{unificar.dialog}
 
 			<MainCard
 				content={false}
@@ -1335,6 +1361,64 @@ const Details = () => {
 											}}
 										></Button>
 									</Tooltip>
+								)}
+								{/* Menú de acciones de la carpeta: lo que no es de uso diario (hoy, unificar). */}
+								{unificar.canUnificar && (
+									<>
+										<Tooltip title="Más acciones">
+											<Button
+												size="small"
+												variant="outlined"
+												startIcon={<More size={14} />}
+												onClick={(e) => setAccionesAnchor(e.currentTarget)}
+												data-testid="folder-detail-acciones"
+												aria-label="Más acciones de la carpeta"
+												aria-haspopup="menu"
+												aria-expanded={!!accionesAnchor}
+												sx={{
+													height: 32,
+													...MOBILE_ICON_ONLY_SX,
+													flexShrink: 0,
+													borderRadius: 1,
+													bgcolor: theme.palette.background.paper,
+													color: theme.palette.text.secondary,
+													border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.22 : 0.14)}`,
+													"&:hover": {
+														bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
+														borderColor: alpha(BRAND_BLUE, isDark ? 0.32 : 0.22),
+														color: BRAND_BLUE,
+													},
+												}}
+											></Button>
+										</Tooltip>
+										<Menu
+											anchorEl={accionesAnchor}
+											open={!!accionesAnchor}
+											onClose={() => setAccionesAnchor(null)}
+											anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+											transformOrigin={{ vertical: "top", horizontal: "right" }}
+										>
+											<MenuItem
+												data-testid="folder-detail-unificar"
+												onClick={() => {
+													setAccionesAnchor(null);
+													unificar.abrir();
+												}}
+											>
+												<ListItemIcon>
+													<FolderConnection size={18} variant="Bulk" />
+												</ListItemIcon>
+												<ListItemText
+													primary={unificar.modo === "se_une" ? "Unir esta carpeta a una vinculada" : "Unir una carpeta manual a esta"}
+													secondary={
+														unificar.modo === "se_une"
+															? "Pasa todo lo cargado acá a la carpeta del expediente"
+															: "Por ejemplo, la de la etapa administrativa"
+													}
+												/>
+											</MenuItem>
+										</Menu>
+									</>
 								)}
 							</Box>
 						</Box>
