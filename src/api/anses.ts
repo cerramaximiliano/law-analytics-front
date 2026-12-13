@@ -16,6 +16,11 @@ export interface AnsesExpediente {
 	numero: string | null;
 	solapa: "encurso" | "cerrados" | null;
 	tramite: string | null;
+	/** Código del tipo de trámite en ANSES. */
+	tipoTramite?: string | null;
+	/** Beneficio al que corresponde el trámite; null si no se pudo deducir y el estudio no lo asignó. */
+	nroBenef?: string | null;
+	beneficioOrigen?: "deducido" | "manual" | null;
 	estadoTexto: string | null;
 	oficina: string | null;
 	fechaAlta: string | null;
@@ -23,6 +28,37 @@ export interface AnsesExpediente {
 	fechaResolucion: string | null;
 	favorable: boolean | null;
 	archivos: AnsesArchivo[];
+}
+
+/** Un beneficio (jubilación, pensión…) con sus trámites y el resumen de sus recibos. */
+export interface AnsesBeneficio {
+	nroBenef: string;
+	tipo: string | null;
+	titular: string | null;
+	cuilMasked: string | null;
+	apoderado: string | null;
+	/** Números de expediente de los trámites de este beneficio. */
+	expedientes: string[];
+	recibos: { cantidad: number; desde: string | null; hasta: string | null; completos: boolean };
+}
+
+/** Recibo de haberes de un período («aaaa-mm»). Los conceptos y el PDF se piden con getAnsesRecibo. */
+export interface AnsesRecibo {
+	nroBenef: string;
+	periodo: string;
+	haberes: number | null;
+	deducciones: number | null;
+	neto: number | null;
+	disponible: boolean;
+}
+
+export interface AnsesReciboDetalle {
+	conceptos: { codigo: string; subcodigo: string; descripcion: string; haber: number | null; deduccion: number | null }[];
+	haberes: number | null;
+	deducciones: number | null;
+	neto: number | null;
+	/** Enlace temporal al PDF; null si todavía no se descargó de Mi ANSES. */
+	url: string | null;
 }
 
 export interface AnsesCarpeta {
@@ -45,6 +81,8 @@ export interface AnsesCarpeta {
 		leidaEl: string | null;
 	} | null;
 	prestaciones: { nroBenef: string | null; tipo: string | null }[];
+	beneficios?: AnsesBeneficio[];
+	recibos?: AnsesRecibo[];
 	novedades: { tipo: string; numero: string | null; antes: string | null; despues: string | null; detectadaEl: string | null }[];
 }
 
@@ -109,4 +147,18 @@ export async function pedirLecturaAnses(folderId: string): Promise<AnsesCarpeta>
 export async function getAnsesArchivoUrl(folderId: string, idPortal: string): Promise<string> {
 	const res = await axios.get(`${API}/api/previsional/anses/folder/${folderId}/archivos/${encodeURIComponent(idPortal)}`);
 	return res.data.url;
+}
+
+/** Asigna a mano el beneficio de un expediente; con null vuelve a la relación deducida. */
+export async function asignarBeneficioAnses(folderId: string, numero: string, nroBenef: string | null): Promise<AnsesCarpeta> {
+	const res = await axios.put(`${API}/api/previsional/anses/folder/${folderId}/expedientes/${encodeURIComponent(numero)}/beneficio`, {
+		nroBenef,
+	});
+	return res.data.data;
+}
+
+/** Un recibo: conceptos, totales y enlace temporal (5 minutos) a su PDF. */
+export async function getAnsesRecibo(folderId: string, nroBenef: string, periodo: string): Promise<AnsesReciboDetalle> {
+	const res = await axios.get(`${API}/api/previsional/anses/folder/${folderId}/recibos/${encodeURIComponent(nroBenef)}/${periodo}`);
+	return { ...res.data.data, url: res.data.url || null };
 }

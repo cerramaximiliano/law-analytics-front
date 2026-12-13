@@ -26,12 +26,15 @@ import {
 import { alpha } from "@mui/material/styles";
 import { DocumentDownload, DocumentText, SecurityUser } from "iconsax-react";
 import {
+	AnsesBeneficio,
 	AnsesCarpeta,
 	AnsesExpediente,
 	AnsesPack,
 	actualizarAnses,
 	actualizarClaveAnses,
+	asignarBeneficioAnses,
 	getAnsesArchivoUrl,
+	getAnsesRecibo,
 	pedirLecturaAnses,
 	vincularAnses,
 } from "api/anses";
@@ -65,6 +68,22 @@ const periodo = (v?: string | null) => {
 	return m ? `${m[2]}/${m[1]}` : v || "—";
 };
 const fechaHora = (v?: string | null) => (v ? new Date(v).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" }) : "—");
+const pesos = (n?: number | null) => (typeof n === "number" ? n.toLocaleString("es-AR", { style: "currency", currency: "ARS" }) : "—");
+// Beneficios de la respuesta; con un hub anterior solo llegan las prestaciones (sin trámites ni recibos).
+const beneficiosDe = (data: AnsesCarpeta): AnsesBeneficio[] =>
+	data.beneficios ||
+	data.prestaciones
+		.filter((p) => p.nroBenef)
+		.map((p) => ({
+			nroBenef: p.nroBenef as string,
+			tipo: p.tipo,
+			titular: null,
+			cuilMasked: null,
+			apoderado: null,
+			expedientes: [],
+			recibos: { cantidad: 0, desde: null, hasta: null, completos: false },
+		}));
+const nombreBeneficio = (b: { tipo: string | null; nroBenef: string }) => `${b.tipo || "Beneficio"} · N° ${b.nroBenef}`;
 const peso = (bytes: number | null) => (bytes ? `${(bytes / 1048576).toFixed(1).replace(".", ",")} MB` : "");
 
 function estado(data: AnsesCarpeta): { label: string; color: "success" | "info" | "warning" | "error" | "default" } {
@@ -112,9 +131,31 @@ const useBorde = () => {
 /**
  * Expedientes administrativos de ANSES con sus archivos: va dentro de «Expedientes relacionados».
  */
-export function AnsesExpedientes({ folderId, data }: { folderId: string; data: AnsesCarpeta }) {
+export function AnsesExpedientes({
+	folderId,
+	data,
+	onCambio,
+}: {
+	folderId: string;
+	data: AnsesCarpeta;
+	/** Con `onCambio` el estudio puede asignar a mano el beneficio de cada expediente. */
+	onCambio?: (d: AnsesCarpeta) => void;
+}) {
 	const { isDark, borde } = useBorde();
 	const [abriendo, setAbriendo] = useState<string | null>(null);
+	const [asignando, setAsignando] = useState<string | null>(null);
+	const beneficios = beneficiosDe(data);
+
+	const asignar = async (numero: string, nroBenef: string) => {
+		setAsignando(numero);
+		try {
+			onCambio?.(await asignarBeneficioAnses(folderId, numero, nroBenef || null));
+		} catch (e: any) {
+			avisar(mensajeDe(e, "No se pudo asignar el beneficio"), "error");
+		} finally {
+			setAsignando(null);
+		}
+	};
 
 	const abrirArchivo = async (idPortal: string) => {
 		setAbriendo(idPortal);
@@ -171,6 +212,27 @@ export function AnsesExpedientes({ folderId, data }: { folderId: string; data: A
 				Inicio: {dia(e.fechaAlta)} · Último estado: {dia(e.fechaEstado)}
 				{e.fechaResolucion ? ` · Resolución: ${dia(e.fechaResolucion)}` : ""}
 			</Typography>
+			{onCambio && e.numero && beneficios.length > 1 && (
+				<TextField
+					select
+					size="small"
+					label="Beneficio"
+					value={e.beneficioOrigen === "manual" ? e.nroBenef || "" : ""}
+					disabled={asignando === e.numero}
+					onChange={(ev) => asignar(e.numero as string, ev.target.value)}
+					sx={{ mt: 1.25, minWidth: 260 }}
+					SelectProps={{ displayEmpty: true }}
+					InputLabelProps={{ shrink: true }}
+					data-testid="anses-asignar-beneficio"
+				>
+					<MenuItem value="">{e.beneficioOrigen === "deducido" ? "Automático (según el trámite)" : "Sin asignar"}</MenuItem>
+					{beneficios.map((b) => (
+						<MenuItem key={b.nroBenef} value={b.nroBenef}>
+							{nombreBeneficio(b)}
+						</MenuItem>
+					))}
+				</TextField>
+			)}
 			{e.archivos.length > 0 && (
 				<Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 1.25 }}>
 					{e.archivos.map((a) => (
@@ -230,11 +292,138 @@ export function AnsesExpedientes({ folderId, data }: { folderId: string; data: A
 							Mi ANSES no muestra expedientes para esta persona.
 						</Typography>
 					) : (
-						<Stack spacing={1.25}>{[...enCurso, ...cerrados].map(tarjeta)}</Stack>
+						<Stack spacing={2}>
+							{[
+								...beneficios.map((b) => ({ clave: b.nroBenef, titulo: nombreBeneficio(b) })),
+								{ clave: "", titulo: "Sin beneficio asignado" },
+							].map((g) => {
+								const suyos = [...enCurso, ...cerrados].filter((e) => (e.nroBenef || "") === g.clave);
+								if (suyos.length === 0) return null;
+								return (
+									<Box key={g.clave || "sin"} data-testid="anses-grupo-beneficio">
+										{beneficios.length > 0 && (
+											<Typography variant="overline" color="text.secondary" component="div" sx={{ mb: 0.5 }}>
+												{g.titulo}
+											</Typography>
+										)}
+										<Stack spacing={1.25}>{suyos.map(tarjeta)}</Stack>
+									</Box>
+								);
+							})}
+						</Stack>
 					)}
 				</Seccion>
 			)}
+			{(data.recibos?.length || 0) > 0 && <AnsesRecibos folderId={folderId} data={data} />}
 		</Stack>
+	);
+}
+
+/**
+ * Recibos de haberes por beneficio y por año, con la descarga del PDF de cada uno.
+ */
+function AnsesRecibos({ folderId, data }: { folderId: string; data: AnsesCarpeta }) {
+	const { borde } = useBorde();
+	const beneficios = beneficiosDe(data);
+	const recibos = data.recibos || [];
+	const [benef, setBenef] = useState(
+		beneficios.find((b) => recibos.some((r) => r.nroBenef === b.nroBenef))?.nroBenef || recibos[0]?.nroBenef || "",
+	);
+	const propios = recibos.filter((r) => r.nroBenef === benef);
+	const anios = [...new Set(propios.map((r) => r.periodo.slice(0, 4)))].sort().reverse();
+	const [anioElegido, setAnio] = useState("");
+	const anio = anios.includes(anioElegido) ? anioElegido : anios[0] || "";
+	const [abriendo, setAbriendo] = useState<string | null>(null);
+	const resumen = beneficios.find((b) => b.nroBenef === benef)?.recibos;
+
+	const abrir = async (p: string) => {
+		setAbriendo(p);
+		try {
+			const r = await getAnsesRecibo(folderId, benef, p);
+			if (r.url) window.open(r.url, "_blank", "noopener,noreferrer");
+			else avisar("El PDF de ese recibo todavía no se descargó de Mi ANSES", "error");
+		} catch (e: any) {
+			avisar(mensajeDe(e, "No se pudo abrir el recibo"), "error");
+		} finally {
+			setAbriendo(null);
+		}
+	};
+
+	return (
+		<Seccion
+			titulo="Recibos de haberes"
+			detalle={
+				resumen?.cantidad
+					? `${resumen.cantidad} recibos · ${periodo(resumen.desde)} a ${periodo(resumen.hasta)}${
+							resumen.completos ? "" : " · se siguen descargando los anteriores"
+					  }`
+					: undefined
+			}
+		>
+			<Stack direction="row" flexWrap="wrap" gap={1} sx={{ mb: 1.25 }} data-testid="anses-recibos">
+				{beneficios.length > 1 && (
+					<TextField select size="small" label="Beneficio" value={benef} onChange={(e) => setBenef(e.target.value)} sx={{ minWidth: 260 }}>
+						{beneficios.map((b) => (
+							<MenuItem key={b.nroBenef} value={b.nroBenef}>
+								{nombreBeneficio(b)}
+							</MenuItem>
+						))}
+					</TextField>
+				)}
+				{anios.length > 1 && (
+					<TextField select size="small" label="Año" value={anio} onChange={(e) => setAnio(e.target.value)} sx={{ minWidth: 110 }}>
+						{anios.map((a) => (
+							<MenuItem key={a} value={a}>
+								{a}
+							</MenuItem>
+						))}
+					</TextField>
+				)}
+			</Stack>
+			{propios.length === 0 ? (
+				<Typography variant="body2" color="text.secondary">
+					Todavía no hay recibos leídos de este beneficio.
+				</Typography>
+			) : (
+				<TableContainer sx={{ border: borde, borderRadius: 1.5 }}>
+					<Table size="small">
+						<TableHead>
+							<TableRow>
+								<TableCell>Período</TableCell>
+								<TableCell align="right">Haberes</TableCell>
+								<TableCell align="right">Deducciones</TableCell>
+								<TableCell align="right">Neto</TableCell>
+								<TableCell align="right">Recibo</TableCell>
+							</TableRow>
+						</TableHead>
+						<TableBody>
+							{propios
+								.filter((r) => r.periodo.startsWith(anio))
+								.map((r) => (
+									<TableRow key={r.periodo}>
+										<TableCell>{periodo(r.periodo)}</TableCell>
+										<TableCell align="right">{pesos(r.haberes)}</TableCell>
+										<TableCell align="right">{pesos(r.deducciones)}</TableCell>
+										<TableCell align="right">{pesos(r.neto)}</TableCell>
+										<TableCell align="right">
+											<Button
+												size="small"
+												disabled={!r.disponible || abriendo === r.periodo}
+												onClick={() => abrir(r.periodo)}
+												startIcon={abriendo === r.periodo ? <CircularProgress size={14} /> : <DocumentDownload size={16} />}
+												sx={{ textTransform: "none" }}
+												title={r.disponible ? "Abrir el recibo en PDF" : "Todavía no se descargó de Mi ANSES"}
+											>
+												{r.disponible ? "PDF" : "Pendiente"}
+											</Button>
+										</TableCell>
+									</TableRow>
+								))}
+						</TableBody>
+					</Table>
+				</TableContainer>
+			)}
+		</Seccion>
 	);
 }
 
@@ -380,16 +569,65 @@ export function AnsesResumen({
 					</DialogActions>
 				</Dialog>
 			)}
-			<Seccion titulo="Prestaciones">
-				{data.prestaciones.length === 0 ? (
+			<Seccion titulo="Beneficios" detalle={beneficiosDe(data).length ? "con los trámites de cada uno" : undefined}>
+				{beneficiosDe(data).length === 0 ? (
 					<Typography variant="body2" color="text.secondary">
-						Sin prestaciones registradas.
+						Sin beneficios registrados.
 					</Typography>
 				) : (
-					<Stack direction="row" flexWrap="wrap" gap={1}>
-						{data.prestaciones.map((p, i) => (
-							<Chip key={i} variant="outlined" label={`${p.tipo || "Prestación"} · N° ${p.nroBenef || "—"}`} />
-						))}
+					<Stack spacing={1.25} data-testid="anses-beneficios">
+						{beneficiosDe(data).map((b) => {
+							const tramites = data.expedientes.filter((e) => e.nroBenef === b.nroBenef);
+							return (
+								<Box key={b.nroBenef} sx={{ p: 1.5, border: borde, borderRadius: 1.5 }}>
+									<Typography variant="subtitle2">{b.tipo || "Beneficio"}</Typography>
+									<Typography variant="body2">N° de beneficio: {b.nroBenef}</Typography>
+									{(b.titular || b.cuilMasked) && (
+										<Typography variant="caption" color="text.secondary" component="div">
+											Titular: {b.titular || "—"}
+											{b.cuilMasked ? ` · CUIL ${b.cuilMasked}` : ""}
+											{b.apoderado ? ` · Persona apoderada: ${b.apoderado}` : ""}
+										</Typography>
+									)}
+									{tramites.length > 0 && (
+										<Box sx={{ mt: 0.75 }}>
+											{tramites.map((e, i) => (
+												<Typography key={`${e.numero}-${i}`} variant="body2">
+													{e.tramite || "Trámite"} · Expediente {e.numero || "—"} ·{" "}
+													{e.solapa === "encurso"
+														? "en curso"
+														: e.favorable === null
+														? "cerrado"
+														: e.favorable
+														? "favorable"
+														: "desfavorable"}
+												</Typography>
+											))}
+										</Box>
+									)}
+									{b.recibos.cantidad > 0 && (
+										<Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
+											{b.recibos.cantidad} recibos de haberes ({periodo(b.recibos.desde)} a {periodo(b.recibos.hasta)})
+										</Typography>
+									)}
+								</Box>
+							);
+						})}
+						{data.beneficios && data.expedientes.some((e) => !e.nroBenef) && (
+							<Box sx={{ p: 1.5, border: borde, borderRadius: 1.5 }}>
+								<Typography variant="subtitle2">Trámites sin beneficio asignado</Typography>
+								{data.expedientes
+									.filter((e) => !e.nroBenef)
+									.map((e, i) => (
+										<Typography key={`${e.numero}-${i}`} variant="body2">
+											{e.tramite || "Trámite"} · Expediente {e.numero || "—"}
+										</Typography>
+									))}
+								<Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
+									Mi ANSES no informa a qué beneficio corresponden. Se asignan desde Expedientes relacionados.
+								</Typography>
+							</Box>
+						)}
 					</Stack>
 				)}
 			</Seccion>

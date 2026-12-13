@@ -1508,7 +1508,7 @@ const Details = () => {
 						{folder?.pjn && <ExpedientesRelacionadosTab folder={folder} sinEstadoVacio={!!ansesData} />}
 						{id && ansesData && (
 							<Box sx={{ mt: folder?.pjn ? 3 : 0 }}>
-								<AnsesExpedientes folderId={id} data={ansesData} />
+								<AnsesExpedientes folderId={id} data={ansesData} onCambio={setAnsesData} />
 							</Box>
 						)}
 					</TabPanel>

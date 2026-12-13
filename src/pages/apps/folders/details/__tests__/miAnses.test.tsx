@@ -13,7 +13,11 @@ const vincularAnses = vi.fn();
 const actualizarAnses = vi.fn();
 const actualizarClaveAnses = vi.fn();
 const pedirLecturaAnses = vi.fn();
+const asignarBeneficioAnses = vi.fn();
+const getAnsesRecibo = vi.fn();
 vi.mock("api/anses", () => ({
+	asignarBeneficioAnses: (...a: any[]) => asignarBeneficioAnses(...a),
+	getAnsesRecibo: (...a: any[]) => getAnsesRecibo(...a),
 	getAnsesArchivoUrl: (...a: any[]) => getAnsesArchivoUrl(...a),
 	vincularAnses: (...a: any[]) => vincularAnses(...a),
 	actualizarAnses: (...a: any[]) => actualizarAnses(...a),
@@ -118,7 +122,7 @@ describe("Mi ANSES en la carpeta", () => {
 		expect(screen.getByText("ACME SA")).toBeInTheDocument();
 		expect(screen.getByText("01/2001")).toBeInTheDocument();
 		expect(screen.getByText(/Total SIPA: 5 años 0 meses/)).toBeInTheDocument();
-		expect(screen.getByText("Jubilación · N° 111")).toBeInTheDocument();
+		expect(screen.getByTestId("anses-beneficios")).toHaveTextContent("JubilaciónN° de beneficio: 111");
 		fireEvent.click(screen.getByRole("button", { name: /Ver los 2 expedientes administrativos/ }));
 		expect(ver).toHaveBeenCalled();
 	});
@@ -240,5 +244,97 @@ describe("Vincular Mi ANSES desde la carpeta", () => {
 			}),
 		);
 		await waitFor(() => expect(vinculado).toHaveBeenCalledWith(base));
+	});
+});
+
+describe("Beneficios, trámites y recibos de Mi ANSES", () => {
+	const J = "15011111110";
+	const P = "15522222220";
+	const conBeneficios: AnsesCarpeta = {
+		...base,
+		expedientes: [
+			{ ...base.expedientes[0], nroBenef: J, beneficioOrigen: "deducido" },
+			{ ...base.expedientes[1], nroBenef: null, beneficioOrigen: null },
+		],
+		beneficios: [
+			{
+				nroBenef: J,
+				tipo: "JUBILACIÓN",
+				titular: "PEREZ JUANA",
+				cuilMasked: "27-•••••111-4",
+				apoderado: null,
+				expedientes: [base.expedientes[0].numero as string],
+				recibos: { cantidad: 3, desde: "2025-12", hasta: "2026-12", completos: false },
+			},
+			{
+				nroBenef: P,
+				tipo: "PENSIÓN",
+				titular: "PEREZ JUANA",
+				cuilMasked: "27-•••••111-4",
+				apoderado: "GOMEZ LUIS",
+				expedientes: [],
+				recibos: { cantidad: 0, desde: null, hasta: null, completos: false },
+			},
+		],
+		recibos: [
+			{ nroBenef: J, periodo: "2026-12", haberes: 1000, deducciones: 100, neto: 900, disponible: true },
+			{ nroBenef: J, periodo: "2026-11", haberes: 990, deducciones: 100, neto: 890, disponible: false },
+			{ nroBenef: J, periodo: "2025-12", haberes: 500, deducciones: 50, neto: 450, disponible: true },
+		],
+	};
+	beforeEach(() => vi.clearAllMocks());
+
+	it("resumen: cada beneficio con su número, titular, apoderado y sus trámites; lo no asignado aparte", () => {
+		render(<AnsesResumen data={conBeneficios} />);
+		const bloque = screen.getByTestId("anses-beneficios");
+		expect(bloque).toHaveTextContent(`N° de beneficio: ${J}`);
+		expect(bloque).toHaveTextContent("Titular: PEREZ JUANA");
+		expect(bloque).toHaveTextContent("Persona apoderada: GOMEZ LUIS");
+		expect(bloque).toHaveTextContent("Jubilaciones · Expediente 024-20-00000000-0-001-1 · favorable");
+		expect(bloque).toHaveTextContent("3 recibos de haberes (12/2025 a 12/2026)");
+		expect(bloque).toHaveTextContent("Trámites sin beneficio asignado");
+		expect(bloque).toHaveTextContent("Reajustes Varios · Expediente 024-20-00000000-0-002-1");
+	});
+
+	it("relacionados: expedientes agrupados por beneficio y asignación a mano del que quedó sin beneficio", async () => {
+		asignarBeneficioAnses.mockResolvedValue(conBeneficios);
+		const onCambio = vi.fn();
+		render(<AnsesExpedientes folderId="f1" data={conBeneficios} onCambio={onCambio} />);
+		const grupos = screen.getAllByTestId("anses-grupo-beneficio");
+		expect(grupos).toHaveLength(2);
+		expect(grupos[0]).toHaveTextContent(`JUBILACIÓN · N° ${J}`);
+		expect(grupos[1]).toHaveTextContent("Sin beneficio asignado");
+		const selector = grupos[1].querySelector('[data-testid="anses-asignar-beneficio"] input') as HTMLInputElement;
+		fireEvent.change(selector, { target: { value: P } });
+		await waitFor(() => expect(asignarBeneficioAnses).toHaveBeenCalledWith("f1", "024-20-00000000-0-002-1", P));
+		await waitFor(() => expect(onCambio).toHaveBeenCalledWith(conBeneficios));
+	});
+
+	it("sin onCambio no ofrece asignar (solo lectura)", () => {
+		render(<AnsesExpedientes folderId="f1" data={conBeneficios} />);
+		expect(screen.queryByTestId("anses-asignar-beneficio")).toBeNull();
+	});
+
+	it("recibos: los del último año, con el PDF del disponible y el pendiente deshabilitado", async () => {
+		getAnsesRecibo.mockResolvedValue({ conceptos: [], haberes: 1000, deducciones: 100, neto: 900, url: "https://ejemplo.test/recibo.pdf" });
+		const abrir = vi.spyOn(window, "open").mockImplementation(() => null);
+		render(<AnsesExpedientes folderId="f1" data={conBeneficios} />);
+		const seccion = screen.getByTestId("anses-recibos").parentElement as HTMLElement;
+		expect(seccion).toHaveTextContent("3 recibos · 12/2025 a 12/2026 · se siguen descargando los anteriores");
+		expect(seccion).toHaveTextContent("12/2026");
+		expect(seccion).toHaveTextContent("11/2026");
+		expect(seccion).not.toHaveTextContent("12/2025 $"); // el año anterior no se lista hasta elegirlo
+		expect(screen.getByRole("button", { name: "Pendiente" })).toBeDisabled();
+		fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+		await waitFor(() => expect(getAnsesRecibo).toHaveBeenCalledWith("f1", J, "2026-12"));
+		await waitFor(() => expect(abrir).toHaveBeenCalledWith("https://ejemplo.test/recibo.pdf", "_blank", "noopener,noreferrer"));
+		abrir.mockRestore();
+	});
+
+	it("con un hub anterior (sin beneficios ni recibos) muestra las prestaciones y no la sección de recibos", () => {
+		render(<AnsesExpedientes folderId="f1" data={base} />);
+		expect(screen.queryByTestId("anses-recibos")).toBeNull();
+		render(<AnsesResumen data={base} />);
+		expect(screen.getByTestId("anses-beneficios")).toBeInTheDocument();
 	});
 });
