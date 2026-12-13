@@ -23,11 +23,6 @@ import { openSnackbar } from "store/reducers/snackbar";
 import { BRAND_BLUE } from "themes/dashboardTokens";
 import TabEmptyState from "./TabEmptyState";
 
-interface Props {
-	folderId: string;
-	data: AnsesCarpeta;
-}
-
 const MOTIVOS: Record<string, string> = {
 	clave_rechazada: "ANSES rechazó la clave: hay que actualizarla",
 	segundo_factor: "ANSES pidió un código adicional",
@@ -85,11 +80,18 @@ const Seccion = ({ titulo, detalle, children }: { titulo: string; detalle?: stri
 	</Box>
 );
 
-export default function MiAnsesTab({ folderId, data }: Props) {
+const useBorde = () => {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
+	return { isDark, borde: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.24 : 0.14)}` };
+};
+
+/**
+ * Expedientes administrativos de ANSES con sus archivos: va dentro de «Expedientes relacionados».
+ */
+export function AnsesExpedientes({ folderId, data }: { folderId: string; data: AnsesCarpeta }) {
+	const { isDark, borde } = useBorde();
 	const [abriendo, setAbriendo] = useState<string | null>(null);
-	const borde = `1px solid ${alpha(BRAND_BLUE, isDark ? 0.24 : 0.14)}`;
 
 	const abrirArchivo = async (idPortal: string) => {
 		setAbriendo(idPortal);
@@ -111,7 +113,6 @@ export default function MiAnsesTab({ folderId, data }: Props) {
 		}
 	};
 
-	const est = estado(data);
 	const enCurso = data.expedientes.filter((e) => e.solapa === "encurso");
 	const cerrados = data.expedientes.filter((e) => e.solapa !== "encurso");
 
@@ -172,25 +173,7 @@ export default function MiAnsesTab({ folderId, data }: Props) {
 	);
 
 	return (
-		<Stack spacing={3} data-testid="mi-anses-tab">
-			<Box sx={{ p: 1.75, border: borde, borderRadius: 1.5 }}>
-				<Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={1}>
-					<Stack direction="row" spacing={1.25} alignItems="center">
-						<SecurityUser size={22} color={BRAND_BLUE} variant="Bulk" />
-						<Box>
-							<Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-								Mi ANSES{data.estado.etiqueta ? ` · ${data.estado.etiqueta}` : ""}
-							</Typography>
-							<Typography variant="caption" color="text.secondary">
-								CUIL {data.estado.cuilMasked} · Última lectura: {fechaHora(data.estado.lastSync)}
-								{proximaTexto(data) ? ` · ${proximaTexto(data)}` : ""}
-							</Typography>
-						</Box>
-					</Stack>
-					<Chip size="small" color={est.color} label={est.label} sx={{ alignSelf: { xs: "flex-start", sm: "center" } }} />
-				</Stack>
-			</Box>
-
+		<Stack spacing={2} data-testid="anses-expedientes">
 			{data.novedades.length > 0 && (
 				<Alert severity="info">
 					<Typography variant="subtitle2" sx={{ mb: 0.5 }}>
@@ -214,76 +197,110 @@ export default function MiAnsesTab({ folderId, data }: Props) {
 				<TabEmptyState
 					icon={<DocumentText size={26} variant="Bulk" />}
 					title="Todavía no hay una lectura de Mi ANSES"
-					subtitle="La primera lectura trae los expedientes, sus archivos, la historia laboral y las prestaciones."
+					subtitle="La primera lectura trae los expedientes administrativos y sus archivos."
 					testId="mi-anses-sin-lectura"
 				/>
 			) : (
-				<>
-					<Seccion titulo="Expedientes" detalle={`${enCurso.length} en curso · ${cerrados.length} cerrados`}>
-						{data.expedientes.length === 0 ? (
-							<Typography variant="body2" color="text.secondary">
-								Mi ANSES no muestra expedientes para esta persona.
-							</Typography>
-						) : (
-							<Stack spacing={1.25}>{[...enCurso, ...cerrados].map(tarjeta)}</Stack>
-						)}
-					</Seccion>
-
-					<Seccion
-						titulo="Historia laboral"
-						detalle={
-							data.historiaLaboral?.total
-								? `Total SIPA: ${data.historiaLaboral.total.anios} años ${data.historiaLaboral.total.meses} meses · leída el ${fechaHora(
-										data.historiaLaboral.leidaEl,
-								  )}`
-								: undefined
-						}
-					>
-						{!data.historiaLaboral || data.historiaLaboral.periodos.length === 0 ? (
-							<Typography variant="body2" color="text.secondary">
-								Sin períodos registrados.
-							</Typography>
-						) : (
-							<TableContainer sx={{ border: borde, borderRadius: 1.5 }}>
-								<Table size="small">
-									<TableHead>
-										<TableRow>
-											<TableCell>Razón social</TableCell>
-											<TableCell>CUIT / cuenta</TableCell>
-											<TableCell>Desde</TableCell>
-											<TableCell>Hasta</TableCell>
-										</TableRow>
-									</TableHead>
-									<TableBody>
-										{data.historiaLaboral.periodos.map((p, i) => (
-											<TableRow key={i}>
-												<TableCell>{p.razonSocial || "—"}</TableCell>
-												<TableCell>{p.cuit || "—"}</TableCell>
-												<TableCell>{periodo(p.desde)}</TableCell>
-												<TableCell>{periodo(p.hasta)}</TableCell>
-											</TableRow>
-										))}
-									</TableBody>
-								</Table>
-							</TableContainer>
-						)}
-					</Seccion>
-
-					<Seccion titulo="Prestaciones">
-						{data.prestaciones.length === 0 ? (
-							<Typography variant="body2" color="text.secondary">
-								Sin prestaciones registradas.
-							</Typography>
-						) : (
-							<Stack direction="row" flexWrap="wrap" gap={1}>
-								{data.prestaciones.map((p, i) => (
-									<Chip key={i} variant="outlined" label={`${p.tipo || "Prestación"} · N° ${p.nroBenef || "—"}`} />
-								))}
-							</Stack>
-						)}
-					</Seccion>
-				</>
+				<Seccion titulo="Expedientes administrativos de ANSES" detalle={`${enCurso.length} en curso · ${cerrados.length} cerrados`}>
+					{data.expedientes.length === 0 ? (
+						<Typography variant="body2" color="text.secondary">
+							Mi ANSES no muestra expedientes para esta persona.
+						</Typography>
+					) : (
+						<Stack spacing={1.25}>{[...enCurso, ...cerrados].map(tarjeta)}</Stack>
+					)}
+				</Seccion>
 			)}
+		</Stack>
+	);
+}
+
+/**
+ * Resumen de Mi ANSES (estado de la lectura, prestaciones e historia laboral): va como subsección de Información General.
+ */
+export function AnsesResumen({ data, onVerExpedientes }: { data: AnsesCarpeta; onVerExpedientes?: () => void }) {
+	const { borde } = useBorde();
+	const est = estado(data);
+
+	return (
+		<Stack spacing={3} data-testid="anses-resumen">
+			<Box sx={{ p: 1.75, border: borde, borderRadius: 1.5 }}>
+				<Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={1}>
+					<Stack direction="row" spacing={1.25} alignItems="center">
+						<SecurityUser size={22} color={BRAND_BLUE} variant="Bulk" />
+						<Box>
+							<Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+								Mi ANSES{data.estado.etiqueta ? ` · ${data.estado.etiqueta}` : ""}
+							</Typography>
+							<Typography variant="caption" color="text.secondary">
+								CUIL {data.estado.cuilMasked} · Última lectura: {fechaHora(data.estado.lastSync)}
+								{proximaTexto(data) ? ` · ${proximaTexto(data)}` : ""}
+							</Typography>
+						</Box>
+					</Stack>
+					<Chip size="small" color={est.color} label={est.label} sx={{ alignSelf: { xs: "flex-start", sm: "center" } }} />
+				</Stack>
+			</Box>
+
+			{onVerExpedientes && data.expedientes.length > 0 && (
+				<Box>
+					<Button size="small" variant="outlined" onClick={onVerExpedientes} sx={{ textTransform: "none" }}>
+						Ver los {data.expedientes.length} expedientes administrativos y sus archivos
+					</Button>
+				</Box>
+			)}
+			<Seccion titulo="Prestaciones">
+				{data.prestaciones.length === 0 ? (
+					<Typography variant="body2" color="text.secondary">
+						Sin prestaciones registradas.
+					</Typography>
+				) : (
+					<Stack direction="row" flexWrap="wrap" gap={1}>
+						{data.prestaciones.map((p, i) => (
+							<Chip key={i} variant="outlined" label={`${p.tipo || "Prestación"} · N° ${p.nroBenef || "—"}`} />
+						))}
+					</Stack>
+				)}
+			</Seccion>
+			<Seccion
+				titulo="Historia laboral"
+				detalle={
+					data.historiaLaboral?.total
+						? `Total SIPA: ${data.historiaLaboral.total.anios} años ${data.historiaLaboral.total.meses} meses · leída el ${fechaHora(
+								data.historiaLaboral.leidaEl,
+						  )}`
+						: undefined
+				}
+			>
+				{!data.historiaLaboral || data.historiaLaboral.periodos.length === 0 ? (
+					<Typography variant="body2" color="text.secondary">
+						Sin períodos registrados.
+					</Typography>
+				) : (
+					<TableContainer sx={{ border: borde, borderRadius: 1.5 }}>
+						<Table size="small">
+							<TableHead>
+								<TableRow>
+									<TableCell>Razón social</TableCell>
+									<TableCell>CUIT / cuenta</TableCell>
+									<TableCell>Desde</TableCell>
+									<TableCell>Hasta</TableCell>
+								</TableRow>
+							</TableHead>
+							<TableBody>
+								{data.historiaLaboral.periodos.map((p, i) => (
+									<TableRow key={i}>
+										<TableCell>{p.razonSocial || "—"}</TableCell>
+										<TableCell>{p.cuit || "—"}</TableCell>
+										<TableCell>{periodo(p.desde)}</TableCell>
+										<TableCell>{periodo(p.hasta)}</TableCell>
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+					</TableContainer>
+				)}
+			</Seccion>
 		</Stack>
 	);
 }

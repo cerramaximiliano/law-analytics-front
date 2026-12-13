@@ -1,11 +1,11 @@
 /**
- * Solapa «Mi ANSES» de la carpeta: muestra lo leído por el worker y abre los archivos con un enlace temporal.
+ * Mi ANSES en la carpeta: los expedientes administrativos (dentro de «Expedientes relacionados») abren sus archivos
+ * con un enlace temporal; el resumen (subsección de Información General) muestra estado, prestaciones e historia laboral.
  * Datos inventados.
  */
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
-import MiAnsesTab from "../components/MiAnsesTab";
-import { tabIndexFromParam, TAB_PARAM_BY_INDEX } from "../tabParams";
+import { AnsesExpedientes, AnsesResumen } from "../components/MiAnses";
 import type { AnsesCarpeta } from "api/anses";
 
 const getAnsesArchivoUrl = vi.fn();
@@ -64,27 +64,22 @@ const base: AnsesCarpeta = {
 	novedades: [],
 };
 
-describe("MiAnsesTab", () => {
+describe("Mi ANSES en la carpeta", () => {
 	beforeEach(() => getAnsesArchivoUrl.mockReset());
 
-	it("muestra estado, expedientes, historia laboral y prestaciones", () => {
-		render(<MiAnsesTab folderId="f1" data={base} />);
-		expect(screen.getByText("Al día")).toBeInTheDocument();
-		expect(screen.getByText(/CUIL 20-•••••678-6/)).toBeInTheDocument();
+	it("expedientes: tarjetas con estado, fechas y archivos", () => {
+		render(<AnsesExpedientes folderId="f1" data={base} />);
+		expect(screen.getByText("Expedientes administrativos de ANSES")).toBeInTheDocument();
 		expect(screen.getByText("1 en curso · 1 cerrados")).toBeInTheDocument();
 		expect(screen.getByText("Favorable")).toBeInTheDocument();
 		expect(screen.getByText("En curso")).toBeInTheDocument();
 		expect(screen.getByText(/Inicio: 01\/03\/2020/)).toBeInTheDocument();
-		expect(screen.getByText("ACME SA")).toBeInTheDocument();
-		expect(screen.getByText("01/2001")).toBeInTheDocument();
-		expect(screen.getByText(/Total SIPA: 5 años 0 meses/)).toBeInTheDocument();
-		expect(screen.getByText("Jubilación · N° 111")).toBeInTheDocument();
 	});
 
 	it("abre el archivo disponible con el enlace temporal y deja deshabilitado el pendiente", async () => {
 		getAnsesArchivoUrl.mockResolvedValue("https://ejemplo.invalid/archivo");
 		const abrir = vi.spyOn(window, "open").mockImplementation(() => null);
-		render(<MiAnsesTab folderId="f1" data={base} />);
+		render(<AnsesExpedientes folderId="f1" data={base} />);
 		expect(screen.getByRole("button", { name: /anexo\.pdf · pendiente/ })).toBeDisabled();
 		fireEvent.click(screen.getByRole("button", { name: /resolucion\.pdf · 2,0 MB/ }));
 		await waitFor(() => expect(abrir).toHaveBeenCalledWith("https://ejemplo.invalid/archivo", "_blank", "noopener,noreferrer"));
@@ -92,16 +87,37 @@ describe("MiAnsesTab", () => {
 		abrir.mockRestore();
 	});
 
-	it("sin lectura todavía y con la clave rechazada", () => {
+	it("expedientes: sin lectura todavía, y novedades de la última lectura", () => {
+		const { unmount } = render(<AnsesExpedientes folderId="f1" data={{ ...base, leidoEl: null, expedientes: [] }} />);
+		expect(screen.getByTestId("mi-anses-sin-lectura")).toBeInTheDocument();
+		unmount();
 		render(
-			<MiAnsesTab
+			<AnsesExpedientes
 				folderId="f1"
+				data={{ ...base, novedades: [{ tipo: "expediente_resuelto", numero: "E-1", antes: "x", despues: "Resuelto", detectadaEl: null }] }}
+			/>,
+		);
+		expect(screen.getByText(/Expediente resuelto E-1: Resuelto/)).toBeInTheDocument();
+	});
+
+	it("resumen: estado, prestaciones, historia laboral y acceso a los expedientes", () => {
+		const ver = vi.fn();
+		render(<AnsesResumen data={base} onVerExpedientes={ver} />);
+		expect(screen.getByText("Al día")).toBeInTheDocument();
+		expect(screen.getByText(/CUIL 20-•••••678-6/)).toBeInTheDocument();
+		expect(screen.getByText("ACME SA")).toBeInTheDocument();
+		expect(screen.getByText("01/2001")).toBeInTheDocument();
+		expect(screen.getByText(/Total SIPA: 5 años 0 meses/)).toBeInTheDocument();
+		expect(screen.getByText("Jubilación · N° 111")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: /Ver los 2 expedientes administrativos/ }));
+		expect(ver).toHaveBeenCalled();
+	});
+
+	it("resumen: clave rechazada", () => {
+		render(
+			<AnsesResumen
 				data={{
 					...base,
-					leidoEl: null,
-					expedientes: [],
-					historiaLaboral: null,
-					prestaciones: [],
 					estado: {
 						...base.estado,
 						syncStatus: "error",
@@ -112,26 +128,6 @@ describe("MiAnsesTab", () => {
 				}}
 			/>,
 		);
-		expect(screen.getByTestId("mi-anses-sin-lectura")).toBeInTheDocument();
 		expect(screen.getAllByText(/ANSES rechazó la clave/).length).toBeGreaterThan(0);
-	});
-
-	it("novedades de la última lectura", () => {
-		render(
-			<MiAnsesTab
-				folderId="f1"
-				data={{ ...base, novedades: [{ tipo: "expediente_resuelto", numero: "E-1", antes: "x", despues: "Resuelto", detectadaEl: null }] }}
-			/>,
-		);
-		expect(screen.getByText(/Expediente resuelto E-1: Resuelto/)).toBeInTheDocument();
-	});
-});
-
-describe("?tab=anses", () => {
-	it("solo abre si la carpeta tiene Mi ANSES", () => {
-		expect(TAB_PARAM_BY_INDEX[8]).toBe("anses");
-		expect(tabIndexFromParam("anses", false)).toBeNull();
-		expect(tabIndexFromParam("anses", false, true)).toBe(8);
-		expect(tabIndexFromParam("seguimiento", false)).toBe(7);
 	});
 });

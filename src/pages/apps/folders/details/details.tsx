@@ -39,7 +39,6 @@ import {
 	Star1,
 	FolderConnection,
 	More,
-	SecurityUser,
 } from "iconsax-react";
 import MainCard from "components/MainCard";
 import { useBreadcrumb } from "contexts/BreadcrumbContext";
@@ -71,7 +70,7 @@ import { useExpedienteChatAccess } from "hooks/useExpedienteChatAccess";
 import { marcarFolderVisto } from "store/reducers/folder";
 import HistorialTab from "./components/HistorialTab";
 import SeguimientoTab from "./components/SeguimientoTab";
-import MiAnsesTab from "./components/MiAnsesTab";
+import { AnsesExpedientes, AnsesResumen } from "./components/MiAnses";
 import { AnsesCarpeta, getAnsesCarpeta } from "api/anses";
 import LinkToJudicialPower from "sections/apps/folders/LinkToJudicialPower";
 import UnlinkFolderDialog from "sections/apps/folders/UnlinkFolderDialog";
@@ -184,7 +183,8 @@ const Details = () => {
 	// Chat con IA sobre el expediente (feature expediente_chat): la pestaña solo
 	// existe para carpetas PJN de usuarios con acceso.
 	const chatAccess = useExpedienteChatAccess();
-	// Mi ANSES: la pestaña solo existe si la carpeta tiene una Clave de la Seguridad Social asociada.
+	// Mi ANSES (solo si la carpeta tiene una Clave de la Seguridad Social asociada): los expedientes administrativos
+	// van en «Expedientes relacionados» y el resumen, como subsección de Información General.
 	const [ansesData, setAnsesData] = useState<AnsesCarpeta | null>(null);
 	useEffect(() => {
 		let vigente = true;
@@ -355,9 +355,9 @@ const Details = () => {
 			setTabValue(1);
 			return;
 		}
-		const index = tabIndexFromParam(searchParams.get("tab"), chatAccess.allowed, !!ansesData);
+		const index = tabIndexFromParam(searchParams.get("tab"), chatAccess.allowed);
 		if (index !== null) setTabValue(index);
-	}, [id, searchParams, chatAccess.allowed, ansesData]);
+	}, [id, searchParams, chatAccess.allowed]);
 
 	// Handle folder not found - redirect after showing message
 	useEffect(() => {
@@ -506,7 +506,7 @@ const Details = () => {
 		const key = `${folder._id}:${tabValue}`;
 		if (lastDetailViewKey.current === key) return;
 		lastDetailViewKey.current = key;
-		const tabNames = ["general", "actividad", "gestion", "recursos", "historial", "relaciones", "chat", "seguimiento", "anses"];
+		const tabNames = ["general", "actividad", "gestion", "recursos", "historial", "relaciones", "chat", "seguimiento"];
 		trackActivity("folder_detail_view", { tab: tabNames[tabValue] ?? String(tabValue) });
 	}, [folder?._id, id, tabValue]);
 
@@ -557,7 +557,7 @@ const Details = () => {
 				ariaLabel: "Recursos",
 			},
 			// Con value fijo 5 y 6 para no correr los índices (hay deep-links que fuerzan setTabValue(1)).
-			...(folder?.pjn
+			...(folder?.pjn || ansesData
 				? [
 						{
 							value: 5,
@@ -565,7 +565,7 @@ const Details = () => {
 							icon: <Link21 size="20" />,
 							shortLabel: "Relac.",
 							ariaLabel: "Expedientes relacionados",
-							badge: relacionesTotal || undefined,
+							badge: relacionesTotal + (ansesData?.novedades.length || 0) || undefined,
 						},
 				  ]
 				: []),
@@ -577,18 +577,6 @@ const Details = () => {
 							icon: <MessageText1 size="20" />,
 							shortLabel: "Chat IA",
 							ariaLabel: "Chat con IA sobre el expediente",
-						},
-				  ]
-				: []),
-			...(ansesData
-				? [
-						{
-							value: 8,
-							label: "Mi ANSES",
-							icon: <SecurityUser size="20" />,
-							shortLabel: "ANSES",
-							ariaLabel: "Mi ANSES: expedientes, historia laboral y prestaciones",
-							badge: ansesData.novedades.length || undefined,
 						},
 				  ]
 				: []),
@@ -1464,6 +1452,10 @@ const Details = () => {
 							basicDataComponent={MemoizedFolderData}
 							mediationDataComponent={MemoizedPreJudData}
 							judicialDataComponent={MemoizedJudData}
+							ansesComponent={ansesData ? <AnsesResumen data={ansesData} onVerExpedientes={() => selectTab(5)} /> : undefined}
+							ansesStatus={
+								ansesData ? (ansesData.estado.statusReason === "ok" ? "Al día" : ansesData.leidoEl ? "Con avisos" : "Sin leer") : undefined
+							}
 							isLoader={isLoader}
 						/>
 					</TabPanel>
@@ -1498,14 +1490,14 @@ const Details = () => {
 						{id && tabValue === 7 && <SeguimientoTab folderId={id} folderName={folder?.folderName} />}
 					</TabPanel>
 
-					{/* Mi ANSES (solo si la carpeta tiene la clave asociada) */}
-					<TabPanel value={tabValue} index={8}>
-						{id && ansesData && <MiAnsesTab folderId={id} data={ansesData} />}
-					</TabPanel>
-
-					{/* Tab 6: Expedientes relacionados (PJN) */}
+					{/* Tab 6: Expedientes relacionados (PJN) y expedientes administrativos de ANSES */}
 					<TabPanel value={tabValue} index={5}>
-						{folder?.pjn && <ExpedientesRelacionadosTab folder={folder} />}
+						{folder?.pjn && <ExpedientesRelacionadosTab folder={folder} sinEstadoVacio={!!ansesData} />}
+						{id && ansesData && (
+							<Box sx={{ mt: folder?.pjn ? 3 : 0 }}>
+								<AnsesExpedientes folderId={id} data={ansesData} />
+							</Box>
+						)}
 					</TabPanel>
 
 					{/* Tab 7: Chat con IA sobre el expediente (PJN, usuarios con acceso) */}

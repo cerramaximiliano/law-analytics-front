@@ -22,6 +22,8 @@ import { PJN_CODIGO_POR_CAUSA_TYPE } from "utils/pjnFueros";
 
 interface Props {
 	folder: Pick<FolderData, "_id" | "pjn" | "causaId" | "causaType" | "folderFuero"> | null | undefined;
+	/** No mostrar «Sin expedientes relacionados»: la pestaña tiene otra sección debajo (ANSES). */
+	sinEstadoVacio?: boolean;
 }
 
 // Inverso de causaService.getCausaTypeByPjnCode (hub), los 28 fueros.
@@ -29,7 +31,7 @@ const PJN_CODE = PJN_CODIGO_POR_CAUSA_TYPE;
 
 const fecha = (iso: string | null) => (iso ? dayjs.utc(iso).format("DD/MM/YYYY") : null);
 
-export default function ExpedientesRelacionadosTab({ folder }: Props) {
+export default function ExpedientesRelacionadosTab({ folder, sinEstadoVacio }: Props) {
 	const navigate = useNavigate();
 	const folderId = folder?._id;
 	const [data, setData] = useState<RelacionesData | null>(null);
@@ -183,7 +185,7 @@ export default function ExpedientesRelacionadosTab({ folder }: Props) {
 			<PjnVinculadosSection folder={folder} onVisibleChange={setVinculadosVisible} />
 
 			{/* Sin acumulación y sin sección de vinculados la pestaña quedaba en blanco (18/11/2026). */}
-			{!loading && !ac && acumuladas.length === 0 && !vinculadosVisible && (
+			{!sinEstadoVacio && !loading && !ac && acumuladas.length === 0 && !vinculadosVisible && (
 				<TabEmptyState
 					testId="relacionados-vacio"
 					icon={<Link21 size={28} variant="Bulk" />}

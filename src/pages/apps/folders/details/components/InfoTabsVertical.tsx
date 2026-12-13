@@ -1,18 +1,6 @@
-import React, { useState, ReactNode, SyntheticEvent } from "react";
-import {
-	Box,
-	Tabs,
-	Tab,
-	Stack,
-	Typography,
-	useTheme,
-	alpha,
-	Skeleton,
-	useMediaQuery,
-	Drawer,
-	IconButton,
-} from "@mui/material";
-import { Folder2, DocumentText, Judge, TickCircle, Menu } from "iconsax-react";
+import React, { useEffect, useState, ReactNode, SyntheticEvent } from "react";
+import { Box, Tabs, Tab, Stack, Typography, useTheme, alpha, Skeleton, useMediaQuery, Drawer, IconButton } from "@mui/material";
+import { Folder2, DocumentText, Judge, TickCircle, Menu, SecurityUser } from "iconsax-react";
 import MainCard from "components/MainCard";
 import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
 
@@ -21,6 +9,9 @@ interface InfoTabsVerticalProps {
 	basicDataComponent: ReactNode;
 	mediationDataComponent: ReactNode;
 	judicialDataComponent: ReactNode;
+	// Mi ANSES: subsección opcional, solo si la carpeta tiene la clave asociada. No cuenta para la completitud.
+	ansesComponent?: ReactNode;
+	ansesStatus?: string;
 	isLoader?: boolean;
 }
 
@@ -50,8 +41,20 @@ function TabPanel(props: TabPanelProps) {
 	);
 }
 
-const InfoTabsVertical = ({ folderData, basicDataComponent, mediationDataComponent, judicialDataComponent, isLoader }: InfoTabsVerticalProps) => {
+const InfoTabsVertical = ({
+	folderData,
+	basicDataComponent,
+	mediationDataComponent,
+	judicialDataComponent,
+	ansesComponent,
+	ansesStatus,
+	isLoader,
+}: InfoTabsVerticalProps) => {
 	const [value, setValue] = useState(0);
+	// Al pasar a una carpeta sin Mi ANSES estando en esa subsección, volver a Datos básicos.
+	useEffect(() => {
+		if (!ansesComponent && value === 3) setValue(0);
+	}, [ansesComponent, value]);
 	const [mobileOpen, setMobileOpen] = useState(false);
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
@@ -153,10 +156,22 @@ const InfoTabsVertical = ({ folderData, basicDataComponent, mediationDataCompone
 				return "Sin iniciar";
 			})(),
 		},
+		...(ansesComponent
+			? [
+					{
+						value: 3,
+						label: "ANSES",
+						icon: <SecurityUser size={18} />,
+						description: "Datos de Mi ANSES",
+						hasData: true,
+						status: ansesStatus || "Asociado",
+					},
+			  ]
+			: []),
 	];
 
 	const totalSections = 3;
-	const completedSections = tabs.filter((tab) => tab.hasData).length;
+	const completedSections = tabs.filter((tab) => tab.value < 3 && tab.hasData).length;
 	const completionPct = (completedSections / totalSections) * 100;
 
 	// Sidebar — brand-aligned
@@ -463,7 +478,7 @@ const InfoTabsVertical = ({ folderData, basicDataComponent, mediationDataCompone
 										</Typography>
 									</Stack>
 									<Typography sx={{ fontSize: "0.88rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.005em" }}>
-										{tabs[value].label}
+										{(tabs[value] || tabs[0]).label}
 									</Typography>
 								</Stack>
 							</Box>
@@ -489,6 +504,11 @@ const InfoTabsVertical = ({ folderData, basicDataComponent, mediationDataCompone
 										<TabPanel value={value} index={2}>
 											{judicialDataComponent}
 										</TabPanel>
+										{ansesComponent && (
+											<TabPanel value={value} index={3}>
+												{ansesComponent}
+											</TabPanel>
+										)}
 									</>
 								)}
 							</Box>
@@ -537,6 +557,11 @@ const InfoTabsVertical = ({ folderData, basicDataComponent, mediationDataCompone
 										<TabPanel value={value} index={2}>
 											{judicialDataComponent}
 										</TabPanel>
+										{ansesComponent && (
+											<TabPanel value={value} index={3}>
+												{ansesComponent}
+											</TabPanel>
+										)}
 									</>
 								)}
 							</Box>

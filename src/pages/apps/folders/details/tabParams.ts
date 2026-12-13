@@ -8,20 +8,18 @@ export const TAB_PARAM_BY_INDEX: Record<number, string> = {
 	5: "relaciones",
 	6: "chat",
 	7: "seguimiento",
-	8: "anses",
 };
 
 const INDEX_BY_TAB_PARAM: Record<string, number> = Object.fromEntries(
 	Object.entries(TAB_PARAM_BY_INDEX).map(([index, param]) => [param, Number(index)]),
 );
 
-/** Índice de pestaña para un ?tab=, o null si no hay/no es válido. Chat IA solo con acceso; Mi ANSES solo si la carpeta lo tiene. */
-export const tabIndexFromParam = (param: string | null, chatAllowed: boolean, ansesAllowed = false): number | null => {
+/** Índice de pestaña para un ?tab=, o null si no hay/no es válido. Chat IA solo con acceso. */
+export const tabIndexFromParam = (param: string | null, chatAllowed: boolean): number | null => {
 	if (!param) return null;
 	const index = INDEX_BY_TAB_PARAM[param];
 	if (index === undefined) return null;
 	if (index === 6 && !chatAllowed) return null;
-	if (index === 8 && !ansesAllowed) return null;
 	return index;
 };
 
