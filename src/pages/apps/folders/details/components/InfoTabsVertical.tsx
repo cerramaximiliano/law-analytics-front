@@ -131,12 +131,13 @@ const InfoTabsVertical = ({
 			label: "Etapa previa",
 			icon: <DocumentText size={18} />,
 			description: "Mediación y trámites administrativos",
-			hasData: hasMediationData() || !!ansesComponent,
+			// ansesStatus solo viene cuando la carpeta ya tiene Mi ANSES vinculado (el bloque para vincular no cuenta como dato).
+			hasData: hasMediationData() || !!ansesStatus,
 			status: (() => {
 				// Una carpeta sin ningún dato de mediación no tiene una mediación
 				// "Terminada": simplemente no la hubo (o no se cargó). Antes toda
 				// carpeta judicial decía "Terminada" sin haber mediado nunca.
-				if (!hasMediationData() && ansesComponent) return ansesStatus ? `ANSES: ${ansesStatus}` : "Trámite en ANSES";
+				if (!hasMediationData() && ansesStatus) return `ANSES: ${ansesStatus}`;
 				if (!hasMediationData()) return "Sin registrar";
 				if (folderData?.status === "Cerrada") return "Terminada";
 				if (folderData?.judFolder?.numberJudFolder) return "Terminada";

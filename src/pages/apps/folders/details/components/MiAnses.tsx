@@ -3,9 +3,17 @@ import {
 	Alert,
 	Box,
 	Button,
+	Checkbox,
 	Chip,
 	CircularProgress,
+	Dialog,
+	DialogActions,
+	DialogContent,
+	DialogTitle,
+	FormControlLabel,
+	MenuItem,
 	Stack,
+	TextField,
 	Table,
 	TableBody,
 	TableCell,
@@ -17,7 +25,16 @@ import {
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { DocumentDownload, DocumentText, SecurityUser } from "iconsax-react";
-import { AnsesCarpeta, AnsesExpediente, getAnsesArchivoUrl } from "api/anses";
+import {
+	AnsesCarpeta,
+	AnsesExpediente,
+	AnsesPack,
+	actualizarAnses,
+	actualizarClaveAnses,
+	getAnsesArchivoUrl,
+	pedirLecturaAnses,
+	vincularAnses,
+} from "api/anses";
 import { dispatch } from "store";
 import { openSnackbar } from "store/reducers/snackbar";
 import { BRAND_BLUE } from "themes/dashboardTokens";
@@ -31,7 +48,12 @@ const MOTIVOS: Record<string, string> = {
 	portal: "El portal de ANSES no respondió; se reintenta",
 	pausada: "Seguimiento en pausa",
 	seguimiento_apagado: "Seguimiento automático apagado",
+	sin_pack: "En pausa: la cuenta no tiene el Pack Previsional",
 };
+
+const avisar = (message: string, color: "success" | "error" = "success") =>
+	dispatch(openSnackbar({ open: true, message, variant: "alert", alert: { color }, close: true }));
+const mensajeDe = (e: any, porDefecto: string) => e?.response?.data?.message || porDefecto;
 
 // "2026-12-13" → "13/12/2026"; "2005-12" → "12/2005". Sin Date: son fechas sin hora.
 const dia = (v?: string | null) => {
@@ -49,6 +71,7 @@ function estado(data: AnsesCarpeta): { label: string; color: "success" | "info" 
 	const e = data.estado;
 	if (!e.enabled) return { label: "En pausa", color: "default" };
 	if (e.syncStatus === "syncing") return { label: "Leyendo Mi ANSES…", color: "info" };
+	if (e.statusReason === "sin_pack") return { label: "En pausa: sin Pack Previsional", color: "default" };
 	if (e.statusReason === "clave_rechazada" || e.statusReason === "segundo_factor")
 		return { label: MOTIVOS[e.statusReason], color: "error" };
 	if (e.syncStatus === "error") return { label: MOTIVOS[e.statusReason || ""] || "No se pudo leer; se reintenta", color: "warning" };
@@ -218,9 +241,38 @@ export function AnsesExpedientes({ folderId, data }: { folderId: string; data: A
 /**
  * Resumen de Mi ANSES (estado de la lectura, prestaciones e historia laboral): va dentro de «Etapa previa» de Información General, debajo de la mediación.
  */
-export function AnsesResumen({ data, onVerExpedientes }: { data: AnsesCarpeta; onVerExpedientes?: () => void }) {
+export function AnsesResumen({
+	data,
+	folderId,
+	onCambio,
+	onVerExpedientes,
+}: {
+	data: AnsesCarpeta;
+	/** Con `folderId` y `onCambio` se muestran las acciones (actualizar clave, pausar, pedir lectura). */
+	folderId?: string;
+	onCambio?: (d: AnsesCarpeta) => void;
+	onVerExpedientes?: () => void;
+}) {
 	const { borde } = useBorde();
 	const est = estado(data);
+	const [ocupado, setOcupado] = useState(false);
+	const [pideClave, setPideClave] = useState(false);
+	const [clave, setClave] = useState("");
+	const claveRechazada = ["clave_rechazada", "segundo_factor"].includes(data.estado.statusReason || "");
+
+	const hacer = async (accion: () => Promise<AnsesCarpeta>, ok: string) => {
+		setOcupado(true);
+		try {
+			onCambio?.(await accion());
+			avisar(ok);
+			return true;
+		} catch (e: any) {
+			avisar(mensajeDe(e, "No se pudo completar la acción"), "error");
+			return false;
+		} finally {
+			setOcupado(false);
+		}
+	};
 
 	return (
 		<Stack spacing={3} data-testid="anses-resumen">
@@ -242,12 +294,91 @@ export function AnsesResumen({ data, onVerExpedientes }: { data: AnsesCarpeta; o
 				</Stack>
 			</Box>
 
-			{onVerExpedientes && data.expedientes.length > 0 && (
-				<Box>
+			{claveRechazada && (
+				<Alert severity="error">
+					{MOTIVOS[data.estado.statusReason || ""]}. El seguimiento queda en pausa hasta que cargues la clave nueva: no se vuelve a intentar
+					con la anterior para no bloquearla.
+				</Alert>
+			)}
+
+			<Stack direction="row" flexWrap="wrap" gap={1}>
+				{onVerExpedientes && data.expedientes.length > 0 && (
 					<Button size="small" variant="outlined" onClick={onVerExpedientes} sx={{ textTransform: "none" }}>
 						Ver los {data.expedientes.length} expedientes administrativos y sus archivos
 					</Button>
-				</Box>
+				)}
+				{folderId && onCambio && (
+					<>
+						<Button
+							size="small"
+							variant={claveRechazada ? "contained" : "text"}
+							disabled={ocupado}
+							onClick={() => setPideClave(true)}
+							sx={{ textTransform: "none" }}
+						>
+							Actualizar clave
+						</Button>
+						{!claveRechazada && data.estado.enabled && (
+							<Button
+								size="small"
+								disabled={ocupado}
+								onClick={() => hacer(() => pedirLecturaAnses(folderId), "Lectura completa pedida. Sale en la próxima pasada.")}
+								sx={{ textTransform: "none" }}
+							>
+								Pedir lectura completa
+							</Button>
+						)}
+						<Button
+							size="small"
+							color="inherit"
+							disabled={ocupado}
+							onClick={() =>
+								hacer(
+									() => actualizarAnses(folderId, { enabled: !data.estado.enabled }),
+									data.estado.enabled ? "Seguimiento en pausa" : "Seguimiento reanudado",
+								)
+							}
+							sx={{ textTransform: "none" }}
+						>
+							{data.estado.enabled ? "Pausar seguimiento" : "Reanudar seguimiento"}
+						</Button>
+					</>
+				)}
+			</Stack>
+
+			{folderId && (
+				<Dialog open={pideClave} onClose={() => !ocupado && setPideClave(false)} maxWidth="xs" fullWidth>
+					<DialogTitle>Actualizar la clave de Mi ANSES</DialogTitle>
+					<DialogContent>
+						<TextField
+							autoFocus
+							fullWidth
+							type="password"
+							label="Clave de la Seguridad Social"
+							value={clave}
+							onChange={(e) => setClave(e.target.value)}
+							autoComplete="new-password"
+							sx={{ mt: 1 }}
+						/>
+					</DialogContent>
+					<DialogActions>
+						<Button onClick={() => setPideClave(false)} disabled={ocupado} color="inherit">
+							Cancelar
+						</Button>
+						<Button
+							variant="contained"
+							disabled={ocupado || !clave.trim()}
+							onClick={async () => {
+								if (await hacer(() => actualizarClaveAnses(folderId, clave), "Clave actualizada. Se vuelve a leer en la próxima pasada.")) {
+									setClave("");
+									setPideClave(false);
+								}
+							}}
+						>
+							Guardar
+						</Button>
+					</DialogActions>
+				</Dialog>
 			)}
 			<Seccion titulo="Prestaciones">
 				{data.prestaciones.length === 0 ? (
@@ -302,5 +433,144 @@ export function AnsesResumen({ data, onVerExpedientes }: { data: AnsesCarpeta; o
 				)}
 			</Seccion>
 		</Stack>
+	);
+}
+
+const soloDigitos = (v: string) => v.replace(/\D/g, "");
+
+// CUIL: 11 dígitos con dígito verificador (módulo 11). Mismo cálculo que el hub.
+export function cuilValido(cuil: string): boolean {
+	const d = soloDigitos(cuil);
+	if (d.length !== 11) return false;
+	const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+	const suma = pesos.reduce((acc, p, i) => acc + p * Number(d[i]), 0);
+	const resto = 11 - (suma % 11);
+	const verificador = resto === 11 ? 0 : resto === 10 ? 9 : resto;
+	return verificador === Number(d[10]);
+}
+
+/**
+ * Vincular Mi ANSES desde la carpeta: va dentro de «Etapa previa» cuando la carpeta todavía no tiene la clave.
+ * Con el Pack Previsional activo muestra el formulario; sin el pack, solo si está en venta, avisa que es parte del pack.
+ * Sin pack y sin venta no muestra nada.
+ */
+export function AnsesVincular({
+	folderId,
+	pack,
+	onVinculado,
+}: {
+	folderId: string;
+	pack: AnsesPack | null;
+	onVinculado: (d: AnsesCarpeta) => void;
+}) {
+	const { borde } = useBorde();
+	const [abierto, setAbierto] = useState(false);
+	const [guardando, setGuardando] = useState(false);
+	const [cuil, setCuil] = useState("");
+	const [clave, setClave] = useState("");
+	const [etiqueta, setEtiqueta] = useState("");
+	const [frecuenciaDias, setFrecuenciaDias] = useState<7 | 15>(7);
+	const [consentimiento, setConsentimiento] = useState(false);
+
+	if (!pack || (!pack.activo && !pack.enVenta)) return null;
+
+	const sinCupo = pack.activo && pack.disponibles < 1;
+	const cuilConError = cuil.trim() !== "" && !cuilValido(cuil);
+	const listo = cuilValido(cuil) && clave.trim() !== "" && consentimiento;
+
+	const guardar = async () => {
+		setGuardando(true);
+		try {
+			const d = await vincularAnses(folderId, {
+				cuil: soloDigitos(cuil),
+				clave,
+				etiqueta: etiqueta.trim() || undefined,
+				frecuenciaDias,
+				consentimiento,
+			});
+			setClave("");
+			setAbierto(false);
+			avisar("Mi ANSES vinculado. La primera lectura sale en la próxima pasada.");
+			onVinculado(d);
+		} catch (e: any) {
+			avisar(mensajeDe(e, "No se pudo vincular Mi ANSES"), "error");
+		} finally {
+			setGuardando(false);
+		}
+	};
+
+	return (
+		<Box sx={{ p: 1.75, border: borde, borderRadius: 1.5 }} data-testid="anses-vincular">
+			<Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={1.5}>
+				<Stack direction="row" spacing={1.25} alignItems="center">
+					<SecurityUser size={22} color={BRAND_BLUE} variant="Bulk" />
+					<Box>
+						<Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+							Trámite administrativo · Mi ANSES
+						</Typography>
+						<Typography variant="caption" color="text.secondary">
+							{!pack.activo
+								? "Seguí los expedientes, la historia laboral y las prestaciones de tu cliente. Es parte del Pack Previsional."
+								: sinCupo
+								? `Ya vinculaste los ${pack.maxClientes} clientes de tu Pack Previsional. Sumá un bloque para vincular más.`
+								: `Vinculá la Clave de la Seguridad Social de tu cliente para seguir sus expedientes. Te quedan ${pack.disponibles} de ${pack.maxClientes} clientes.`}
+						</Typography>
+					</Box>
+				</Stack>
+				{pack.activo && !sinCupo && (
+					<Button variant="contained" size="small" onClick={() => setAbierto(true)} sx={{ textTransform: "none", flexShrink: 0 }}>
+						Vincular Mi ANSES
+					</Button>
+				)}
+			</Stack>
+
+			<Dialog open={abierto} onClose={() => !guardando && setAbierto(false)} maxWidth="xs" fullWidth>
+				<DialogTitle>Vincular Mi ANSES a esta carpeta</DialogTitle>
+				<DialogContent>
+					<Stack spacing={2} sx={{ mt: 1 }}>
+						<TextField
+							autoFocus
+							label="CUIL del cliente"
+							value={cuil}
+							onChange={(e) => setCuil(e.target.value)}
+							error={cuilConError}
+							helperText={cuilConError ? "El CUIL no es válido" : "11 dígitos, con o sin guiones"}
+							inputProps={{ inputMode: "numeric" }}
+							autoComplete="off"
+						/>
+						<TextField
+							type="password"
+							label="Clave de la Seguridad Social"
+							value={clave}
+							onChange={(e) => setClave(e.target.value)}
+							helperText="Se guarda cifrada. Si ANSES la rechaza, no se vuelve a intentar hasta que la actualices."
+							autoComplete="new-password"
+						/>
+						<TextField label="Nombre del cliente (opcional)" value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)} />
+						<TextField
+							select
+							label="Revisar expedientes"
+							value={frecuenciaDias}
+							onChange={(e) => setFrecuenciaDias(Number(e.target.value) === 15 ? 15 : 7)}
+						>
+							<MenuItem value={7}>Cada 7 días</MenuItem>
+							<MenuItem value={15}>Cada 15 días</MenuItem>
+						</TextField>
+						<FormControlLabel
+							control={<Checkbox checked={consentimiento} onChange={(e) => setConsentimiento(e.target.checked)} />}
+							label={<Typography variant="body2">El titular me autorizó a usar su clave para consultar Mi ANSES.</Typography>}
+						/>
+					</Stack>
+				</DialogContent>
+				<DialogActions>
+					<Button onClick={() => setAbierto(false)} disabled={guardando} color="inherit">
+						Cancelar
+					</Button>
+					<Button variant="contained" onClick={guardar} disabled={!listo || guardando}>
+						{guardando ? "Guardando…" : "Vincular"}
+					</Button>
+				</DialogActions>
+			</Dialog>
+		</Box>
 	);
 }

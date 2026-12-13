@@ -48,10 +48,61 @@ export interface AnsesCarpeta {
 	novedades: { tipo: string; numero: string | null; antes: string | null; despues: string | null; detectadaEl: string | null }[];
 }
 
-/** Lo leído de Mi ANSES para la carpeta, o null si la carpeta no tiene Mi ANSES asociado. */
-export async function getAnsesCarpeta(folderId: string): Promise<AnsesCarpeta | null> {
+/**
+ * Pack Previsional del dueño de la carpeta (adicional `previsional_pack`): habilita vincular Mi ANSES,
+ * con un cupo de clientes. `enVenta` dice si se ofrece a quien no lo tiene.
+ */
+export interface AnsesPack {
+	activo: boolean;
+	maxClientes: number;
+	usados: number;
+	disponibles: number;
+	clientesPorBloque: number;
+	enVenta: boolean;
+}
+
+export interface AnsesDeLaCarpeta {
+	/** null si la carpeta no tiene Mi ANSES vinculado. */
+	data: AnsesCarpeta | null;
+	pack: AnsesPack | null;
+}
+
+/** Lo leído de Mi ANSES para la carpeta y el pack del dueño. */
+export async function getAnsesCarpeta(folderId: string): Promise<AnsesDeLaCarpeta> {
 	const res = await axios.get(`${API}/api/previsional/anses/folder/${folderId}`);
-	return res.data?.data || null;
+	return { data: res.data?.data || null, pack: res.data?.pack || null };
+}
+
+export interface AnsesAlta {
+	cuil: string;
+	clave: string;
+	etiqueta?: string;
+	frecuenciaDias: 7 | 15;
+	consentimiento: boolean;
+}
+
+/** Vincula Mi ANSES a la carpeta. Exige el Pack Previsional y cupo libre. */
+export async function vincularAnses(folderId: string, alta: AnsesAlta): Promise<AnsesCarpeta> {
+	const res = await axios.post(`${API}/api/previsional/anses/folder/${folderId}`, alta);
+	return res.data.data;
+}
+
+/** Pausa o reanuda el seguimiento, o cambia la frecuencia. */
+export async function actualizarAnses(folderId: string, cambios: { enabled?: boolean; frecuenciaDias?: 7 | 15 }): Promise<AnsesCarpeta> {
+	const res = await axios.patch(`${API}/api/previsional/anses/folder/${folderId}`, cambios);
+	return res.data.data;
+}
+
+/** Reemplaza la clave (por ejemplo, después de que ANSES la rechazó). */
+export async function actualizarClaveAnses(folderId: string, clave: string): Promise<AnsesCarpeta> {
+	const res = await axios.put(`${API}/api/previsional/anses/folder/${folderId}/clave`, { clave });
+	return res.data.data;
+}
+
+/** Pide una lectura completa (expedientes, archivos, historia laboral). Tiene un tope por carpeta. */
+export async function pedirLecturaAnses(folderId: string): Promise<AnsesCarpeta> {
+	const res = await axios.post(`${API}/api/previsional/anses/folder/${folderId}/reconsulta`);
+	return res.data.data;
 }
 
 /** Enlace temporal (5 minutos) a un archivo digital del expediente. */

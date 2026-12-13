@@ -70,8 +70,8 @@ import { useExpedienteChatAccess } from "hooks/useExpedienteChatAccess";
 import { marcarFolderVisto } from "store/reducers/folder";
 import HistorialTab from "./components/HistorialTab";
 import SeguimientoTab from "./components/SeguimientoTab";
-import { AnsesExpedientes, AnsesResumen } from "./components/MiAnses";
-import { AnsesCarpeta, getAnsesCarpeta } from "api/anses";
+import { AnsesExpedientes, AnsesResumen, AnsesVincular } from "./components/MiAnses";
+import { AnsesCarpeta, AnsesPack, getAnsesCarpeta } from "api/anses";
 import LinkToJudicialPower from "sections/apps/folders/LinkToJudicialPower";
 import UnlinkFolderDialog from "sections/apps/folders/UnlinkFolderDialog";
 import LinkToPJIol, { PortalIol } from "sections/apps/folders/LinkToPJIol";
@@ -186,12 +186,19 @@ const Details = () => {
 	// Mi ANSES (solo si la carpeta tiene una Clave de la Seguridad Social asociada): los expedientes administrativos
 	// van en «Expedientes relacionados» y el resumen, dentro de «Etapa previa» de Información General.
 	const [ansesData, setAnsesData] = useState<AnsesCarpeta | null>(null);
+	// Pack Previsional del dueño de la carpeta: con el pack se puede vincular la clave desde «Etapa previa».
+	const [ansesPack, setAnsesPack] = useState<AnsesPack | null>(null);
 	useEffect(() => {
 		let vigente = true;
 		setAnsesData(null);
+		setAnsesPack(null);
 		if (!id) return;
 		getAnsesCarpeta(id)
-			.then((d) => vigente && setAnsesData(d))
+			.then((r) => {
+				if (!vigente) return;
+				setAnsesData(r.data);
+				setAnsesPack(r.pack);
+			})
 			.catch(() => vigente && setAnsesData(null));
 		return () => {
 			vigente = false;
@@ -1452,7 +1459,13 @@ const Details = () => {
 							basicDataComponent={MemoizedFolderData}
 							mediationDataComponent={MemoizedPreJudData}
 							judicialDataComponent={MemoizedJudData}
-							ansesComponent={ansesData ? <AnsesResumen data={ansesData} onVerExpedientes={() => selectTab(5)} /> : undefined}
+							ansesComponent={
+								ansesData ? (
+									<AnsesResumen data={ansesData} folderId={id} onCambio={setAnsesData} onVerExpedientes={() => selectTab(5)} />
+								) : id && (ansesPack?.activo || ansesPack?.enVenta) ? (
+									<AnsesVincular folderId={id} pack={ansesPack} onVinculado={setAnsesData} />
+								) : undefined
+							}
 							ansesStatus={
 								ansesData ? (ansesData.estado.statusReason === "ok" ? "al día" : ansesData.leidoEl ? "con avisos" : "sin leer") : undefined
 							}
