@@ -184,7 +184,7 @@ const Details = () => {
 	// existe para carpetas PJN de usuarios con acceso.
 	const chatAccess = useExpedienteChatAccess();
 	// Mi ANSES (solo si la carpeta tiene una Clave de la Seguridad Social asociada): los expedientes administrativos
-	// van en «Expedientes relacionados» y el resumen, como subsección de Información General.
+	// van en «Expedientes relacionados» y el resumen, dentro de «Etapa previa» de Información General.
 	const [ansesData, setAnsesData] = useState<AnsesCarpeta | null>(null);
 	useEffect(() => {
 		let vigente = true;
@@ -1454,7 +1454,7 @@ const Details = () => {
 							judicialDataComponent={MemoizedJudData}
 							ansesComponent={ansesData ? <AnsesResumen data={ansesData} onVerExpedientes={() => selectTab(5)} /> : undefined}
 							ansesStatus={
-								ansesData ? (ansesData.estado.statusReason === "ok" ? "Al día" : ansesData.leidoEl ? "Con avisos" : "Sin leer") : undefined
+								ansesData ? (ansesData.estado.statusReason === "ok" ? "al día" : ansesData.leidoEl ? "con avisos" : "sin leer") : undefined
 							}
 							isLoader={isLoader}
 						/>

@@ -216,7 +216,7 @@ export function AnsesExpedientes({ folderId, data }: { folderId: string; data: A
 }
 
 /**
- * Resumen de Mi ANSES (estado de la lectura, prestaciones e historia laboral): va como subsección de Información General.
+ * Resumen de Mi ANSES (estado de la lectura, prestaciones e historia laboral): va dentro de «Etapa previa» de Información General, debajo de la mediación.
  */
 export function AnsesResumen({ data, onVerExpedientes }: { data: AnsesCarpeta; onVerExpedientes?: () => void }) {
 	const { borde } = useBorde();
@@ -230,7 +230,7 @@ export function AnsesResumen({ data, onVerExpedientes }: { data: AnsesCarpeta; o
 						<SecurityUser size={22} color={BRAND_BLUE} variant="Bulk" />
 						<Box>
 							<Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-								Mi ANSES{data.estado.etiqueta ? ` · ${data.estado.etiqueta}` : ""}
+								Trámite administrativo · Mi ANSES{data.estado.etiqueta ? ` · ${data.estado.etiqueta}` : ""}
 							</Typography>
 							<Typography variant="caption" color="text.secondary">
 								CUIL {data.estado.cuilMasked} · Última lectura: {fechaHora(data.estado.lastSync)}

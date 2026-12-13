@@ -1,6 +1,6 @@
-import React, { useEffect, useState, ReactNode, SyntheticEvent } from "react";
+import React, { useState, ReactNode, SyntheticEvent } from "react";
 import { Box, Tabs, Tab, Stack, Typography, useTheme, alpha, Skeleton, useMediaQuery, Drawer, IconButton } from "@mui/material";
-import { Folder2, DocumentText, Judge, TickCircle, Menu, SecurityUser } from "iconsax-react";
+import { Folder2, DocumentText, Judge, TickCircle, Menu } from "iconsax-react";
 import MainCard from "components/MainCard";
 import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
 
@@ -9,7 +9,8 @@ interface InfoTabsVerticalProps {
 	basicDataComponent: ReactNode;
 	mediationDataComponent: ReactNode;
 	judicialDataComponent: ReactNode;
-	// Mi ANSES: subsección opcional, solo si la carpeta tiene la clave asociada. No cuenta para la completitud.
+	// Trámite administrativo (Mi ANSES): se muestra dentro de «Etapa previa», debajo de la mediación,
+	// solo si la carpeta tiene la clave asociada.
 	ansesComponent?: ReactNode;
 	ansesStatus?: string;
 	isLoader?: boolean;
@@ -51,10 +52,6 @@ const InfoTabsVertical = ({
 	isLoader,
 }: InfoTabsVerticalProps) => {
 	const [value, setValue] = useState(0);
-	// Al pasar a una carpeta sin Mi ANSES estando en esa subsección, volver a Datos básicos.
-	useEffect(() => {
-		if (!ansesComponent && value === 3) setValue(0);
-	}, [ansesComponent, value]);
 	const [mobileOpen, setMobileOpen] = useState(false);
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
@@ -130,14 +127,16 @@ const InfoTabsVertical = ({
 		},
 		{
 			value: 1,
-			label: "Mediación",
+			// «Etapa previa»: todo lo anterior al juicio — mediación y trámites administrativos (ANSES u otros organismos).
+			label: "Etapa previa",
 			icon: <DocumentText size={18} />,
-			description: "Proceso de mediación",
-			hasData: hasMediationData(),
+			description: "Mediación y trámites administrativos",
+			hasData: hasMediationData() || !!ansesComponent,
 			status: (() => {
 				// Una carpeta sin ningún dato de mediación no tiene una mediación
 				// "Terminada": simplemente no la hubo (o no se cargó). Antes toda
 				// carpeta judicial decía "Terminada" sin haber mediado nunca.
+				if (!hasMediationData() && ansesComponent) return ansesStatus ? `ANSES: ${ansesStatus}` : "Trámite en ANSES";
 				if (!hasMediationData()) return "Sin registrar";
 				if (folderData?.status === "Cerrada") return "Terminada";
 				if (folderData?.judFolder?.numberJudFolder) return "Terminada";
@@ -156,22 +155,10 @@ const InfoTabsVertical = ({
 				return "Sin iniciar";
 			})(),
 		},
-		...(ansesComponent
-			? [
-					{
-						value: 3,
-						label: "ANSES",
-						icon: <SecurityUser size={18} />,
-						description: "Datos de Mi ANSES",
-						hasData: true,
-						status: ansesStatus || "Asociado",
-					},
-			  ]
-			: []),
 	];
 
 	const totalSections = 3;
-	const completedSections = tabs.filter((tab) => tab.value < 3 && tab.hasData).length;
+	const completedSections = tabs.filter((tab) => tab.hasData).length;
 	const completionPct = (completedSections / totalSections) * 100;
 
 	// Sidebar — brand-aligned
@@ -478,7 +465,7 @@ const InfoTabsVertical = ({
 										</Typography>
 									</Stack>
 									<Typography sx={{ fontSize: "0.88rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.005em" }}>
-										{(tabs[value] || tabs[0]).label}
+										{tabs[value].label}
 									</Typography>
 								</Stack>
 							</Box>
@@ -500,15 +487,11 @@ const InfoTabsVertical = ({
 										</TabPanel>
 										<TabPanel value={value} index={1}>
 											{mediationDataComponent}
+											{ansesComponent && <Box sx={{ mt: 3 }}>{ansesComponent}</Box>}
 										</TabPanel>
 										<TabPanel value={value} index={2}>
 											{judicialDataComponent}
 										</TabPanel>
-										{ansesComponent && (
-											<TabPanel value={value} index={3}>
-												{ansesComponent}
-											</TabPanel>
-										)}
 									</>
 								)}
 							</Box>
@@ -553,15 +536,11 @@ const InfoTabsVertical = ({
 										</TabPanel>
 										<TabPanel value={value} index={1}>
 											{mediationDataComponent}
+											{ansesComponent && <Box sx={{ mt: 3 }}>{ansesComponent}</Box>}
 										</TabPanel>
 										<TabPanel value={value} index={2}>
 											{judicialDataComponent}
 										</TabPanel>
-										{ansesComponent && (
-											<TabPanel value={value} index={3}>
-												{ansesComponent}
-											</TabPanel>
-										)}
 									</>
 								)}
 							</Box>
