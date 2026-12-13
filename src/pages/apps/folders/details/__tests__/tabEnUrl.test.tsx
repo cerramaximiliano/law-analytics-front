@@ -73,7 +73,7 @@ describe("tabParams", () => {
 		expect(tabIndexFromParam("historial", false)).toBe(4);
 		expect(tabIndexFromParam("relaciones", false)).toBe(5);
 		for (const [index, param] of Object.entries(TAB_PARAM_BY_INDEX)) {
-			expect(tabIndexFromParam(param, true)).toBe(Number(index));
+			expect(tabIndexFromParam(param, true, true)).toBe(Number(index));
 		}
 	});
 

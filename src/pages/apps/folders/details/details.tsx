@@ -39,6 +39,7 @@ import {
 	Star1,
 	FolderConnection,
 	More,
+	SecurityUser,
 } from "iconsax-react";
 import MainCard from "components/MainCard";
 import { useBreadcrumb } from "contexts/BreadcrumbContext";
@@ -70,6 +71,8 @@ import { useExpedienteChatAccess } from "hooks/useExpedienteChatAccess";
 import { marcarFolderVisto } from "store/reducers/folder";
 import HistorialTab from "./components/HistorialTab";
 import SeguimientoTab from "./components/SeguimientoTab";
+import MiAnsesTab from "./components/MiAnsesTab";
+import { AnsesCarpeta, getAnsesCarpeta } from "api/anses";
 import LinkToJudicialPower from "sections/apps/folders/LinkToJudicialPower";
 import UnlinkFolderDialog from "sections/apps/folders/UnlinkFolderDialog";
 import LinkToPJIol, { PortalIol } from "sections/apps/folders/LinkToPJIol";
@@ -181,6 +184,19 @@ const Details = () => {
 	// Chat con IA sobre el expediente (feature expediente_chat): la pestaña solo
 	// existe para carpetas PJN de usuarios con acceso.
 	const chatAccess = useExpedienteChatAccess();
+	// Mi ANSES: la pestaña solo existe si la carpeta tiene una Clave de la Seguridad Social asociada.
+	const [ansesData, setAnsesData] = useState<AnsesCarpeta | null>(null);
+	useEffect(() => {
+		let vigente = true;
+		setAnsesData(null);
+		if (!id) return;
+		getAnsesCarpeta(id)
+			.then((d) => vigente && setAnsesData(d))
+			.catch(() => vigente && setAnsesData(null));
+		return () => {
+			vigente = false;
+		};
+	}, [id]);
 	// Abrir la carpeta la da por vista: resetea el "N sin ver" del listado y la marca «Visto».
 	// Antes solo lo hacía la pestaña Actividad, y desde la lista se entra por Información General
 	// (pedido de Silvia, 10/12/2026). Se repite al entrar a Actividad por si llegó algo con la carpeta abierta.
@@ -339,9 +355,9 @@ const Details = () => {
 			setTabValue(1);
 			return;
 		}
-		const index = tabIndexFromParam(searchParams.get("tab"), chatAccess.allowed);
+		const index = tabIndexFromParam(searchParams.get("tab"), chatAccess.allowed, !!ansesData);
 		if (index !== null) setTabValue(index);
-	}, [id, searchParams, chatAccess.allowed]);
+	}, [id, searchParams, chatAccess.allowed, ansesData]);
 
 	// Handle folder not found - redirect after showing message
 	useEffect(() => {
@@ -490,7 +506,7 @@ const Details = () => {
 		const key = `${folder._id}:${tabValue}`;
 		if (lastDetailViewKey.current === key) return;
 		lastDetailViewKey.current = key;
-		const tabNames = ["general", "actividad", "gestion", "recursos", "historial", "relaciones", "chat", "seguimiento"];
+		const tabNames = ["general", "actividad", "gestion", "recursos", "historial", "relaciones", "chat", "seguimiento", "anses"];
 		trackActivity("folder_detail_view", { tab: tabNames[tabValue] ?? String(tabValue) });
 	}, [folder?._id, id, tabValue]);
 
@@ -564,6 +580,18 @@ const Details = () => {
 						},
 				  ]
 				: []),
+			...(ansesData
+				? [
+						{
+							value: 8,
+							label: "Mi ANSES",
+							icon: <SecurityUser size="20" />,
+							shortLabel: "ANSES",
+							ariaLabel: "Mi ANSES: expedientes, historia laboral y prestaciones",
+							badge: ansesData.novedades.length || undefined,
+						},
+				  ]
+				: []),
 			// Seguimiento es la anteúltima (16/11/2026): anotaciones del estudio + movimientos + cédulas.
 			{
 				value: 7,
@@ -581,7 +609,7 @@ const Details = () => {
 				ariaLabel: "Historial de Cambios",
 			},
 		],
-		[folder?.pjn, relacionesTotal, chatAccess.allowed],
+		[folder?.pjn, relacionesTotal, chatAccess.allowed, ansesData],
 	);
 
 	// Al pasar con las flechas de una causa PJN en Relaciones/Chat IA a una que no
@@ -1468,6 +1496,11 @@ const Details = () => {
 					{/* Seguimiento (value 7): se monta al abrirla, trae movimientos y cédulas */}
 					<TabPanel value={tabValue} index={7}>
 						{id && tabValue === 7 && <SeguimientoTab folderId={id} folderName={folder?.folderName} />}
+					</TabPanel>
+
+					{/* Mi ANSES (solo si la carpeta tiene la clave asociada) */}
+					<TabPanel value={tabValue} index={8}>
+						{id && ansesData && <MiAnsesTab folderId={id} data={ansesData} />}
 					</TabPanel>
 
 					{/* Tab 6: Expedientes relacionados (PJN) */}
