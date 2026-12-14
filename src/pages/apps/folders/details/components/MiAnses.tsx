@@ -542,7 +542,7 @@ function AnsesHistoria({ data }: { data: AnsesCarpeta }) {
 				</Typography>
 			)}
 			<TablaFija
-				alto={380}
+				alto={440}
 				anchoMin={460}
 				columnas={[
 					{ titulo: "Razón social", ancho: "40%" },
