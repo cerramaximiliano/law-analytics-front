@@ -44,6 +44,7 @@ import { ROLE_CONFIG } from "types/teams";
 import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
 import PricingTablesMcpAddon from "sections/mcp/PricingTablesMcpAddon";
 import PrevisionalPackSection from "sections/addons/PrevisionalPackSection";
+import AddonsGrid from "sections/addons/AddonsGrid";
 import PlanCheckoutAddonOption from "sections/mcp/PlanCheckoutAddonOption";
 import usePlanCheckoutAddon, { type PlanCheckoutAddonOptions } from "hooks/usePlanCheckoutAddon";
 import { activePercentOff, addAmounts, isAddonCompatiblePlan, PLAN_CHECKOUT_ADDON_CODES, planShortName } from "utils/planCheckoutAddon";
@@ -1935,9 +1936,11 @@ const Pricing = () => {
 			</Box>
 
 			{/* Add-on "Conectores de IA" (misma tarjeta y regla de visibilidad que /plans) */}
-			<PricingTablesMcpAddon gridAnchorId={PLANS_GRID_ID} subscriptionKey={mcpSubscriptionKey} />
-			{/* Add-on «Pack Previsional»: se muestra si la cuenta lo tiene o si está a la venta */}
-			<PrevisionalPackSection variant="planes" />
+			<AddonsGrid sx={{ mt: { xs: 2, md: 3 } }}>
+				<PricingTablesMcpAddon gridAnchorId={PLANS_GRID_ID} subscriptionKey={mcpSubscriptionKey} />
+				{/* Add-on «Pack Previsional»: se muestra si la cuenta lo tiene o si está a la venta */}
+				<PrevisionalPackSection />
+			</AddonsGrid>
 			{addonCheckout.dialogs}
 
 			{/* Diálogo para mostrar los documentos legales */}

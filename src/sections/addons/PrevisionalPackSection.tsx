@@ -8,28 +8,28 @@
  */
 
 import { useEffect, useState } from "react";
-import { Box, Grid, LinearProgress, Stack, Typography } from "@mui/material";
+import { Box, LinearProgress, Stack, Typography } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
-import { SecurityUser } from "iconsax-react";
+import { InfoCircle, SecurityUser, TickCircle } from "iconsax-react";
 
 import { getPrevisionalPack, type AnsesPack } from "api/anses";
 import { usePublicAddons } from "hooks/usePublicAddons";
 import McpSectionShell from "sections/mcp/McpSectionShell";
+import { formatMonthlyPrice } from "utils/mcpBannerCopy";
 
 const BRAND_BLUE = "#3A7BFF";
 export const PREVISIONAL_PACK_NAME = "Pack Previsional";
 
 export const isPrevisionalPackVisible = (pack: AnsesPack | null) => !!pack && (pack.activo || pack.enVenta);
 
-const precioTexto = (monto: number | null | undefined, moneda: string | undefined) =>
-	monto == null ? null : `${(moneda || "usd").toUpperCase()} ${monto.toLocaleString("es-AR")} por mes`;
+const BENEFICIOS = [
+	"Expedientes administrativos de ANSES con sus archivos digitales",
+	"Historia laboral y beneficios de cada cliente",
+	"Recibos de haberes mes a mes, con su PDF",
+	"Seguimiento automático y aviso por correo ante novedades",
+];
 
-interface Props {
-	/** "cuenta": dentro de la grilla de Cuenta → Suscripción. "planes": bloque suelto en la página de planes. */
-	variant?: "cuenta" | "planes";
-}
-
-const PrevisionalPackSection = ({ variant = "cuenta" }: Props) => {
+const PrevisionalPackSection = () => {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
 	const [pack, setPack] = useState<AnsesPack | null>(null);
@@ -53,79 +53,99 @@ const PrevisionalPackSection = ({ variant = "cuenta" }: Props) => {
 	if (!isPrevisionalPackVisible(pack) || !pack) return null;
 
 	const publico = addons.find((a) => String(a.key) === "previsional_pack");
-	const precio = precioTexto(publico?.priceMonthly, publico?.currency);
+	const precio = publico?.priceMonthly != null ? formatMonthlyPrice(publico.priceMonthly, publico.currency) : null;
 	const porBloque = pack.clientesPorBloque;
 	const b = pack.bloques;
+	const totalBloques = b?.total ?? Math.round(pack.maxClientes / (porBloque || 1));
 	const origen = !b
-		? ""
+		? null
 		: b.comprados && b.otorgados
-		? `${b.comprados} contratado(s) y ${b.otorgados} otorgado(s)`
+		? `${b.comprados} en tu suscripción y ${b.otorgados} otorgado${b.otorgados === 1 ? "" : "s"} por Law Analytics.`
 		: b.otorgados
-		? "otorgado por Law Analytics, sin cargo"
-		: "en tu suscripción";
+		? "Otorgado por Law Analytics, sin cargo."
+		: "Incluido en tu suscripción.";
 	const uso = pack.maxClientes ? Math.min(100, Math.round((pack.usados / pack.maxClientes) * 100)) : 0;
+	const verde = theme.palette.success.main;
 
-	const cuerpo = (
-		<McpSectionShell
-			eyebrow="Add-on"
-			title={PREVISIONAL_PACK_NAME}
-			subtitle={`Mi ANSES de tus clientes y cálculos previsionales · ${porBloque} clientes por bloque`}
-			icon={<SecurityUser size={18} variant="Bulk" />}
-			rightSlot={
-				pack.activo ? (
-					<Box
-						sx={{
-							display: "inline-flex",
-							alignItems: "center",
-							gap: 0.5,
-							px: 0.75,
-							py: 0.375,
-							borderRadius: 0.625,
-							bgcolor: alpha(theme.palette.success.main, isDark ? 0.16 : 0.1),
-							border: `1px solid ${alpha(theme.palette.success.main, isDark ? 0.32 : 0.22)}`,
-						}}
-					>
-						<Box sx={{ width: 5, height: 5, borderRadius: "50%", bgcolor: "success.main" }} />
-						<Typography
-							sx={{
-								fontSize: "0.62rem",
-								fontWeight: 600,
-								color: "success.main",
-								letterSpacing: "0.04em",
-								textTransform: "uppercase",
-								lineHeight: 1,
-							}}
+	return (
+		<Box data-testid="previsional-pack-section" sx={{ minWidth: 0 }}>
+			<McpSectionShell
+				eyebrow="Add-on"
+				title={PREVISIONAL_PACK_NAME}
+				subtitle="Mi ANSES de tus clientes y cálculos previsionales"
+				icon={<SecurityUser size={18} variant="Bulk" />}
+			>
+				{/* Misma estructura que el panel de Conectores de IA (McpAddonCard variant="panel"). */}
+				<Stack spacing={1.75} data-testid="previsional-pack">
+					<Stack direction="row" spacing={1.5} alignItems="center">
+						<Box sx={{ minWidth: 0, flex: 1 }}>
+							<Typography variant="body2" sx={{ fontWeight: 600 }}>
+								Mi ANSES en cada carpeta
+							</Typography>
+							<Typography variant="caption" color="text.secondary">
+								{porBloque} clientes por bloque · con la Clave de la Seguridad Social de cada cliente
+							</Typography>
+						</Box>
+						{!pack.activo && precio && <Typography sx={{ fontWeight: 700, color: BRAND_BLUE, whiteSpace: "nowrap" }}>{precio}</Typography>}
+					</Stack>
+
+					{!pack.activo && (
+						<Box
+							component="ul"
+							sx={{ m: 0, p: 0, listStyle: "none", display: "grid", gap: 0.75, columnGap: 2, gridTemplateColumns: "1fr" }}
 						>
-							Activo
-						</Typography>
-					</Box>
-				) : undefined
-			}
-		>
-			<Stack spacing={1.5} data-testid="previsional-pack">
-				{pack.activo ? (
-					<>
-						<Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 1, sm: 4 }}>
-							<Box>
-								<Typography variant="caption" color="text.secondary">
-									Bloques
-								</Typography>
-								<Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-									{b?.total ?? Math.round(pack.maxClientes / (porBloque || 1))}
-								</Typography>
-								{origen && (
-									<Typography variant="caption" color="text.secondary">
-										{origen}
+							{BENEFICIOS.map((t) => (
+								<Stack key={t} component="li" direction="row" spacing={0.75} alignItems="flex-start">
+									<TickCircle size={15} variant="Bulk" color={BRAND_BLUE} style={{ flexShrink: 0, marginTop: 2 }} />
+									<Typography variant="body2" color="text.secondary">
+										{t}
 									</Typography>
+								</Stack>
+							))}
+						</Box>
+					)}
+
+					{pack.activo ? (
+						<>
+							<Stack spacing={0.75}>
+								<Box
+									sx={{
+										display: "inline-flex",
+										alignItems: "center",
+										gap: 0.75,
+										alignSelf: "flex-start",
+										px: 1,
+										py: 0.25,
+										borderRadius: 10,
+										bgcolor: alpha(verde, isDark ? 0.18 : 0.1),
+										border: `1px solid ${alpha(verde, isDark ? 0.4 : 0.28)}`,
+									}}
+								>
+									<Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: verde }} />
+									<Typography sx={{ fontSize: "0.72rem", fontWeight: 600, color: verde, lineHeight: 1.6 }}>
+										Activo · {totalBloques} bloque{totalBloques === 1 ? "" : "s"}
+									</Typography>
+								</Box>
+								{origen && (
+									<Stack direction="row" spacing={0.75} alignItems="flex-start" sx={{ color: "text.secondary" }}>
+										<Box sx={{ flexShrink: 0, mt: "1px", display: "flex" }}>
+											<InfoCircle size={16} variant="Bulk" />
+										</Box>
+										<Typography variant="body2" color="text.secondary">
+											{origen} La clave de cada cliente se vincula desde su carpeta, en Información General → Etapa previa.
+										</Typography>
+									</Stack>
 								)}
-							</Box>
-							<Box sx={{ flex: 1, minWidth: 0 }}>
-								<Typography variant="caption" color="text.secondary">
-									Clientes con Mi ANSES vinculado
-								</Typography>
-								<Typography variant="subtitle1" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
-									{pack.usados} de {pack.maxClientes}
-								</Typography>
+							</Stack>
+							<Box>
+								<Stack direction="row" justifyContent="space-between" alignItems="baseline">
+									<Typography variant="caption" color="text.secondary">
+										Clientes con Mi ANSES vinculado
+									</Typography>
+									<Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+										{pack.usados} de {pack.maxClientes}
+									</Typography>
+								</Stack>
 								<LinearProgress
 									variant="determinate"
 									value={uso}
@@ -137,39 +157,26 @@ const PrevisionalPackSection = ({ variant = "cuenta" }: Props) => {
 										"& .MuiLinearProgress-bar": { bgcolor: BRAND_BLUE },
 									}}
 								/>
+								{pack.disponibles === 0 && (
+									<Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+										Ya usaste todos los lugares: para sumar clientes hace falta otro bloque.
+									</Typography>
+								)}
 							</Box>
-						</Stack>
-						<Typography variant="body2" color="text.secondary">
-							La clave de cada cliente se vincula desde su carpeta, en Información General → Etapa previa.
-							{pack.disponibles === 0 ? " Ya usaste todos los lugares: para sumar clientes hace falta otro bloque." : ""}
-						</Typography>
-					</>
-				) : (
-					<>
-						<Typography variant="body2">
-							Seguimiento de Mi ANSES de tus clientes (expedientes administrativos, historia laboral, beneficios y recibos de haberes) y
-							cálculos previsionales. Cada bloque incluye {porBloque} clientes.
-						</Typography>
-						{precio && (
-							<Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-								{precio} por bloque
+						</>
+					) : (
+						<Stack direction="row" spacing={0.75} alignItems="flex-start" sx={{ color: "text.secondary" }}>
+							<Box sx={{ flexShrink: 0, mt: "1px", display: "flex" }}>
+								<InfoCircle size={16} variant="Bulk" />
+							</Box>
+							<Typography variant="body2" color="text.secondary">
+								Se suma a tu plan Estándar, Pro o Premium. Para contratarlo, escribinos a soporte@lawanalytics.app.
 							</Typography>
-						)}
-						<Typography variant="body2" color="text.secondary">
-							Disponible sobre los planes Estándar, Pro y Premium. Para sumarlo, escribinos a soporte@lawanalytics.app.
-						</Typography>
-					</>
-				)}
-			</Stack>
-		</McpSectionShell>
-	);
-
-	return variant === "cuenta" ? (
-		<Grid item xs={12}>
-			{cuerpo}
-		</Grid>
-	) : (
-		<Box sx={{ mt: { xs: 2, md: 3 } }}>{cuerpo}</Box>
+						</Stack>
+					)}
+				</Stack>
+			</McpSectionShell>
+		</Box>
 	);
 };
 

@@ -1,7 +1,7 @@
 /**
  * Sección del add-on "Conectores de IA" en /suscripciones/tables (vista logueada de planes).
  *
- * Reusa McpAddonCard (variant="plans") con la misma regla de visibilidad que el resto de las
+ * Reusa McpAddonCard (variant="panel", dentro de McpSectionShell) con la misma regla de visibilidad que el resto de las
  * superficies (isMcpAddonVisible: venta abierta, add-on ya activo, grant o adminBypass) y el
  * mismo flujo de alta/baja/reactivación (useMcpAddonActions dentro de la tarjeta).
  *
@@ -17,6 +17,8 @@ import { useLocation } from "react-router-dom";
 import { Box } from "@mui/material";
 
 import McpAddonCard from "sections/mcp/McpAddonCard";
+import McpSectionShell from "sections/mcp/McpSectionShell";
+import AiSparklesIcon from "components/icons/AiSparklesIcon";
 import useMcpAddon from "hooks/useMcpAddon";
 import { openSnackbar } from "store/reducers/snackbar";
 import { MCP_ADDON_ANCHOR, MCP_ADDON_NAME, isMcpAddonVisible } from "utils/mcpAddonState";
@@ -73,8 +75,15 @@ const PricingTablesMcpAddon = ({ gridAnchorId, subscriptionKey }: Props) => {
 	if (!show) return null;
 
 	return (
-		<Box id={MCP_ADDON_ANCHOR} data-testid="pricing-tables-mcp-addon" sx={{ mt: { xs: 2, md: 3 }, scrollMarginTop: 96 }}>
-			<McpAddonCard variant="plans" location="pricing_tables" onUpgradeClick={handleUpgrade} />
+		<Box id={MCP_ADDON_ANCHOR} data-testid="pricing-tables-mcp-addon" sx={{ minWidth: 0, scrollMarginTop: 96 }}>
+			<McpSectionShell
+				eyebrow="Add-on"
+				title={MCP_ADDON_NAME}
+				subtitle="Claude.ai y ChatGPT consultan tu cuenta en modo solo lectura"
+				icon={<AiSparklesIcon size={18} animated={false} sx={{ stroke: "currentColor" }} />}
+			>
+				<McpAddonCard variant="panel" location="pricing_tables" onUpgradeClick={handleUpgrade} />
+			</McpSectionShell>
 		</Box>
 	);
 };
