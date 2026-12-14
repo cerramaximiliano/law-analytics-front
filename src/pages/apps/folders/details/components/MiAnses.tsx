@@ -23,7 +23,6 @@ import {
 	Table,
 	TableBody,
 	TableCell,
-	TableContainer,
 	TableHead,
 	TableRow,
 	Typography,
@@ -163,6 +162,65 @@ const useBorde = () => {
 	// esCelular: en pantallas angostas las tablas anchas pasan a filas apiladas.
 	const esCelular = useMediaQuery(theme.breakpoints.down("sm"));
 	return { isDark, esCelular, borde: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.24 : 0.14)}` };
+};
+
+type Columna = { titulo: string; ancho: string; align?: "right" };
+
+/**
+ * Tabla con encabezado fijo de verdad: el encabezado va fuera de la zona que se desplaza, así la barra de
+ * desplazamiento recorre solo las filas y no lo tapa. Las dos tablas comparten anchos de columna y ambas reservan
+ * el lugar de la barra (scrollbar-gutter) para que las columnas queden alineadas.
+ */
+const TablaFija = ({
+	columnas,
+	alto,
+	anchoMin,
+	testId,
+	children,
+}: {
+	columnas: Columna[];
+	alto: number;
+	anchoMin?: number;
+	testId?: string;
+	children: React.ReactNode;
+}) => {
+	const { isDark, borde } = useBorde();
+	const cols = (
+		<colgroup>
+			{columnas.map((c) => (
+				<col key={c.titulo} style={{ width: c.ancho }} />
+			))}
+		</colgroup>
+	);
+	return (
+		<Box
+			sx={{ border: borde, borderRadius: 1.5, overflowX: "auto", overflowY: "hidden", colorScheme: isDark ? "dark" : "light" }}
+			data-testid={testId}
+		>
+			<Box sx={{ minWidth: anchoMin }}>
+				<Box sx={{ overflow: "hidden", scrollbarGutter: "stable", borderBottom: borde }}>
+					<Table size="small" sx={{ tableLayout: "fixed" }}>
+						{cols}
+						<TableHead>
+							<TableRow>
+								{columnas.map((c) => (
+									<TableCell key={c.titulo} align={c.align} sx={{ borderBottom: "none" }}>
+										{c.titulo}
+									</TableCell>
+								))}
+							</TableRow>
+						</TableHead>
+					</Table>
+				</Box>
+				<Box sx={{ maxHeight: alto, overflowY: "auto", overflowX: "hidden", scrollbarGutter: "stable" }} data-testid="tabla-filas">
+					<Table size="small" sx={{ tableLayout: "fixed", "& tr:last-of-type td": { borderBottom: "none" } }}>
+						{cols}
+						<TableBody>{children}</TableBody>
+					</Table>
+				</Box>
+			</Box>
+		</Box>
+	);
 };
 
 // Botones con el mismo criterio que el resto del detalle de carpeta (ver FolderPreJudDataImproved).
@@ -469,7 +527,6 @@ export function AnsesExpedientes({
 
 /** Historia laboral: períodos declarados y total SIPA. La tabla tiene alto máximo y se desplaza adentro. */
 function AnsesHistoria({ data }: { data: AnsesCarpeta }) {
-	const { isDark, borde } = useBorde();
 	const hl = data.historiaLaboral;
 	if (!hl || hl.periodos.length === 0)
 		return (
@@ -484,28 +541,25 @@ function AnsesHistoria({ data }: { data: AnsesCarpeta }) {
 					Total SIPA: {hl.total.anios} años {hl.total.meses} meses · leída el {fechaHora(hl.leidaEl)}
 				</Typography>
 			)}
-			<TableContainer sx={{ border: borde, borderRadius: 1.5, maxHeight: 420, colorScheme: isDark ? "dark" : "light" }}>
-				<Table size="small" stickyHeader>
-					<TableHead>
-						<TableRow>
-							<TableCell>Razón social</TableCell>
-							<TableCell>CUIT / cuenta</TableCell>
-							<TableCell>Desde</TableCell>
-							<TableCell>Hasta</TableCell>
-						</TableRow>
-					</TableHead>
-					<TableBody>
-						{hl.periodos.map((p, i) => (
-							<TableRow key={i}>
-								<TableCell>{p.razonSocial || "—"}</TableCell>
-								<TableCell>{p.cuit || "—"}</TableCell>
-								<TableCell>{periodo(p.desde)}</TableCell>
-								<TableCell>{periodo(p.hasta)}</TableCell>
-							</TableRow>
-						))}
-					</TableBody>
-				</Table>
-			</TableContainer>
+			<TablaFija
+				alto={380}
+				anchoMin={460}
+				columnas={[
+					{ titulo: "Razón social", ancho: "40%" },
+					{ titulo: "CUIT / cuenta", ancho: "26%" },
+					{ titulo: "Desde", ancho: "17%" },
+					{ titulo: "Hasta", ancho: "17%" },
+				]}
+			>
+				{hl.periodos.map((p, i) => (
+					<TableRow key={i}>
+						<TableCell>{p.razonSocial || "—"}</TableCell>
+						<TableCell>{p.cuit || "—"}</TableCell>
+						<TableCell>{periodo(p.desde)}</TableCell>
+						<TableCell>{periodo(p.hasta)}</TableCell>
+					</TableRow>
+				))}
+			</TablaFija>
 		</Box>
 	);
 }
@@ -514,7 +568,6 @@ function AnsesHistoria({ data }: { data: AnsesCarpeta }) {
  * Recibos de haberes por beneficio y por año, con la descarga del PDF de cada uno.
  */
 function AnsesRecibos({ folderId, data }: { folderId: string; data: AnsesCarpeta }) {
-	const { isDark, borde } = useBorde();
 	const beneficios = beneficiosDe(data);
 	const recibos = data.recibos || [];
 	const [benef, setBenef] = useState(
@@ -580,43 +633,40 @@ function AnsesRecibos({ folderId, data }: { folderId: string; data: AnsesCarpeta
 					Todavía no hay recibos leídos de este beneficio.
 				</Typography>
 			) : (
-				<TableContainer sx={{ border: borde, borderRadius: 1.5, maxHeight: 420, colorScheme: isDark ? "dark" : "light" }}>
-					<Table size="small" stickyHeader>
-						<TableHead>
-							<TableRow>
-								<TableCell>Período</TableCell>
-								<TableCell align="right">Haberes</TableCell>
-								<TableCell align="right">Deducciones</TableCell>
-								<TableCell align="right">Neto</TableCell>
-								<TableCell align="right">Recibo</TableCell>
+				<TablaFija
+					alto={380}
+					anchoMin={560}
+					columnas={[
+						{ titulo: "Período", ancho: "16%" },
+						{ titulo: "Haberes", ancho: "23%", align: "right" },
+						{ titulo: "Deducciones", ancho: "23%", align: "right" },
+						{ titulo: "Neto", ancho: "23%", align: "right" },
+						{ titulo: "Recibo", ancho: "15%", align: "right" },
+					]}
+				>
+					{propios
+						.filter((r) => r.periodo.startsWith(anio))
+						.map((r) => (
+							<TableRow key={r.periodo}>
+								<TableCell>{periodo(r.periodo)}</TableCell>
+								<TableCell align="right">{pesos(r.haberes)}</TableCell>
+								<TableCell align="right">{pesos(r.deducciones)}</TableCell>
+								<TableCell align="right">{pesos(r.neto)}</TableCell>
+								<TableCell align="right">
+									<Button
+										size="small"
+										disabled={!r.disponible || abriendo === r.periodo}
+										onClick={() => abrir(r.periodo)}
+										startIcon={abriendo === r.periodo ? <CircularProgress size={14} /> : <DocumentDownload size={16} />}
+										sx={{ textTransform: "none" }}
+										title={r.disponible ? "Abrir el recibo en PDF" : "Todavía no se descargó de Mi ANSES"}
+									>
+										{r.disponible ? "PDF" : "Pendiente"}
+									</Button>
+								</TableCell>
 							</TableRow>
-						</TableHead>
-						<TableBody>
-							{propios
-								.filter((r) => r.periodo.startsWith(anio))
-								.map((r) => (
-									<TableRow key={r.periodo}>
-										<TableCell>{periodo(r.periodo)}</TableCell>
-										<TableCell align="right">{pesos(r.haberes)}</TableCell>
-										<TableCell align="right">{pesos(r.deducciones)}</TableCell>
-										<TableCell align="right">{pesos(r.neto)}</TableCell>
-										<TableCell align="right">
-											<Button
-												size="small"
-												disabled={!r.disponible || abriendo === r.periodo}
-												onClick={() => abrir(r.periodo)}
-												startIcon={abriendo === r.periodo ? <CircularProgress size={14} /> : <DocumentDownload size={16} />}
-												sx={{ textTransform: "none" }}
-												title={r.disponible ? "Abrir el recibo en PDF" : "Todavía no se descargó de Mi ANSES"}
-											>
-												{r.disponible ? "PDF" : "Pendiente"}
-											</Button>
-										</TableCell>
-									</TableRow>
-								))}
-						</TableBody>
-					</Table>
-				</TableContainer>
+						))}
+				</TablaFija>
 			)}
 		</Box>
 	);
@@ -1030,55 +1080,48 @@ export function AnsesResumen({
 							})}
 						</Box>
 					) : (
-						<TableContainer
-							sx={{ border: borde, borderRadius: 1.5, maxHeight: 260, colorScheme: isDark ? "dark" : "light" }}
-							data-testid="anses-beneficios"
+						<TablaFija
+							alto={220}
+							anchoMin={620}
+							testId="anses-beneficios"
+							columnas={[
+								{ titulo: "Beneficio", ancho: "14%" },
+								{ titulo: "N°", ancho: "13%" },
+								{ titulo: "Titular", ancho: "31%" },
+								{ titulo: "Trámites", ancho: "22%" },
+								{ titulo: "Recibos", ancho: "20%", align: "right" },
+							]}
 						>
-							<Table size="small" stickyHeader>
-								<TableHead>
-									<TableRow>
-										<TableCell>Beneficio</TableCell>
-										<TableCell>N°</TableCell>
-										<TableCell>Titular</TableCell>
-										<TableCell>Trámites</TableCell>
-										<TableCell align="right">Recibos</TableCell>
-									</TableRow>
-								</TableHead>
-								<TableBody>
-									{beneficiosDe(data).map((b) => {
-										const tramites = data.expedientes.filter((e) => e.nroBenef === b.nroBenef);
-										return (
-											<TableRow key={b.nroBenef}>
-												<TableCell sx={{ fontWeight: 600 }}>{b.tipo || "Beneficio"}</TableCell>
-												<TableCell sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{b.nroBenef}</TableCell>
-												<TableCell>
-													{b.titular || "—"}
-													{b.apoderado && (
-														<Typography variant="caption" color="text.secondary" component="div">
-															Persona apoderada: {b.apoderado}
+							{beneficiosDe(data).map((b) => {
+								const tramites = data.expedientes.filter((e) => e.nroBenef === b.nroBenef);
+								return (
+									<TableRow key={b.nroBenef}>
+										<TableCell sx={{ fontWeight: 600 }}>{b.tipo || "Beneficio"}</TableCell>
+										<TableCell sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{b.nroBenef}</TableCell>
+										<TableCell>
+											{b.titular || "—"}
+											{b.apoderado && (
+												<Typography variant="caption" color="text.secondary" component="div">
+													Persona apoderada: {b.apoderado}
+												</Typography>
+											)}
+										</TableCell>
+										<TableCell>
+											{tramites.length === 0
+												? "—"
+												: tramites.map((e, i) => (
+														<Typography key={`${e.numero}-${i}`} variant="caption" component="div">
+															{e.tramite || "Trámite"} · {resultadoDe(e).label.toLowerCase()}
 														</Typography>
-													)}
-												</TableCell>
-												<TableCell>
-													{tramites.length === 0
-														? "—"
-														: tramites.map((e, i) => (
-																<Typography key={`${e.numero}-${i}`} variant="caption" component="div">
-																	{e.tramite || "Trámite"} · {resultadoDe(e).label.toLowerCase()}
-																</Typography>
-														  ))}
-												</TableCell>
-												<TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-													{b.recibos.cantidad > 0
-														? `${b.recibos.cantidad} (${periodo(b.recibos.desde)} a ${periodo(b.recibos.hasta)})`
-														: "—"}
-												</TableCell>
-											</TableRow>
-										);
-									})}
-								</TableBody>
-							</Table>
-						</TableContainer>
+												  ))}
+										</TableCell>
+										<TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+											{b.recibos.cantidad > 0 ? `${b.recibos.cantidad} (${periodo(b.recibos.desde)} a ${periodo(b.recibos.hasta)})` : "—"}
+										</TableCell>
+									</TableRow>
+								);
+							})}
+						</TablaFija>
 					)}
 					{data.beneficios && data.expedientes.some((e) => !e.nroBenef) && (
 						<Typography variant="caption" color="text.secondary" data-testid="anses-sin-beneficio">
