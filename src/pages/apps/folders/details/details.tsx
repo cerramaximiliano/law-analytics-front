@@ -413,33 +413,20 @@ const Details = () => {
 		return () => clearTimeout(timeoutId);
 	}, [id, contacts]);
 
-	// Track the previous folder name to avoid unnecessary updates
-	const prevFolderNameRef = useRef<string>();
-
-	// Set placeholder in breadcrumb when ID changes (loading state)
+	// Carátula en el título grande. Un solo efecto: mientras llega la carpeta deja un espacio (mantiene el alto) y con la
+	// carpeta cargada pone el nombre. Antes eran dos efectos y un ref que recordaba el último nombre puesto: si el
+	// primero volvía a correr (otra carpeta con la misma carátula, o una recarga en caliente) reponía el espacio y
+	// el segundo no reescribía el nombre, y el título quedaba solo con el número de expediente.
 	useEffect(() => {
 		if (!id) return;
-
-		// Set a non-breaking space as placeholder to maintain height
-		setCustomLabel(`apps/folders/details/${id}`, "\u00A0");
-
-		return () => {
-			clearCustomLabel(`apps/folders/details/${id}`);
-		};
-	}, [id, setCustomLabel, clearCustomLabel]);
-
-	// Update breadcrumb with folder name when loaded
+		const path = `apps/folders/details/${id}`;
+		const propia = folder?._id === id;
+		setCustomLabel(path, propia && folder?.folderName ? formatFolderName(folder.folderName) : "\u00A0");
+	}, [id, folder?._id, folder?.folderName, setCustomLabel]);
 	useEffect(() => {
-		if (!folder?.folderName || !id || isLoader) return;
-
-		// Only update if the folder name has actually changed
-		if (prevFolderNameRef.current === folder.folderName) return;
-
-		const formattedName = formatFolderName(folder.folderName);
-		setCustomLabel(`apps/folders/details/${id}`, formattedName);
-		prevFolderNameRef.current = folder.folderName;
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [folder?.folderName, id, isLoader]);
+		if (!id) return;
+		return () => clearCustomLabel(`apps/folders/details/${id}`);
+	}, [id, clearCustomLabel]);
 
 	// Número de expediente al lado de la carátula en el título grande: dos carátulas
 	// pueden ser idénticas (ej. reajuste de jubilación y de pensión del mismo actor).

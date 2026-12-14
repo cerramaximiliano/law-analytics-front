@@ -20,10 +20,7 @@ export const BreadcrumbProvider = ({ children }: BreadcrumbProviderProps) => {
 	const [customLabels, setCustomLabels] = useState<Record<string, string>>({});
 
 	const setCustomLabel = useCallback((path: string, label: string) => {
-		setCustomLabels((prev) => ({
-			...prev,
-			[path]: label,
-		}));
+		setCustomLabels((prev) => (prev[path] === label ? prev : { ...prev, [path]: label }));
 	}, []);
 
 	const clearCustomLabel = useCallback((path: string) => {

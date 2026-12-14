@@ -4,7 +4,6 @@ import {
 	Box,
 	Button,
 	Checkbox,
-	Chip,
 	CircularProgress,
 	Collapse,
 	Dialog,
@@ -223,6 +222,35 @@ const TablaFija = ({
 	);
 };
 
+/** Estado en una pastilla tenue con punto de color, como las del resto del detalle de carpeta (no un chip relleno). */
+const Pastilla = ({ label, color }: { label: string; color: "success" | "info" | "warning" | "error" | "default" }) => {
+	const theme = useTheme();
+	const isDark = theme.palette.mode === "dark";
+	const tono = color === "default" ? theme.palette.text.secondary : theme.palette[color].main;
+	return (
+		<Box
+			sx={{
+				display: "inline-flex",
+				alignItems: "center",
+				gap: 0.5,
+				px: 0.75,
+				py: 0.375,
+				borderRadius: 0.625,
+				flexShrink: 0,
+				bgcolor: alpha(tono, isDark ? 0.16 : 0.1),
+				border: `1px solid ${alpha(tono, isDark ? 0.32 : 0.22)}`,
+			}}
+		>
+			<Box sx={{ width: 5, height: 5, borderRadius: "50%", bgcolor: tono }} />
+			<Typography
+				sx={{ fontSize: "0.62rem", fontWeight: 600, color: tono, letterSpacing: "0.04em", textTransform: "uppercase", lineHeight: 1 }}
+			>
+				{label}
+			</Typography>
+		</Box>
+	);
+};
+
 // Botones con el mismo criterio que el resto del detalle de carpeta (ver FolderPreJudDataImproved).
 const BTN_PRIMARIO = {
 	textTransform: "none",
@@ -362,7 +390,7 @@ export function AnsesExpedientes({
 							{e.archivos.length ? ` · ${e.archivos.length} archivo${e.archivos.length === 1 ? "" : "s"}` : ""}
 						</Typography>
 					</Box>
-					<Chip size="small" color={res.color} label={res.label} />
+					<Pastilla color={res.color} label={res.label} />
 				</Stack>
 				<Collapse in={abierto} unmountOnExit>
 					<Box sx={{ px: 1.5, pb: 1.5, pl: 4.5 }}>
@@ -375,7 +403,8 @@ export function AnsesExpedientes({
 							<TextField
 								select
 								size="small"
-								label="Beneficio"
+								label="Beneficio al que corresponde este trámite"
+								helperText="Mi ANSES no lo informa. Lo deducimos del tipo de trámite; si no es correcto, elegilo acá."
 								value={e.beneficioOrigen === "manual" ? e.nroBenef || "" : ""}
 								disabled={asignando === e.numero}
 								onChange={(ev) => asignar(e.numero as string, ev.target.value)}
@@ -384,7 +413,7 @@ export function AnsesExpedientes({
 								InputLabelProps={{ shrink: true }}
 								data-testid="anses-asignar-beneficio"
 							>
-								<MenuItem value="">{e.beneficioOrigen === "deducido" ? "Automático (según el trámite)" : "Sin asignar"}</MenuItem>
+								<MenuItem value="">{e.beneficioOrigen === "deducido" ? "Deducido del tipo de trámite" : "Sin asignar"}</MenuItem>
 								{beneficios.map((b) => (
 									<MenuItem key={b.nroBenef} value={b.nroBenef}>
 										{nombreBeneficio(b)}
@@ -851,7 +880,7 @@ export function AnsesResumen({
 								<Typography sx={{ fontSize: "1.25rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.015em" }}>
 									Mi ANSES
 								</Typography>
-								<Chip size="small" color={est.color} label={est.label} />
+								<Pastilla color={est.color} label={est.label} />
 							</Stack>
 							<Typography variant="caption" color="text.secondary" component="div">
 								{data.estado.etiqueta ? `${data.estado.etiqueta} · ` : ""}CUIL {data.estado.cuilMasked} · Última lectura:{" "}
