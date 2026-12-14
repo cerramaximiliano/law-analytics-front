@@ -105,12 +105,8 @@ const FolderData = ({ folder, isLoader, type }: { folder: any; isLoader: boolean
 				// Convertir fechas de DD/MM/YYYY a formato ISO (YYYY-MM-DD) antes de enviar al backend
 				const formattedValues = {
 					...values,
-					initialDateFolder: values.initialDateFolder
-						? inputAFechaFolder(values.initialDateFolder)
-						: values.initialDateFolder,
-					finalDateFolder: values.finalDateFolder
-						? inputAFechaFolder(values.finalDateFolder)
-						: values.finalDateFolder,
+					initialDateFolder: values.initialDateFolder ? inputAFechaFolder(values.initialDateFolder) : values.initialDateFolder,
+					finalDateFolder: values.finalDateFolder ? inputAFechaFolder(values.finalDateFolder) : values.finalDateFolder,
 				};
 
 				const result = await dispatch(updateFolderById(id, formattedValues));

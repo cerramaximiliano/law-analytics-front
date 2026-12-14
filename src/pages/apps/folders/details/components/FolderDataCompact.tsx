@@ -147,12 +147,8 @@ const FolderDataCompact = ({ folder, isLoader, type }: { folder: any; isLoader: 
 			try {
 				const formattedValues = {
 					...values,
-					initialDateFolder: values.initialDateFolder
-						? inputAFechaFolder(values.initialDateFolder)
-						: values.initialDateFolder,
-					finalDateFolder: values.finalDateFolder
-						? inputAFechaFolder(values.finalDateFolder)
-						: values.finalDateFolder,
+					initialDateFolder: values.initialDateFolder ? inputAFechaFolder(values.initialDateFolder) : values.initialDateFolder,
+					finalDateFolder: values.finalDateFolder ? inputAFechaFolder(values.finalDateFolder) : values.finalDateFolder,
 				};
 
 				const result = await dispatch(updateFolderById(id, formattedValues));

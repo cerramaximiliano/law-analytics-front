@@ -387,7 +387,15 @@ const NotificationsTable: React.FC<NotificationsTableProps> = ({ notifications, 
 												<Typography sx={{ fontSize: "0.95rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.015em" }}>
 													Sin notificaciones registradas
 												</Typography>
-												<Typography sx={{ fontSize: "0.78rem", color: "text.secondary", letterSpacing: "-0.005em", maxWidth: 360, textAlign: "center" }}>
+												<Typography
+													sx={{
+														fontSize: "0.78rem",
+														color: "text.secondary",
+														letterSpacing: "-0.005em",
+														maxWidth: 360,
+														textAlign: "center",
+													}}
+												>
 													Cuando se agreguen cédulas o notificaciones, vas a verlas acá.
 												</Typography>
 											</Stack>

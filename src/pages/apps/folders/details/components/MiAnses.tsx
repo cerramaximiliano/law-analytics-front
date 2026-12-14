@@ -193,6 +193,14 @@ const Rotulo = ({ children }: { children: React.ReactNode }) => (
 	</Stack>
 );
 
+// Mi ANSES suele nombrar el archivo con el número del expediente: varios archivos quedan con el mismo rótulo.
+// En ese caso se numeran; un nombre propio (resolucion.pdf) se muestra tal cual.
+const nombreArchivo = (nombre: string, e: AnsesExpediente, n: number) => {
+	const limpio = (nombre || "").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/\D/g, "");
+	const generico = !nombre || (!!limpio && limpio === (e.numero || "").replace(/\D/g, ""));
+	return generico ? `Archivo digital${e.archivos.length > 1 ? ` ${n + 1}` : ""}` : nombre;
+};
+
 const resultadoDe = (e: AnsesExpediente): { label: string; color: "info" | "success" | "error" | "default" } =>
 	e.solapa === "encurso"
 		? { label: "En curso", color: "info" }
@@ -325,7 +333,7 @@ export function AnsesExpedientes({
 						)}
 						{e.archivos.length > 0 && (
 							<Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 1.25 }}>
-								{e.archivos.map((a) => (
+								{e.archivos.map((a, n) => (
 									<Button
 										key={a.idPortal}
 										size="small"
@@ -337,7 +345,7 @@ export function AnsesExpedientes({
 										title={a.disponible ? a.nombre : "Todavía no se descargó de Mi ANSES"}
 									>
 										<Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-											{a.nombre}
+											{nombreArchivo(a.nombre, e, n)}
 											{a.disponible ? (peso(a.bytes) ? ` · ${peso(a.bytes)}` : "") : " · pendiente"}
 										</Box>
 									</Button>

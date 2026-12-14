@@ -530,7 +530,9 @@ const FolderDocumentsTab = ({ folderId, folderName }: Props) => {
 											<StatusPill status={row.status} />
 										</TableCell>
 										<TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>
-											<Typography sx={{ fontSize: "0.78rem", color: "text.secondary", letterSpacing: "-0.005em", fontVariantNumeric: "tabular-nums" }}>
+											<Typography
+												sx={{ fontSize: "0.78rem", color: "text.secondary", letterSpacing: "-0.005em", fontVariantNumeric: "tabular-nums" }}
+											>
 												{row.createdAt
 													? new Date(row.createdAt).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "2-digit" })
 													: "—"}

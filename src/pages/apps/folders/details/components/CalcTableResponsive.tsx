@@ -551,7 +551,13 @@ const CalcTableResponsive = ({
 						<EmptyState />
 						{canCreate && (
 							<Stack direction={{ xs: "column", sm: "row" }} spacing={1.25} sx={{ mt: 2 }}>
-								<Button variant="contained" fullWidth startIcon={<Add size={16} variant="Bulk" />} onClick={() => setOpenItemModal(true)} sx={ctaButtonSx}>
+								<Button
+									variant="contained"
+									fullWidth
+									startIcon={<Add size={16} variant="Bulk" />}
+									onClick={() => setOpenItemModal(true)}
+									sx={ctaButtonSx}
+								>
 									Nuevo monto
 								</Button>
 								<Button fullWidth onClick={() => setOpen(true)} sx={ghostCtaSx}>
@@ -735,7 +741,13 @@ const CalcTableResponsive = ({
 
 						{canCreate && (
 							<Stack direction={{ xs: "column", sm: "row" }} spacing={1.25} sx={{ mt: 2 }}>
-								<Button variant="contained" fullWidth startIcon={<Add size={16} variant="Bulk" />} onClick={() => setOpenItemModal(true)} sx={ctaButtonSx}>
+								<Button
+									variant="contained"
+									fullWidth
+									startIcon={<Add size={16} variant="Bulk" />}
+									onClick={() => setOpenItemModal(true)}
+									sx={ctaButtonSx}
+								>
 									Nuevo monto
 								</Button>
 								<Button fullWidth onClick={() => setOpen(true)} sx={ghostCtaSx}>

@@ -98,6 +98,18 @@ describe("Mi ANSES en la carpeta", () => {
 		expect(screen.getByText(/Inicio: 01\/03\/2020/)).toBeInTheDocument();
 	});
 
+	it("archivos que Mi ANSES nombra con el número del expediente se numeran", () => {
+		const e = {
+			...base.expedientes[0],
+			numero: "024-20-1",
+			archivos: ["a", "b"].map((id) => ({ nombre: "024201", idPortal: id, disponible: true, bytes: null })),
+		};
+		render(<AnsesExpedientes folderId="f1" data={{ ...base, expedientes: [e] }} />);
+		fireEvent.click(screen.getByText("Jubilaciones"));
+		expect(screen.getByRole("button", { name: "Archivo digital 1" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Archivo digital 2" })).toBeInTheDocument();
+	});
+
 	it("historia laboral: en su pestaña, con el total SIPA", () => {
 		render(<AnsesExpedientes folderId="f1" data={base} />);
 		expect(screen.queryByText("ACME SA")).toBeNull();
