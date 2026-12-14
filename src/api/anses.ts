@@ -199,14 +199,6 @@ export async function getAnsesArchivoUrl(folderId: string, idPortal: string): Pr
 	return res.data.url;
 }
 
-/** Asigna a mano el beneficio de un expediente; con null vuelve a la relación deducida. */
-export async function asignarBeneficioAnses(folderId: string, numero: string, nroBenef: string | null): Promise<AnsesCarpeta> {
-	const res = await axios.put(`${API}/api/previsional/anses/folder/${folderId}/expedientes/${encodeURIComponent(numero)}/beneficio`, {
-		nroBenef,
-	});
-	return res.data.data;
-}
-
 /** Un recibo: conceptos, totales y enlace temporal (5 minutos) a su PDF. */
 export async function getAnsesRecibo(folderId: string, nroBenef: string, periodo: string): Promise<AnsesReciboDetalle> {
 	const res = await axios.get(`${API}/api/previsional/anses/folder/${folderId}/recibos/${encodeURIComponent(nroBenef)}/${periodo}`);
