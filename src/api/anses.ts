@@ -107,6 +107,14 @@ export interface AnsesPack {
 	disponibles: number;
 	clientesPorBloque: number;
 	enVenta: boolean;
+	/** Bloques contratados en la suscripción y otorgados por habilitación manual (solo en el estado de la cuenta). */
+	bloques?: { comprados: number; otorgados: number; total: number };
+}
+
+/** Pack Previsional de la cuenta (o del dueño del equipo): estado, cupo de clientes y si se ofrece a la venta. */
+export async function getPrevisionalPack(): Promise<AnsesPack> {
+	const r = await axios.get(`${API}/api/previsional/pack`, { withCredentials: true });
+	return r.data.data;
 }
 
 /**

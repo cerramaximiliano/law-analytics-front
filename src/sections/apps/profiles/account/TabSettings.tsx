@@ -42,6 +42,7 @@ import ResourceUsageWidget from "sections/widget/chart/ResourceUsageWidget";
 import McpAddonCard from "sections/mcp/McpAddonCard";
 import McpSectionShell from "sections/mcp/McpSectionShell";
 import ExtraFoldersSection from "sections/addons/ExtraFoldersSection";
+import PrevisionalPackSection from "sections/addons/PrevisionalPackSection";
 import { extraFoldersEndingText, purchasedExtraFolderBlocks } from "utils/extraFoldersNotice";
 import AiSparklesIcon from "components/icons/AiSparklesIcon";
 import useMcpAddon from "hooks/useMcpAddon";
@@ -1755,6 +1756,9 @@ const TabSubscription = () => {
 
 			{/* Add-on «Causas adicionales» (solo Premium): la sección decide si se muestra. */}
 			{subscription.plan !== "free" && <ExtraFoldersSection />}
+
+			{/* Add-on «Pack Previsional»: la sección decide si se muestra (activo o a la venta). */}
+			<PrevisionalPackSection />
 
 			{/* Métodos de pago */}
 			{subscription.plan !== "free" && (
