@@ -40,6 +40,8 @@ export const TOPE_LABELS: Record<string, string> = {
 export const PRESTACION_LABELS: Record<string, string> = {
 	jubilacion_ordinaria: "Jubilación Ordinaria",
 	pension_derivada: "Pensión derivada",
+	retiro_invalidez: "Retiro por invalidez",
+	pension_directa: "Pensión directa (art. 97)",
 };
 
 export interface DatosDescargaRetroactivo {
