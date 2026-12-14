@@ -254,6 +254,29 @@ export function topeParaRetroactivo(o: Partial<OpcionesReajuste>): Record<string
 	};
 }
 
+/**
+ * Retiro por invalidez y pensión directa (art. 97): haber único sobre el ingreso base de 60 meses. Las opciones que solo
+ * existen en la jubilación (PBU, Volonté, Betancur, promedio de 120, PAP, AMPO, topes de la PC) quedan apagadas.
+ */
+export function opcionesArt97(o: OpcionesReajuste): OpcionesReajuste {
+	return {
+		...o,
+		volonte: false,
+		pbu: "no",
+		pbu364: false,
+		sinTopeArt24: false,
+		sinTopeArt26: false,
+		actisArt9: false,
+		actisArt14: false,
+		actisArt26: false,
+		todasLasRemuneraciones: false,
+		pap15: false,
+		betancur: false,
+		ampoFechaCaja: false,
+		pap2007: "proporcional",
+	};
+}
+
 /** Bloque `reajuste` de la entrada a partir de las opciones de la pantalla (solo lo que se aparta del haber de caja). */
 export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 	const topes = {

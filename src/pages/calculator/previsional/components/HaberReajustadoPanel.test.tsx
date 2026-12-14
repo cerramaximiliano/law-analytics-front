@@ -338,6 +338,38 @@ describe("haber reajustado: panel", { timeout: 60000 }, () => {
 		expect(screen.getByRole("checkbox", { name: /por Volonté/ })).toBeTruthy();
 	});
 
+	it("retiro por invalidez (art. 97): sin las opciones de la jubilación; compara el ingreso base y el haber", async () => {
+		const cajaRetiro: any = { W: 9587.3, PBU: 0, PC: 0, PAP: 0, haberPuro: 6711.11, retiroInvalidez: { ingresoBase: 9587.3 }, avisos: [] };
+		post.mockResolvedValue({
+			data: {
+				...respuesta,
+				caja: cajaRetiro,
+				reajustado: { ...cajaRetiro, W: 9686.3, haberPuro: 6780.41, retiroInvalidez: { ingresoBase: 9686.3 }, reajuste: {} },
+			},
+		});
+		render(
+			<HaberReajustadoPanel
+				entrada={{ prestacion: "retiroInvalidez", autonomo: { periodos: [{ desde: "1980-01", hasta: "1990-12", categoria: "A" }] } } as any}
+				caja={cajaRetiro}
+				onIrAlRetroactivo={vi.fn()}
+				opcionesPrevias={{ ...OPCIONES_REAJUSTE_INICIALES, betancur: true, pbu: "siempre" }}
+			/>,
+		);
+		for (const n of [/por Volonté/, /Fallo Betancur/, /Tope de 35 años/, /Tope de la PC máxima/, /PAP al 1,5/, /todas las remuneraciones/, /AMPO a la misma/])
+			expect(screen.queryByRole("checkbox", { name: n })).toBeNull();
+		expect(screen.queryByLabelText(/Reajusta la PBU inicial/)).toBeNull();
+		expect(screen.getByRole("checkbox", { name: /Tope de la remuneración \(art. 9\)/ })).toBeTruthy();
+		fireEvent.mouseDown(await screen.findByPlaceholderText(/Como ANSES/));
+		fireEvent.click(await screen.findByText("Elliff — CSJN"));
+		fireEvent.click(screen.getByRole("button", { name: /Calcular el haber reajustado/ }));
+		await waitFor(() => expect(post).toHaveBeenCalled());
+		// las opciones de la jubilación que venían prendidas no viajan
+		expect(post.mock.calls[0][1].reajuste).toEqual({ falloRemuneraciones: "elliff", movilidad: { piso: "minimo" } });
+		expect(await screen.findByText("Ingreso base (60 meses)")).toBeTruthy();
+		expect(screen.getByText("Retiro por invalidez")).toBeTruthy();
+		expect(screen.queryByText("PBU")).toBeNull();
+	});
+
 	it("un error del hub se muestra con su mensaje", async () => {
 		post.mockRejectedValue(Object.assign(new Error("400"), { response: { status: 400, data: { mensaje: "Índice desconocido: x" } } }));
 		render(<HaberReajustadoPanel entrada={{} as any} caja={caja} onIrAlRetroactivo={vi.fn()} />);

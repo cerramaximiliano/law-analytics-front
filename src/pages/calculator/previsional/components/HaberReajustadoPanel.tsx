@@ -37,6 +37,7 @@ import {
 	obtenerCatalogoReajuste,
 	OPCIONES_REAJUSTE_INICIALES,
 	serieMensualHaberReajustado,
+	opcionesArt97,
 } from "services/haberReajustadoService";
 import type { CatalogoReajuste, HaberReajustadoRespuesta, OpcionesReajuste } from "services/haberReajustadoService";
 import {
@@ -120,6 +121,9 @@ export default function HaberReajustadoPanel({
 }: Props) {
 	const [descargando, setDescargando] = useState(false);
 	const [o, setO] = useState<OpcionesReajuste>({ ...OPCIONES_REAJUSTE_INICIALES, ...(inicial?.opciones || opcionesPrevias || {}) });
+	// retiro por invalidez y pensión directa (art. 97): haber único, sin las opciones propias de la jubilación
+	const art97 = !!(caja.retiroInvalidez || caja.pensionDirecta);
+	const oc = art97 ? opcionesArt97(o) : o;
 	const [catalogo, setCatalogo] = useState<CatalogoReajuste | null>(null);
 	const [fallosMovilidad, setFallosMovilidad] = useState<FalloMovilidad[]>([]);
 	const [errorCatalogo, setErrorCatalogo] = useState(false);
@@ -174,7 +178,7 @@ export default function HaberReajustadoPanel({
 		setGenerandoSerie(true);
 		setErrorSerie(null);
 		try {
-			setSerie(await serieMensualHaberReajustado(entrada, armarReajuste(o)));
+			setSerie(await serieMensualHaberReajustado(entrada, armarReajuste(oc)));
 		} catch (e: any) {
 			if (e?.response?.status === 403 && e?.response?.data?.upgradeRequired) {
 				if (onSinAcceso) onSinAcceso();
@@ -226,7 +230,7 @@ export default function HaberReajustadoPanel({
 		setSerie(null);
 		setErrorSerie(null);
 		try {
-			const r = await calcularHaberReajustado(entrada, armarReajuste(o));
+			const r = await calcularHaberReajustado(entrada, armarReajuste(oc));
 			if (!r?.reajustado) throw new Error("El servidor no devolvió el haber reajustado");
 			setRespuesta(r);
 		} catch (e: any) {
@@ -247,14 +251,20 @@ export default function HaberReajustadoPanel({
 	const tieneAutonomos = !!entrada?.autonomo?.periodos?.length;
 	const nombreFallo = (f: { nombre: string; tribunal: string | null }) => (f.tribunal ? `${f.nombre} — ${f.tribunal}` : f.nombre);
 	const hr = respuesta?.reajustado;
+	const ingresoBase = (x: any) => (x?.retiroInvalidez || x?.pensionDirecta)?.ingresoBase as number | undefined;
 	const filas: [string, number | undefined, number | undefined][] = hr
-		? [
-				["Promedio de remuneraciones", caja.W, hr.W],
-				["PBU", caja.PBU, hr.PBU],
-				["PC", caja.PC, hr.PC],
-				["PAP", caja.PAP, hr.PAP],
-				["Haber (PBU + PC + PAP)", caja.haberPuro, hr.haberPuro],
-		  ]
+		? art97
+			? [
+					["Ingreso base (60 meses)", ingresoBase(caja), ingresoBase(hr)],
+					[caja.pensionDirecta ? "Pensión" : "Retiro por invalidez", caja.haberPuro, hr.haberPuro],
+			  ]
+			: [
+					["Promedio de remuneraciones", caja.W, hr.W],
+					["PBU", caja.PBU, hr.PBU],
+					["PC", caja.PC, hr.PC],
+					["PAP", caja.PAP, hr.PAP],
+					["Haber (PBU + PC + PAP)", caja.haberPuro, hr.haberPuro],
+			  ]
 		: [];
 
 	return (
@@ -345,7 +355,7 @@ export default function HaberReajustadoPanel({
 							</Typography>
 						</Stack>
 					)}
-					{tieneAutonomos && (
+					{tieneAutonomos && !art97 && (
 						<Box sx={{ mt: 1 }}>
 							{casilla(
 								"volonte",
@@ -383,26 +393,28 @@ export default function HaberReajustadoPanel({
 					/>
 				</Grid>
 
-				<Grid item xs={12} md={6}>
-					<InputLabel sx={{ mb: 0.5 }}>¿Reajusta la PBU inicial?</InputLabel>
-					<TextField
-						select
-						size="small"
-						fullWidth
-						value={o.pbu}
-						onChange={(e) => cambiar({ pbu: e.target.value as OpcionesReajuste["pbu"] })}
-						inputProps={{ "aria-label": "Reajusta la PBU inicial" }}
-					>
-						<MenuItem value="no">No</MenuItem>
-						<MenuItem value="siempre">Sí</MenuItem>
-						<MenuItem value="quirogaSinReajustar">Si es mayor al 15 % (Quiroga)</MenuItem>
-						<MenuItem value="soule">Fallo Soule (descuenta el 15 %)</MenuItem>
-						<MenuItem value="vargas">Fallo Vargas, Aníbal</MenuItem>
-						<MenuItem value="marinati">Fallo Marinati, Nilda Ana</MenuItem>
-						<MenuItem value="quintana">Fallo Quintana (15 % o más; CSS, Sala III, 2026)</MenuItem>
-					</TextField>
-				</Grid>
-				{o.pbu !== "no" && (
+				{!art97 && (
+					<Grid item xs={12} md={6}>
+						<InputLabel sx={{ mb: 0.5 }}>¿Reajusta la PBU inicial?</InputLabel>
+						<TextField
+							select
+							size="small"
+							fullWidth
+							value={o.pbu}
+							onChange={(e) => cambiar({ pbu: e.target.value as OpcionesReajuste["pbu"] })}
+							inputProps={{ "aria-label": "Reajusta la PBU inicial" }}
+						>
+							<MenuItem value="no">No</MenuItem>
+							<MenuItem value="siempre">Sí</MenuItem>
+							<MenuItem value="quirogaSinReajustar">Si es mayor al 15 % (Quiroga)</MenuItem>
+							<MenuItem value="soule">Fallo Soule (descuenta el 15 %)</MenuItem>
+							<MenuItem value="vargas">Fallo Vargas, Aníbal</MenuItem>
+							<MenuItem value="marinati">Fallo Marinati, Nilda Ana</MenuItem>
+							<MenuItem value="quintana">Fallo Quintana (15 % o más; CSS, Sala III, 2026)</MenuItem>
+						</TextField>
+					</Grid>
+				)}
+				{!art97 && o.pbu !== "no" && (
 					<Grid item xs={12} md={6}>
 						<InputLabel sx={{ mb: 0.5 }}>Índice del módulo de la PBU</InputLabel>
 						<TextField
@@ -432,21 +444,21 @@ export default function HaberReajustadoPanel({
 						Topes que se quitan
 					</Typography>
 					{casilla("sinTopeArt9", "Tope de la remuneración (art. 9)")}
-					{!o.sinTopeArt9 && actis("actisArt9")}
+					{!o.sinTopeArt9 && !art97 && actis("actisArt9")}
 					{casilla("sinTopeArt14", "Tope de la remuneración actualizada (art. 14 Res. SSS 6/09)")}
-					{!o.sinTopeArt14 && actis("actisArt14")}
-					{casilla("sinTopeArt24", "Tope de 35 años de la PC (art. 24)")}
-					{casilla("sinTopeArt26", "Tope de la PC máxima (art. 26)")}
-					{!o.sinTopeArt26 && actis("actisArt26")}
+					{!o.sinTopeArt14 && !art97 && actis("actisArt14")}
+					{!art97 && casilla("sinTopeArt24", "Tope de 35 años de la PC (art. 24)")}
+					{!art97 && casilla("sinTopeArt26", "Tope de la PC máxima (art. 26)")}
+					{!o.sinTopeArt26 && !art97 && actis("actisArt26")}
 				</Grid>
 				<Grid item xs={12} md={6}>
 					<Typography variant="subtitle2" sx={{ mb: 0.5 }}>
 						Otras decisiones
 					</Typography>
-					{casilla("todasLasRemuneraciones", "Promedio con todas las remuneraciones, no las últimas 120")}
-					{casilla("pap15", "PAP al 1,5 % desde el inicio (adquisición anterior a 7/2007)")}
-					{casilla("betancur", "Fallo Betancur: el haber no baja del 70 % del promedio")}
-					{casilla("ampoFechaCaja", "AMPO a la misma fecha que el haber de caja")}
+					{!art97 && casilla("todasLasRemuneraciones", "Promedio con todas las remuneraciones, no las últimas 120")}
+					{!art97 && casilla("pap15", "PAP al 1,5 % desde el inicio (adquisición anterior a 7/2007)")}
+					{!art97 && casilla("betancur", "Fallo Betancur: el haber no baja del 70 % del promedio")}
+					{!art97 && casilla("ampoFechaCaja", "AMPO a la misma fecha que el haber de caja")}
 					{casilla("desagregaMismoIndice", "Desagregar las remuneraciones anuales con el mismo índice")}
 				</Grid>
 
@@ -783,7 +795,7 @@ export default function HaberReajustadoPanel({
 									try {
 										await onDescargarPdf(
 											respuesta,
-											parametrosDelReajuste(o, {
+											parametrosDelReajuste(oc, {
 												falloRemuneraciones: nombre(catalogo?.fallosRemuneraciones || [], o.falloRemuneraciones),
 												cadenaRemuneraciones: cadenaActiva
 													? o.cadenaRemuneraciones
