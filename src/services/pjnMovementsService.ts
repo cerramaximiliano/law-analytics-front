@@ -93,7 +93,14 @@ export async function getPjnCedulasBandeja(
 	headers: Record<string, string> = {},
 ): Promise<PjnCedulasBandejaResponse> {
 	const url = `${getBaseUrl()}/api/folders/cedulas/bandeja`;
-	const response = await axios.get<PjnCedulasBandejaResponse>(url, { params, headers, withCredentials: true });
+	// `tribunal` va repetido (?tribunal=A&tribunal=B): así lo lee el hub cualquiera sea su parser de query.
+	const query = new URLSearchParams();
+	Object.entries(params).forEach(([clave, valor]) => {
+		if (valor === undefined || valor === null || valor === "") return;
+		if (Array.isArray(valor)) valor.forEach((v) => query.append(clave, String(v)));
+		else query.append(clave, String(valor));
+	});
+	const response = await axios.get<PjnCedulasBandejaResponse>(url, { params: query, headers, withCredentials: true });
 	return response.data;
 }
 

@@ -790,8 +790,8 @@ const EtiquetasTiposContent = () => (
 				En la solapa Seguimiento de la carpeta, con el botón «Cambiar» al lado de Etiquetas. Una carpeta puede tener varias.
 			</Punto>
 			<Punto titulo="Cómo se usan">
-				En Mis Carpetas, el filtro «Etiqueta» deja solo las carpetas que la tienen, y la columna «Etiquetas» las muestra. Ese listado se
-				puede exportar.
+				En Mis Carpetas, el filtro «Etiqueta» deja solo las carpetas que la tienen, y la columna «Etiquetas» las muestra. Podés tildar más
+				de una a la vez: aparecen las carpetas que tienen cualquiera de las elegidas. Ese listado se puede exportar.
 			</Punto>
 		</Bloque>
 
