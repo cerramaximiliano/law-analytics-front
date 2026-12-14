@@ -56,7 +56,7 @@ const MOTIVOS: Record<string, string> = {
 	segundo_factor: "ANSES pidió un código adicional",
 	validar_contacto: "El titular tiene que validar sus datos en Mi ANSES",
 	bloqueo_antibot: "El portal de ANSES no permitió el ingreso; se reintenta",
-	captcha_rechazado: "El portal de ANSES no permitió el ingreso; se reintenta",
+	captcha_rechazado: "ANSES no aceptó la verificación de seguridad; se reintenta solo",
 	portal: "El portal de ANSES no respondió; se reintenta",
 	pausada: "Seguimiento en pausa",
 	seguimiento_apagado: "Seguimiento automático apagado",
@@ -122,6 +122,8 @@ function proximaTexto(data: AnsesCarpeta): string {
 	if (p.motivo) return MOTIVOS[p.motivo] || "";
 	if (data.estado.syncStatus === "syncing") return "";
 	if (p.cuando === "ahora") return "Empieza en unos minutos";
+	// Reintento cercano (el captcha no pasó): sin fecha, que confunde; el lejano (un día) sí la lleva.
+	if (p.reintento && p.cuando && new Date(p.cuando).getTime() - Date.now() < 3600000) return "Se reintenta en unos minutos";
 	if (p.reintento && p.cuando) return `Se reintenta el ${fechaHora(p.cuando)}`;
 	if (p.cuando === "proxima_pasada")
 		return p.tipo === "seguimiento" ? "Próxima revisión: en la próxima pasada" : "Lectura completa: en la próxima pasada";
