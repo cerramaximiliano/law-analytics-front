@@ -1,11 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import PrevisionalPackSection from "./PrevisionalPackSection";
 
 const getPrevisionalPack = vi.fn();
 vi.mock("utils/mcpBannerCopy", () => ({ formatMonthlyPrice: (m: number, c: string) => `${c.toUpperCase()} ${m}/mes` }));
-vi.mock("api/anses", () => ({ getPrevisionalPack: (...a: any[]) => getPrevisionalPack(...a) }));
+const getPackCompra = vi.fn();
+const setPackBloques = vi.fn();
+vi.mock("api/anses", () => ({
+	getPrevisionalPack: (...a: any[]) => getPrevisionalPack(...a),
+	getPackCompra: (...a: any[]) => getPackCompra(...a),
+	setPackBloques: (...a: any[]) => setPackBloques(...a),
+}));
+vi.mock("react-redux", () => ({ useDispatch: () => () => undefined }));
+vi.mock("store/reducers/auth", () => ({ fetchCurrentSubscription: () => ({ type: "x" }) }));
+vi.mock("store/reducers/snackbar", () => ({ openSnackbar: (p: any) => ({ type: "snack", p }) }));
 vi.mock("hooks/usePublicAddons", () => ({
 	usePublicAddons: () => ({ addons: [{ key: "previsional_pack", priceMonthly: 19, currency: "usd" }], loading: false }),
 }));
@@ -16,6 +25,9 @@ describe("Pack Previsional en suscripción y planes", () => {
 	// Con llaves: si el hook devuelve el mock, vitest lo toma como función de limpieza y lo llama al terminar el test.
 	beforeEach(() => {
 		getPrevisionalPack.mockReset();
+		getPackCompra.mockReset();
+		getPackCompra.mockRejectedValue(new Error("sin datos de compra"));
+		setPackBloques.mockReset();
 	});
 
 	it("sin pack y sin venta no muestra nada", async () => {
@@ -55,5 +67,89 @@ describe("Pack Previsional en suscripción y planes", () => {
 		const { container } = render(<PrevisionalPackSection />);
 		await waitFor(() => expect(getPrevisionalPack).toHaveBeenCalledTimes(1));
 		expect(container).toBeEmptyDOMElement();
+	});
+
+	const compra = (extra: any = {}) => ({
+		key: "previsional_pack",
+		block: { clientesAnses: 10 },
+		maxBlocks: 20,
+		price: { amount: 19, currency: "usd" },
+		plan: "standard",
+		blocks: { purchased: 0, scheduled: null, scheduledAt: null, granted: 0, counted: 0, minPurchased: 0 },
+		clientes: { usados: 0, max: 0, disponibles: 0 },
+		eligible: true,
+		eligibilityReason: null,
+		publicAvailable: true,
+		maintenanceMessage: null,
+		purchaseBypass: null,
+		canIncrease: true,
+		canDecrease: false,
+		nextBillingDate: "2027-01-10T00:00:00.000Z",
+		...extra,
+	});
+
+	it("en venta: ofrece contratar un bloque, confirma y paga", async () => {
+		getPrevisionalPack.mockResolvedValue({ ...base, enVenta: true });
+		getPackCompra.mockResolvedValue(compra());
+		setPackBloques.mockResolvedValue({ success: true, result: "increased", blocks: 1 });
+		render(<PrevisionalPackSection />);
+		const m = await screen.findByTestId("previsional-pack-manager");
+		expect(screen.getByTestId("previsional-pack-elegido")).toHaveTextContent("1 bloque");
+		expect(screen.getByTestId("previsional-pack-cupo")).toHaveTextContent("10 clientes");
+		expect(m).toHaveTextContent("USD 19/mes en total");
+		expect(screen.getByTestId("previsional-pack")).not.toHaveTextContent("soporte@lawanalytics.app");
+		fireEvent.click(screen.getByTestId("previsional-pack-aplicar"));
+		expect(await screen.findByText("Contratar el Pack Previsional")).toBeInTheDocument();
+		fireEvent.click(screen.getByTestId("previsional-pack-confirmar"));
+		await waitFor(() => expect(setPackBloques).toHaveBeenCalledWith(1));
+		await waitFor(() => expect(getPackCompra).toHaveBeenCalledTimes(2));
+	});
+
+	it("con clientes vinculados no deja elegir menos bloques que los necesarios: del mínimo salta a la baja", async () => {
+		getPrevisionalPack.mockResolvedValue({
+			...base,
+			activo: true,
+			maxClientes: 30,
+			usados: 14,
+			disponibles: 16,
+			bloques: { comprados: 3, otorgados: 0, total: 3 },
+		});
+		getPackCompra.mockResolvedValue(
+			compra({
+				blocks: { purchased: 3, scheduled: null, scheduledAt: null, granted: 0, counted: 3, minPurchased: 2 },
+				clientes: { usados: 14, max: 30, disponibles: 16 },
+				canDecrease: true,
+			}),
+		);
+		render(<PrevisionalPackSection />);
+		await screen.findByTestId("previsional-pack-manager");
+		expect(screen.getByTestId("previsional-pack-minimo")).toHaveTextContent("necesitás al menos 2 bloques");
+		const menos = screen.getByLabelText("Quitar un bloque");
+		fireEvent.click(menos);
+		expect(screen.getByTestId("previsional-pack-elegido")).toHaveTextContent("2 bloques");
+		fireEvent.click(menos);
+		expect(screen.getByTestId("previsional-pack-elegido")).toHaveTextContent("Sin pack");
+		expect(screen.getByTestId("previsional-pack-aplicar")).toHaveTextContent("Dar de baja");
+	});
+
+	it("si el hub rechaza el cambio, muestra su mensaje y no cierra", async () => {
+		getPrevisionalPack.mockResolvedValue({ ...base, enVenta: true });
+		getPackCompra.mockResolvedValue(compra());
+		setPackBloques.mockResolvedValue({ success: false, code: "CARD_DECLINED", message: "Tu tarjeta fue rechazada." });
+		render(<PrevisionalPackSection />);
+		await screen.findByTestId("previsional-pack-manager");
+		fireEvent.click(screen.getByTestId("previsional-pack-aplicar"));
+		fireEvent.click(await screen.findByTestId("previsional-pack-confirmar"));
+		expect(await screen.findByText("Tu tarjeta fue rechazada.")).toBeInTheDocument();
+		expect(getPackCompra).toHaveBeenCalledTimes(1);
+	});
+
+	it("plan gratuito: explica que hace falta un plan pago y no ofrece el selector", async () => {
+		getPrevisionalPack.mockResolvedValue({ ...base, enVenta: true });
+		getPackCompra.mockResolvedValue(compra({ eligible: false, eligibilityReason: "paid_plan_required", canIncrease: false }));
+		render(<PrevisionalPackSection />);
+		const m = await screen.findByTestId("previsional-pack-manager");
+		expect(m).toHaveTextContent("se suma a un plan Estándar, Pro o Premium");
+		expect(screen.queryByTestId("previsional-pack-aplicar")).toBeNull();
 	});
 });

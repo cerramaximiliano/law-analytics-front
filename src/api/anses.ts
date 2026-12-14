@@ -117,6 +117,60 @@ export async function getPrevisionalPack(): Promise<AnsesPack> {
 	return r.data.data;
 }
 
+/** Estado del pack para comprarlo o cambiar bloques (hub: GET /api/subscriptions/previsional-pack). */
+export interface PackCompra {
+	key: string;
+	block: { clientesAnses: number };
+	maxBlocks: number;
+	price: { amount: number; currency: string; interval?: string } | null;
+	plan: string;
+	blocks: {
+		purchased: number;
+		scheduled: number | null;
+		scheduledAt: string | null;
+		granted: number;
+		counted: number;
+		minPurchased: number;
+	};
+	clientes: { usados: number; max: number; disponibles: number };
+	eligible: boolean;
+	eligibilityReason: "paid_plan_required" | "subscription_inactive" | "subscription_canceling" | "plan_change_scheduled" | null;
+	publicAvailable: boolean;
+	maintenanceMessage: string | null;
+	purchaseBypass: { reason: string } | null;
+	canIncrease: boolean;
+	canDecrease: boolean;
+	nextBillingDate: string | null;
+}
+
+export interface PackCambio {
+	success: boolean;
+	code?: string;
+	message?: string;
+	result?: "increased" | "reduction_scheduled" | "reduction_cancelled" | "unchanged";
+	blocks?: number;
+}
+
+export async function getPackCompra(): Promise<PackCompra> {
+	const r = await axios.get(`${API}/api/subscriptions/previsional-pack`, { withCredentials: true });
+	return r.data.addon;
+}
+
+/**
+ * Cambia los bloques comprados del pack. Subir cobra el proporcional en el momento; bajar rige al fin del período.
+ * Los rechazos del hub (tarjeta, cupo de clientes, venta cerrada) vuelven con `success: false` y su mensaje.
+ */
+export async function setPackBloques(blocks: number): Promise<PackCambio> {
+	try {
+		const r = await axios.put(`${API}/api/subscriptions/previsional-pack`, { blocks }, { withCredentials: true });
+		return r.data;
+	} catch (error: any) {
+		const data = error?.response?.data;
+		if (data && typeof data === "object" && (data.code || data.message)) return { ...data, success: false };
+		throw error;
+	}
+}
+
 /**
  * ¿Hay una lectura en curso o por empezar en minutos? Mientras sea así la carpeta se vuelve a consultar sola
  * (alta recién vinculada o lectura completa pedida).

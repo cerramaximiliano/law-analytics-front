@@ -7,12 +7,13 @@
  * se deriva a soporte.
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Box, LinearProgress, Stack, Typography } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
 import { InfoCircle, SecurityUser, TickCircle } from "iconsax-react";
 
-import { getPrevisionalPack, type AnsesPack } from "api/anses";
+import { getPackCompra, getPrevisionalPack, type AnsesPack, type PackCompra } from "api/anses";
+import PrevisionalPackManager from "./PrevisionalPackManager";
 import { usePublicAddons } from "hooks/usePublicAddons";
 import McpSectionShell from "sections/mcp/McpSectionShell";
 import { formatMonthlyPrice } from "utils/mcpBannerCopy";
@@ -35,22 +36,30 @@ const PrevisionalPackSection = () => {
 	const [pack, setPack] = useState<AnsesPack | null>(null);
 	const { addons } = usePublicAddons();
 
-	useEffect(() => {
-		let vivo = true;
-		(async () => {
-			try {
-				const p = await getPrevisionalPack();
-				if (vivo) setPack(p);
-			} catch {
-				if (vivo) setPack(null); // fail-soft: la sección no se muestra
-			}
-		})();
-		return () => {
-			vivo = false;
-		};
+	const [compra, setCompra] = useState<PackCompra | null>(null);
+	const vivo = useRef(true);
+
+	const cargar = useCallback(async () => {
+		// Estado del pack y datos de compra, cada uno fail-soft: sin el primero la sección no se muestra,
+		// sin el segundo se muestra sin el selector de bloques.
+		const [p, c] = await Promise.all([getPrevisionalPack().catch(() => null), getPackCompra().catch(() => null)]);
+		if (!vivo.current) return;
+		setPack(p);
+		setCompra(c);
 	}, []);
 
-	if (!isPrevisionalPackVisible(pack) || !pack) return null;
+	useEffect(() => {
+		vivo.current = true;
+		cargar();
+		return () => {
+			vivo.current = false;
+		};
+	}, [cargar]);
+
+	// Visible con el pack activo, en venta, o para quien puede comprarlo con la venta cerrada (admin o cuenta de prueba).
+	if (!pack || !(isPrevisionalPackVisible(pack) || !!compra?.purchaseBypass)) return null;
+	const gestionable =
+		!!compra && (compra.canIncrease || compra.canDecrease || !!compra.eligibilityReason || compra.blocks.scheduled !== null);
 
 	const publico = addons.find((a) => String(a.key) === "previsional_pack");
 	const precio = publico?.priceMonthly != null ? formatMonthlyPrice(publico.priceMonthly, publico.currency) : null;
@@ -165,15 +174,19 @@ const PrevisionalPackSection = () => {
 							</Box>
 						</>
 					) : (
-						<Stack direction="row" spacing={0.75} alignItems="flex-start" sx={{ color: "text.secondary" }}>
-							<Box sx={{ flexShrink: 0, mt: "1px", display: "flex" }}>
-								<InfoCircle size={16} variant="Bulk" />
-							</Box>
-							<Typography variant="body2" color="text.secondary">
-								Se suma a tu plan Estándar, Pro o Premium. Para contratarlo, escribinos a soporte@lawanalytics.app.
-							</Typography>
-						</Stack>
+						!gestionable && (
+							<Stack direction="row" spacing={0.75} alignItems="flex-start" sx={{ color: "text.secondary" }}>
+								<Box sx={{ flexShrink: 0, mt: "1px", display: "flex" }}>
+									<InfoCircle size={16} variant="Bulk" />
+								</Box>
+								<Typography variant="body2" color="text.secondary">
+									Se suma a tu plan Estándar, Pro o Premium. Para contratarlo, escribinos a soporte@lawanalytics.app.
+								</Typography>
+							</Stack>
+						)
 					)}
+
+					{gestionable && compra && <PrevisionalPackManager compra={compra} onChanged={cargar} />}
 				</Stack>
 			</McpSectionShell>
 		</Box>
