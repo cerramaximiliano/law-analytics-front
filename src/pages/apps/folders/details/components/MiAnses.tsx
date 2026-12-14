@@ -39,7 +39,6 @@ import {
 	actualizarAnses,
 	actualizarClaveAnses,
 	ansesEnEspera,
-	asignarBeneficioAnses,
 	desvincularAnses,
 	getAnsesArchivoUrl,
 	getAnsesDesvincularPrevia,
@@ -303,31 +302,10 @@ const resultadoDe = (e: AnsesExpediente): { label: string; color: "info" | "succ
  * Lo administrativo de ANSES dentro de «Expedientes relacionados»: expedientes con sus archivos, recibos de
  * haberes e historia laboral, en pestañas para que la vista no crezca hacia abajo.
  */
-export function AnsesExpedientes({
-	folderId,
-	data,
-	onCambio,
-}: {
-	folderId: string;
-	data: AnsesCarpeta;
-	/** Con `onCambio` el estudio puede asignar a mano el beneficio de cada expediente. */
-	onCambio?: (d: AnsesCarpeta) => void;
-}) {
+export function AnsesExpedientes({ folderId, data }: { folderId: string; data: AnsesCarpeta }) {
 	const { isDark, borde } = useBorde();
 	const [abriendo, setAbriendo] = useState<string | null>(null);
-	const [asignando, setAsignando] = useState<string | null>(null);
 	const beneficios = beneficiosDe(data);
-
-	const asignar = async (numero: string, nroBenef: string) => {
-		setAsignando(numero);
-		try {
-			onCambio?.(await asignarBeneficioAnses(folderId, numero, nroBenef || null));
-		} catch (e: any) {
-			avisar(mensajeDe(e, "No se pudo asignar el beneficio"), "error");
-		} finally {
-			setAsignando(null);
-		}
-	};
 
 	const abrirArchivo = async (idPortal: string) => {
 		setAbriendo(idPortal);
@@ -399,28 +377,6 @@ export function AnsesExpedientes({
 							{e.oficina ? `${e.oficina} · ` : ""}Inicio: {dia(e.fechaAlta)}
 							{e.fechaResolucion ? ` · Resolución: ${dia(e.fechaResolucion)}` : ""}
 						</Typography>
-						{onCambio && e.numero && beneficios.length > 1 && (
-							<TextField
-								select
-								size="small"
-								label="Beneficio al que corresponde este trámite"
-								helperText="Mi ANSES no lo informa. Lo deducimos del tipo de trámite; si no es correcto, elegilo acá."
-								value={e.beneficioOrigen === "manual" ? e.nroBenef || "" : ""}
-								disabled={asignando === e.numero}
-								onChange={(ev) => asignar(e.numero as string, ev.target.value)}
-								sx={{ mt: 1.25, minWidth: { xs: 0, sm: 260 }, width: { xs: "100%", sm: "auto" } }}
-								SelectProps={{ displayEmpty: true }}
-								InputLabelProps={{ shrink: true }}
-								data-testid="anses-asignar-beneficio"
-							>
-								<MenuItem value="">{e.beneficioOrigen === "deducido" ? "Deducido del tipo de trámite" : "Sin asignar"}</MenuItem>
-								{beneficios.map((b) => (
-									<MenuItem key={b.nroBenef} value={b.nroBenef}>
-										{nombreBeneficio(b)}
-									</MenuItem>
-								))}
-							</TextField>
-						)}
 						{e.archivos.length > 0 && (
 							<Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 1.25 }}>
 								{e.archivos.map((a, n) => (
@@ -514,7 +470,7 @@ export function AnsesExpedientes({
 									</Typography>
 									{[
 										...beneficios.map((b) => ({ clave: b.nroBenef, titulo: nombreBeneficio(b) })),
-										{ clave: "", titulo: "Sin beneficio asignado" },
+										{ clave: "", titulo: "Otros trámites" },
 									].map((g) => {
 										const suyos = [...enCurso, ...cerrados].filter((e) => (e.nroBenef || "") === g.clave);
 										if (suyos.length === 0) return null;
@@ -1154,8 +1110,8 @@ export function AnsesResumen({
 					)}
 					{data.beneficios && data.expedientes.some((e) => !e.nroBenef) && (
 						<Typography variant="caption" color="text.secondary" data-testid="anses-sin-beneficio">
-							{data.expedientes.filter((e) => !e.nroBenef).length} trámite(s) sin beneficio asignado: Mi ANSES no informa a cuál
-							corresponden. Se asignan desde Expedientes relacionados.
+							Además hay {data.expedientes.filter((e) => !e.nroBenef).length} trámite(s) que Mi ANSES no relaciona con un beneficio; están
+							en Expedientes relacionados.
 						</Typography>
 					)}
 				</>

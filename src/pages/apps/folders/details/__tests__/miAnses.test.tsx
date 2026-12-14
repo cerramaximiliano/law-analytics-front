@@ -13,13 +13,11 @@ const vincularAnses = vi.fn();
 const actualizarAnses = vi.fn();
 const actualizarClaveAnses = vi.fn();
 const pedirLecturaAnses = vi.fn();
-const asignarBeneficioAnses = vi.fn();
 const getAnsesRecibo = vi.fn();
 const getAnsesDesvincularPrevia = vi.fn();
 const desvincularAnses = vi.fn();
 vi.mock("api/anses", async (original) => ({
 	...(await original<typeof import("api/anses")>()),
-	asignarBeneficioAnses: (...a: any[]) => asignarBeneficioAnses(...a),
 	getAnsesRecibo: (...a: any[]) => getAnsesRecibo(...a),
 	getAnsesDesvincularPrevia: (...a: any[]) => getAnsesDesvincularPrevia(...a),
 	desvincularAnses: (...a: any[]) => desvincularAnses(...a),
@@ -446,25 +444,18 @@ describe("Beneficios, trámites y recibos de Mi ANSES", () => {
 		expect(bloque).toHaveTextContent("Persona apoderada: GOMEZ LUIS");
 		expect(bloque).toHaveTextContent("Jubilaciones · favorable");
 		expect(bloque).toHaveTextContent("3 (12/2025 a 12/2026)");
-		expect(screen.getByTestId("anses-sin-beneficio")).toHaveTextContent("1 trámite(s) sin beneficio asignado");
+		expect(screen.getByTestId("anses-sin-beneficio")).toHaveTextContent(
+			"Además hay 1 trámite(s) que Mi ANSES no relaciona con un beneficio",
+		);
 	});
 
-	it("relacionados: expedientes agrupados por beneficio y asignación a mano del que quedó sin beneficio", async () => {
-		asignarBeneficioAnses.mockResolvedValue(conBeneficios);
-		const onCambio = vi.fn();
-		render(<AnsesExpedientes folderId="f1" data={conBeneficios} onCambio={onCambio} />);
+	it("relacionados: expedientes agrupados por beneficio; lo que no se puede relacionar va aparte y no se asigna a mano", () => {
+		render(<AnsesExpedientes folderId="f1" data={conBeneficios} />);
 		const grupos = screen.getAllByTestId("anses-grupo-beneficio");
 		expect(grupos).toHaveLength(2);
 		expect(grupos[0]).toHaveTextContent(`JUBILACIÓN · N° ${J}`);
-		expect(grupos[1]).toHaveTextContent("Sin beneficio asignado");
-		const selector = grupos[1].querySelector('[data-testid="anses-asignar-beneficio"] input') as HTMLInputElement;
-		fireEvent.change(selector, { target: { value: P } });
-		await waitFor(() => expect(asignarBeneficioAnses).toHaveBeenCalledWith("f1", "024-20-00000000-0-002-1", P));
-		await waitFor(() => expect(onCambio).toHaveBeenCalledWith(conBeneficios));
-	});
-
-	it("sin onCambio no ofrece asignar (solo lectura)", () => {
-		render(<AnsesExpedientes folderId="f1" data={conBeneficios} />);
+		expect(grupos[1]).toHaveTextContent("Otros trámites");
+		fireEvent.click(screen.getByText("Reajustes Varios"));
 		expect(screen.queryByTestId("anses-asignar-beneficio")).toBeNull();
 	});
 
