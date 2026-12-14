@@ -277,7 +277,7 @@ const FolderPreJudDataCompact = ({ folder, isLoader, type }: { folder: any; isLo
 											</Stack>
 											<Stack direction="row" spacing={0.875} alignItems="center" flexWrap="wrap" useFlexGap>
 												<Typography sx={{ fontSize: "0.88rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.005em" }}>
-													Proceso de mediación
+													Mediación
 												</Typography>
 												{values.preFolder.statusPreFolder && <StatusPill label={values.preFolder.statusPreFolder} />}
 												{hasData && (

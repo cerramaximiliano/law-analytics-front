@@ -24,6 +24,8 @@ interface Props {
 	folder: Pick<FolderData, "_id" | "pjn" | "causaId" | "causaType" | "folderFuero"> | null | undefined;
 	/** No mostrar «Sin expedientes relacionados»: la pestaña tiene otra sección debajo (ANSES). */
 	sinEstadoVacio?: boolean;
+	/** Rótulo de la sección cuando la pestaña muestra además otros expedientes (los administrativos de ANSES). */
+	titulo?: string;
 }
 
 // Inverso de causaService.getCausaTypeByPjnCode (hub), los 28 fueros.
@@ -31,7 +33,7 @@ const PJN_CODE = PJN_CODIGO_POR_CAUSA_TYPE;
 
 const fecha = (iso: string | null) => (iso ? dayjs.utc(iso).format("DD/MM/YYYY") : null);
 
-export default function ExpedientesRelacionadosTab({ folder, sinEstadoVacio }: Props) {
+export default function ExpedientesRelacionadosTab({ folder, sinEstadoVacio, titulo }: Props) {
 	const navigate = useNavigate();
 	const folderId = folder?._id;
 	const [data, setData] = useState<RelacionesData | null>(null);
@@ -101,6 +103,16 @@ export default function ExpedientesRelacionadosTab({ folder, sinEstadoVacio }: P
 
 	return (
 		<Box sx={{ p: { xs: 1, sm: 2 } }}>
+			{titulo && (!!ac || acumuladas.length > 0 || vinculadosVisible) && (
+				<Stack direction="row" spacing={0.5} alignItems="center" sx={{ mb: 1.5 }} data-testid="relacionados-titulo">
+					<Box sx={{ width: 4, height: 4, borderRadius: "50%", bgcolor: BRAND_BLUE }} />
+					<Typography
+						sx={{ fontSize: "0.6rem", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "text.secondary" }}
+					>
+						{titulo}
+					</Typography>
+				</Stack>
+			)}
 			{loading && (
 				<Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2 }}>
 					<CircularProgress size={16} />

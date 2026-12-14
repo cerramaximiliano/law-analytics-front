@@ -6,6 +6,7 @@ import {
 	Checkbox,
 	Chip,
 	CircularProgress,
+	Collapse,
 	Dialog,
 	DialogActions,
 	DialogContent,
@@ -16,6 +17,8 @@ import {
 	Radio,
 	RadioGroup,
 	Stack,
+	Tab,
+	Tabs,
 	TextField,
 	Table,
 	TableBody,
@@ -27,7 +30,7 @@ import {
 	useTheme,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { DocumentDownload, DocumentText, SecurityUser } from "iconsax-react";
+import { ArrowDown2, ArrowRight2, DocumentDownload, DocumentText, SecurityUser } from "iconsax-react";
 import {
 	AnsesBeneficio,
 	AnsesCarpeta,
@@ -153,30 +156,55 @@ export function AnsesEspera({ data }: { data: AnsesCarpeta }) {
 	);
 }
 
-const Seccion = ({ titulo, detalle, children }: { titulo: string; detalle?: string; children: React.ReactNode }) => (
-	<Box>
-		<Stack direction="row" alignItems="baseline" spacing={1} sx={{ mb: 1 }}>
-			<Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-				{titulo}
-			</Typography>
-			{detalle && (
-				<Typography variant="caption" color="text.secondary">
-					{detalle}
-				</Typography>
-			)}
-		</Stack>
-		{children}
-	</Box>
-);
-
 const useBorde = () => {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
 	return { isDark, borde: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.24 : 0.14)}` };
 };
 
+// Botones con el mismo criterio que el resto del detalle de carpeta (ver FolderPreJudDataImproved).
+const BTN_PRIMARIO = {
+	textTransform: "none",
+	fontWeight: 600,
+	letterSpacing: "-0.005em",
+	bgcolor: BRAND_BLUE,
+	color: "#fff",
+	borderRadius: 1,
+	boxShadow: "none",
+	"&:hover": { bgcolor: alpha(BRAND_BLUE, 0.88), boxShadow: "none" },
+} as const;
+const BTN_SECUNDARIO = {
+	textTransform: "none",
+	fontWeight: 600,
+	letterSpacing: "-0.005em",
+	color: "text.secondary",
+	borderRadius: 1,
+	borderColor: "divider",
+	"&:hover": { color: BRAND_BLUE, bgcolor: alpha(BRAND_BLUE, 0.04), borderColor: alpha(BRAND_BLUE, 0.28) },
+} as const;
+
+/** Rótulo chico en mayúsculas con el punto de marca, como los encabezados del detalle de carpeta. */
+const Rotulo = ({ children }: { children: React.ReactNode }) => (
+	<Stack direction="row" spacing={0.5} alignItems="center">
+		<Box sx={{ width: 4, height: 4, borderRadius: "50%", bgcolor: BRAND_BLUE }} />
+		<Typography sx={{ fontSize: "0.6rem", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "text.secondary" }}>
+			{children}
+		</Typography>
+	</Stack>
+);
+
+const resultadoDe = (e: AnsesExpediente): { label: string; color: "info" | "success" | "error" | "default" } =>
+	e.solapa === "encurso"
+		? { label: "En curso", color: "info" }
+		: e.favorable === null
+		? { label: "Cerrado", color: "default" }
+		: e.favorable
+		? { label: "Favorable", color: "success" }
+		: { label: "Desfavorable", color: "error" };
+
 /**
- * Expedientes administrativos de ANSES con sus archivos: va dentro de «Expedientes relacionados».
+ * Lo administrativo de ANSES dentro de «Expedientes relacionados»: expedientes con sus archivos, recibos de
+ * haberes e historia laboral, en pestañas para que la vista no crezca hacia abajo.
  */
 export function AnsesExpedientes({
 	folderId,
@@ -226,86 +254,114 @@ export function AnsesExpedientes({
 
 	const enCurso = data.expedientes.filter((e) => e.solapa === "encurso");
 	const cerrados = data.expedientes.filter((e) => e.solapa !== "encurso");
+	const [solapa, setSolapa] = useState<"expedientes" | "recibos" | "historia">("expedientes");
+	// Los expedientes en curso arrancan abiertos; los cerrados, plegados.
+	const [abiertos, setAbiertos] = useState<Record<string, boolean>>({});
+	const estaAbierto = (e: AnsesExpediente, clave: string) => abiertos[clave] ?? e.solapa === "encurso";
+	const nRecibos = data.recibos?.length || 0;
+	const nPeriodos = data.historiaLaboral?.periodos.length || 0;
 
-	const tarjeta = (e: AnsesExpediente, i: number) => (
-		<Box key={`${e.numero}-${i}`} sx={{ p: 1.75, border: borde, borderRadius: 1.5, bgcolor: alpha(BRAND_BLUE, isDark ? 0.04 : 0.015) }}>
-			<Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1}>
-				<Box sx={{ minWidth: 0 }}>
-					<Typography variant="subtitle2">{e.tramite || "Trámite"}</Typography>
-					<Typography variant="caption" color="text.secondary">
-						Expediente {e.numero || "—"}
-						{e.oficina ? ` · ${e.oficina}` : ""}
-					</Typography>
-				</Box>
-				{e.solapa === "encurso" ? (
-					<Chip size="small" color="info" label="En curso" sx={{ alignSelf: "flex-start" }} />
-				) : e.favorable === null ? (
-					<Chip size="small" label="Cerrado" sx={{ alignSelf: "flex-start" }} />
-				) : (
-					<Chip
-						size="small"
-						color={e.favorable ? "success" : "error"}
-						label={e.favorable ? "Favorable" : "Desfavorable"}
-						sx={{ alignSelf: "flex-start" }}
-					/>
-				)}
-			</Stack>
-			{e.estadoTexto && (
-				<Typography variant="body2" sx={{ mt: 1 }}>
-					{e.estadoTexto}
-				</Typography>
-			)}
-			<Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.75 }}>
-				Inicio: {dia(e.fechaAlta)} · Último estado: {dia(e.fechaEstado)}
-				{e.fechaResolucion ? ` · Resolución: ${dia(e.fechaResolucion)}` : ""}
-			</Typography>
-			{onCambio && e.numero && beneficios.length > 1 && (
-				<TextField
-					select
-					size="small"
-					label="Beneficio"
-					value={e.beneficioOrigen === "manual" ? e.nroBenef || "" : ""}
-					disabled={asignando === e.numero}
-					onChange={(ev) => asignar(e.numero as string, ev.target.value)}
-					sx={{ mt: 1.25, minWidth: 260 }}
-					SelectProps={{ displayEmpty: true }}
-					InputLabelProps={{ shrink: true }}
-					data-testid="anses-asignar-beneficio"
+	const fila = (e: AnsesExpediente, i: number, ultima: boolean) => {
+		const clave = `${e.numero}-${i}`;
+		const abierto = estaAbierto(e, clave);
+		const res = resultadoDe(e);
+		return (
+			<Box key={clave} sx={{ borderBottom: ultima ? "none" : borde }} data-testid="anses-expediente">
+				<Stack
+					direction="row"
+					alignItems="center"
+					spacing={1}
+					role="button"
+					tabIndex={0}
+					aria-expanded={abierto}
+					onClick={() => setAbiertos((a) => ({ ...a, [clave]: !abierto }))}
+					onKeyDown={(ev) => {
+						if (ev.key === "Enter" || ev.key === " ") {
+							ev.preventDefault();
+							setAbiertos((a) => ({ ...a, [clave]: !abierto }));
+						}
+					}}
+					sx={{ px: 1.5, py: 1, cursor: "pointer", "&:hover": { bgcolor: alpha(BRAND_BLUE, isDark ? 0.06 : 0.025) } }}
 				>
-					<MenuItem value="">{e.beneficioOrigen === "deducido" ? "Automático (según el trámite)" : "Sin asignar"}</MenuItem>
-					{beneficios.map((b) => (
-						<MenuItem key={b.nroBenef} value={b.nroBenef}>
-							{nombreBeneficio(b)}
-						</MenuItem>
-					))}
-				</TextField>
-			)}
-			{e.archivos.length > 0 && (
-				<Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 1.25 }}>
-					{e.archivos.map((a) => (
-						<Button
-							key={a.idPortal}
-							size="small"
-							variant="outlined"
-							disabled={!a.disponible || abriendo === a.idPortal}
-							onClick={() => abrirArchivo(a.idPortal)}
-							startIcon={abriendo === a.idPortal ? <CircularProgress size={14} /> : <DocumentDownload size={16} />}
-							sx={{ textTransform: "none", maxWidth: "100%" }}
-							title={a.disponible ? a.nombre : "Todavía no se descargó de Mi ANSES"}
-						>
-							<Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-								{a.nombre}
-								{a.disponible ? (peso(a.bytes) ? ` · ${peso(a.bytes)}` : "") : " · pendiente"}
-							</Box>
-						</Button>
-					))}
+					{abierto ? <ArrowDown2 size={14} /> : <ArrowRight2 size={14} />}
+					<Box sx={{ minWidth: 0, flex: 1 }}>
+						<Typography variant="subtitle2" noWrap>
+							{e.tramite || "Trámite"}
+						</Typography>
+						<Typography variant="caption" color="text.secondary" noWrap component="div">
+							Expediente {e.numero || "—"} · Último estado: {dia(e.fechaEstado)}
+							{e.archivos.length ? ` · ${e.archivos.length} archivo${e.archivos.length === 1 ? "" : "s"}` : ""}
+						</Typography>
+					</Box>
+					<Chip size="small" color={res.color} label={res.label} />
 				</Stack>
-			)}
-		</Box>
-	);
+				<Collapse in={abierto} unmountOnExit>
+					<Box sx={{ px: 1.5, pb: 1.5, pl: 4.5 }}>
+						{e.estadoTexto && <Typography variant="body2">{e.estadoTexto}</Typography>}
+						<Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
+							{e.oficina ? `${e.oficina} · ` : ""}Inicio: {dia(e.fechaAlta)}
+							{e.fechaResolucion ? ` · Resolución: ${dia(e.fechaResolucion)}` : ""}
+						</Typography>
+						{onCambio && e.numero && beneficios.length > 1 && (
+							<TextField
+								select
+								size="small"
+								label="Beneficio"
+								value={e.beneficioOrigen === "manual" ? e.nroBenef || "" : ""}
+								disabled={asignando === e.numero}
+								onChange={(ev) => asignar(e.numero as string, ev.target.value)}
+								sx={{ mt: 1.25, minWidth: 260 }}
+								SelectProps={{ displayEmpty: true }}
+								InputLabelProps={{ shrink: true }}
+								data-testid="anses-asignar-beneficio"
+							>
+								<MenuItem value="">{e.beneficioOrigen === "deducido" ? "Automático (según el trámite)" : "Sin asignar"}</MenuItem>
+								{beneficios.map((b) => (
+									<MenuItem key={b.nroBenef} value={b.nroBenef}>
+										{nombreBeneficio(b)}
+									</MenuItem>
+								))}
+							</TextField>
+						)}
+						{e.archivos.length > 0 && (
+							<Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 1.25 }}>
+								{e.archivos.map((a) => (
+									<Button
+										key={a.idPortal}
+										size="small"
+										variant="outlined"
+										disabled={!a.disponible || abriendo === a.idPortal}
+										onClick={() => abrirArchivo(a.idPortal)}
+										startIcon={abriendo === a.idPortal ? <CircularProgress size={14} /> : <DocumentDownload size={16} />}
+										sx={{ ...BTN_SECUNDARIO, maxWidth: "100%" }}
+										title={a.disponible ? a.nombre : "Todavía no se descargó de Mi ANSES"}
+									>
+										<Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+											{a.nombre}
+											{a.disponible ? (peso(a.bytes) ? ` · ${peso(a.bytes)}` : "") : " · pendiente"}
+										</Box>
+									</Button>
+								))}
+							</Stack>
+						)}
+					</Box>
+				</Collapse>
+			</Box>
+		);
+	};
 
 	return (
-		<Stack spacing={2} data-testid="anses-expedientes">
+		<Stack spacing={1.5} data-testid="anses-expedientes">
+			<Box>
+				<Rotulo>Expedientes administrativos</Rotulo>
+				<Stack direction="row" alignItems="baseline" spacing={1} flexWrap="wrap" useFlexGap>
+					<Typography sx={{ fontSize: "1.05rem", fontWeight: 600, letterSpacing: "-0.01em" }}>ANSES</Typography>
+					<Typography variant="caption" color="text.secondary">
+						{data.estado.etiqueta ? `${data.estado.etiqueta} · ` : ""}CUIL {data.estado.cuilMasked} · Última lectura:{" "}
+						{fechaHora(data.estado.lastSync)}
+					</Typography>
+				</Stack>
+			</Box>
 			<AnsesEspera data={data} />
 			{data.novedades.length > 0 && (
 				<Alert severity="info">
@@ -330,40 +386,116 @@ export function AnsesExpedientes({
 				<TabEmptyState
 					icon={<DocumentText size={26} variant="Bulk" />}
 					title="Todavía no hay una lectura de Mi ANSES"
-					subtitle="La primera lectura trae los expedientes administrativos y sus archivos."
+					subtitle="La primera lectura trae los expedientes administrativos, los recibos y la historia laboral."
 					testId="mi-anses-sin-lectura"
 				/>
 			) : (
-				<Seccion titulo="Expedientes administrativos de ANSES" detalle={`${enCurso.length} en curso · ${cerrados.length} cerrados`}>
-					{data.expedientes.length === 0 ? (
-						<Typography variant="body2" color="text.secondary">
-							Mi ANSES no muestra expedientes para esta persona.
-						</Typography>
-					) : (
-						<Stack spacing={2}>
-							{[
-								...beneficios.map((b) => ({ clave: b.nroBenef, titulo: nombreBeneficio(b) })),
-								{ clave: "", titulo: "Sin beneficio asignado" },
-							].map((g) => {
-								const suyos = [...enCurso, ...cerrados].filter((e) => (e.nroBenef || "") === g.clave);
-								if (suyos.length === 0) return null;
-								return (
-									<Box key={g.clave || "sin"} data-testid="anses-grupo-beneficio">
-										{beneficios.length > 0 && (
-											<Typography variant="overline" color="text.secondary" component="div" sx={{ mb: 0.5 }}>
-												{g.titulo}
-											</Typography>
-										)}
-										<Stack spacing={1.25}>{suyos.map(tarjeta)}</Stack>
-									</Box>
-								);
-							})}
-						</Stack>
+				<Box sx={{ border: borde, borderRadius: 1.5, overflow: "hidden" }}>
+					<Tabs
+						value={solapa}
+						onChange={(_e, v) => setSolapa(v)}
+						variant="scrollable"
+						scrollButtons="auto"
+						sx={{ px: 1, minHeight: 40, borderBottom: borde, "& .MuiTab-root": { textTransform: "none", minHeight: 40, fontWeight: 600 } }}
+					>
+						<Tab value="expedientes" label={`Expedientes (${data.expedientes.length})`} />
+						{nRecibos > 0 && <Tab value="recibos" label={`Recibos de haberes (${nRecibos})`} />}
+						<Tab value="historia" label={`Historia laboral${nPeriodos ? ` (${nPeriodos})` : ""}`} />
+					</Tabs>
+
+					{solapa === "expedientes" && (
+						<Box>
+							{data.expedientes.length === 0 ? (
+								<Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
+									Mi ANSES no muestra expedientes para esta persona.
+								</Typography>
+							) : (
+								<>
+									<Typography variant="caption" color="text.secondary" component="div" sx={{ px: 1.5, pt: 1 }}>
+										{enCurso.length} en curso · {cerrados.length} cerrados
+									</Typography>
+									{[
+										...beneficios.map((b) => ({ clave: b.nroBenef, titulo: nombreBeneficio(b) })),
+										{ clave: "", titulo: "Sin beneficio asignado" },
+									].map((g) => {
+										const suyos = [...enCurso, ...cerrados].filter((e) => (e.nroBenef || "") === g.clave);
+										if (suyos.length === 0) return null;
+										return (
+											<Box key={g.clave || "sin"} data-testid="anses-grupo-beneficio">
+												{beneficios.length > 0 && (
+													<Typography
+														variant="overline"
+														color="text.secondary"
+														component="div"
+														sx={{ px: 1.5, pt: 1, lineHeight: 1.6, bgcolor: alpha(BRAND_BLUE, isDark ? 0.06 : 0.025), borderBottom: borde }}
+													>
+														{g.titulo}
+													</Typography>
+												)}
+												{suyos.map((e, i) => fila(e, data.expedientes.indexOf(e), i === suyos.length - 1))}
+											</Box>
+										);
+									})}
+								</>
+							)}
+						</Box>
 					)}
-				</Seccion>
+					{solapa === "recibos" && (
+						<Box sx={{ p: 1.5 }}>
+							<AnsesRecibos folderId={folderId} data={data} />
+						</Box>
+					)}
+					{solapa === "historia" && (
+						<Box sx={{ p: 1.5 }}>
+							<AnsesHistoria data={data} />
+						</Box>
+					)}
+				</Box>
 			)}
-			{(data.recibos?.length || 0) > 0 && <AnsesRecibos folderId={folderId} data={data} />}
 		</Stack>
+	);
+}
+
+/** Historia laboral: períodos declarados y total SIPA. La tabla tiene alto máximo y se desplaza adentro. */
+function AnsesHistoria({ data }: { data: AnsesCarpeta }) {
+	const { borde } = useBorde();
+	const hl = data.historiaLaboral;
+	if (!hl || hl.periodos.length === 0)
+		return (
+			<Typography variant="body2" color="text.secondary">
+				Sin períodos registrados.
+			</Typography>
+		);
+	return (
+		<Box data-testid="anses-historia">
+			{hl.total && (
+				<Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 1 }}>
+					Total SIPA: {hl.total.anios} años {hl.total.meses} meses · leída el {fechaHora(hl.leidaEl)}
+				</Typography>
+			)}
+			<TableContainer sx={{ border: borde, borderRadius: 1.5, maxHeight: 420 }}>
+				<Table size="small" stickyHeader>
+					<TableHead>
+						<TableRow>
+							<TableCell>Razón social</TableCell>
+							<TableCell>CUIT / cuenta</TableCell>
+							<TableCell>Desde</TableCell>
+							<TableCell>Hasta</TableCell>
+						</TableRow>
+					</TableHead>
+					<TableBody>
+						{hl.periodos.map((p, i) => (
+							<TableRow key={i}>
+								<TableCell>{p.razonSocial || "—"}</TableCell>
+								<TableCell>{p.cuit || "—"}</TableCell>
+								<TableCell>{periodo(p.desde)}</TableCell>
+								<TableCell>{periodo(p.hasta)}</TableCell>
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			</TableContainer>
+		</Box>
 	);
 }
 
@@ -398,16 +530,13 @@ function AnsesRecibos({ folderId, data }: { folderId: string; data: AnsesCarpeta
 	};
 
 	return (
-		<Seccion
-			titulo="Recibos de haberes"
-			detalle={
-				resumen?.cantidad
-					? `${resumen.cantidad} recibos · ${periodo(resumen.desde)} a ${periodo(resumen.hasta)}${
-							resumen.completos ? "" : " · se siguen descargando los anteriores"
-					  }`
-					: undefined
-			}
-		>
+		<Box>
+			{!!resumen?.cantidad && (
+				<Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 1 }}>
+					{resumen.cantidad} recibos · {periodo(resumen.desde)} a {periodo(resumen.hasta)}
+					{resumen.completos ? "" : " · se siguen descargando los anteriores"}
+				</Typography>
+			)}
 			<Stack direction="row" flexWrap="wrap" gap={1} sx={{ mb: 1.25 }} data-testid="anses-recibos">
 				{beneficios.length > 1 && (
 					<TextField select size="small" label="Beneficio" value={benef} onChange={(e) => setBenef(e.target.value)} sx={{ minWidth: 260 }}>
@@ -433,8 +562,8 @@ function AnsesRecibos({ folderId, data }: { folderId: string; data: AnsesCarpeta
 					Todavía no hay recibos leídos de este beneficio.
 				</Typography>
 			) : (
-				<TableContainer sx={{ border: borde, borderRadius: 1.5 }}>
-					<Table size="small">
+				<TableContainer sx={{ border: borde, borderRadius: 1.5, maxHeight: 420 }}>
+					<Table size="small" stickyHeader>
 						<TableHead>
 							<TableRow>
 								<TableCell>Período</TableCell>
@@ -471,7 +600,7 @@ function AnsesRecibos({ folderId, data }: { folderId: string; data: AnsesCarpeta
 					</Table>
 				</TableContainer>
 			)}
-		</Seccion>
+		</Box>
 	);
 }
 
@@ -600,7 +729,7 @@ export function AnsesResumen({
 	onCambio?: (d: AnsesCarpeta | null) => void;
 	onVerExpedientes?: () => void;
 }) {
-	const { borde } = useBorde();
+	const { isDark, borde } = useBorde();
 	const est = estado(data);
 	const [ocupado, setOcupado] = useState(false);
 	const [pideClave, setPideClave] = useState(false);
@@ -628,22 +757,46 @@ export function AnsesResumen({
 	};
 
 	return (
-		<Stack spacing={3} data-testid="anses-resumen">
-			<Box sx={{ p: 1.75, border: borde, borderRadius: 1.5 }}>
-				<Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={1}>
-					<Stack direction="row" spacing={1.25} alignItems="center">
-						<SecurityUser size={22} color={BRAND_BLUE} variant="Bulk" />
-						<Box>
-							<Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-								Trámite administrativo · Mi ANSES{data.estado.etiqueta ? ` · ${data.estado.etiqueta}` : ""}
-							</Typography>
-							<Typography variant="caption" color="text.secondary">
-								CUIL {data.estado.cuilMasked} · Última lectura: {fechaHora(data.estado.lastSync)}
+		<Stack spacing={2} data-testid="anses-resumen">
+			<Box sx={{ p: 2.5, border: borde, borderRadius: 2, bgcolor: alpha(BRAND_BLUE, isDark ? 0.05 : 0.025) }}>
+				<Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" alignItems={{ md: "center" }} spacing={2}>
+					<Stack direction="row" spacing={1.5} alignItems="center" sx={{ minWidth: 0 }}>
+						<Box
+							sx={{
+								width: 40,
+								height: 40,
+								borderRadius: 1,
+								display: "flex",
+								alignItems: "center",
+								justifyContent: "center",
+								bgcolor: alpha(BRAND_BLUE, isDark ? 0.18 : 0.1),
+								border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.28 : 0.18)}`,
+								color: BRAND_BLUE,
+								flexShrink: 0,
+							}}
+						>
+							<SecurityUser size={20} variant="Bulk" />
+						</Box>
+						<Box sx={{ minWidth: 0 }}>
+							<Rotulo>Trámite administrativo</Rotulo>
+							<Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+								<Typography sx={{ fontSize: "1.25rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.015em" }}>
+									Mi ANSES
+								</Typography>
+								<Chip size="small" color={est.color} label={est.label} />
+							</Stack>
+							<Typography variant="caption" color="text.secondary" component="div">
+								{data.estado.etiqueta ? `${data.estado.etiqueta} · ` : ""}CUIL {data.estado.cuilMasked} · Última lectura:{" "}
+								{fechaHora(data.estado.lastSync)}
 								{proximaTexto(data) ? ` · ${proximaTexto(data)}` : ""}
 							</Typography>
 						</Box>
 					</Stack>
-					<Chip size="small" color={est.color} label={est.label} sx={{ alignSelf: { xs: "flex-start", sm: "center" } }} />
+					{onVerExpedientes && !primeraEnEspera && (
+						<Button variant="contained" onClick={onVerExpedientes} sx={{ ...BTN_PRIMARIO, py: 1, flexShrink: 0 }}>
+							Ver expedientes, recibos e historia laboral
+						</Button>
+					)}
 				</Stack>
 			</Box>
 
@@ -664,36 +817,32 @@ export function AnsesResumen({
 				</Alert>
 			)}
 
-			<Stack direction="row" flexWrap="wrap" gap={1}>
-				{onVerExpedientes && data.expedientes.length > 0 && (
-					<Button size="small" variant="outlined" onClick={onVerExpedientes} sx={{ textTransform: "none" }}>
-						Ver los {data.expedientes.length} expedientes administrativos y sus archivos
-					</Button>
-				)}
+			<Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
 				{folderId && onCambio && !desvinculada && (
 					<>
 						<Button
 							size="small"
-							variant={claveRechazada ? "contained" : "text"}
+							variant={claveRechazada ? "contained" : "outlined"}
 							disabled={ocupado}
 							onClick={() => setPideClave(true)}
-							sx={{ textTransform: "none" }}
+							sx={claveRechazada ? BTN_PRIMARIO : BTN_SECUNDARIO}
 						>
 							Actualizar clave
 						</Button>
 						{!claveRechazada && data.estado.enabled && !carpetaEnPausa && (
 							<Button
 								size="small"
+								variant="outlined"
 								disabled={ocupado}
 								onClick={() => hacer(() => pedirLecturaAnses(folderId), "Lectura completa pedida. Empieza en unos minutos.")}
-								sx={{ textTransform: "none" }}
+								sx={BTN_SECUNDARIO}
 							>
 								Pedir lectura completa
 							</Button>
 						)}
 						<Button
 							size="small"
-							color="inherit"
+							variant="outlined"
 							disabled={ocupado}
 							onClick={() =>
 								hacer(
@@ -701,11 +850,17 @@ export function AnsesResumen({
 									data.estado.enabled ? "Seguimiento en pausa" : "Seguimiento reanudado",
 								)
 							}
-							sx={{ textTransform: "none" }}
+							sx={BTN_SECUNDARIO}
 						>
 							{data.estado.enabled ? "Pausar seguimiento" : "Reanudar seguimiento"}
 						</Button>
-						<Button size="small" color="error" disabled={ocupado} onClick={() => setDesvincula(true)} sx={{ textTransform: "none" }}>
+						<Button
+							size="small"
+							color="error"
+							disabled={ocupado}
+							onClick={() => setDesvincula(true)}
+							sx={{ textTransform: "none", fontWeight: 600, ml: { sm: "auto" } }}
+						>
 							Desvincular
 						</Button>
 					</>
@@ -794,107 +949,96 @@ export function AnsesResumen({
 			)}
 			{!primeraEnEspera && (
 				<>
-					<Seccion titulo="Beneficios" detalle={beneficiosDe(data).length ? "con los trámites de cada uno" : undefined}>
-						{beneficiosDe(data).length === 0 ? (
-							<Typography variant="body2" color="text.secondary">
-								Sin beneficios registrados.
-							</Typography>
-						) : (
-							<Stack spacing={1.25} data-testid="anses-beneficios">
-								{beneficiosDe(data).map((b) => {
-									const tramites = data.expedientes.filter((e) => e.nroBenef === b.nroBenef);
-									return (
-										<Box key={b.nroBenef} sx={{ p: 1.5, border: borde, borderRadius: 1.5 }}>
-											<Typography variant="subtitle2">{b.tipo || "Beneficio"}</Typography>
-											<Typography variant="body2">N° de beneficio: {b.nroBenef}</Typography>
-											{(b.titular || b.cuilMasked) && (
-												<Typography variant="caption" color="text.secondary" component="div">
-													Titular: {b.titular || "—"}
-													{b.cuilMasked ? ` · CUIL ${b.cuilMasked}` : ""}
-													{b.apoderado ? ` · Persona apoderada: ${b.apoderado}` : ""}
-												</Typography>
-											)}
-											{tramites.length > 0 && (
-												<Box sx={{ mt: 0.75 }}>
-													{tramites.map((e, i) => (
-														<Typography key={`${e.numero}-${i}`} variant="body2">
-															{e.tramite || "Trámite"} · Expediente {e.numero || "—"} ·{" "}
-															{e.solapa === "encurso"
-																? "en curso"
-																: e.favorable === null
-																? "cerrado"
-																: e.favorable
-																? "favorable"
-																: "desfavorable"}
-														</Typography>
-													))}
-												</Box>
-											)}
-											{b.recibos.cantidad > 0 && (
-												<Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
-													{b.recibos.cantidad} recibos de haberes ({periodo(b.recibos.desde)} a {periodo(b.recibos.hasta)})
-												</Typography>
-											)}
-										</Box>
-									);
-								})}
-								{data.beneficios && data.expedientes.some((e) => !e.nroBenef) && (
-									<Box sx={{ p: 1.5, border: borde, borderRadius: 1.5 }}>
-										<Typography variant="subtitle2">Trámites sin beneficio asignado</Typography>
-										{data.expedientes
-											.filter((e) => !e.nroBenef)
-											.map((e, i) => (
-												<Typography key={`${e.numero}-${i}`} variant="body2">
-													{e.tramite || "Trámite"} · Expediente {e.numero || "—"}
-												</Typography>
-											))}
-										<Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
-											Mi ANSES no informa a qué beneficio corresponden. Se asignan desde Expedientes relacionados.
-										</Typography>
-									</Box>
+					{/* Cifras de la lectura: el detalle está en Expedientes relacionados */}
+					<Stack direction="row" flexWrap="wrap" gap={1} data-testid="anses-cifras">
+						{[
+							{
+								rotulo: "Expedientes",
+								valor: String(data.expedientes.length),
+								nota: `${data.expedientes.filter((e) => e.solapa === "encurso").length} en curso`,
+							},
+							{ rotulo: "Beneficios", valor: String(beneficiosDe(data).length), nota: "" },
+							{ rotulo: "Recibos de haberes", valor: String(data.recibos?.length || 0), nota: "" },
+							{
+								rotulo: "Historia laboral",
+								valor: data.historiaLaboral?.total ? `${data.historiaLaboral.total.anios} a ${data.historiaLaboral.total.meses} m` : "—",
+								nota: data.historiaLaboral?.periodos.length ? `${data.historiaLaboral.periodos.length} períodos` : "",
+							},
+						].map((c) => (
+							<Box key={c.rotulo} sx={{ flex: "1 1 130px", px: 1.5, py: 1, border: borde, borderRadius: 1.5 }}>
+								<Typography
+									sx={{ fontSize: "0.6rem", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "text.secondary" }}
+								>
+									{c.rotulo}
+								</Typography>
+								<Typography sx={{ fontSize: "1.05rem", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{c.valor}</Typography>
+								{c.nota && (
+									<Typography variant="caption" color="text.secondary">
+										{c.nota}
+									</Typography>
 								)}
-							</Stack>
-						)}
-					</Seccion>
-					<Seccion
-						titulo="Historia laboral"
-						detalle={
-							data.historiaLaboral?.total
-								? `Total SIPA: ${data.historiaLaboral.total.anios} años ${data.historiaLaboral.total.meses} meses · leída el ${fechaHora(
-										data.historiaLaboral.leidaEl,
-								  )}`
-								: undefined
-						}
-					>
-						{!data.historiaLaboral || data.historiaLaboral.periodos.length === 0 ? (
-							<Typography variant="body2" color="text.secondary">
-								Sin períodos registrados.
-							</Typography>
-						) : (
-							<TableContainer sx={{ border: borde, borderRadius: 1.5 }}>
-								<Table size="small">
-									<TableHead>
-										<TableRow>
-											<TableCell>Razón social</TableCell>
-											<TableCell>CUIT / cuenta</TableCell>
-											<TableCell>Desde</TableCell>
-											<TableCell>Hasta</TableCell>
-										</TableRow>
-									</TableHead>
-									<TableBody>
-										{data.historiaLaboral.periodos.map((p, i) => (
-											<TableRow key={i}>
-												<TableCell>{p.razonSocial || "—"}</TableCell>
-												<TableCell>{p.cuit || "—"}</TableCell>
-												<TableCell>{periodo(p.desde)}</TableCell>
-												<TableCell>{periodo(p.hasta)}</TableCell>
+							</Box>
+						))}
+					</Stack>
+
+					{beneficiosDe(data).length === 0 ? (
+						<Typography variant="body2" color="text.secondary">
+							Sin beneficios registrados.
+						</Typography>
+					) : (
+						<TableContainer sx={{ border: borde, borderRadius: 1.5, maxHeight: 260 }} data-testid="anses-beneficios">
+							<Table size="small" stickyHeader>
+								<TableHead>
+									<TableRow>
+										<TableCell>Beneficio</TableCell>
+										<TableCell>N°</TableCell>
+										<TableCell>Titular</TableCell>
+										<TableCell>Trámites</TableCell>
+										<TableCell align="right">Recibos</TableCell>
+									</TableRow>
+								</TableHead>
+								<TableBody>
+									{beneficiosDe(data).map((b) => {
+										const tramites = data.expedientes.filter((e) => e.nroBenef === b.nroBenef);
+										return (
+											<TableRow key={b.nroBenef}>
+												<TableCell sx={{ fontWeight: 600 }}>{b.tipo || "Beneficio"}</TableCell>
+												<TableCell sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{b.nroBenef}</TableCell>
+												<TableCell>
+													{b.titular || "—"}
+													{b.apoderado && (
+														<Typography variant="caption" color="text.secondary" component="div">
+															Persona apoderada: {b.apoderado}
+														</Typography>
+													)}
+												</TableCell>
+												<TableCell>
+													{tramites.length === 0
+														? "—"
+														: tramites.map((e, i) => (
+																<Typography key={`${e.numero}-${i}`} variant="caption" component="div">
+																	{e.tramite || "Trámite"} · {resultadoDe(e).label.toLowerCase()}
+																</Typography>
+														  ))}
+												</TableCell>
+												<TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+													{b.recibos.cantidad > 0
+														? `${b.recibos.cantidad} (${periodo(b.recibos.desde)} a ${periodo(b.recibos.hasta)})`
+														: "—"}
+												</TableCell>
 											</TableRow>
-										))}
-									</TableBody>
-								</Table>
-							</TableContainer>
-						)}
-					</Seccion>
+										);
+									})}
+								</TableBody>
+							</Table>
+						</TableContainer>
+					)}
+					{data.beneficios && data.expedientes.some((e) => !e.nroBenef) && (
+						<Typography variant="caption" color="text.secondary" data-testid="anses-sin-beneficio">
+							{data.expedientes.filter((e) => !e.nroBenef).length} trámite(s) sin beneficio asignado: Mi ANSES no informa a cuál
+							corresponden. Se asignan desde Expedientes relacionados.
+						</Typography>
+					)}
 				</>
 			)}
 		</Stack>

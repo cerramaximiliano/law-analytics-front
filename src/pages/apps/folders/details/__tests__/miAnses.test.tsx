@@ -86,19 +86,32 @@ const base: AnsesCarpeta = {
 describe("Mi ANSES en la carpeta", () => {
 	beforeEach(() => getAnsesArchivoUrl.mockReset());
 
-	it("expedientes: tarjetas con estado, fechas y archivos", () => {
+	it("expedientes: filas con su estado; el cerrado arranca plegado y se abre para ver el detalle", () => {
 		render(<AnsesExpedientes folderId="f1" data={base} />);
-		expect(screen.getByText("Expedientes administrativos de ANSES")).toBeInTheDocument();
+		expect(screen.getByText("Expedientes administrativos")).toBeInTheDocument();
+		expect(screen.getByRole("tab", { name: "Expedientes (2)" })).toHaveAttribute("aria-selected", "true");
 		expect(screen.getByText("1 en curso · 1 cerrados")).toBeInTheDocument();
 		expect(screen.getByText("Favorable")).toBeInTheDocument();
 		expect(screen.getByText("En curso")).toBeInTheDocument();
+		expect(screen.queryByText(/Inicio: 01\/03\/2020/)).toBeNull();
+		fireEvent.click(screen.getByText("Jubilaciones"));
 		expect(screen.getByText(/Inicio: 01\/03\/2020/)).toBeInTheDocument();
+	});
+
+	it("historia laboral: en su pestaña, con el total SIPA", () => {
+		render(<AnsesExpedientes folderId="f1" data={base} />);
+		expect(screen.queryByText("ACME SA")).toBeNull();
+		fireEvent.click(screen.getByRole("tab", { name: /Historia laboral/ }));
+		expect(screen.getByText("ACME SA")).toBeInTheDocument();
+		expect(screen.getByText("01/2001")).toBeInTheDocument();
+		expect(screen.getByText(/Total SIPA: 5 años 0 meses/)).toBeInTheDocument();
 	});
 
 	it("abre el archivo disponible con el enlace temporal y deja deshabilitado el pendiente", async () => {
 		getAnsesArchivoUrl.mockResolvedValue("https://ejemplo.invalid/archivo");
 		const abrir = vi.spyOn(window, "open").mockImplementation(() => null);
 		render(<AnsesExpedientes folderId="f1" data={base} />);
+		fireEvent.click(screen.getByText("Jubilaciones"));
 		expect(screen.getByRole("button", { name: /anexo\.pdf · pendiente/ })).toBeDisabled();
 		fireEvent.click(screen.getByRole("button", { name: /resolucion\.pdf · 2,0 MB/ }));
 		await waitFor(() => expect(abrir).toHaveBeenCalledWith("https://ejemplo.invalid/archivo", "_blank", "noopener,noreferrer"));
@@ -119,16 +132,18 @@ describe("Mi ANSES en la carpeta", () => {
 		expect(screen.getByText(/Expediente resuelto E-1: Resuelto/)).toBeInTheDocument();
 	});
 
-	it("resumen: estado, prestaciones, historia laboral y acceso a los expedientes", () => {
+	it("resumen: estado, cifras de la lectura, beneficios y acceso al detalle; sin la tabla de historia laboral", () => {
 		const ver = vi.fn();
 		render(<AnsesResumen data={base} onVerExpedientes={ver} />);
+		expect(screen.getByText("Mi ANSES")).toBeInTheDocument();
 		expect(screen.getByText("Al día")).toBeInTheDocument();
 		expect(screen.getByText(/CUIL 20-•••••678-6/)).toBeInTheDocument();
-		expect(screen.getByText("ACME SA")).toBeInTheDocument();
-		expect(screen.getByText("01/2001")).toBeInTheDocument();
-		expect(screen.getByText(/Total SIPA: 5 años 0 meses/)).toBeInTheDocument();
-		expect(screen.getByTestId("anses-beneficios")).toHaveTextContent("JubilaciónN° de beneficio: 111");
-		fireEvent.click(screen.getByRole("button", { name: /Ver los 2 expedientes administrativos/ }));
+		expect(screen.queryByText("ACME SA")).toBeNull();
+		const cifras = screen.getByTestId("anses-cifras");
+		expect(cifras).toHaveTextContent("Expedientes21 en curso");
+		expect(cifras).toHaveTextContent("Historia laboral5 a 0 m");
+		expect(screen.getByTestId("anses-beneficios")).toHaveTextContent("Jubilación111");
+		fireEvent.click(screen.getByRole("button", { name: "Ver expedientes, recibos e historia laboral" }));
 		expect(ver).toHaveBeenCalled();
 	});
 
@@ -415,13 +430,11 @@ describe("Beneficios, trámites y recibos de Mi ANSES", () => {
 	it("resumen: cada beneficio con su número, titular, apoderado y sus trámites; lo no asignado aparte", () => {
 		render(<AnsesResumen data={conBeneficios} />);
 		const bloque = screen.getByTestId("anses-beneficios");
-		expect(bloque).toHaveTextContent(`N° de beneficio: ${J}`);
-		expect(bloque).toHaveTextContent("Titular: PEREZ JUANA");
+		expect(bloque).toHaveTextContent(`JUBILACIÓN${J}PEREZ JUANA`);
 		expect(bloque).toHaveTextContent("Persona apoderada: GOMEZ LUIS");
-		expect(bloque).toHaveTextContent("Jubilaciones · Expediente 024-20-00000000-0-001-1 · favorable");
-		expect(bloque).toHaveTextContent("3 recibos de haberes (12/2025 a 12/2026)");
-		expect(bloque).toHaveTextContent("Trámites sin beneficio asignado");
-		expect(bloque).toHaveTextContent("Reajustes Varios · Expediente 024-20-00000000-0-002-1");
+		expect(bloque).toHaveTextContent("Jubilaciones · favorable");
+		expect(bloque).toHaveTextContent("3 (12/2025 a 12/2026)");
+		expect(screen.getByTestId("anses-sin-beneficio")).toHaveTextContent("1 trámite(s) sin beneficio asignado");
 	});
 
 	it("relacionados: expedientes agrupados por beneficio y asignación a mano del que quedó sin beneficio", async () => {
@@ -447,6 +460,8 @@ describe("Beneficios, trámites y recibos de Mi ANSES", () => {
 		getAnsesRecibo.mockResolvedValue({ conceptos: [], haberes: 1000, deducciones: 100, neto: 900, url: "https://ejemplo.test/recibo.pdf" });
 		const abrir = vi.spyOn(window, "open").mockImplementation(() => null);
 		render(<AnsesExpedientes folderId="f1" data={conBeneficios} />);
+		expect(screen.queryByTestId("anses-recibos")).toBeNull(); // están en su pestaña
+		fireEvent.click(screen.getByRole("tab", { name: "Recibos de haberes (3)" }));
 		const seccion = screen.getByTestId("anses-recibos").parentElement as HTMLElement;
 		expect(seccion).toHaveTextContent("3 recibos · 12/2025 a 12/2026 · se siguen descargando los anteriores");
 		expect(seccion).toHaveTextContent("12/2026");
@@ -461,7 +476,7 @@ describe("Beneficios, trámites y recibos de Mi ANSES", () => {
 
 	it("con un hub anterior (sin beneficios ni recibos) muestra las prestaciones y no la sección de recibos", () => {
 		render(<AnsesExpedientes folderId="f1" data={base} />);
-		expect(screen.queryByTestId("anses-recibos")).toBeNull();
+		expect(screen.queryByRole("tab", { name: /Recibos de haberes/ })).toBeNull();
 		render(<AnsesResumen data={base} />);
 		expect(screen.getByTestId("anses-beneficios")).toBeInTheDocument();
 	});

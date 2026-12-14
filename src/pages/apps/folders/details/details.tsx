@@ -1544,11 +1544,17 @@ const Details = () => {
 						{id && tabValue === 7 && <SeguimientoTab folderId={id} folderName={folder?.folderName} />}
 					</TabPanel>
 
-					{/* Tab 6: Expedientes relacionados (PJN) y expedientes administrativos de ANSES */}
+					{/* Tab 6: expedientes judiciales relacionados (PJN) y, aparte, los administrativos de ANSES */}
 					<TabPanel value={tabValue} index={5}>
-						{folder?.pjn && <ExpedientesRelacionadosTab folder={folder} sinEstadoVacio={!!ansesData} />}
+						{folder?.pjn && (
+							<ExpedientesRelacionadosTab
+								folder={folder}
+								sinEstadoVacio={!!ansesData}
+								titulo={ansesData ? "Expedientes judiciales" : undefined}
+							/>
+						)}
 						{id && ansesData && (
-							<Box sx={{ mt: folder?.pjn ? 3 : 0 }}>
+							<Box sx={{ p: { xs: 1, sm: 2 }, pt: { xs: 1, sm: folder?.pjn ? 1 : 2 } }}>
 								<AnsesExpedientes folderId={id} data={ansesData} onCambio={setAnsesData} />
 							</Box>
 						)}
