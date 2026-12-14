@@ -15,10 +15,14 @@ const actualizarClaveAnses = vi.fn();
 const pedirLecturaAnses = vi.fn();
 const asignarBeneficioAnses = vi.fn();
 const getAnsesRecibo = vi.fn();
+const getAnsesDesvincularPrevia = vi.fn();
+const desvincularAnses = vi.fn();
 vi.mock("api/anses", async (original) => ({
 	...(await original<typeof import("api/anses")>()),
 	asignarBeneficioAnses: (...a: any[]) => asignarBeneficioAnses(...a),
 	getAnsesRecibo: (...a: any[]) => getAnsesRecibo(...a),
+	getAnsesDesvincularPrevia: (...a: any[]) => getAnsesDesvincularPrevia(...a),
+	desvincularAnses: (...a: any[]) => desvincularAnses(...a),
 	getAnsesArchivoUrl: (...a: any[]) => getAnsesArchivoUrl(...a),
 	vincularAnses: (...a: any[]) => vincularAnses(...a),
 	actualizarAnses: (...a: any[]) => actualizarAnses(...a),
@@ -221,6 +225,73 @@ describe("Espera mientras se lee Mi ANSES", () => {
 	it("al día: sin aviso de espera", () => {
 		render(<AnsesResumen data={base} />);
 		expect(screen.queryByTestId("anses-espera")).not.toBeInTheDocument();
+	});
+});
+
+describe("Desvincular Mi ANSES", () => {
+	const MB = 1048576;
+	beforeEach(() => {
+		getAnsesDesvincularPrevia.mockReset();
+		desvincularAnses.mockReset();
+	});
+
+	it("ofrece conservar (con lo que ocupa y el uso del plan) o borrar, y manda la opción elegida", async () => {
+		getAnsesDesvincularPrevia.mockResolvedValue({ bytes: 15 * MB, archivos: 65, usadoBytes: 20 * MB, limiteBytes: 100 * MB, entra: true });
+		const conservada = { ...base, estado: { ...base.estado, enabled: false, desvinculada: true, conservadoBytes: 15 * MB } };
+		desvincularAnses.mockResolvedValue(conservada);
+		const onCambio = vi.fn();
+		render(<AnsesResumen data={base} folderId="f1" onCambio={onCambio} />);
+		fireEvent.click(screen.getByRole("button", { name: "Desvincular" }));
+		const dialogo = await screen.findByTestId("anses-desvincular");
+		await waitFor(() => expect(dialogo).toHaveTextContent("15,0 MB"));
+		expect(dialogo).toHaveTextContent("usás 20,0 MB de 100,0 MB");
+		expect(screen.getByRole("button", { name: "Desvincular", hidden: false })).toBeInTheDocument();
+		fireEvent.click(screen.getByLabelText(/Conservar lo leído/));
+		const confirmar = screen.getAllByRole("button", { name: "Desvincular" }).pop()!;
+		fireEvent.click(confirmar);
+		await waitFor(() => expect(desvincularAnses).toHaveBeenCalledWith("f1", true));
+		await waitFor(() => expect(onCambio).toHaveBeenCalledWith(conservada));
+	});
+
+	it("si no entra en el plan no deja conservar; borrar avisa a la carpeta con null", async () => {
+		getAnsesDesvincularPrevia.mockResolvedValue({ bytes: 15 * MB, archivos: 65, usadoBytes: 95 * MB, limiteBytes: 100 * MB, entra: false });
+		desvincularAnses.mockResolvedValue(null);
+		const onCambio = vi.fn();
+		render(<AnsesResumen data={base} folderId="f1" onCambio={onCambio} />);
+		fireEvent.click(screen.getByRole("button", { name: "Desvincular" }));
+		const dialogo = await screen.findByTestId("anses-desvincular");
+		await waitFor(() => expect(dialogo).toHaveTextContent("No entra en el almacenamiento de tu plan"));
+		expect(screen.getByLabelText(/Conservar lo leído/)).toBeDisabled();
+		fireEvent.click(screen.getByLabelText(/Borrar lo leído/));
+		fireEvent.click(screen.getByRole("button", { name: "Desvincular y borrar" }));
+		await waitFor(() => expect(desvincularAnses).toHaveBeenCalledWith("f1", false));
+		await waitFor(() => expect(onCambio).toHaveBeenCalledWith(null));
+	});
+
+	it("desvinculado: muestra lo conservado, sin acciones de seguimiento, y permite borrarlo", async () => {
+		desvincularAnses.mockResolvedValue(null);
+		const onCambio = vi.fn();
+		const data = {
+			...base,
+			estado: {
+				...base.estado,
+				enabled: false,
+				desvinculada: true,
+				desvinculadaEl: "2026-12-14T12:00:00Z",
+				conservadoBytes: 15 * MB,
+				proxima: { motivo: "desvinculada" },
+			},
+		};
+		render(<AnsesResumen data={data} folderId="f1" onCambio={onCambio} />);
+		expect(screen.getByText("Desvinculado · datos conservados")).toBeInTheDocument();
+		expect(screen.getByTestId("anses-desvinculada")).toHaveTextContent("15,0 MB");
+		expect(screen.queryByRole("button", { name: "Actualizar clave" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Pedir lectura completa" })).not.toBeInTheDocument();
+		expect(screen.getByText("Historia laboral")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Borrar lo conservado" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Borrar" }));
+		await waitFor(() => expect(desvincularAnses).toHaveBeenCalledWith("f1", false));
+		await waitFor(() => expect(onCambio).toHaveBeenCalledWith(null));
 	});
 });
 

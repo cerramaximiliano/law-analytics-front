@@ -73,6 +73,10 @@ export interface AnsesCarpeta {
 		lastSync: string | null;
 		/** Último intento de lectura (haya salido bien o no). */
 		lastSyncAttempt?: string | null;
+		/** Desvinculado conservando lo leído: sin clave ni seguimiento; `conservadoBytes` cuenta contra el plan. */
+		desvinculada?: boolean;
+		desvinculadaEl?: string | null;
+		conservadoBytes?: number | null;
 		/**
 		 * Próxima lectura. `cuando`: "ahora" (el worker la toma en minutos), "proxima_pasada" (pasada diaria) o una fecha.
 		 * `reintento`: la lectura anterior falló y se vuelve a intentar en esa fecha.
@@ -156,6 +160,29 @@ export async function actualizarClaveAnses(folderId: string, clave: string): Pro
 export async function pedirLecturaAnses(folderId: string): Promise<AnsesCarpeta> {
 	const res = await axios.post(`${API}/api/previsional/anses/folder/${folderId}/reconsulta`);
 	return res.data.data;
+}
+
+/** Cuánto ocupa lo leído y si entra en el almacenamiento del plan (`limiteBytes` null = sin límite). */
+export interface AnsesDesvincularPrevia {
+	bytes: number;
+	archivos: number;
+	usadoBytes: number;
+	limiteBytes: number | null;
+	entra: boolean;
+}
+
+export async function getAnsesDesvincularPrevia(folderId: string): Promise<AnsesDesvincularPrevia> {
+	const res = await axios.get(`${API}/api/previsional/anses/folder/${folderId}/desvincular`);
+	return res.data.data;
+}
+
+/**
+ * Desvincula Mi ANSES: borra la clave y corta el seguimiento. Con `conservar` lo leído queda en la carpeta y cuenta
+ * contra el almacenamiento del plan (devuelve la carpeta en modo desvinculado); sin él se borra todo (devuelve null).
+ */
+export async function desvincularAnses(folderId: string, conservar: boolean): Promise<AnsesCarpeta | null> {
+	const res = await axios.post(`${API}/api/previsional/anses/folder/${folderId}/desvincular`, { conservar });
+	return res.data.data || null;
 }
 
 /** Enlace temporal (5 minutos) a un archivo digital del expediente. */

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
 	Alert,
 	Box,
@@ -13,6 +13,8 @@ import {
 	FormControlLabel,
 	LinearProgress,
 	MenuItem,
+	Radio,
+	RadioGroup,
 	Stack,
 	TextField,
 	Table,
@@ -29,13 +31,16 @@ import { DocumentDownload, DocumentText, SecurityUser } from "iconsax-react";
 import {
 	AnsesBeneficio,
 	AnsesCarpeta,
+	AnsesDesvincularPrevia,
 	AnsesExpediente,
 	AnsesPack,
 	actualizarAnses,
 	actualizarClaveAnses,
 	ansesEnEspera,
 	asignarBeneficioAnses,
+	desvincularAnses,
 	getAnsesArchivoUrl,
+	getAnsesDesvincularPrevia,
 	getAnsesRecibo,
 	pedirLecturaAnses,
 	vincularAnses,
@@ -90,6 +95,7 @@ const peso = (bytes: number | null) => (bytes ? `${(bytes / 1048576).toFixed(1).
 
 function estado(data: AnsesCarpeta): { label: string; color: "success" | "info" | "warning" | "error" | "default" } {
 	const e = data.estado;
+	if (e.desvinculada) return { label: "Desvinculado · datos conservados", color: "default" };
 	if (!e.enabled) return { label: "En pausa", color: "default" };
 	if (e.syncStatus === "syncing") return { label: "Leyendo Mi ANSES…", color: "info" };
 	if (e.proxima?.cuando === "ahora")
@@ -103,6 +109,7 @@ function estado(data: AnsesCarpeta): { label: string; color: "success" | "info" 
 }
 
 function proximaTexto(data: AnsesCarpeta): string {
+	if (data.estado.desvinculada) return "";
 	const p = data.estado.proxima || {};
 	if (p.motivo) return MOTIVOS[p.motivo] || "";
 	if (data.estado.syncStatus === "syncing") return "";
@@ -463,6 +470,116 @@ function AnsesRecibos({ folderId, data }: { folderId: string; data: AnsesCarpeta
 	);
 }
 
+const mb = (bytes: number) => `${(bytes / 1048576).toFixed(1).replace(".", ",")} MB`;
+
+/**
+ * Desvincular Mi ANSES: siempre borra la clave y corta el seguimiento. El estudio elige si conserva lo leído
+ * (pasa a contar contra el almacenamiento del plan, solo si entra) o lo borra con sus archivos.
+ */
+function DesvincularDialog({
+	folderId,
+	abierto,
+	onCerrar,
+	onHecho,
+}: {
+	folderId: string;
+	abierto: boolean;
+	onCerrar: () => void;
+	onHecho: (d: AnsesCarpeta | null) => void;
+}) {
+	const [previa, setPrevia] = useState<AnsesDesvincularPrevia | null>(null);
+	const [error, setError] = useState("");
+	const [opcion, setOpcion] = useState<"conservar" | "borrar" | "">("");
+	const [ocupado, setOcupado] = useState(false);
+
+	useEffect(() => {
+		if (!abierto) return;
+		let vigente = true;
+		setPrevia(null);
+		setError("");
+		setOpcion("");
+		getAnsesDesvincularPrevia(folderId)
+			.then((p) => vigente && setPrevia(p))
+			.catch((e) => vigente && setError(mensajeDe(e, "No se pudo calcular cuánto ocupa lo leído")));
+		return () => {
+			vigente = false;
+		};
+	}, [abierto, folderId]);
+
+	const confirmar = async () => {
+		setOcupado(true);
+		try {
+			const d = await desvincularAnses(folderId, opcion === "conservar");
+			avisar(opcion === "conservar" ? "Mi ANSES desvinculado. Lo leído queda en la carpeta." : "Mi ANSES desvinculado. Se borró lo leído.");
+			onHecho(d);
+			onCerrar();
+		} catch (e: any) {
+			avisar(mensajeDe(e, "No se pudo desvincular Mi ANSES"), "error");
+		} finally {
+			setOcupado(false);
+		}
+	};
+
+	return (
+		<Dialog open={abierto} onClose={() => !ocupado && onCerrar()} maxWidth="sm" fullWidth data-testid="anses-desvincular">
+			<DialogTitle>Desvincular Mi ANSES</DialogTitle>
+			<DialogContent>
+				<Typography variant="body2" sx={{ mb: 2 }}>
+					Se borra la Clave de la Seguridad Social y dejamos de leer Mi ANSES de este cliente. Queda libre un lugar de tu Pack Previsional.
+					Elegí qué hacer con lo ya leído.
+				</Typography>
+				{error && <Alert severity="error">{error}</Alert>}
+				{!previa && !error && <CircularProgress size={22} />}
+				{previa && (
+					<RadioGroup value={opcion} onChange={(e) => setOpcion(e.target.value as "conservar" | "borrar")}>
+						<FormControlLabel
+							value="conservar"
+							disabled={!previa.entra || ocupado}
+							control={<Radio />}
+							label={
+								<Box sx={{ py: 0.5 }}>
+									<Typography variant="subtitle2">Conservar lo leído en la carpeta</Typography>
+									<Typography variant="caption" color="text.secondary" component="div">
+										Expedientes, historia laboral, beneficios, recibos y {previa.archivos} archivo{previa.archivos === 1 ? "" : "s"}: ocupan{" "}
+										{mb(previa.bytes)}, que pasan a contar en el almacenamiento de tu plan
+										{previa.limiteBytes !== null ? ` (usás ${mb(previa.usadoBytes)} de ${mb(previa.limiteBytes)})` : ""}.
+									</Typography>
+									{!previa.entra && (
+										<Typography variant="caption" color="error" component="div">
+											No entra en el almacenamiento de tu plan. Liberá espacio para poder conservarlo.
+										</Typography>
+									)}
+								</Box>
+							}
+						/>
+						<FormControlLabel
+							value="borrar"
+							disabled={ocupado}
+							control={<Radio />}
+							label={
+								<Box sx={{ py: 0.5 }}>
+									<Typography variant="subtitle2">Borrar lo leído</Typography>
+									<Typography variant="caption" color="text.secondary" component="div">
+										Se eliminan los datos y los archivos descargados. No se puede deshacer.
+									</Typography>
+								</Box>
+							}
+						/>
+					</RadioGroup>
+				)}
+			</DialogContent>
+			<DialogActions>
+				<Button onClick={onCerrar} disabled={ocupado} color="inherit">
+					Cancelar
+				</Button>
+				<Button variant="contained" color={opcion === "borrar" ? "error" : "primary"} disabled={!opcion || ocupado} onClick={confirmar}>
+					{opcion === "borrar" ? "Desvincular y borrar" : "Desvincular"}
+				</Button>
+			</DialogActions>
+		</Dialog>
+	);
+}
+
 /**
  * Resumen de Mi ANSES (estado de la lectura, prestaciones e historia laboral): va dentro de «Etapa previa» de Información General, debajo de la mediación.
  */
@@ -475,7 +592,7 @@ export function AnsesResumen({
 	data: AnsesCarpeta;
 	/** Con `folderId` y `onCambio` se muestran las acciones (actualizar clave, pausar, pedir lectura). */
 	folderId?: string;
-	onCambio?: (d: AnsesCarpeta) => void;
+	onCambio?: (d: AnsesCarpeta | null) => void;
 	onVerExpedientes?: () => void;
 }) {
 	const { borde } = useBorde();
@@ -483,6 +600,9 @@ export function AnsesResumen({
 	const [ocupado, setOcupado] = useState(false);
 	const [pideClave, setPideClave] = useState(false);
 	const [clave, setClave] = useState("");
+	const [desvincula, setDesvincula] = useState(false);
+	const [borraConservado, setBorraConservado] = useState(false);
+	const desvinculada = !!data.estado.desvinculada;
 	const claveRechazada = ["clave_rechazada", "segundo_factor"].includes(data.estado.statusReason || "");
 	// En la primera lectura todavía no hay nada que mostrar: va solo el aviso de espera, sin secciones vacías.
 	const primeraEnEspera = !data.leidoEl && ansesEnEspera(data);
@@ -523,6 +643,14 @@ export function AnsesResumen({
 
 			<AnsesEspera data={data} />
 
+			{desvinculada && (
+				<Alert severity="info" data-testid="anses-desvinculada">
+					Mi ANSES está desvinculado de esta carpeta desde el {dia(data.estado.desvinculadaEl || null)}: no se guarda la clave ni se vuelve
+					a leer. Lo leído se conserva
+					{data.estado.conservadoBytes ? ` y ocupa ${mb(data.estado.conservadoBytes)} del almacenamiento de tu plan` : ""}.
+				</Alert>
+			)}
+
 			{claveRechazada && (
 				<Alert severity="error">
 					{MOTIVOS[data.estado.statusReason || ""]}. El seguimiento queda en pausa hasta que cargues la clave nueva: no se vuelve a intentar
@@ -536,7 +664,7 @@ export function AnsesResumen({
 						Ver los {data.expedientes.length} expedientes administrativos y sus archivos
 					</Button>
 				)}
-				{folderId && onCambio && (
+				{folderId && onCambio && !desvinculada && (
 					<>
 						<Button
 							size="small"
@@ -571,9 +699,58 @@ export function AnsesResumen({
 						>
 							{data.estado.enabled ? "Pausar seguimiento" : "Reanudar seguimiento"}
 						</Button>
+						<Button size="small" color="error" disabled={ocupado} onClick={() => setDesvincula(true)} sx={{ textTransform: "none" }}>
+							Desvincular
+						</Button>
 					</>
 				)}
+				{folderId && onCambio && desvinculada && (
+					<Button size="small" color="error" disabled={ocupado} onClick={() => setBorraConservado(true)} sx={{ textTransform: "none" }}>
+						Borrar lo conservado
+					</Button>
+				)}
 			</Stack>
+
+			{folderId && onCambio && (
+				<>
+					<DesvincularDialog folderId={folderId} abierto={desvincula} onCerrar={() => setDesvincula(false)} onHecho={onCambio} />
+					<Dialog open={borraConservado} onClose={() => !ocupado && setBorraConservado(false)} maxWidth="xs" fullWidth>
+						<DialogTitle>Borrar lo conservado de Mi ANSES</DialogTitle>
+						<DialogContent>
+							<Typography variant="body2">
+								Se eliminan los datos y los archivos de Mi ANSES de esta carpeta
+								{data.estado.conservadoBytes ? ` y se liberan ${mb(data.estado.conservadoBytes)} de tu almacenamiento` : ""}. No se puede
+								deshacer.
+							</Typography>
+						</DialogContent>
+						<DialogActions>
+							<Button onClick={() => setBorraConservado(false)} disabled={ocupado} color="inherit">
+								Cancelar
+							</Button>
+							<Button
+								variant="contained"
+								color="error"
+								disabled={ocupado}
+								onClick={async () => {
+									setOcupado(true);
+									try {
+										await desvincularAnses(folderId, false);
+										avisar("Se borró lo conservado de Mi ANSES.");
+										setBorraConservado(false);
+										onCambio(null);
+									} catch (e: any) {
+										avisar(mensajeDe(e, "No se pudo borrar lo conservado"), "error");
+									} finally {
+										setOcupado(false);
+									}
+								}}
+							>
+								Borrar
+							</Button>
+						</DialogActions>
+					</Dialog>
+				</>
+			)}
 
 			{folderId && (
 				<Dialog open={pideClave} onClose={() => !ocupado && setPideClave(false)} maxWidth="xs" fullWidth>

@@ -1486,13 +1486,29 @@ const Details = () => {
 							judicialDataComponent={MemoizedJudData}
 							ansesComponent={
 								ansesData ? (
-									<AnsesResumen data={ansesData} folderId={id} onCambio={setAnsesData} onVerExpedientes={() => selectTab(5)} />
+									<>
+										<AnsesResumen data={ansesData} folderId={id} onCambio={setAnsesData} onVerExpedientes={() => selectTab(5)} />
+										{/* Desvinculado conservando lo leído: se puede volver a vincular al mismo cliente. */}
+										{id && ansesData.estado.desvinculada && (
+											<Box sx={{ mt: 2 }}>
+												<AnsesVincular folderId={id} pack={ansesPack} onVinculado={setAnsesData} />
+											</Box>
+										)}
+									</>
 								) : id && (ansesPack?.activo || ansesPack?.enVenta) ? (
 									<AnsesVincular folderId={id} pack={ansesPack} onVinculado={setAnsesData} />
 								) : undefined
 							}
 							ansesStatus={
-								ansesData ? (ansesData.estado.statusReason === "ok" ? "al día" : ansesData.leidoEl ? "con avisos" : "sin leer") : undefined
+								ansesData
+									? ansesData.estado.desvinculada
+										? "desvinculado"
+										: ansesData.estado.statusReason === "ok"
+										? "al día"
+										: ansesData.leidoEl
+										? "con avisos"
+										: "sin leer"
+									: undefined
 							}
 							isLoader={isLoader}
 						/>
