@@ -205,6 +205,19 @@ describe("Mi ANSES en la carpeta", () => {
 			fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
 			await waitFor(() => expect(actualizarClaveAnses).toHaveBeenCalledWith("f1", "nueva-clave"));
 		});
+
+		it("si ANSES pide validar los datos de contacto, lo explica y deja reintentar cuando el titular lo hizo", async () => {
+			pedirLecturaAnses.mockResolvedValue(base);
+			const pendiente = { ...base, estado: { ...base.estado, syncStatus: "error" as const, statusReason: "validar_contacto" } };
+			const onCambio = vi.fn();
+			render(<AnsesResumen data={pendiente} folderId="f1" onCambio={onCambio} />);
+			expect(screen.getByTestId("anses-validar-contacto")).toHaveTextContent("valide sus datos de contacto");
+			expect(screen.getByText("Acción del titular pendiente")).toBeInTheDocument();
+			expect(screen.queryByRole("button", { name: "Pedir lectura completa" })).not.toBeInTheDocument();
+			fireEvent.click(screen.getByRole("button", { name: "Ya los validó: reintentar" }));
+			await waitFor(() => expect(pedirLecturaAnses).toHaveBeenCalledWith("f1"));
+			await waitFor(() => expect(onCambio).toHaveBeenCalled());
+		});
 	});
 });
 

@@ -54,6 +54,7 @@ import TabEmptyState from "./TabEmptyState";
 const MOTIVOS: Record<string, string> = {
 	clave_rechazada: "ANSES rechazó la clave: hay que actualizarla",
 	segundo_factor: "ANSES pidió un código adicional",
+	validar_contacto: "El titular tiene que validar sus datos en Mi ANSES",
 	bloqueo_antibot: "El portal de ANSES no permitió el ingreso; se reintenta",
 	captcha_rechazado: "El portal de ANSES no permitió el ingreso; se reintenta",
 	portal: "El portal de ANSES no respondió; se reintenta",
@@ -109,6 +110,7 @@ function estado(data: AnsesCarpeta): { label: string; color: "success" | "info" 
 	if (e.statusReason === "sin_pack") return { label: "En pausa: sin Pack Previsional", color: "default" };
 	if (e.statusReason === "clave_rechazada" || e.statusReason === "segundo_factor")
 		return { label: MOTIVOS[e.statusReason], color: "error" };
+	if (e.statusReason === "validar_contacto") return { label: "Acción del titular pendiente", color: "warning" };
 	if (e.syncStatus === "error") return { label: MOTIVOS[e.statusReason || ""] || "No se pudo leer; se reintenta", color: "warning" };
 	if (e.statusReason === "ok") return { label: "Al día", color: "success" };
 	return { label: "Primera lectura pendiente", color: "warning" };
@@ -792,8 +794,11 @@ export function AnsesResumen({
 	const desvinculada = !!data.estado.desvinculada;
 	const carpetaEnPausa = ["carpeta_archivada", "carpeta_en_papelera"].includes(data.estado.proxima?.motivo || "");
 	const claveRechazada = ["clave_rechazada", "segundo_factor"].includes(data.estado.statusReason || "");
+	// ANSES no deja entrar hasta que el titular valide sus datos de contacto: lo hace él, y el estudio avisa cuando está.
+	const validarContacto = data.estado.statusReason === "validar_contacto";
 	// En la primera lectura todavía no hay nada que mostrar: va solo el aviso de espera, sin secciones vacías.
-	const primeraEnEspera = !data.leidoEl && ansesEnEspera(data);
+	// Sin ninguna lectura todavía (en cola, leyendo, o frenada por ANSES) no hay cifras ni expedientes que mostrar.
+	const primeraEnEspera = !data.leidoEl && (ansesEnEspera(data) || data.estado.statusReason === "validar_contacto");
 
 	const hacer = async (accion: () => Promise<AnsesCarpeta>, ok: string) => {
 		setOcupado(true);
@@ -870,6 +875,30 @@ export function AnsesResumen({
 				</Alert>
 			)}
 
+			{validarContacto && (
+				<Alert
+					severity="warning"
+					data-testid="anses-validar-contacto"
+					action={
+						folderId && onCambio && data.estado.enabled && !carpetaEnPausa ? (
+							<Button
+								size="small"
+								color="inherit"
+								disabled={ocupado}
+								onClick={() => hacer(() => pedirLecturaAnses(folderId), "Listo: volvemos a ingresar en unos minutos.")}
+								sx={{ textTransform: "none", fontWeight: 600, whiteSpace: "nowrap" }}
+							>
+								Ya los validó: reintentar
+							</Button>
+						) : undefined
+					}
+				>
+					<strong>ANSES le pide al titular que valide sus datos de contacto antes de dejarlo entrar a Mi ANSES.</strong> Tiene que hacerlo
+					él: ingresar a Mi ANSES con su CUIL y su clave y completar «Validar ahora» (confirma su correo y su teléfono). No ingresamos de
+					nuevo hasta que nos avises, y la clave no cambia.
+				</Alert>
+			)}
+
 			<Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
 				{folderId && onCambio && !desvinculada && (
 					<>
@@ -882,7 +911,7 @@ export function AnsesResumen({
 						>
 							Actualizar clave
 						</Button>
-						{!claveRechazada && data.estado.enabled && !carpetaEnPausa && (
+						{!claveRechazada && !validarContacto && data.estado.enabled && !carpetaEnPausa && (
 							<Button
 								size="small"
 								variant="outlined"
