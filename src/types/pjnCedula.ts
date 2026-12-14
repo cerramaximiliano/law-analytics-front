@@ -46,8 +46,17 @@ export interface PjnCedulasBandejaParams {
 	/** YYYY-MM-DD (hora argentina). */
 	from?: string;
 	to?: string;
+	/** Juzgados, salas o Corte elegidos (nombres de `tribunales`); vacío = todos. */
+	tribunal?: string[];
 	page?: number;
 	limit?: number;
+}
+
+/** Tribunal de la oficina que notificó, sin la secretaría o vocalía (14/12/2026). */
+export interface PjnCedulaTribunal {
+	nombre: string;
+	tipo: "juzgado" | "sala" | "corte" | "otro";
+	count: number;
 }
 
 export interface PjnCedulasBandejaResponse {
@@ -60,6 +69,8 @@ export interface PjnCedulasBandejaResponse {
 	enEquipo: boolean;
 	/** Cuentas de Mis Causas activas entre los usuarios del alcance; 0 = nada se sincroniza, hay que vincular. */
 	credencialesActivas: number;
+	/** Opciones del filtro por juzgado, sala o Corte, contadas sobre la búsqueda y las fechas (sin ese filtro). */
+	tribunales?: PjnCedulaTribunal[];
 	data: PjnCedulaGlobal[];
 	message?: string;
 }
