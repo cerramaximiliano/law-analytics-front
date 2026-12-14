@@ -551,7 +551,7 @@ const NotificacionesPage = () => {
 				</Stack>
 
 				{/* Instancia: todos los juzgados, las cámaras o la Corte, sin elegir uno por uno. */}
-				{(instanciaOpciones.length > 1 || instancias.length > 0) && (
+				{(instanciaOpciones.length > 0 || instancias.length > 0) && (
 					<Stack
 						direction="row"
 						spacing={1}
@@ -572,7 +572,8 @@ const NotificacionesPage = () => {
 							onClick={() => setInstancias([])}
 						/>
 						{(["juzgado", "sala", "corte", "otro"] as Instancia[])
-							.filter((tipo) => instancias.includes(tipo) || instanciaOpciones.some((o) => o.tipo === tipo))
+							// Juzgados, Cámaras y Corte van siempre, aunque estén en cero; «Otros» solo si hay.
+							.filter((tipo) => tipo !== "otro" || instancias.includes(tipo) || instanciaOpciones.some((o) => o.tipo === tipo))
 							.map((tipo) => {
 								const elegida = instancias.includes(tipo);
 								const cantidad = instanciaOpciones.find((o) => o.tipo === tipo)?.count || 0;
