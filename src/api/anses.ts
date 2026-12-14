@@ -71,7 +71,13 @@ export interface AnsesCarpeta {
 		seguimientoAuto: boolean;
 		frecuenciaDias: 7 | 15;
 		lastSync: string | null;
-		proxima: { tipo?: "alta" | "reconsulta" | "seguimiento"; cuando?: string; motivo?: string };
+		/** Último intento de lectura (haya salido bien o no). */
+		lastSyncAttempt?: string | null;
+		/**
+		 * Próxima lectura. `cuando`: "ahora" (el worker la toma en minutos), "proxima_pasada" (pasada diaria) o una fecha.
+		 * `reintento`: la lectura anterior falló y se vuelve a intentar en esa fecha.
+		 */
+		proxima: { tipo?: "alta" | "reconsulta" | "seguimiento"; cuando?: string; motivo?: string; reintento?: boolean };
 	};
 	leidoEl: string | null;
 	expedientes: AnsesExpediente[];
@@ -97,6 +103,15 @@ export interface AnsesPack {
 	disponibles: number;
 	clientesPorBloque: number;
 	enVenta: boolean;
+}
+
+/**
+ * ¿Hay una lectura en curso o por empezar en minutos? Mientras sea así la carpeta se vuelve a consultar sola
+ * (alta recién vinculada o lectura completa pedida).
+ */
+export function ansesEnEspera(data: AnsesCarpeta | null | undefined): boolean {
+	if (!data || !data.estado.enabled) return false;
+	return data.estado.syncStatus === "syncing" || data.estado.proxima?.cuando === "ahora";
 }
 
 export interface AnsesDeLaCarpeta {

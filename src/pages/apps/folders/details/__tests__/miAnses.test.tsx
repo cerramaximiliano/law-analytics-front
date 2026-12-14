@@ -15,7 +15,8 @@ const actualizarClaveAnses = vi.fn();
 const pedirLecturaAnses = vi.fn();
 const asignarBeneficioAnses = vi.fn();
 const getAnsesRecibo = vi.fn();
-vi.mock("api/anses", () => ({
+vi.mock("api/anses", async (original) => ({
+	...(await original<typeof import("api/anses")>()),
 	asignarBeneficioAnses: (...a: any[]) => asignarBeneficioAnses(...a),
 	getAnsesRecibo: (...a: any[]) => getAnsesRecibo(...a),
 	getAnsesArchivoUrl: (...a: any[]) => getAnsesArchivoUrl(...a),
@@ -175,6 +176,51 @@ describe("Mi ANSES en la carpeta", () => {
 			fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
 			await waitFor(() => expect(actualizarClaveAnses).toHaveBeenCalledWith("f1", "nueva-clave"));
 		});
+	});
+});
+
+describe("Espera mientras se lee Mi ANSES", () => {
+	const sinLeer: AnsesCarpeta = { ...base, leidoEl: null, expedientes: [], novedades: [] };
+	const estado = (e: Partial<AnsesCarpeta["estado"]>) => ({ ...base.estado, statusReason: null, lastSync: null, ...e });
+
+	it("clave recién vinculada: en cola, con el aviso y sin secciones vacías", () => {
+		render(<AnsesResumen data={{ ...sinLeer, estado: estado({ syncStatus: "idle", proxima: { tipo: "alta", cuando: "ahora" } }) }} />);
+		expect(screen.getByText("Primera lectura en cola")).toBeInTheDocument();
+		expect(screen.getByTestId("anses-espera")).toHaveTextContent("La primera lectura empieza en unos minutos");
+		expect(screen.getByTestId("anses-espera")).toHaveTextContent("se actualiza sola");
+		expect(screen.queryByText("Beneficios")).not.toBeInTheDocument();
+		expect(screen.queryByText("Historia laboral")).not.toBeInTheDocument();
+	});
+
+	it("mientras el worker lee: «Estamos leyendo Mi ANSES»", () => {
+		render(<AnsesResumen data={{ ...sinLeer, estado: estado({ syncStatus: "syncing", proxima: { tipo: "alta", cuando: "ahora" } }) }} />);
+		expect(screen.getByText("Leyendo Mi ANSES…")).toBeInTheDocument();
+		expect(screen.getByTestId("anses-espera")).toHaveTextContent("Estamos leyendo Mi ANSES");
+	});
+
+	it("lectura completa pedida: el aviso convive con los datos de la lectura anterior", () => {
+		render(<AnsesResumen data={{ ...base, estado: { ...base.estado, proxima: { tipo: "reconsulta", cuando: "ahora" } } }} />);
+		expect(screen.getByTestId("anses-espera")).toHaveTextContent("lectura anterior");
+		expect(screen.getByText("Historia laboral")).toBeInTheDocument();
+	});
+
+	it("la primera lectura falló: sin aviso de espera, con la fecha del reintento", () => {
+		const data = {
+			...sinLeer,
+			estado: estado({
+				syncStatus: "error",
+				statusReason: "portal",
+				proxima: { tipo: "alta", cuando: "2026-12-15T15:00:00Z", reintento: true },
+			}),
+		};
+		render(<AnsesResumen data={data as AnsesCarpeta} />);
+		expect(screen.queryByTestId("anses-espera")).not.toBeInTheDocument();
+		expect(screen.getByText(/Se reintenta el/)).toBeInTheDocument();
+	});
+
+	it("al día: sin aviso de espera", () => {
+		render(<AnsesResumen data={base} />);
+		expect(screen.queryByTestId("anses-espera")).not.toBeInTheDocument();
 	});
 });
 

@@ -71,7 +71,7 @@ import { marcarFolderVisto } from "store/reducers/folder";
 import HistorialTab from "./components/HistorialTab";
 import SeguimientoTab from "./components/SeguimientoTab";
 import { AnsesExpedientes, AnsesResumen, AnsesVincular } from "./components/MiAnses";
-import { AnsesCarpeta, AnsesPack, getAnsesCarpeta } from "api/anses";
+import { AnsesCarpeta, AnsesPack, ansesEnEspera, getAnsesCarpeta } from "api/anses";
 import LinkToJudicialPower from "sections/apps/folders/LinkToJudicialPower";
 import UnlinkFolderDialog from "sections/apps/folders/UnlinkFolderDialog";
 import LinkToPJIol, { PortalIol } from "sections/apps/folders/LinkToPJIol";
@@ -204,6 +204,31 @@ const Details = () => {
 			vigente = false;
 		};
 	}, [id]);
+	// Mientras Mi ANSES se está leyendo (clave recién vinculada o lectura completa pedida) la carpeta se vuelve a
+	// consultar sola cada 10 segundos, hasta 20 minutos: los datos aparecen sin recargar la página.
+	const ansesEsperando = ansesEnEspera(ansesData);
+	useEffect(() => {
+		if (!id || !ansesEsperando) return;
+		let vigente = true;
+		const hasta = Date.now() + 20 * 60 * 1000;
+		const timer: ReturnType<typeof setInterval> = setInterval(() => {
+			if (Date.now() > hasta) {
+				clearInterval(timer);
+				return;
+			}
+			getAnsesCarpeta(id)
+				.then((r) => {
+					if (!vigente || !r.data) return;
+					setAnsesData(r.data);
+					setAnsesPack(r.pack);
+				})
+				.catch(() => undefined);
+		}, 10000);
+		return () => {
+			vigente = false;
+			clearInterval(timer);
+		};
+	}, [id, ansesEsperando]);
 	// Abrir la carpeta la da por vista: resetea el "N sin ver" del listado y la marca «Visto».
 	// Antes solo lo hacía la pestaña Actividad, y desde la lista se entra por Información General
 	// (pedido de Silvia, 10/12/2026). Se repite al entrar a Actividad por si llegó algo con la carpeta abierta.

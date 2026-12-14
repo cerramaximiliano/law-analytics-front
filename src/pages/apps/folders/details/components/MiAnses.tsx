@@ -11,6 +11,7 @@ import {
 	DialogContent,
 	DialogTitle,
 	FormControlLabel,
+	LinearProgress,
 	MenuItem,
 	Stack,
 	TextField,
@@ -32,6 +33,7 @@ import {
 	AnsesPack,
 	actualizarAnses,
 	actualizarClaveAnses,
+	ansesEnEspera,
 	asignarBeneficioAnses,
 	getAnsesArchivoUrl,
 	getAnsesRecibo,
@@ -90,6 +92,8 @@ function estado(data: AnsesCarpeta): { label: string; color: "success" | "info" 
 	const e = data.estado;
 	if (!e.enabled) return { label: "En pausa", color: "default" };
 	if (e.syncStatus === "syncing") return { label: "Leyendo Mi ANSES…", color: "info" };
+	if (e.proxima?.cuando === "ahora")
+		return { label: e.proxima.tipo === "alta" ? "Primera lectura en cola" : "Lectura en cola", color: "info" };
 	if (e.statusReason === "sin_pack") return { label: "En pausa: sin Pack Previsional", color: "default" };
 	if (e.statusReason === "clave_rechazada" || e.statusReason === "segundo_factor")
 		return { label: MOTIVOS[e.statusReason], color: "error" };
@@ -101,9 +105,40 @@ function estado(data: AnsesCarpeta): { label: string; color: "success" | "info" 
 function proximaTexto(data: AnsesCarpeta): string {
 	const p = data.estado.proxima || {};
 	if (p.motivo) return MOTIVOS[p.motivo] || "";
+	if (data.estado.syncStatus === "syncing") return "";
+	if (p.cuando === "ahora") return "Empieza en unos minutos";
+	if (p.reintento && p.cuando) return `Se reintenta el ${fechaHora(p.cuando)}`;
 	if (p.cuando === "proxima_pasada")
 		return p.tipo === "seguimiento" ? "Próxima revisión: en la próxima pasada" : "Lectura completa: en la próxima pasada";
 	return p.cuando ? `Próxima revisión: ${fechaHora(p.cuando)}` : "";
+}
+
+/**
+ * Aviso de espera mientras el worker lee Mi ANSES (clave recién vinculada o lectura completa pedida).
+ * La carpeta se vuelve a consultar sola (details.tsx), así que no hace falta recargar.
+ */
+export function AnsesEspera({ data }: { data: AnsesCarpeta }) {
+	if (!ansesEnEspera(data)) return null;
+	const leyendo = data.estado.syncStatus === "syncing";
+	const primera = !data.leidoEl;
+	return (
+		<Alert severity="info" icon={false} data-testid="anses-espera" sx={{ "& .MuiAlert-message": { width: "100%" } }}>
+			<Typography variant="subtitle2">
+				{leyendo
+					? "Estamos leyendo Mi ANSES"
+					: primera
+					? "La primera lectura empieza en unos minutos"
+					: "La lectura completa empieza en unos minutos"}
+			</Typography>
+			<Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+				{primera
+					? "Traemos expedientes, beneficios, historia laboral y recibos. Suele tardar entre 2 y 10 minutos según la cantidad de archivos."
+					: "Mientras tanto ves los datos de la lectura anterior."}{" "}
+				Esta pantalla se actualiza sola: podés seguir trabajando en la carpeta.
+			</Typography>
+			<LinearProgress variant={leyendo ? "indeterminate" : "query"} sx={{ borderRadius: 1 }} />
+		</Alert>
+	);
 }
 
 const Seccion = ({ titulo, detalle, children }: { titulo: string; detalle?: string; children: React.ReactNode }) => (
@@ -259,6 +294,7 @@ export function AnsesExpedientes({
 
 	return (
 		<Stack spacing={2} data-testid="anses-expedientes">
+			<AnsesEspera data={data} />
 			{data.novedades.length > 0 && (
 				<Alert severity="info">
 					<Typography variant="subtitle2" sx={{ mb: 0.5 }}>
@@ -448,6 +484,8 @@ export function AnsesResumen({
 	const [pideClave, setPideClave] = useState(false);
 	const [clave, setClave] = useState("");
 	const claveRechazada = ["clave_rechazada", "segundo_factor"].includes(data.estado.statusReason || "");
+	// En la primera lectura todavía no hay nada que mostrar: va solo el aviso de espera, sin secciones vacías.
+	const primeraEnEspera = !data.leidoEl && ansesEnEspera(data);
 
 	const hacer = async (accion: () => Promise<AnsesCarpeta>, ok: string) => {
 		setOcupado(true);
@@ -483,6 +521,8 @@ export function AnsesResumen({
 				</Stack>
 			</Box>
 
+			<AnsesEspera data={data} />
+
 			{claveRechazada && (
 				<Alert severity="error">
 					{MOTIVOS[data.estado.statusReason || ""]}. El seguimiento queda en pausa hasta que cargues la clave nueva: no se vuelve a intentar
@@ -511,7 +551,7 @@ export function AnsesResumen({
 							<Button
 								size="small"
 								disabled={ocupado}
-								onClick={() => hacer(() => pedirLecturaAnses(folderId), "Lectura completa pedida. Sale en la próxima pasada.")}
+								onClick={() => hacer(() => pedirLecturaAnses(folderId), "Lectura completa pedida. Empieza en unos minutos.")}
 								sx={{ textTransform: "none" }}
 							>
 								Pedir lectura completa
@@ -558,7 +598,7 @@ export function AnsesResumen({
 							variant="contained"
 							disabled={ocupado || !clave.trim()}
 							onClick={async () => {
-								if (await hacer(() => actualizarClaveAnses(folderId, clave), "Clave actualizada. Se vuelve a leer en la próxima pasada.")) {
+								if (await hacer(() => actualizarClaveAnses(folderId, clave), "Clave actualizada. Volvemos a leer Mi ANSES.")) {
 									setClave("");
 									setPideClave(false);
 								}
@@ -569,107 +609,111 @@ export function AnsesResumen({
 					</DialogActions>
 				</Dialog>
 			)}
-			<Seccion titulo="Beneficios" detalle={beneficiosDe(data).length ? "con los trámites de cada uno" : undefined}>
-				{beneficiosDe(data).length === 0 ? (
-					<Typography variant="body2" color="text.secondary">
-						Sin beneficios registrados.
-					</Typography>
-				) : (
-					<Stack spacing={1.25} data-testid="anses-beneficios">
-						{beneficiosDe(data).map((b) => {
-							const tramites = data.expedientes.filter((e) => e.nroBenef === b.nroBenef);
-							return (
-								<Box key={b.nroBenef} sx={{ p: 1.5, border: borde, borderRadius: 1.5 }}>
-									<Typography variant="subtitle2">{b.tipo || "Beneficio"}</Typography>
-									<Typography variant="body2">N° de beneficio: {b.nroBenef}</Typography>
-									{(b.titular || b.cuilMasked) && (
-										<Typography variant="caption" color="text.secondary" component="div">
-											Titular: {b.titular || "—"}
-											{b.cuilMasked ? ` · CUIL ${b.cuilMasked}` : ""}
-											{b.apoderado ? ` · Persona apoderada: ${b.apoderado}` : ""}
-										</Typography>
-									)}
-									{tramites.length > 0 && (
-										<Box sx={{ mt: 0.75 }}>
-											{tramites.map((e, i) => (
+			{!primeraEnEspera && (
+				<>
+					<Seccion titulo="Beneficios" detalle={beneficiosDe(data).length ? "con los trámites de cada uno" : undefined}>
+						{beneficiosDe(data).length === 0 ? (
+							<Typography variant="body2" color="text.secondary">
+								Sin beneficios registrados.
+							</Typography>
+						) : (
+							<Stack spacing={1.25} data-testid="anses-beneficios">
+								{beneficiosDe(data).map((b) => {
+									const tramites = data.expedientes.filter((e) => e.nroBenef === b.nroBenef);
+									return (
+										<Box key={b.nroBenef} sx={{ p: 1.5, border: borde, borderRadius: 1.5 }}>
+											<Typography variant="subtitle2">{b.tipo || "Beneficio"}</Typography>
+											<Typography variant="body2">N° de beneficio: {b.nroBenef}</Typography>
+											{(b.titular || b.cuilMasked) && (
+												<Typography variant="caption" color="text.secondary" component="div">
+													Titular: {b.titular || "—"}
+													{b.cuilMasked ? ` · CUIL ${b.cuilMasked}` : ""}
+													{b.apoderado ? ` · Persona apoderada: ${b.apoderado}` : ""}
+												</Typography>
+											)}
+											{tramites.length > 0 && (
+												<Box sx={{ mt: 0.75 }}>
+													{tramites.map((e, i) => (
+														<Typography key={`${e.numero}-${i}`} variant="body2">
+															{e.tramite || "Trámite"} · Expediente {e.numero || "—"} ·{" "}
+															{e.solapa === "encurso"
+																? "en curso"
+																: e.favorable === null
+																? "cerrado"
+																: e.favorable
+																? "favorable"
+																: "desfavorable"}
+														</Typography>
+													))}
+												</Box>
+											)}
+											{b.recibos.cantidad > 0 && (
+												<Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
+													{b.recibos.cantidad} recibos de haberes ({periodo(b.recibos.desde)} a {periodo(b.recibos.hasta)})
+												</Typography>
+											)}
+										</Box>
+									);
+								})}
+								{data.beneficios && data.expedientes.some((e) => !e.nroBenef) && (
+									<Box sx={{ p: 1.5, border: borde, borderRadius: 1.5 }}>
+										<Typography variant="subtitle2">Trámites sin beneficio asignado</Typography>
+										{data.expedientes
+											.filter((e) => !e.nroBenef)
+											.map((e, i) => (
 												<Typography key={`${e.numero}-${i}`} variant="body2">
-													{e.tramite || "Trámite"} · Expediente {e.numero || "—"} ·{" "}
-													{e.solapa === "encurso"
-														? "en curso"
-														: e.favorable === null
-														? "cerrado"
-														: e.favorable
-														? "favorable"
-														: "desfavorable"}
+													{e.tramite || "Trámite"} · Expediente {e.numero || "—"}
 												</Typography>
 											))}
-										</Box>
-									)}
-									{b.recibos.cantidad > 0 && (
 										<Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
-											{b.recibos.cantidad} recibos de haberes ({periodo(b.recibos.desde)} a {periodo(b.recibos.hasta)})
+											Mi ANSES no informa a qué beneficio corresponden. Se asignan desde Expedientes relacionados.
 										</Typography>
-									)}
-								</Box>
-							);
-						})}
-						{data.beneficios && data.expedientes.some((e) => !e.nroBenef) && (
-							<Box sx={{ p: 1.5, border: borde, borderRadius: 1.5 }}>
-								<Typography variant="subtitle2">Trámites sin beneficio asignado</Typography>
-								{data.expedientes
-									.filter((e) => !e.nroBenef)
-									.map((e, i) => (
-										<Typography key={`${e.numero}-${i}`} variant="body2">
-											{e.tramite || "Trámite"} · Expediente {e.numero || "—"}
-										</Typography>
-									))}
-								<Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
-									Mi ANSES no informa a qué beneficio corresponden. Se asignan desde Expedientes relacionados.
-								</Typography>
-							</Box>
+									</Box>
+								)}
+							</Stack>
 						)}
-					</Stack>
-				)}
-			</Seccion>
-			<Seccion
-				titulo="Historia laboral"
-				detalle={
-					data.historiaLaboral?.total
-						? `Total SIPA: ${data.historiaLaboral.total.anios} años ${data.historiaLaboral.total.meses} meses · leída el ${fechaHora(
-								data.historiaLaboral.leidaEl,
-						  )}`
-						: undefined
-				}
-			>
-				{!data.historiaLaboral || data.historiaLaboral.periodos.length === 0 ? (
-					<Typography variant="body2" color="text.secondary">
-						Sin períodos registrados.
-					</Typography>
-				) : (
-					<TableContainer sx={{ border: borde, borderRadius: 1.5 }}>
-						<Table size="small">
-							<TableHead>
-								<TableRow>
-									<TableCell>Razón social</TableCell>
-									<TableCell>CUIT / cuenta</TableCell>
-									<TableCell>Desde</TableCell>
-									<TableCell>Hasta</TableCell>
-								</TableRow>
-							</TableHead>
-							<TableBody>
-								{data.historiaLaboral.periodos.map((p, i) => (
-									<TableRow key={i}>
-										<TableCell>{p.razonSocial || "—"}</TableCell>
-										<TableCell>{p.cuit || "—"}</TableCell>
-										<TableCell>{periodo(p.desde)}</TableCell>
-										<TableCell>{periodo(p.hasta)}</TableCell>
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
-					</TableContainer>
-				)}
-			</Seccion>
+					</Seccion>
+					<Seccion
+						titulo="Historia laboral"
+						detalle={
+							data.historiaLaboral?.total
+								? `Total SIPA: ${data.historiaLaboral.total.anios} años ${data.historiaLaboral.total.meses} meses · leída el ${fechaHora(
+										data.historiaLaboral.leidaEl,
+								  )}`
+								: undefined
+						}
+					>
+						{!data.historiaLaboral || data.historiaLaboral.periodos.length === 0 ? (
+							<Typography variant="body2" color="text.secondary">
+								Sin períodos registrados.
+							</Typography>
+						) : (
+							<TableContainer sx={{ border: borde, borderRadius: 1.5 }}>
+								<Table size="small">
+									<TableHead>
+										<TableRow>
+											<TableCell>Razón social</TableCell>
+											<TableCell>CUIT / cuenta</TableCell>
+											<TableCell>Desde</TableCell>
+											<TableCell>Hasta</TableCell>
+										</TableRow>
+									</TableHead>
+									<TableBody>
+										{data.historiaLaboral.periodos.map((p, i) => (
+											<TableRow key={i}>
+												<TableCell>{p.razonSocial || "—"}</TableCell>
+												<TableCell>{p.cuit || "—"}</TableCell>
+												<TableCell>{periodo(p.desde)}</TableCell>
+												<TableCell>{periodo(p.hasta)}</TableCell>
+											</TableRow>
+										))}
+									</TableBody>
+								</Table>
+							</TableContainer>
+						)}
+					</Seccion>
+				</>
+			)}
 		</Stack>
 	);
 }
@@ -728,7 +772,7 @@ export function AnsesVincular({
 			});
 			setClave("");
 			setAbierto(false);
-			avisar("Mi ANSES vinculado. La primera lectura sale en la próxima pasada.");
+			avisar("Mi ANSES vinculado. Empezamos a leer los datos: tarda unos minutos.");
 			onVinculado(d);
 		} catch (e: any) {
 			avisar(mensajeDe(e, "No se pudo vincular Mi ANSES"), "error");
