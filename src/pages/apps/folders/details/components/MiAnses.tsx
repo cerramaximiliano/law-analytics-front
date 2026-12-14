@@ -59,6 +59,9 @@ const MOTIVOS: Record<string, string> = {
 	pausada: "Seguimiento en pausa",
 	seguimiento_apagado: "Seguimiento automático apagado",
 	sin_pack: "En pausa: la cuenta no tiene el Pack Previsional",
+	carpeta_archivada: "En pausa: la carpeta está archivada. Se retoma al desarchivarla",
+	carpeta_en_papelera: "En pausa: la carpeta está en la papelera",
+	sin_carpeta: "En pausa: la carpeta ya no existe",
 };
 
 const avisar = (message: string, color: "success" | "error" = "success") =>
@@ -98,6 +101,8 @@ function estado(data: AnsesCarpeta): { label: string; color: "success" | "info" 
 	if (e.desvinculada) return { label: "Desvinculado · datos conservados", color: "default" };
 	if (!e.enabled) return { label: "En pausa", color: "default" };
 	if (e.syncStatus === "syncing") return { label: "Leyendo Mi ANSES…", color: "info" };
+	if (e.proxima?.motivo === "carpeta_archivada" || e.proxima?.motivo === "carpeta_en_papelera")
+		return { label: "En pausa: carpeta archivada", color: "default" };
 	if (e.proxima?.cuando === "ahora")
 		return { label: e.proxima.tipo === "alta" ? "Primera lectura en cola" : "Lectura en cola", color: "info" };
 	if (e.statusReason === "sin_pack") return { label: "En pausa: sin Pack Previsional", color: "default" };
@@ -603,6 +608,7 @@ export function AnsesResumen({
 	const [desvincula, setDesvincula] = useState(false);
 	const [borraConservado, setBorraConservado] = useState(false);
 	const desvinculada = !!data.estado.desvinculada;
+	const carpetaEnPausa = ["carpeta_archivada", "carpeta_en_papelera"].includes(data.estado.proxima?.motivo || "");
 	const claveRechazada = ["clave_rechazada", "segundo_factor"].includes(data.estado.statusReason || "");
 	// En la primera lectura todavía no hay nada que mostrar: va solo el aviso de espera, sin secciones vacías.
 	const primeraEnEspera = !data.leidoEl && ansesEnEspera(data);
@@ -675,7 +681,7 @@ export function AnsesResumen({
 						>
 							Actualizar clave
 						</Button>
-						{!claveRechazada && data.estado.enabled && (
+						{!claveRechazada && data.estado.enabled && !carpetaEnPausa && (
 							<Button
 								size="small"
 								disabled={ocupado}

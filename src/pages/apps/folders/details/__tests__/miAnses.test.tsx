@@ -228,6 +228,17 @@ describe("Espera mientras se lee Mi ANSES", () => {
 	});
 });
 
+describe("Carpeta archivada", () => {
+	it("avisa que Mi ANSES está en pausa por la carpeta y no ofrece pedir una lectura", () => {
+		const data = { ...base, estado: { ...base.estado, proxima: { motivo: "carpeta_archivada" } } };
+		render(<AnsesResumen data={data} folderId="f1" onCambio={vi.fn()} />);
+		expect(screen.getByText("En pausa: carpeta archivada")).toBeInTheDocument();
+		expect(screen.getByText(/Se retoma al desarchivarla/)).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Pedir lectura completa" })).not.toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Desvincular" })).toBeInTheDocument();
+	});
+});
+
 describe("Desvincular Mi ANSES", () => {
 	const MB = 1048576;
 	beforeEach(() => {
