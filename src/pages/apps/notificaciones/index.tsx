@@ -58,7 +58,16 @@ const PREFS_KEY = "la.notificaciones.list.v1";
 // sin la secretaría ni la vocalía y manda las opciones con su cantidad.
 const GRUPO_TRIBUNAL: Record<PjnCedulaTribunal["tipo"], string> = {
 	juzgado: "Juzgados",
-	sala: "Salas",
+	sala: "Cámaras y salas",
+	corte: "Corte Suprema",
+	otro: "Otros",
+};
+
+// Filtro por instancia: todos los juzgados (cualquier fuero y número), las cámaras o la Corte.
+type Instancia = PjnCedulaTribunal["tipo"];
+const NOMBRE_INSTANCIA: Record<Instancia, string> = {
+	juzgado: "Juzgados",
+	sala: "Cámaras",
 	corte: "Corte Suprema",
 	otro: "Otros",
 };
@@ -216,6 +225,14 @@ const NotificacionesPage = () => {
 	const [to, setTo] = useState("");
 	const [tribunales, setTribunales] = useState<PjnCedulaTribunal[]>([]);
 	const [tribunalOpciones, setTribunalOpciones] = useState<PjnCedulaTribunal[]>([]);
+	const [instancias, setInstancias] = useState<Instancia[]>([]);
+	const [instanciaOpciones, setInstanciaOpciones] = useState<{ tipo: Instancia; count: number }[]>([]);
+	const alternarInstancia = (tipo: Instancia) => {
+		const nuevas = instancias.includes(tipo) ? instancias.filter((t) => t !== tipo) : [...instancias, tipo];
+		setInstancias(nuevas);
+		// Un tribunal elegido que queda fuera de las instancias marcadas dejaría la lista vacía sin que se vea por qué.
+		if (nuevas.length) setTribunales((prev) => prev.filter((t) => nuevas.includes(t.tipo)));
+	};
 	const [page, setPage] = useState(0);
 	const [pageSize, setPageSize] = useState<number>(() => {
 		const saved = readListPrefs<{ pageSize?: number }>(PREFS_KEY).pageSize;
@@ -233,12 +250,14 @@ const NotificacionesPage = () => {
 
 	useEffect(() => {
 		setPage(0);
-	}, [qDebounced, from, to, tribunales, activeTeam?._id]);
+	}, [qDebounced, from, to, tribunales, instancias, activeTeam?._id]);
 
 	// Al cambiar de equipo cambian las carpetas y sus tribunales: la selección anterior no aplica.
 	useEffect(() => {
 		setTribunales([]);
 		setTribunalOpciones([]);
+		setInstancias([]);
+		setInstanciaOpciones([]);
 	}, [activeTeam?._id]);
 
 	const teamId = activeTeam?._id;
@@ -251,6 +270,7 @@ const NotificacionesPage = () => {
 				q: qDebounced || undefined,
 				from: from || undefined,
 				to: to || undefined,
+				instancia: instancias.length ? instancias : undefined,
 				tribunal: tribunales.length ? tribunales.map((t) => t.nombre) : undefined,
 				page: page + 1,
 				limit: pageSize,
@@ -261,6 +281,7 @@ const NotificacionesPage = () => {
 				if (cancelled) return;
 				setData(r);
 				setTribunalOpciones(r.tribunales || []);
+				setInstanciaOpciones(r.instancias || []);
 			})
 			.catch((e) => {
 				if (!cancelled) setError(e?.response?.data?.message || "No se pudieron cargar las notificaciones de la bandeja");
@@ -272,7 +293,7 @@ const NotificacionesPage = () => {
 			cancelled = true;
 		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [qDebounced, from, to, tribunales, page, pageSize, teamId, reloadKey]);
+	}, [qDebounced, from, to, tribunales, instancias, page, pageSize, teamId, reloadKey]);
 
 	// Las opciones siguen a la búsqueda y a las fechas; lo ya elegido se conserva aunque quede en cero.
 	const opcionesTribunal = useMemo(() => {
@@ -332,7 +353,7 @@ const NotificacionesPage = () => {
 			: `Todas las cédulas de los expedientes del equipo «${activeTeam.name}».`
 		: "Las cédulas de tus expedientes.";
 
-	const hayFiltros = Boolean(qDebounced || from || to || tribunales.length);
+	const hayFiltros = Boolean(qDebounced || from || to || tribunales.length || instancias.length);
 	const irACredenciales = { label: "Autenticar credenciales del PJN", onClick: () => navigate(PJN_PROFILE_PATH) };
 	const vacio: EmptyStateProps = hayFiltros
 		? {
@@ -520,6 +541,7 @@ const NotificacionesPage = () => {
 								setFrom("");
 								setTo("");
 								setTribunales([]);
+								setInstancias([]);
 							}}
 							sx={{ textTransform: "none", whiteSpace: "nowrap" }}
 						>
@@ -527,6 +549,47 @@ const NotificacionesPage = () => {
 						</Button>
 					)}
 				</Stack>
+
+				{/* Instancia: todos los juzgados, las cámaras o la Corte, sin elegir uno por uno. */}
+				{(instanciaOpciones.length > 1 || instancias.length > 0) && (
+					<Stack
+						direction="row"
+						spacing={1}
+						alignItems="center"
+						flexWrap="wrap"
+						useFlexGap
+						data-testid="notificaciones-filtro-instancia"
+						sx={{ px: 2.5, py: 1, borderBottom: `1px solid ${borderColor}` }}
+					>
+						<Typography variant="caption" color="text.secondary" sx={{ mr: 0.5 }}>
+							Instancia
+						</Typography>
+						<Chip
+							size="small"
+							label="Todas"
+							color={instancias.length ? "default" : "primary"}
+							variant={instancias.length ? "outlined" : "filled"}
+							onClick={() => setInstancias([])}
+						/>
+						{(["juzgado", "sala", "corte", "otro"] as Instancia[])
+							.filter((tipo) => instancias.includes(tipo) || instanciaOpciones.some((o) => o.tipo === tipo))
+							.map((tipo) => {
+								const elegida = instancias.includes(tipo);
+								const cantidad = instanciaOpciones.find((o) => o.tipo === tipo)?.count || 0;
+								return (
+									<Chip
+										key={tipo}
+										size="small"
+										label={`${NOMBRE_INSTANCIA[tipo]} (${cantidad})`}
+										color={elegida ? "primary" : "default"}
+										variant={elegida ? "filled" : "outlined"}
+										onClick={() => alternarInstancia(tipo)}
+										aria-pressed={elegida}
+									/>
+								);
+							})}
+					</Stack>
+				)}
 
 				{/* Solo PJN con credenciales autenticadas: sin ninguna activa en el alcance, la bandeja no se sincroniza. */}
 				{!loading && data && data.credencialesActivas === 0 && filas.length > 0 && (
