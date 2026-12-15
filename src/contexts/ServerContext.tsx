@@ -424,13 +424,17 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
 					// Verificar si es un error de límite o de característica
 					// Condición más amplia para capturar diferentes formatos de respuesta
+					// Falta un adicional (p. ej. el Pack Previsional de Mi ANSES), no un plan mejor: lo avisa la pantalla que hizo
+					// el pedido. Abrir acá «Restricción del plan» ofrecía cambiar de plan, que no lo resuelve.
+					const faltaAdicional = !!responseData.addon && !responseData.limitInfo && !responseData.limitReached;
 					if (
-						responseData.limitInfo ||
-						responseData.featureInfo ||
-						responseData.upgradeRequired ||
-						responseData.message?.includes("característica") ||
-						responseData.message?.includes("plan") ||
-						(responseData.success === false && responseData.data && responseData.data.feature)
+						!faltaAdicional &&
+						(responseData.limitInfo ||
+							responseData.featureInfo ||
+							responseData.upgradeRequired ||
+							responseData.message?.includes("característica") ||
+							responseData.message?.includes("plan") ||
+							(responseData.success === false && responseData.data && responseData.data.feature))
 					) {
 						// Analizar si la respuesta tiene estructura específica de feature
 						let featureInfo = responseData.featureInfo;
