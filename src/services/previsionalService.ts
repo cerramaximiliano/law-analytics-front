@@ -462,6 +462,42 @@ export function coparticipesDe(values: any): RetroactivoInput["coparticipes"] | 
 	return { porcentajeInicial: numero(values.coparticipesInicial), cambios };
 }
 
+/** Renglón «Cambios en los copartícipes» de la planilla: «100 %; 90 % desde 02/2014; 70 % desde 09/2018». */
+export function textoCoparticipes(c: RetroactivoInput["coparticipes"] | undefined | null): string | null {
+	if (!c || !Array.isArray(c.cambios) || !c.cambios.length) return null;
+	const pct = (n: number) => `${String(Number(n)).replace(".", ",")} %`;
+	const cambios = [...c.cambios].sort((a, b) => (a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0));
+	return [pct(c.porcentajeInicial), ...cambios.map((x) => `${pct(x.porcentaje)} desde ${x.desde.slice(5, 7)}/${x.desde.slice(0, 4)}`)].join(
+		"; ",
+	);
+}
+
+/**
+ * Errores de carga de los cambios en los copartícipes, por campo del formulario (vacío si está todo bien). Los renglones
+ * sin ningún dato no cuentan.
+ */
+export function erroresCoparticipes(values: any): Record<string, string> {
+	const e: Record<string, string> = {};
+	if (values.prestacion !== "pension_directa" && values.prestacion !== "pension_derivada") return e;
+	const cambios: any[] = values.coparticipesCambios || [];
+	const pctValido = (v: unknown) => numero(v) > 0 && numero(v) <= 100;
+	const meses = new Set<string>();
+	let alguno = false;
+	cambios.forEach((x, i) => {
+		const vacio = !x?.desde && (x?.porcentaje === "" || x?.porcentaje === null || x?.porcentaje === undefined);
+		if (vacio) return;
+		alguno = true;
+		const mes = aISO(x?.desde).slice(0, 7);
+		if (!/^\d{4}-\d{2}$/.test(mes)) e[`coparticipesCambios[${i}].desde`] = "Ingresá el primer mes con el porcentaje nuevo";
+		else if (meses.has(mes)) e[`coparticipesCambios[${i}].desde`] = "Ya hay un cambio cargado en ese mes";
+		else meses.add(mes);
+		if (!pctValido(x?.porcentaje)) e[`coparticipesCambios[${i}].porcentaje`] = "Ingresá un porcentaje entre 0 y 100";
+	});
+	if (alguno && !pctValido(values.coparticipesInicial))
+		e.coparticipesInicial = "Ingresá el porcentaje de los haberes cargados (entre 0 y 100)";
+	return e;
+}
+
 /** Arma el input del motor a partir de los valores del wizard. */
 export function armarInputRetroactivo(values: any): RetroactivoInput {
 	const fechaPercibido = aISO(values.haberPagadoAl);
