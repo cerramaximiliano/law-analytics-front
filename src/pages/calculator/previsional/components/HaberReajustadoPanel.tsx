@@ -106,6 +106,16 @@ const suplementosDe = (f: object) => {
 	return Math.round(((x.suplemento || 0) + (x.sumaFija || 0) + (x.zonaAustral || 0)) * 100) / 100;
 };
 
+/** La pensión derivada del haber de caja en el formato del panel (fecha AAAA-MM-DD); null si no hay o está incompleta. */
+export const pensionDerivadaDeCaja = (p?: { fallecimiento?: string; porcentaje?: number | string } | null): { fecha: string; porcentaje: number } | null => {
+	if (!p || !p.fallecimiento) return null;
+	const t = String(p.fallecimiento);
+	const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t);
+	const fecha = dmy ? `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}` : /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : null;
+	const porcentaje = Number(p.porcentaje);
+	return fecha && porcentaje > 0 && porcentaje <= 100 ? { fecha, porcentaje } : null;
+};
+
 export default function HaberReajustadoPanel({
 	entrada,
 	caja,
@@ -120,7 +130,14 @@ export default function HaberReajustadoPanel({
 	onOpciones,
 }: Props) {
 	const [descargando, setDescargando] = useState(false);
-	const [o, setO] = useState<OpcionesReajuste>({ ...OPCIONES_REAJUSTE_INICIALES, ...(inicial?.opciones || opcionesPrevias || {}) });
+	// pensión derivada cargada en el haber de caja: el reajuste va sobre el haber del causante y la pensión sale de él
+	// desde el fallecimiento, con la fecha y el porcentaje del haber de caja (no se editan acá)
+	const derivadaCaja = pensionDerivadaDeCaja(entrada.pensionDerivada);
+	const [o, setO] = useState<OpcionesReajuste>({
+		...OPCIONES_REAJUSTE_INICIALES,
+		...(inicial?.opciones || opcionesPrevias || {}),
+		...(derivadaCaja ? { pensionFecha: derivadaCaja.fecha, pensionPct: derivadaCaja.porcentaje } : {}),
+	});
 	// retiro por invalidez y pensión directa (art. 97): haber único, sin las opciones propias de la jubilación
 	const art97 = !!(caja.retiroInvalidez || caja.pensionDirecta);
 	const oc = art97 ? opcionesArt97(o) : o;
@@ -533,6 +550,7 @@ export default function HaberReajustadoPanel({
 							type="date"
 							size="small"
 							fullWidth
+							disabled={!!derivadaCaja}
 							value={o.pensionFecha || ""}
 							onChange={(e) => cambiar({ pensionFecha: e.target.value })}
 							inputProps={{ "aria-label": "Fecha de fallecimiento" }}
@@ -541,15 +559,24 @@ export default function HaberReajustadoPanel({
 							select
 							size="small"
 							sx={{ minWidth: 96 }}
+							disabled={!!derivadaCaja}
 							value={o.pensionPct || 70}
 							onChange={(e) => cambiar({ pensionPct: Number(e.target.value) })}
 							inputProps={{ "aria-label": "Porcentaje de la pensión" }}
 						>
-							<MenuItem value={70}>70 %</MenuItem>
-							<MenuItem value={75}>75 %</MenuItem>
-							<MenuItem value={50}>50 %</MenuItem>
+							{[...new Set([70, 75, 50, o.pensionPct || 70])].map((p) => (
+								<MenuItem key={p} value={p}>
+									{String(p).replace(".", ",")} %
+								</MenuItem>
+							))}
 						</TextField>
 					</Stack>
+					{derivadaCaja && (
+						<Typography variant="caption" color="text.secondary">
+							Sale del haber de caja: el reajuste va sobre la jubilación del causante y la pensión toma el porcentaje desde el
+							fallecimiento.
+						</Typography>
+					)}
 				</Grid>
 				<Grid item xs={12} md={4}>
 					<InputLabel sx={{ mb: 0.5 }}>Confiscatoriedad admitida</InputLabel>

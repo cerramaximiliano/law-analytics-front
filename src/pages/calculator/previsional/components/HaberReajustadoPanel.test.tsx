@@ -385,3 +385,13 @@ describe("haber reajustado: panel", { timeout: 60000 }, () => {
 		expect(post).not.toHaveBeenCalled();
 	});
 });
+
+describe("pensionDerivadaDeCaja", () => {
+	it("toma la pensión derivada del haber de caja en ISO o DD/MM/AAAA", async () => {
+		const { pensionDerivadaDeCaja } = await import("./HaberReajustadoPanel");
+		expect(pensionDerivadaDeCaja({ fallecimiento: "2019-05-20T00:00:00.000Z", porcentaje: 70 })).toEqual({ fecha: "2019-05-20", porcentaje: 70 });
+		expect(pensionDerivadaDeCaja({ fallecimiento: "20/5/2019", porcentaje: "75" })).toEqual({ fecha: "2019-05-20", porcentaje: 75 });
+		expect(pensionDerivadaDeCaja({ fallecimiento: "2019-05-20", porcentaje: 0 })).toBeNull();
+		expect(pensionDerivadaDeCaja(undefined)).toBeNull();
+	});
+});

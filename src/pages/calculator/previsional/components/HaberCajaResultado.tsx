@@ -155,13 +155,14 @@ export default function HaberCajaResultado({
 	const filas = r.remuneraciones?.filas || [];
 	const rentas = r.rentas?.filas || [];
 	const entradaDelMotor = respuesta.entrada || input;
-	// el haber reajustado se calcula para la jubilación ordinaria, la anticipada, el retiro por invalidez y la pensión directa
-	// del art. 97 entera (sin pensión derivada ni la parte de un derechohabiente)
+	// el haber reajustado se calcula para la jubilación ordinaria y la anticipada (también con pensión derivada: el reajuste
+	// va sobre el haber del causante), el retiro por invalidez y la pensión directa del art. 97 entera (sin la parte de un
+	// derechohabiente)
 	// el haber reajustado que queda a la vista se guarda con el haber de caja (`variables.reajuste`)
 	const [reajuste, setReajuste] = useState<ReajusteGuardado | null>(guardado?.reajuste || null);
 	// la prestación anticipada entra: su conversión a la edad sale del haber de caja (el reclamado se duplica ese mes)
 	const reajustable =
-		((values.prestacion === "jubilacion" || values.prestacion === "anticipada") && !r.pensionDerivada && !r.pensionDirecta) ||
+		((values.prestacion === "jubilacion" || values.prestacion === "anticipada") && !r.pensionDirecta) ||
 		values.prestacion === "retiroInvalidez" ||
 		(values.prestacion === "pension" && !!r.pensionDirecta && !r.pensionDirecta.parte);
 	const prestacion = values.prestacion === "jubilacion" && values.anticipada ? "anticipada" : values.prestacion;
