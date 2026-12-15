@@ -16,6 +16,7 @@ import { ThemeMode } from "types/config";
 
 // hooks
 import { useNavigate } from "react-router-dom";
+import { useTeam } from "contexts/TeamContext";
 
 interface WelcomeBannerProps {
 	userName?: string;
@@ -31,6 +32,9 @@ const WelcomeBanner = ({ userName }: WelcomeBannerProps) => {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === ThemeMode.DARK;
 	const navigate = useNavigate();
+	// El plan es del titular: a un integrante (no titular ni admin) «Ver planes» no le sirve (9/12/2026).
+	const { isTeamMode, isAdmin: isTeamManager } = useTeam();
+	const showPlans = !isTeamMode || isTeamManager;
 
 	const handleCreateFolder = () => navigate("/apps/folders/list?onboarding=true");
 	const handleViewPlans = () => navigate("/suscripciones/tables");
@@ -138,22 +142,24 @@ const WelcomeBanner = ({ userName }: WelcomeBannerProps) => {
 				</Box>
 
 				<Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
-					<Button
-						variant="text"
-						onClick={handleViewPlans}
-						endIcon={<ArrowRight size={14} />}
-						sx={{
-							color: BRAND_BLUE,
-							fontWeight: 600,
-							fontSize: "0.85rem",
-							textTransform: "none",
-							letterSpacing: "-0.005em",
-							px: 1.5,
-							"&:hover": { bgcolor: alpha(BRAND_BLUE, 0.06) },
-						}}
-					>
-						Ver planes
-					</Button>
+					{showPlans && (
+						<Button
+							variant="text"
+							onClick={handleViewPlans}
+							endIcon={<ArrowRight size={14} />}
+							sx={{
+								color: BRAND_BLUE,
+								fontWeight: 600,
+								fontSize: "0.85rem",
+								textTransform: "none",
+								letterSpacing: "-0.005em",
+								px: 1.5,
+								"&:hover": { bgcolor: alpha(BRAND_BLUE, 0.06) },
+							}}
+						>
+							Ver planes
+						</Button>
+					)}
 					<Button variant="contained" onClick={handleCreateFolder} startIcon={<Add size={18} />} sx={primaryButtonSx}>
 						Nueva carpeta
 					</Button>

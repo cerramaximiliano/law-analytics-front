@@ -251,15 +251,17 @@ export const createRichTextDocument = (data: CreateRichTextDocumentPayload) => a
 	}
 };
 
-export const updateRichTextDocument = (id: string, data: UpdateRichTextDocumentPayload) => async (dispatch: Dispatch) => {
-	try {
-		const res = await axios.patch(`${DOCUMENTS_URL}/${id}`, data);
-		dispatch({ type: UPDATE_DOCUMENT, payload: res.data.document });
-		return { success: true, document: res.data.document as RichTextDocument };
-	} catch (error) {
-		return { success: false, error: getErrorMsg(error, "Error al actualizar documento") };
-	}
-};
+export const updateRichTextDocument =
+	(id: string, data: UpdateRichTextDocumentPayload) => async (dispatch: Dispatch, getState?: () => any) => {
+		try {
+			// La cabecera del equipo hace falta para pasar un escrito «Solo yo» a «Todo el equipo».
+			const res = await axios.patch(`${DOCUMENTS_URL}/${id}`, data, { headers: teamHeadersOf(activeTeamIdOf(getState)) });
+			dispatch({ type: UPDATE_DOCUMENT, payload: res.data.document });
+			return { success: true, document: res.data.document as RichTextDocument };
+		} catch (error) {
+			return { success: false, error: getErrorMsg(error, "Error al actualizar documento") };
+		}
+	};
 
 export const deleteRichTextDocument = (id: string) => async (dispatch: Dispatch) => {
 	try {

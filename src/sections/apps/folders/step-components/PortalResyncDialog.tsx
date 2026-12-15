@@ -4,6 +4,10 @@
  * Antes de hacer nada muestra qué va a pasar: las carpetas eliminadas que se pueden traer de vuelta (casilla
  * opcional, apagada por defecto), las causas que ya no figuran en el portal (solo informativo: siguen en
  * Law||Analytics y se actualizan mientras sean públicas), el cupo y la última sincronización.
+ *
+ * Las eliminadas se eligen una por una (11/12/2026): con más de una, ninguna viene marcada. Antes venían
+ * todas, y una papelera de casi 2.000 carpetas se restauraba entera con un solo clic. Hay buscador,
+ * «todas / ninguna» sobre lo filtrado y se dibujan como mucho MAX_FILAS filas.
  */
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -18,14 +22,28 @@ import {
 	DialogTitle,
 	Divider,
 	FormControlLabel,
+	InputAdornment,
+	Link,
 	List,
 	ListItem,
 	ListItemIcon,
 	ListItemText,
 	Stack,
+	TextField,
 	Typography,
 } from "@mui/material";
-import { Refresh2 } from "iconsax-react";
+import { Refresh2, SearchNormal1 } from "iconsax-react";
+
+/** Tope de filas dibujadas: la papelera puede tener miles y el resto se alcanza con el buscador. */
+export const MAX_FILAS = 100;
+/** Desde cuántas eliminadas se muestra el buscador. */
+const BUSCADOR_DESDE = 8;
+
+const normalizar = (v: string) =>
+	v
+		.toLowerCase()
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "");
 export interface ResyncPreviewFolder {
 	_id: string;
 	folderName: string;
@@ -74,15 +92,17 @@ const fecha = (v?: string | null) =>
 const PortalResyncDialog = ({ open, title, loading, submitting, preview, error, onClose, onConfirm }: Props) => {
 	const [restaurar, setRestaurar] = useState(false);
 	const [elegidas, setElegidas] = useState<Set<string>>(new Set());
+	const [busqueda, setBusqueda] = useState("");
 	const exclKey = (k: { scbaIdCausa: string; scbaIdOrganismo: string }) => `excl:${k.scbaIdCausa}|${k.scbaIdOrganismo}`;
 
-	// Cada vez que se abre arranca con la casilla apagada y todas las eliminadas preseleccionadas (para cuando se enciende)
+	// Cada vez que se abre arranca con la casilla apagada. Con una sola eliminada queda marcada (no hay nada que
+	// elegir); con varias no se marca ninguna: las elige quien re-sincroniza.
 	useEffect(() => {
 		if (!open) return;
 		setRestaurar(false);
-		setElegidas(
-			new Set([...(preview?.trashed.folders || []).map((f) => f._id), ...(preview?.excluded?.causas || []).map((c) => exclKey(c.key))]),
-		);
+		setBusqueda("");
+		const ids = [...(preview?.trashed.folders || []).map((f) => f._id), ...(preview?.excluded?.causas || []).map((c) => exclKey(c.key))];
+		setElegidas(new Set(ids.length === 1 ? ids : []));
 	}, [open, preview]);
 
 	const eliminadas = useMemo(
@@ -106,6 +126,12 @@ const PortalResyncDialog = ({ open, title, loading, submitting, preview, error, 
 		],
 		[preview],
 	);
+	const filtradas = useMemo(() => {
+		const q = normalizar(busqueda.trim());
+		if (!q) return eliminadas;
+		return eliminadas.filter((f) => normalizar(`${f.folderName || ""} ${f.expediente || ""}`).includes(q));
+	}, [eliminadas, busqueda]);
+	const visibles = filtradas.slice(0, MAX_FILAS);
 	const bajas = preview?.removed.folders || [];
 	const seleccionadas = useMemo(() => (restaurar ? eliminadas.filter((f) => elegidas.has(f.id)) : []), [restaurar, eliminadas, elegidas]);
 	const seleccion = (): ResyncSelection => ({
@@ -115,6 +141,17 @@ const PortalResyncDialog = ({ open, title, loading, submitting, preview, error, 
 	const cupo = preview?.quota.remaining;
 	const activasARestaurar = seleccionadas.filter((f) => !f.archived).length;
 	const sinCupo = typeof cupo === "number" && activasARestaurar > cupo;
+
+	/** Marca o desmarca todo lo filtrado (no solo las filas dibujadas), sin tocar el resto de la selección. */
+	const marcarFiltradas = (marcar: boolean) =>
+		setElegidas((prev) => {
+			const next = new Set(prev);
+			for (const f of filtradas) {
+				if (marcar) next.add(f.id);
+				else next.delete(f.id);
+			}
+			return next;
+		});
 
 	const toggle = (id: string) =>
 		setElegidas((prev) => {
@@ -154,14 +191,66 @@ const PortalResyncDialog = ({ open, title, loading, submitting, preview, error, 
 									}
 									label={
 										<Typography variant="body2">
-											Traer de vuelta{" "}
-											{eliminadas.length === 1 ? "la carpeta que eliminaste" : `las ${eliminadas.length} carpetas que eliminaste`} (con sus
-											tareas, eventos y notas)
+											{eliminadas.length === 1
+												? "Traer de vuelta la carpeta que eliminaste (con sus tareas, eventos y notas)"
+												: `Traer de vuelta carpetas que eliminaste: elegí cuáles entre las ${eliminadas.length} (vuelven con sus tareas, eventos y notas)`}
 										</Typography>
 									}
 								/>
-								<List dense disablePadding sx={{ maxHeight: 180, overflowY: "auto", pl: 1 }}>
-									{eliminadas.map((f) => (
+								{restaurar && eliminadas.length > 1 && (
+									<Stack spacing={1} sx={{ pl: 1, mb: 0.5 }}>
+										{eliminadas.length >= BUSCADOR_DESDE && (
+											<TextField
+												size="small"
+												fullWidth
+												placeholder="Buscar por carátula o número de expediente"
+												value={busqueda}
+												onChange={(e) => setBusqueda(e.target.value)}
+												inputProps={{ "data-testid": "pjn-resync-search", "aria-label": "Buscar carpetas eliminadas" }}
+												InputProps={{
+													startAdornment: (
+														<InputAdornment position="start">
+															<SearchNormal1 size={16} />
+														</InputAdornment>
+													),
+												}}
+											/>
+										)}
+										<Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
+											<Typography variant="caption" color="text.secondary" data-testid="pjn-resync-count">
+												{seleccionadas.length === 0
+													? "Ninguna elegida"
+													: seleccionadas.length === 1
+													? "1 elegida"
+													: `${seleccionadas.length} elegidas`}
+												{busqueda.trim() ? ` · ${filtradas.length} ${filtradas.length === 1 ? "coincide" : "coinciden"}` : ""}
+											</Typography>
+											<Link
+												component="button"
+												type="button"
+												variant="caption"
+												underline="hover"
+												onClick={() => marcarFiltradas(true)}
+												disabled={filtradas.length === 0}
+												data-testid="pjn-resync-all"
+											>
+												{busqueda.trim() ? `Marcar las ${filtradas.length} que coinciden` : `Marcar las ${eliminadas.length}`}
+											</Link>
+											<Link
+												component="button"
+												type="button"
+												variant="caption"
+												underline="hover"
+												onClick={() => (busqueda.trim() ? marcarFiltradas(false) : setElegidas(new Set()))}
+												data-testid="pjn-resync-none"
+											>
+												Desmarcar
+											</Link>
+										</Stack>
+									</Stack>
+								)}
+								<List dense disablePadding sx={{ maxHeight: 220, overflowY: "auto", pl: 1 }}>
+									{visibles.map((f) => (
 										<ListItem key={f.id} disablePadding sx={{ opacity: restaurar ? 1 : 0.55 }}>
 											<ListItemIcon sx={{ minWidth: 32 }}>
 												<Checkbox
@@ -188,6 +277,16 @@ const PortalResyncDialog = ({ open, title, loading, submitting, preview, error, 
 										</ListItem>
 									))}
 								</List>
+								{filtradas.length === 0 && (
+									<Typography variant="caption" color="text.secondary" sx={{ pl: 1 }}>
+										Ninguna carpeta eliminada coincide con la búsqueda.
+									</Typography>
+								)}
+								{filtradas.length > MAX_FILAS && (
+									<Typography variant="caption" color="text.secondary" sx={{ pl: 1 }}>
+										Se muestran {MAX_FILAS} de {filtradas.length}. Usá el buscador para encontrar las demás.
+									</Typography>
+								)}
 								{sinCupo && (
 									<Alert severity="info" sx={{ mt: 1 }}>
 										Tu plan tiene lugar para {cupo} {cupo === 1 ? "carpeta activa más" : "carpetas activas más"}: las que no entren vuelven

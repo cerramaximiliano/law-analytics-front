@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { Box, Drawer, IconButton, Stack, Tab, Tabs, Typography, alpha, useMediaQuery, useTheme } from "@mui/material";
-import { DocumentText, Menu } from "iconsax-react";
+import { DocumentText, Menu, Paperclip2 } from "iconsax-react";
 import MainCard from "components/MainCard";
 import FolderDocumentsTab from "./FolderDocumentsTab";
+import FolderDocumentacionTab from "./FolderDocumentacionTab";
 import { BRAND_BLUE } from "themes/dashboardTokens";
 
 interface SubTabItem {
@@ -27,6 +28,8 @@ function TabPanel({ children, value, index }: { children?: React.ReactNode; valu
 
 const SUB_TABS: SubTabItem[] = [
 	{ value: 0, label: "Documentos", description: "Escritos y modelos vinculados", icon: <DocumentText size={20} /> },
+	// Archivos adjuntos a las anotaciones del seguimiento (9/12/2026, pedido de Estudio FS Abogados).
+	{ value: 1, label: "Documentación", description: "Archivos adjuntos a las anotaciones", icon: <Paperclip2 size={20} /> },
 ];
 
 const FolderRecursosTab = ({ folderId, folderName }: Props) => {
@@ -252,6 +255,9 @@ const FolderRecursosTab = ({ folderId, folderName }: Props) => {
 								<TabPanel value={subTab} index={0}>
 									<FolderDocumentsTab folderId={folderId} folderName={folderName} />
 								</TabPanel>
+								<TabPanel value={subTab} index={1}>
+									<FolderDocumentacionTab folderId={folderId} />
+								</TabPanel>
 							</Box>
 						</Box>
 						<Drawer
@@ -275,6 +281,9 @@ const FolderRecursosTab = ({ folderId, folderName }: Props) => {
 						<Box sx={{ flex: 1, overflow: "auto" }}>
 							<TabPanel value={subTab} index={0}>
 								<FolderDocumentsTab folderId={folderId} folderName={folderName} />
+							</TabPanel>
+							<TabPanel value={subTab} index={1}>
+								<FolderDocumentacionTab folderId={folderId} />
 							</TabPanel>
 						</Box>
 					</>

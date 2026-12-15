@@ -2,6 +2,7 @@
  * Aviso "credencial PJN requiere acción" (lista de carpetas y detalle).
  * - En pantallas chicas va una sola línea ("Tu credencial PJN requiere acción." + "Actualizar");
  *   el texto completo queda en el tooltip (tap).
+ * - Solo para quien puede renovar la credencial: sin equipo, el usuario; con equipo, titular y administradores.
  * - Se puede cerrar (2026-09-30): en el detalle, "en esta carpeta" o "en todas las carpetas"; en la
  *   lista, en todas. Se guarda en el hub atado a la caída actual: si la credencial vuelve a caer, el
  *   aviso reaparece.
@@ -18,6 +19,7 @@ import {
 	PJN_CRED_ERROR_BANNER_SHORT_COPY,
 } from "utils/pjnBindingState";
 import { dismissPjnCredBanner, pjnCredBannerCerrado, usePjnCredentialError } from "hooks/usePjnCredentialError";
+import { useTeam } from "contexts/TeamContext";
 
 export default function PjnCredErrorBanner({ to, sx, folderId }: { to: string; sx?: object; folderId?: string }) {
 	const navigate = useNavigate();
@@ -25,6 +27,10 @@ export default function PjnCredErrorBanner({ to, sx, folderId }: { to: string; s
 	const cred = usePjnCredentialError();
 	const [menu, setMenu] = useState<HTMLElement | null>(null);
 	const [cerrando, setCerrando] = useState(false);
+	const { isTeamMode, isAdmin } = useTeam();
+	// En un equipo la credencial es de la cuenta del equipo y solo la renuevan el titular y los administradores
+	// (hub: middleware/credentialContext). A editores y visualizadores el aviso no les sirve: no pueden actuar (9/12/2026).
+	if (isTeamMode && !isAdmin) return null;
 	if (pjnCredBannerCerrado(cred, folderId)) return null;
 	// Cayó una credencial y hay otras sanas: el aviso lo dice, para que no se lea como «todas tus causas».
 	const parcial = !!cred.credErrorScope && !cred.credErrorScope.all;

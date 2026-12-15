@@ -152,7 +152,9 @@ const EventCreationContent = () => {
 							<strong>Audiencia:</strong> Para eventos judiciales (color azul)
 						</li>
 						<li>
-							<strong>Vencimiento:</strong> Para plazos procesales y fechas límite (color rojo)
+							<strong>Vencimiento:</strong> Para plazos procesales y fechas límite (color rojo). La calculadora de plazos los cuenta en días
+							hábiles o corridos con tu calendario de feriados; si tildás «Sumar el plazo de gracia», agenda el día hábil siguiente en la
+							franja de las primeras horas (las dos primeras en la justicia nacional)
 						</li>
 						<li>
 							<strong>Reunión:</strong> Para encuentros con clientes o colegas (color verde)

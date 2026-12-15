@@ -58,6 +58,7 @@ import { getTeamAssignees, resolveAssignees } from "utils/teamAssignees";
 import { isResponsableVistaFija, responsableOptions, responsableQueryValue } from "utils/responsableVista";
 import { FOLDERS_LIST_PREFS_KEY, readListPrefs, writeListPrefs } from "utils/listPrefs";
 import { updateUser } from "store/reducers/auth";
+import { openSnackbar } from "store/reducers/snackbar";
 import {
 	juzgadoCounts,
 	juzgadoKey,
@@ -90,6 +91,13 @@ import ExportFoldersDialog from "sections/apps/folders/ExportFoldersDialog";
 import { EtiquetasCell } from "sections/apps/folders/EtiquetasExpediente";
 import EtiquetasYTiposDialog from "sections/apps/folders/EtiquetasYTiposDialog";
 import useEtiquetasExpediente, { nombresDeEtiquetas } from "hooks/useEtiquetasExpediente";
+import {
+	ETIQUETA_SIN,
+	etiquetasVigentesDelFiltro,
+	normalizarEtiquetaFilter,
+	pasaFiltroEtiquetas,
+	textoFiltroEtiquetas,
+} from "utils/etiquetaFilter";
 import { formatFolderName } from "utils/formatFolderName";
 import {
 	INVALID_FOLDER_NAME,
@@ -152,6 +160,7 @@ import DistributeFoldersDialog from "sections/apps/teams/DistributeFoldersDialog
 import { openExpedienteExport } from "utils/expedienteExportTracker";
 import FolderActionsMenu, { FolderCreateKind } from "sections/apps/folders/FolderActionsMenu";
 import { RelacionesIcon, SinVerCount } from "sections/apps/folders/FolderNovedadesIndicators";
+import { tieneSinVer, vistoDesde } from "utils/folderVisto";
 
 // types
 import { dispatch, useSelector } from "store";
@@ -205,8 +214,20 @@ import {
 	type FiltroActividadPropia,
 } from "services/actividadPropiaService";
 
+// Default estable del prop `etiquetaFilter` (una lista nueva por render invalidaría los memos).
+const SIN_FILTRO_ETIQUETAS: string[] = [];
+
 const HIDDEN_COLUMNS_STORAGE_KEY = "la.folders.hiddenColumns.v1";
 const NON_HIDEABLE_COLUMNS = new Set(["selection", "folderName"]);
+/** Columnas que el listado oculta siempre o según contexto: no forman parte de una vista guardada. */
+const TECHNICAL_HIDDEN_COLUMNS = new Set(["selection", "_id", "email"]);
+
+/** Acción al pie del selector «Columnas» (vista del equipo, 9/12/2026). Recibe las columnas ocultas actuales. */
+export interface ColumnasAccion {
+	label: string;
+	hint?: string;
+	onClick: (hiddenColumns: string[]) => void;
+}
 
 /** Selector «Columnas» del listado (ocultar / mostrar), con memoria en el navegador. */
 function ColumnasSelect({
@@ -214,11 +235,13 @@ function ColumnasSelect({
 	hiddenColumns,
 	setHiddenColumns,
 	selectSx,
+	acciones = [],
 }: {
 	allColumns: any[];
 	hiddenColumns: string[];
 	setHiddenColumns: (ids: string[]) => void;
 	selectSx?: any;
+	acciones?: ColumnasAccion[];
 }) {
 	// «Acciones» no se puede ocultar: es la columna que motivó el selector.
 	const options = allColumns.filter(
@@ -267,6 +290,31 @@ function ColumnasSelect({
 						<ListItemText primary={column.Header} primaryTypographyProps={{ variant: "body2" }} />
 					</MenuItem>
 				))}
+				{/* Sin tabindex, el Select ignora el clic en este bloque (no cambia la selección); los botones manejan el suyo. */}
+				{acciones.length > 0 && (
+					<Box key="__acciones" sx={{ borderTop: 1, borderColor: "divider", mt: 0.5, px: 1, pt: 0.75, pb: 0.5 }}>
+						{acciones.map((accion) => (
+							<Box key={accion.label} sx={{ mb: 0.5 }}>
+								<Button
+									size="small"
+									fullWidth
+									sx={{ justifyContent: "flex-start", textTransform: "none" }}
+									onClick={(e) => {
+										e.stopPropagation();
+										accion.onClick(hiddenColumns);
+									}}
+								>
+									{accion.label}
+								</Button>
+								{accion.hint && (
+									<Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 1, lineHeight: 1.3 }}>
+										{accion.hint}
+									</Typography>
+								)}
+							</Box>
+						))}
+					</Box>
+				)}
 			</Select>
 		</FormControl>
 	);
@@ -443,9 +491,9 @@ interface ReactTableProps extends Props {
 	uniqueJuzgados?: { value: string; label: string; count: number }[];
 	ubicacionFilter?: string;
 	onUbicacionFilterChange?: (event: SelectChangeEvent<string>) => void;
-	/** Etiquetas del expediente (16/11/2026): las crea cada estudio; "all" | id | "__none". */
-	etiquetaFilter?: string;
-	onEtiquetaFilterChange?: (event: SelectChangeEvent<string>) => void;
+	/** Etiquetas del expediente (16/11/2026): las crea cada estudio. Lista de ids y/o "__none"; vacía = todas (14/12/2026). */
+	etiquetaFilter?: string[];
+	onEtiquetaFilterChange?: (event: SelectChangeEvent<string[]>) => void;
 	etiquetaOptions?: { value: string; label: string; count: number }[];
 	// Cambios de situación como novedad (como el PJN), preferencia del usuario (13/11/2026)
 	situacionComoNovedad?: boolean;
@@ -466,6 +514,10 @@ interface ReactTableProps extends Props {
 	/** Columnas ocultas guardadas en el hub para este usuario (manda sobre el navegador) y cómo guardarlas. */
 	storedHiddenColumns?: string[] | null;
 	onHiddenColumnsChange?: (ids: string[]) => void;
+	/** Equipos (9/12/2026): columnas ocultas de la vista del equipo; valen si el usuario no eligió las suyas. */
+	teamHiddenColumns?: string[] | null;
+	/** Acciones al pie del selector «Columnas» (guardar / volver a la vista del equipo). */
+	columnasAcciones?: ColumnasAccion[];
 	handleDeleteSelected?: (selectedRows: any[]) => void;
 	/** «Actualizar» (18/11/2026): vuelve a pedir las carpetas sin salir de la pantalla; conserva orden, filtros y página. */
 	handleRefresh?: () => void;
@@ -533,7 +585,7 @@ function ReactTable({
 	uniqueJuzgados = [],
 	ubicacionFilter = "all",
 	onUbicacionFilterChange,
-	etiquetaFilter = "all",
+	etiquetaFilter = SIN_FILTRO_ETIQUETAS,
 	onEtiquetaFilterChange,
 	etiquetaOptions = [],
 	situacionComoNovedad,
@@ -549,6 +601,8 @@ function ReactTable({
 	resolveResponsables,
 	storedHiddenColumns = null,
 	onHiddenColumnsChange,
+	teamHiddenColumns = null,
+	columnasAcciones,
 	onBarWidthMeasured,
 	disableRowNavigation = false,
 	disableRowSelection = false,
@@ -658,7 +712,7 @@ function ReactTable({
 		if (departamentoFilter !== "all") count++;
 		if (juzgadoFilter !== "all") count++;
 		if (ubicacionFilter !== "all") count++;
-		if (etiquetaFilter !== "all") count++;
+		if (etiquetaFilter.length) count++;
 		if (situacionFilter !== "all") count++;
 		if (seguimientoFilter !== "all") count++;
 		// Sin escritos PJN encendidos el filtro no se muestra ni filtra: tampoco cuenta.
@@ -798,11 +852,14 @@ function ReactTable({
 
 	useEffect(() => {
 		// Columnas elegidas por el usuario (selector «Columnas», 5/11/2026): primero las guardadas
-		// en el hub (valen en cualquier navegador), después las del navegador; en móvil manda el default.
+		// en el hub (valen en cualquier navegador), después la vista del equipo (9/12/2026), después
+		// las del navegador; en móvil manda el default.
 		let stored: string[] | null = null;
 		if (!matchDownSM) {
 			if (Array.isArray(storedHiddenColumns)) {
 				stored = storedHiddenColumns.filter((id) => typeof id === "string");
+			} else if (Array.isArray(teamHiddenColumns)) {
+				stored = teamHiddenColumns.filter((id) => typeof id === "string");
 			} else {
 				try {
 					const raw = localStorage.getItem(HIDDEN_COLUMNS_STORAGE_KEY);
@@ -820,13 +877,17 @@ function ReactTable({
 		return () => {
 			setIsColumnsReady(false);
 		};
+		// Depende del CONTENIDO de las columnas por defecto, no del array: `data` llega como array nuevo con cada
+		// cambio de filtro y, con la lista vacía, reiniciaba la tabla (esqueleto y remontaje) en cada pasada.
+		// Tipear el año en «Período…» con la lista vacía entraba en bucle y rompía la pantalla (15/12/2026).
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [
 		setHiddenColumns,
-		defaultHiddenColumns,
+		defaultHiddenColumns.join("|"),
 		matchDownSM,
 		disableRowSelection,
 		Array.isArray(storedHiddenColumns) ? storedHiddenColumns.join("|") : "",
+		Array.isArray(teamHiddenColumns) ? teamHiddenColumns.join("|") : "",
 	]);
 
 	// Sincronizar sortBy con Redux cuando cambie
@@ -1438,6 +1499,7 @@ function ReactTable({
 											setHiddenColumns(ids);
 											onHiddenColumnsChange?.(ids);
 										}}
+										acciones={columnasAcciones}
 									/>
 								)}
 							</Stack>
@@ -2041,18 +2103,26 @@ function ReactTable({
 									{/* Filtro por etiqueta del expediente (las define cada estudio) */}
 									{onEtiquetaFilterChange && etiquetaOptions.length > 0 && (
 										<FormControl size="small" sx={{ minWidth: 170 }}>
+											{/* Se elige más de una: la carpeta aparece si tiene alguna de las elegidas (14/12/2026). */}
 											<Select
 												id="etiqueta-filter"
+												multiple
 												displayEmpty
 												value={etiquetaFilter}
 												onChange={onEtiquetaFilterChange}
+												renderValue={(elegidas) => (
+													<Typography variant="body2" noWrap>
+														{textoFiltroEtiquetas(elegidas, etiquetaOptions)}
+													</Typography>
+												)}
 												sx={filterSelectSx}
 											>
-												<MenuItem value="all">
-													<Typography variant="body2">Etiqueta: Todas</Typography>
+												<MenuItem value="all" disabled={!etiquetaFilter.length}>
+													<Typography variant="body2">Todas (quitar el filtro)</Typography>
 												</MenuItem>
 												{etiquetaOptions.map((e) => (
-													<MenuItem key={e.value} value={e.value}>
+													<MenuItem key={e.value} value={e.value} dense sx={{ py: 0.25 }}>
+														<Checkbox size="small" checked={etiquetaFilter.includes(e.value)} sx={{ p: 0.5, mr: 0.75 }} />
 														<Typography variant="body2">
 															{e.label} ({e.count})
 														</Typography>
@@ -2200,6 +2270,18 @@ function ReactTable({
 									bgcolor: isSelected ? alpha(theme.palette.primary.lighter, 0.25) : "background.paper",
 									cursor: disableRowSelection && disableRowNavigation ? "default" : "pointer",
 									transition: "border-color 0.15s, background-color 0.15s",
+									// Mismo código de color que la tabla de escritorio: azul = movimientos sin ver,
+									// verde = ya abierta después de su último movimiento.
+									...(() => {
+										const tono = (folder.unseenCount || 0) > 0 ? BRAND_BLUE : vistoDesde(folder) ? theme.palette.success.main : null;
+										if (!tono) return {};
+										return {
+											boxShadow: `inset 3px 0 0 ${tono}`,
+											...(!isSelected && {
+												backgroundImage: `linear-gradient(${alpha(tono, isDark ? 0.1 : 0.06)}, ${alpha(tono, isDark ? 0.1 : 0.06)})`,
+											}),
+										};
+									})(),
 								}}
 							>
 								{/* Mobile (2026-09-29): carátula a todo el ancho (2 líneas) con la fuente a la
@@ -2273,7 +2355,7 @@ function ReactTable({
 													<Typography variant="caption" color="text.secondary" noWrap>
 														{lastMovStr ? `Últ. mov. ${lastMovStr}` : initDateStr ? `Inicio ${initDateStr}` : "Sin movimientos"}
 													</Typography>
-													{((folder.unseenCount || 0) > 0 || (folder.unseenOcultos || 0) > 0 || folder.relaciones) && (
+													{(tieneSinVer(folder) || folder.relaciones) && (
 														<Stack direction="row" alignItems="center" sx={{ ml: -0.75, minHeight: 22 }}>
 															<SinVerCount count={folder.unseenCount} ocultos={folder.unseenOcultos} />
 															{folder.relaciones && (
@@ -2351,7 +2433,25 @@ function ReactTable({
 											sx={{
 												cursor: disableRowSelection && disableRowNavigation ? "default" : "pointer",
 												transition: "background-color 0.15s ease",
-												bgcolor: row.isSelected ? alpha(BRAND_BLUE, isDark ? 0.14 : 0.08) : "inherit",
+												// Color de fila para recorrer las carpetas con movimientos recientes (pedido de Silvia,
+												// 10/12/2026): azul = tiene movimientos sin ver; verde = ya se abrió después de su
+												// último movimiento (utils/folderVisto). El resto queda sin color.
+												...(() => {
+													const tono =
+														(row.original as any).unseenCount > 0
+															? BRAND_BLUE
+															: vistoDesde(row.original as any)
+															? theme.palette.success.main
+															: null;
+													return {
+														bgcolor: row.isSelected
+															? alpha(BRAND_BLUE, isDark ? 0.14 : 0.08)
+															: tono
+															? alpha(tono, isDark ? 0.1 : 0.06)
+															: "inherit",
+														...(tono && { boxShadow: `inset 3px 0 0 ${tono}` }),
+													};
+												})(),
 												// Modo preview (tabla de "Carpetas que requieren tu atención"):
 												// blureamos las celdas de datos del medio, dejamos limpias la
 												// carátula (primera) y las acciones (última). Comunica visualmente
@@ -2811,8 +2911,9 @@ const FoldersLayout = () => {
 	// Radicación (5/11/2026): juzgado de origen (clave fuero|número) y ubicación actual
 	const [juzgadoFilter, setJuzgadoFilter] = useState<string>(savedFilters.juzgadoFilter ?? "all");
 	const [ubicacionFilter, setUbicacionFilter] = useState<string>(savedFilters.ubicacionFilter ?? "all");
-	// Etiquetas del expediente (16/11/2026): "all" | id de etiqueta | "__none" (sin etiquetas).
-	const [etiquetaFilter, setEtiquetaFilter] = useState<string>(savedFilters.etiquetaFilter ?? "all");
+	// Etiquetas del expediente (16/11/2026): ids de etiqueta y/o "__none" (sin etiquetas); lista vacía = todas.
+	// Desde el 14/12/2026 se elige más de una; lo guardado con el formato viejo (un solo valor) se convierte.
+	const [etiquetaFilterElegido, setEtiquetaFilter] = useState<string[]>(() => normalizarEtiquetaFilter(savedFilters.etiquetaFilter));
 	const { etiquetas: etiquetasDelEstudio } = useEtiquetasExpediente();
 	// Situación procesal (6/11/2026): "all" | clave normalizada | "__none" (sin dato).
 	const [situacionFilter, setSituacionFilter] = useState<string>(savedFilters.situacionFilter ?? "all");
@@ -2868,6 +2969,7 @@ const FoldersLayout = () => {
 		isAdmin: isTeamAdmin,
 		seesOnlyOwn,
 		canEditResponsables,
+		refreshActiveTeam,
 	} = useTeam();
 
 	// Equipos: vista por responsable («Mis carpetas / Todas / Sin responsable», o «De…» con el id
@@ -2883,6 +2985,20 @@ const FoldersLayout = () => {
 	// mínimo breve para que el cambio se note aunque la respuesta sea inmediata. No se muestra al reasignar carpetas.
 	const [responsableLoading, setResponsableLoading] = useState(false);
 	const responsableVistaPrevia = useRef(responsableVista);
+	// Vista por defecto del equipo (9/12/2026, pedido de Estudio FS): columnas y solapa con que entran los integrantes.
+	const teamListDefaults = isTeamMode ? activeTeam?.settings?.foldersListDefaults ?? null : null;
+	// Solapa inicial: si en esta pestaña todavía no se eligió ninguna, un integrante (no titular ni admin, que
+	// suelen trabajar sobre «Todas») arranca en la que fijó el equipo. Una vez por equipo y montaje.
+	const solapaEquipoAplicada = useRef<string | null>(null);
+	useEffect(() => {
+		if (!isTeamMode || !activeTeam?._id || isTeamAdmin || seesOnlyOwn) return;
+		if (savedFilters.responsableVista !== undefined || solapaEquipoAplicada.current === activeTeam._id) return;
+		const vista = teamListDefaults?.responsableVista;
+		if (!vista) return;
+		solapaEquipoAplicada.current = activeTeam._id;
+		setResponsableVista(vista);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [isTeamMode, activeTeam?._id, isTeamAdmin, seesOnlyOwn, teamListDefaults?.responsableVista]);
 	// Guardar los filtros en esta pestaña cada vez que cambian (ver savedFilters).
 	useEffect(() => {
 		writeListPrefs(FOLDERS_LIST_PREFS_KEY, {
@@ -2897,7 +3013,7 @@ const FoldersLayout = () => {
 				departamentoFilter,
 				juzgadoFilter,
 				ubicacionFilter,
-				etiquetaFilter,
+				etiquetaFilter: etiquetaFilterElegido,
 				situacionFilter,
 				seguimientoFilter,
 				actividadPropiaFilter,
@@ -2916,7 +3032,7 @@ const FoldersLayout = () => {
 		departamentoFilter,
 		juzgadoFilter,
 		ubicacionFilter,
-		etiquetaFilter,
+		etiquetaFilterElegido,
 		situacionFilter,
 		seguimientoFilter,
 		responsableVista,
@@ -3117,6 +3233,11 @@ const FoldersLayout = () => {
 
 	// Etiquetas: solo cuentan las vigentes del catálogo del estudio.
 	const etiquetaIdsVigentes = useMemo(() => new Set(etiquetasDelEstudio.map((e) => String(e._id))), [etiquetasDelEstudio]);
+	// Lo que filtra de verdad: una etiqueta que el estudio borró deja de contar aunque hubiera quedado elegida.
+	const etiquetaFilter = useMemo(
+		() => etiquetasVigentesDelFiltro(etiquetaFilterElegido, etiquetaIdsVigentes),
+		[etiquetaFilterElegido, etiquetaIdsVigentes],
+	);
 	const etiquetaOptions = useMemo(() => {
 		if (!etiquetasDelEstudio.length) return [];
 		const conteo = new Map<string, number>();
@@ -3128,7 +3249,7 @@ const FoldersLayout = () => {
 		});
 		return [
 			...etiquetasDelEstudio.map((e) => ({ value: String(e._id), label: e.nombre, count: conteo.get(String(e._id)) || 0 })),
-			{ value: "__none", label: "Sin etiquetas", count: sin },
+			{ value: ETIQUETA_SIN, label: "Sin etiquetas", count: sin },
 		];
 	}, [verifiedFolders, etiquetasDelEstudio, etiquetaIdsVigentes]);
 
@@ -3163,6 +3284,77 @@ const FoldersLayout = () => {
 		},
 		[dispatch, user],
 	);
+
+	// Vista del equipo (9/12/2026): titular y admins guardan sus columnas (y la solapa, si es una de las tres) como
+	// las que ven los integrantes que no eligieron las suyas; quien tiene columnas propias puede volver a las del equipo.
+	const notify = useCallback((message: string, color: "success" | "error") => {
+		dispatch(openSnackbar({ open: true, message, variant: "alert", alert: { color }, close: true }));
+	}, []);
+	const solapaLabel: Record<string, string> = { mias: "Mis carpetas", todas: "Todas", sin: "Sin responsable" };
+	const handleSaveTeamView = useCallback(
+		async (hidden: string[]) => {
+			if (!activeTeam?._id) return;
+			const body: Record<string, any> = { hiddenColumns: hidden.filter((id) => !TECHNICAL_HIDDEN_COLUMNS.has(id)) };
+			if (["mias", "todas", "sin"].includes(responsableVista)) body.responsableVista = responsableVista;
+			try {
+				await axios.put(`${import.meta.env.VITE_BASE_URL}/api/groups/${activeTeam._id}/list-defaults`, body, {
+					headers: { "X-Group-Id": activeTeam._id },
+				});
+				await refreshActiveTeam().catch(() => undefined);
+				notify("Vista del equipo guardada: los integrantes la verán al entrar", "success");
+			} catch {
+				notify("No se pudo guardar la vista del equipo", "error");
+			}
+		},
+		[activeTeam?._id, responsableVista, refreshActiveTeam, notify],
+	);
+	const handleUseTeamView = useCallback(async () => {
+		// Un cambio de columnas recién hecho todavía puede estar esperando para guardarse: que no pise esto.
+		clearTimeout(hiddenColumnsSaveRef.current);
+		try {
+			localStorage.removeItem(HIDDEN_COLUMNS_STORAGE_KEY);
+		} catch {
+			/* sin memoria local */
+		}
+		try {
+			await axios.put(`${import.meta.env.VITE_BASE_URL}/api/auth/update`, { uiPreferences: { foldersHiddenColumns: null } });
+			dispatch(updateUser({ uiPreferences: { ...((user as any)?.uiPreferences || {}), foldersHiddenColumns: null } }));
+		} catch {
+			notify("No se pudo volver a la vista del equipo", "error");
+		}
+	}, [user, notify]);
+	const columnasAcciones = useMemo<ColumnasAccion[]>(() => {
+		if (!isTeamMode || !activeTeam?._id) return [];
+		const out: ColumnasAccion[] = [];
+		if (isTeamAdmin) {
+			const solapa = solapaLabel[responsableVista];
+			out.push({
+				label: "Guardar como vista del equipo",
+				hint: solapa ? `Columnas actuales y solapa «${solapa}» para los integrantes` : "Columnas actuales para los integrantes",
+				onClick: handleSaveTeamView,
+			});
+		}
+		const teamCols = teamListDefaults?.hiddenColumns;
+		const own = Array.isArray(storedHiddenColumns) ? storedHiddenColumns : null;
+		const igual = (a: string[], b: string[]) => {
+			const norm = (x: string[]) => [...new Set(x.filter((id) => !TECHNICAL_HIDDEN_COLUMNS.has(id)))].sort().join("|");
+			return norm(a) === norm(b);
+		};
+		if (Array.isArray(teamCols) && own && !igual(own, teamCols)) {
+			out.push({ label: "Usar la vista del equipo", hint: "Descarta tus columnas y toma las del equipo", onClick: handleUseTeamView });
+		}
+		return out;
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [
+		isTeamMode,
+		activeTeam?._id,
+		isTeamAdmin,
+		responsableVista,
+		teamListDefaults?.hiddenColumns,
+		storedHiddenColumns,
+		handleSaveTeamView,
+		handleUseTeamView,
+	]);
 
 	const handleSituacionComoNovedadChange = useCallback(
 		async (value: boolean) => {
@@ -3276,9 +3468,9 @@ const FoldersLayout = () => {
 				return false;
 			}
 			// Etiquetas del expediente (16/11/2026)
-			if (etiquetaFilter !== "all") {
+			if (etiquetaFilter.length) {
 				const propias = (folder.estados || []).map(String).filter((id: string) => etiquetaIdsVigentes.has(id));
-				if (etiquetaFilter === "__none" ? propias.length > 0 : !propias.includes(etiquetaFilter)) return false;
+				if (!pasaFiltroEtiquetas(propias, etiquetaFilter)) return false;
 			}
 			// Situación procesal (6/11/2026)
 			if (situacionFilter !== "all") {
@@ -3366,11 +3558,10 @@ const FoldersLayout = () => {
 			departamentoFilter,
 			juzgadoFilter,
 			ubicacionFilter,
-			etiquetaFilter,
 			situacionFilter,
 			seguimientoFilter,
 		].some((v) => v !== "all");
-		if (!isTeamMode || responsableVista === "todas" || otrosFiltros) {
+		if (!isTeamMode || responsableVista === "todas" || otrosFiltros || etiquetaFilter.length > 0) {
 			return {
 				title: "No encontramos carpetas",
 				description: "Ninguna carpeta coincide con los filtros aplicados. Ajustalos o quitalos para ver más.",
@@ -4096,8 +4287,11 @@ const FoldersLayout = () => {
 	const handleUbicacionFilterChange = useCallback((event: SelectChangeEvent<string>) => {
 		setUbicacionFilter(event.target.value);
 	}, []);
-	const handleEtiquetaFilterChange = useCallback((event: SelectChangeEvent<string>) => {
-		setEtiquetaFilter(event.target.value);
+	const handleEtiquetaFilterChange = useCallback((event: SelectChangeEvent<string[]>) => {
+		const valor = event.target.value;
+		const elegidas = typeof valor === "string" ? valor.split(",") : valor;
+		// «Todas» quita el filtro; el resto se va sumando o sacando.
+		setEtiquetaFilter(elegidas.includes("all") ? [] : normalizarEtiquetaFilter(elegidas));
 	}, []);
 	const handleSituacionFilterChange = useCallback((event: SelectChangeEvent<string>) => {
 		setSituacionFilter(event.target.value);
@@ -5894,6 +6088,8 @@ const FoldersLayout = () => {
 								resolveResponsables={isTeamMode ? resolveResponsablesForCsv : undefined}
 								storedHiddenColumns={storedHiddenColumns}
 								onHiddenColumnsChange={handleHiddenColumnsChange}
+								teamHiddenColumns={teamListDefaults?.hiddenColumns ?? null}
+								columnasAcciones={columnasAcciones}
 							/>
 						</ScrollX>
 					</Box>

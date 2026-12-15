@@ -30,6 +30,11 @@ import {
 	Link,
 	MenuItem,
 	Select,
+	Menu,
+	Popover,
+	Switch,
+	Divider,
+	ListSubheader,
 } from "@mui/material";
 import ResponsiveDialog from "components/@extended/ResponsiveDialog";
 
@@ -48,6 +53,19 @@ import { PopupTransition } from "components/@extended/Transitions";
 import CalendarStyled from "sections/apps/calendar/CalendarStyled";
 import AddEventForm from "sections/apps/calendar/AddEventForm";
 import GoogleCalendarSync from "sections/apps/calendar/GoogleCalendarSync";
+import FeriadosJudicialesDialog from "sections/apps/calendar/judicial/FeriadosJudicialesDialog";
+import CalculadoraPlazoDialog from "sections/apps/calendar/judicial/CalculadoraPlazoDialog";
+import {
+	addDaysStr,
+	agruparTramos,
+	CalendarioConfig,
+	DiaInhabil,
+	getCalendarioConfig,
+	getCalendarioJudicial,
+	opcionesDePlantilla,
+	plantillaInicial,
+	toDay as toDayStr,
+} from "api/calendarioJudicial";
 import { GuideCalendar } from "components/guides";
 import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
 
@@ -67,11 +85,14 @@ import {
 	Trash,
 	ArrowLeft2,
 	ArrowRight2,
-	Calendar1,
-	Category,
-	Grid6,
 	DocumentText,
 	Printer,
+	Calculator,
+	Flag,
+	ArrowDown2,
+	More,
+	Google,
+	Setting2,
 } from "iconsax-react";
 import { dispatch, useSelector } from "store";
 import { addBatchEvents, deleteEvent, getEventsByUserId, getEventsByGroupId, selectEvent, updateEvent } from "store/reducers/events";
@@ -626,6 +647,52 @@ const Calendar = () => {
 
 	const calendarRef = useRef<FullCalendar>(null);
 
+	// Calendario judicial (9/12/2026): feriados de la plantilla de fueros nacionales y del estudio, de fondo.
+	const [rangoVisible, setRangoVisible] = useState<{ desde: string; hasta: string } | null>(null);
+	const [feriados, setFeriados] = useState<DiaInhabil[]>([]);
+	const [mostrarFeriados, setMostrarFeriados] = useState(() => localStorage.getItem("la.calendar.feriados") !== "0");
+	const [feriadosOpen, setFeriadosOpen] = useState(false);
+	const [calculadoraOpen, setCalculadoraOpen] = useState(false);
+	const [feriadosAnchor, setFeriadosAnchor] = useState<HTMLElement | null>(null);
+	const [masAnchor, setMasAnchor] = useState<HTMLElement | null>(null);
+	const [googleOpen, setGoogleOpen] = useState(false);
+	const [feriadosVersion, setFeriadosVersion] = useState(0);
+
+	useEffect(() => {
+		localStorage.setItem("la.calendar.feriados", mostrarFeriados ? "1" : "0");
+	}, [mostrarFeriados]);
+
+	// Plantilla con la que se sombrea la agenda: la que eligió la persona en este navegador o la de la cuenta.
+	const [calConfig, setCalConfig] = useState<CalendarioConfig | null>(null);
+	const [plantillaElegida, setPlantillaElegida] = useState<string | null>(() => localStorage.getItem("la.calendar.plantilla"));
+	useEffect(() => {
+		let cancel = false;
+		getCalendarioConfig().then((r) => {
+			if (!cancel && r.success) setCalConfig(r.data);
+		});
+		return () => {
+			cancel = true;
+		};
+	}, [feriadosVersion]);
+	const opcionesPlantilla = useMemo(() => opcionesDePlantilla(calConfig), [calConfig]);
+	const plantillaAgenda =
+		plantillaElegida && opcionesPlantilla.some((o) => o.id === plantillaElegida) ? plantillaElegida : plantillaInicial(calConfig);
+	const elegirPlantilla = (id: string) => {
+		localStorage.setItem("la.calendar.plantilla", id);
+		setPlantillaElegida(id);
+	};
+
+	useEffect(() => {
+		if (!rangoVisible || !mostrarFeriados || !calConfig) return setFeriados([]);
+		let cancel = false;
+		getCalendarioJudicial(rangoVisible.desde, rangoVisible.hasta, plantillaAgenda).then((r) => {
+			if (!cancel && r.success) setFeriados(r.data.dias);
+		});
+		return () => {
+			cancel = true;
+		};
+	}, [rangoVisible, mostrarFeriados, feriadosVersion, calConfig, plantillaAgenda]);
+
 	const [date, setDate] = useState(new Date());
 
 	// calendar toolbar events
@@ -688,6 +755,7 @@ const Calendar = () => {
 	};
 
 	const handleEventSelect = (arg: EventClickArg) => {
+		if (arg.event.extendedProps?.feriado) return;
 		// Cuando se selecciona un evento existente, ahora lo mostramos en vista de detalles
 		const eventId = arg.event.extendedProps?._id || arg.event.id;
 
@@ -1059,6 +1127,17 @@ const Calendar = () => {
 		},
 	}));
 
+	const feriadoEvents = agruparTramos(feriados).map((t) => ({
+		id: `feriado-${t.fecha}`,
+		title: t.descripcion,
+		start: t.fecha,
+		end: addDaysStr(t.hasta, 1),
+		allDay: true,
+		display: "background",
+		backgroundColor: t.origen === "propio" ? alpha(STALE_AMBER, 0.18) : alpha(theme.palette.grey[500], 0.16),
+		extendedProps: { feriado: true, origen: t.origen, etiqueta: t.etiqueta },
+	}));
+
 	// Función para manejar eventos importados de Google Calendar
 	const handleEventsImported = async (importedEvents: any[]) => {
 		if (!id || id === "undefined") return;
@@ -1369,216 +1448,298 @@ const Calendar = () => {
 			</Box>
 
 			<Box sx={{ position: "relative" }}>
-				<CalendarStyled>
-					{/* Barra superior integrada con todas las funciones */}
+				<CalendarStyled
+					sx={
+						mostrarFeriados
+							? {
+									// Sábados y domingos son inhábiles: mismo gris que los feriados de la plantilla.
+									"& .fc-daygrid-day.fc-day-sat, & .fc-daygrid-day.fc-day-sun, & .fc-timegrid-col.fc-day-sat, & .fc-timegrid-col.fc-day-sun":
+										{ backgroundColor: alpha(theme.palette.grey[500], 0.16) },
+							  }
+							: undefined
+					}
+				>
+					{/* Barra del calendario (rediseño 10/12/2026): navegación y vista a la izquierda; a la derecha solo las
+					    acciones de uso diario. Los feriados se agrupan en un menú y lo ocasional (Google Calendar, imprimir,
+					    guía) va en «Más». */}
 					<Stack
 						direction={{ xs: "column", md: "row" }}
 						justifyContent="space-between"
 						alignItems={{ xs: "stretch", md: "center" }}
-						spacing={2}
-						sx={{ mb: 2, flexWrap: { sm: "wrap", md: "nowrap" } }}
+						spacing={1.5}
+						sx={{ mb: 2 }}
 					>
-						{/* Google Calendar Sync Component - Solo visible para owner o modo personal */}
-						{/* Los miembros del equipo no pueden gestionar la sincronización con Google Calendar */}
-						{(!isTeamMode || isOwner) && (
-							<Box
-								sx={{
-									width: { xs: "100%", sm: "auto" },
-									maxWidth: { xs: "100%", sm: "300px", md: "400px" },
-									order: { xs: 1, md: 1 },
-								}}
+						{/* Navegación, fecha y vista */}
+						<Stack direction="row" alignItems="center" spacing={0.5} sx={{ minWidth: 0 }}>
+							<IconButton onClick={handleDatePrev} size="small" aria-label="Período anterior" data-testid="calendar-prev-btn">
+								<ArrowLeft2 size={18} />
+							</IconButton>
+							<IconButton onClick={handleDateNext} size="small" aria-label="Período siguiente" data-testid="calendar-next-btn">
+								<ArrowRight2 size={18} />
+							</IconButton>
+							<Button
+								onClick={handleDateToday}
+								size="small"
+								color="secondary"
+								data-testid="calendar-today-btn"
+								sx={{ textTransform: "none", minWidth: 0, px: 1, fontWeight: 500 }}
 							>
-								<GoogleCalendarSync localEvents={events} onEventsImported={handleEventsImported} />
-							</Box>
-						)}
-
-						{/* Controles del calendario y botones - Agrupados en móvil */}
-						<Stack
-							direction="row"
-							justifyContent="space-between"
-							alignItems="center"
-							spacing={1}
-							sx={{
-								width: { xs: "100%", md: "auto" },
-								order: { xs: 2, md: 2 },
-								flexWrap: "wrap",
-								gap: { xs: 1, sm: 0 },
-							}}
-						>
-							{/* Navegación y fecha */}
-							<Stack direction="row" alignItems="center" spacing={0.5}>
-								<IconButton onClick={handleDatePrev} size="small" data-testid="calendar-prev-btn">
-									<ArrowLeft2 size={matchDownSM ? 16 : 18} />
-								</IconButton>
-								<IconButton onClick={handleDateNext} size="small" data-testid="calendar-next-btn">
-									<ArrowRight2 size={matchDownSM ? 16 : 18} />
-								</IconButton>
-								<Tooltip title="Ir a hoy">
-									<IconButton
-										onClick={handleDateToday}
-										size="small"
-										data-testid="calendar-today-btn"
-										sx={{
-											color: BRAND_BLUE,
-											transition: "background-color 0.15s ease",
-											"&:hover": { bgcolor: alpha(BRAND_BLUE, isDark ? 0.12 : 0.06) },
-										}}
-									>
-										<Calendar1 size={matchDownSM ? 16 : 18} variant="Bulk" />
-									</IconButton>
-								</Tooltip>
-								<Typography
-									variant={matchDownSM ? "body1" : "h6"}
-									color="textPrimary"
-									data-testid="calendar-month-title"
-									sx={{
-										fontWeight: 600,
-										ml: { xs: 1, sm: 2 },
-										minWidth: { xs: "auto", sm: "150px" },
-										whiteSpace: "nowrap",
-									}}
+								Hoy
+							</Button>
+							<Typography
+								variant={matchDownSM ? "body1" : "h6"}
+								color="textPrimary"
+								data-testid="calendar-month-title"
+								sx={{ fontWeight: 600, pl: { xs: 0.5, sm: 1 }, whiteSpace: "nowrap", flex: { xs: 1, md: "none" } }}
+							>
+								{dayjs(date).format(matchDownSM ? "MMM YYYY" : "MMMM YYYY")}
+							</Typography>
+							{!matchDownSM && (
+								<Stack
+									direction="row"
+									sx={{ ml: 1.5, p: 0.25, borderRadius: 1.25, bgcolor: alpha(BRAND_BLUE, isDark ? 0.1 : 0.05) }}
+									role="group"
+									aria-label="Vista del calendario"
 								>
-									{dayjs(date).format(matchDownSM ? "MMM YYYY" : "MMMM YYYY")}
-								</Typography>
-							</Stack>
-
-							{/* Botones de vista y acciones */}
-							<Stack direction="row" spacing={0.5} alignItems="center">
-								{/* Botones de vista - Ocultos en móvil muy pequeño */}
-								{!matchDownSM && (
-									<>
-										<Stack direction="row" spacing={0.5}>
-											{[
-												{ label: "Mes", value: "dayGridMonth", icon: Category },
-												{ label: "Semana", value: "timeGridWeek", icon: Grid6 },
-												{ label: "Día", value: "timeGridDay", icon: Calendar1 },
-											].map((viewOption) => {
-												const Icon = viewOption.icon;
-												const isActive = viewOption.value === calendarView;
-												return (
-													<Tooltip title={viewOption.label} key={viewOption.value}>
-														<IconButton
-															size="small"
-															onClick={() => handleViewChange(viewOption.value)}
-															data-testid={`calendar-view-${viewOption.value}`}
-															sx={{
-																color: isActive ? BRAND_BLUE : "text.secondary",
-																bgcolor: isActive ? alpha(BRAND_BLUE, isDark ? 0.14 : 0.08) : "transparent",
-																borderRadius: 1,
-																transition: "background-color 0.15s ease, color 0.15s ease",
-																"&:hover": {
-																	bgcolor: isActive ? alpha(BRAND_BLUE, isDark ? 0.2 : 0.12) : alpha(BRAND_BLUE, isDark ? 0.1 : 0.06),
-																	color: BRAND_BLUE,
-																},
-															}}
-														>
-															<Icon size={18} variant={isActive ? "Bulk" : "Linear"} />
-														</IconButton>
-													</Tooltip>
-												);
-											})}
-										</Stack>
-										<Box sx={{ width: "1px", alignSelf: "stretch", mx: 0.75, my: 0.5, bgcolor: alpha(BRAND_BLUE, 0.22) }} />
-									</>
-								)}
-
-								{/* Equipos: filtro por responsable e impresión */}
-								{showResponsableFilter && (
-									<>
-										<Select
-											size="small"
-											value={responsableFilter}
-											onChange={(e) => setResponsableFilter(String(e.target.value))}
-											inputProps={{ "aria-label": "Filtrar eventos por responsable" }}
-											renderValue={(value) =>
-												value === "todos"
-													? "Responsable: todos"
-													: value === SIN_RESPONSABLE
-													? "Sin responsable"
-													: teamAssignees.find((a) => a.id === value)?.name || "Miembro"
-											}
-											data-testid="calendar-responsable-filter"
-											sx={{
-												minWidth: { xs: 120, sm: 170 },
-												maxWidth: { xs: 160, sm: 240 },
-												"& .MuiSelect-select": { py: "5px", fontSize: "0.78rem", fontWeight: 500 },
-											}}
-										>
-											<MenuItem value="todos">Todos</MenuItem>
-											{teamAssignees.map((a) => (
-												<MenuItem key={a.id} value={a.id}>
-													{a.name}
-													{a.isOwner ? " · Propietario" : ""}
-												</MenuItem>
-											))}
-											<MenuItem value={SIN_RESPONSABLE}>Sin responsable</MenuItem>
-										</Select>
-										{matchDownSM ? (
-											<Tooltip title="Imprimir eventos por responsable">
-												<IconButton size="small" onClick={handlePrintEvents} data-testid="calendar-print-btn">
-													<Printer size={18} />
-												</IconButton>
-											</Tooltip>
-										) : (
-											<Tooltip title="Imprimir los eventos del período, agrupados por responsable">
-												<Button
-													variant="outlined"
-													color="secondary"
-													size="small"
-													startIcon={<Printer size={16} />}
-													onClick={handlePrintEvents}
-													data-testid="calendar-print-btn"
-													sx={{ textTransform: "none", whiteSpace: "nowrap", flexShrink: 0 }}
-												>
-													Imprimir
-												</Button>
-											</Tooltip>
-										)}
-									</>
-								)}
-
-								{/* Botones de acción */}
-								{canCreate &&
-									(matchDownSM ? (
-										<Tooltip title="Agregar nuevo evento">
-											<IconButton
-												onClick={handleAddEventClick}
+									{[
+										{ label: "Mes", value: "dayGridMonth" },
+										{ label: "Semana", value: "timeGridWeek" },
+										{ label: "Día", value: "timeGridDay" },
+									].map((viewOption) => {
+										const isActive = viewOption.value === calendarView;
+										return (
+											<Button
+												key={viewOption.value}
 												size="small"
-												data-testid="calendar-add-btn"
+												onClick={() => handleViewChange(viewOption.value)}
+												aria-pressed={isActive}
+												data-testid={`calendar-view-${viewOption.value}`}
 												sx={{
-													bgcolor: BRAND_BLUE,
-													color: "#fff",
-													borderRadius: 1.25,
-													transition: "background-color 0.15s ease",
-													"&:hover": { bgcolor: alpha(BRAND_BLUE, 0.88) },
+													textTransform: "none",
+													minWidth: 0,
+													px: 1.25,
+													py: 0.25,
+													fontSize: "0.8125rem",
+													fontWeight: isActive ? 600 : 500,
+													color: isActive ? BRAND_BLUE : "text.secondary",
+													bgcolor: isActive ? "background.paper" : "transparent",
+													boxShadow: isActive ? `0 0 0 1px ${alpha(BRAND_BLUE, 0.25)}` : "none",
+													"&:hover": { bgcolor: isActive ? "background.paper" : alpha(BRAND_BLUE, isDark ? 0.12 : 0.08) },
 												}}
 											>
-												<Add variant="Bulk" size={20} />
-											</IconButton>
-										</Tooltip>
-									) : (
-										<Button
-											variant="contained"
-											startIcon={<Add variant="Bulk" size={18} />}
-											onClick={handleAddEventClick}
-											size="small"
-											sx={brandPrimaryButtonSx}
-											data-testid="calendar-add-btn"
-										>
-											Nuevo evento
-										</Button>
+												{viewOption.label}
+											</Button>
+										);
+									})}
+								</Stack>
+							)}
+						</Stack>
+
+						{/* Filtro y acciones */}
+						<Stack
+							direction="row"
+							alignItems="center"
+							justifyContent={{ xs: "space-between", md: "flex-end" }}
+							sx={{ flexWrap: "wrap", gap: 1 }}
+						>
+							{/* Equipos: filtro por responsable */}
+							{showResponsableFilter && (
+								<Select
+									size="small"
+									value={responsableFilter}
+									onChange={(e) => setResponsableFilter(String(e.target.value))}
+									inputProps={{ "aria-label": "Filtrar eventos por responsable" }}
+									renderValue={(value) =>
+										value === "todos"
+											? "Responsable: todos"
+											: value === SIN_RESPONSABLE
+											? "Sin responsable"
+											: teamAssignees.find((a) => a.id === value)?.name || "Miembro"
+									}
+									data-testid="calendar-responsable-filter"
+									sx={{
+										minWidth: { xs: 120, sm: 170 },
+										maxWidth: { xs: "none", sm: 220 },
+										flex: { xs: 1, sm: "none" },
+										"& .MuiSelect-select": { py: "5px", fontSize: "0.8125rem", fontWeight: 500 },
+									}}
+								>
+									<MenuItem value="todos">Todos</MenuItem>
+									{teamAssignees.map((a) => (
+										<MenuItem key={a.id} value={a.id}>
+											{a.name}
+											{a.isOwner ? " · Propietario" : ""}
+										</MenuItem>
 									))}
-								<Tooltip title="Ver Guía">
-									<IconButton
-										color="inherit"
-										onClick={() => setGuideOpen(true)}
-										size={matchDownSM ? "small" : "medium"}
-										data-testid="calendar-guide-btn"
+									<MenuItem value={SIN_RESPONSABLE}>Sin responsable</MenuItem>
+								</Select>
+							)}
+
+							{/* Feriados: mostrar u ocultar, con qué calendario, y administrarlos */}
+							<Button
+								variant="outlined"
+								color="secondary"
+								size="small"
+								startIcon={
+									matchDownSM ? undefined : (
+										<Flag size={16} variant={mostrarFeriados ? "Bulk" : "Linear"} color={mostrarFeriados ? BRAND_BLUE : undefined} />
+									)
+								}
+								endIcon={matchDownSM ? undefined : <ArrowDown2 size={14} />}
+								onClick={(e) => setFeriadosAnchor(e.currentTarget)}
+								aria-haspopup="menu"
+								aria-expanded={Boolean(feriadosAnchor)}
+								aria-label="Feriados"
+								data-testid="calendar-feriados-btn"
+								sx={{ textTransform: "none", whiteSpace: "nowrap", flexShrink: 0, minWidth: matchDownSM ? 0 : undefined }}
+							>
+								{matchDownSM ? (
+									<Flag size={18} variant={mostrarFeriados ? "Bulk" : "Linear"} color={mostrarFeriados ? BRAND_BLUE : undefined} />
+								) : (
+									"Feriados"
+								)}
+							</Button>
+							<Menu
+								anchorEl={feriadosAnchor}
+								open={Boolean(feriadosAnchor)}
+								onClose={() => setFeriadosAnchor(null)}
+								slotProps={{ paper: { sx: { minWidth: 290, maxWidth: 340 } } }}
+							>
+								<MenuItem onClick={() => setMostrarFeriados((v) => !v)} data-testid="calendar-feriados-toggle">
+									<ListItemText primary="Mostrar en la agenda" secondary="Sombrea feriados, ferias y fines de semana" />
+									<Switch
+										edge="end"
+										size="small"
+										checked={mostrarFeriados}
+										inputProps={{ "aria-label": "Mostrar los feriados en la agenda" }}
+									/>
+								</MenuItem>
+								<Divider />
+								<ListSubheader sx={{ lineHeight: "32px", bgcolor: "transparent" }}>Calendario</ListSubheader>
+								{opcionesPlantilla.map((o) => (
+									<MenuItem
+										key={o.id}
+										selected={mostrarFeriados && o.id === plantillaAgenda}
+										disabled={!mostrarFeriados || !calConfig}
+										onClick={() => {
+											elegirPlantilla(o.id);
+											setFeriadosAnchor(null);
+										}}
+										data-testid={`calendar-plantilla-${o.id}`}
+										sx={{ fontSize: "0.875rem" }}
 									>
-										<InfoCircle variant="Bulk" size={matchDownSM ? 20 : 24} />
-									</IconButton>
-								</Tooltip>
-							</Stack>
+										{o.nombre}
+									</MenuItem>
+								))}
+								<Divider />
+								<MenuItem
+									onClick={() => {
+										setFeriadosAnchor(null);
+										setFeriadosOpen(true);
+									}}
+									data-testid="calendar-feriados-admin"
+								>
+									<ListItemIcon sx={{ minWidth: 30 }}>
+										<Setting2 size={16} />
+									</ListItemIcon>
+									<ListItemText primary="Administrar feriados…" />
+								</MenuItem>
+							</Menu>
+
+							<Tooltip title="Calcular el vencimiento de un plazo en días hábiles o corridos">
+								<Button
+									variant="outlined"
+									color="secondary"
+									size="small"
+									startIcon={matchDownSM ? undefined : <Calculator size={16} />}
+									onClick={() => setCalculadoraOpen(true)}
+									aria-label="Calcular plazo"
+									data-testid="calendar-calculadora-btn"
+									sx={{ textTransform: "none", whiteSpace: "nowrap", flexShrink: 0, minWidth: matchDownSM ? 0 : undefined }}
+								>
+									{matchDownSM ? <Calculator size={18} /> : "Calcular plazo"}
+								</Button>
+							</Tooltip>
+
+							{canCreate && (
+								<Button
+									variant="contained"
+									startIcon={matchDownSM ? undefined : <Add variant="Bulk" size={18} />}
+									onClick={handleAddEventClick}
+									size="small"
+									aria-label="Nuevo evento"
+									sx={{ ...brandPrimaryButtonSx, ...(matchDownSM ? { minWidth: 0, px: 1 } : {}) }}
+									data-testid="calendar-add-btn"
+								>
+									{matchDownSM ? <Add variant="Bulk" size={20} /> : "Nuevo evento"}
+								</Button>
+							)}
+
+							{/* Lo ocasional */}
+							<Tooltip title="Más opciones">
+								<IconButton
+									size="small"
+									onClick={(e) => setMasAnchor(e.currentTarget)}
+									aria-label="Más opciones"
+									aria-haspopup="menu"
+									data-testid="calendar-mas-btn"
+								>
+									<More size={20} />
+								</IconButton>
+							</Tooltip>
+							<Menu anchorEl={masAnchor} open={Boolean(masAnchor) && !googleOpen} onClose={() => setMasAnchor(null)}>
+								{(!isTeamMode || isOwner) && (
+									<MenuItem onClick={() => setGoogleOpen(true)} data-testid="calendar-google-btn">
+										<ListItemIcon sx={{ minWidth: 30 }}>
+											<Google size={16} />
+										</ListItemIcon>
+										<ListItemText primary="Google Calendar" secondary="Vincular y sincronizar" />
+									</MenuItem>
+								)}
+								{showResponsableFilter && (
+									<MenuItem
+										onClick={() => {
+											setMasAnchor(null);
+											handlePrintEvents();
+										}}
+										data-testid="calendar-print-btn"
+									>
+										<ListItemIcon sx={{ minWidth: 30 }}>
+											<Printer size={16} />
+										</ListItemIcon>
+										<ListItemText primary="Imprimir por responsable" secondary="Los eventos del período en pantalla" />
+									</MenuItem>
+								)}
+								<MenuItem
+									onClick={() => {
+										setMasAnchor(null);
+										setGuideOpen(true);
+									}}
+									data-testid="calendar-guide-btn"
+								>
+									<ListItemIcon sx={{ minWidth: 30 }}>
+										<InfoCircle size={16} />
+									</ListItemIcon>
+									<ListItemText primary="Guía del calendario" />
+								</MenuItem>
+							</Menu>
+							{/* Google Calendar: siempre montado (mantiene la sincronización), visible solo al abrirlo. */}
+							{(!isTeamMode || isOwner) && (
+								<Popover
+									open={googleOpen}
+									anchorEl={masAnchor}
+									keepMounted
+									onClose={() => {
+										setGoogleOpen(false);
+										setMasAnchor(null);
+									}}
+									anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+									transformOrigin={{ vertical: "top", horizontal: "right" }}
+									slotProps={{ paper: { sx: { p: 1.5, width: 360, maxWidth: "calc(100vw - 32px)" } } }}
+								>
+									<GoogleCalendarSync localEvents={events} onEventsImported={handleEventsImported} />
+								</Popover>
+							)}
 						</Stack>
 					</Stack>
 
@@ -1587,7 +1748,12 @@ const Calendar = () => {
 						editable={canUpdate}
 						droppable={canCreate}
 						selectable={canCreate}
-						events={formattedEvents as EventSourceInput}
+						events={[...formattedEvents, ...feriadoEvents] as EventSourceInput}
+						datesSet={(arg) => {
+							const desde = toDayStr(arg.start);
+							const hasta = toDayStr(new Date(arg.end.getTime() - 86400000));
+							setRangoVisible((prev) => (prev && prev.desde === desde && prev.hasta === hasta ? prev : { desde, hasta }));
+						}}
 						ref={calendarRef}
 						rerenderDelay={10}
 						initialDate={date}
@@ -1612,6 +1778,31 @@ const Calendar = () => {
 						showNonCurrentDates={false}
 						plugins={[listPlugin, dayGridPlugin, timelinePlugin, timeGridPlugin, interactionPlugin]}
 						eventContent={(eventArg) => {
+							if (eventArg.event.extendedProps?.feriado) {
+								return (
+									<Tooltip title={`${eventArg.event.extendedProps.etiqueta}: ${eventArg.event.title}`} placement="top" arrow>
+										<Typography
+											variant="caption"
+											sx={{
+												display: "block",
+												position: "absolute",
+												left: 0,
+												right: 0,
+												bottom: 2,
+												px: 0.5,
+												fontSize: "0.68rem",
+												fontStyle: "normal",
+												color: eventArg.event.extendedProps.origen === "propio" ? STALE_AMBER : "text.secondary",
+												whiteSpace: "nowrap",
+												overflow: "hidden",
+												textOverflow: "ellipsis",
+											}}
+										>
+											{eventArg.event.title}
+										</Typography>
+									</Tooltip>
+								);
+							}
 							const title = eventArg.event.title;
 							// timeText can be empty for all-day events; only render when present
 							const time = eventArg.timeText;
@@ -1710,6 +1901,18 @@ const Calendar = () => {
 
 				{/* Guía del Calendario */}
 				<GuideCalendar open={guideOpen} onClose={() => setGuideOpen(false)} />
+
+				<FeriadosJudicialesDialog
+					open={feriadosOpen}
+					onClose={() => setFeriadosOpen(false)}
+					onChanged={() => setFeriadosVersion((v) => v + 1)}
+				/>
+				<CalculadoraPlazoDialog
+					plantillaPreferida={mostrarFeriados ? plantillaAgenda : undefined}
+					open={calculadoraOpen}
+					onClose={() => setCalculadoraOpen(false)}
+					onOpenFeriados={() => setFeriadosOpen(true)}
+				/>
 
 				{/* Modal para vincular evento a carpetas */}
 				<LinkFoldersModal

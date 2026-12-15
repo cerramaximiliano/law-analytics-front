@@ -1,5 +1,6 @@
 // pages/teams/accept-invitation.tsx
-import { useState, useEffect, SyntheticEvent } from "react";
+import { useState, useEffect, useRef, SyntheticEvent } from "react";
+import type { CredentialResponse } from "@react-oauth/google";
 import { useParams, useNavigate } from "react-router-dom";
 import {
 	Box,
@@ -30,6 +31,9 @@ import { useTeam } from "contexts/TeamContext";
 import IconButton from "components/@extended/IconButton";
 import { strengthColor, strengthIndicator } from "utils/password-strength";
 import { StringColorProps } from "types/password";
+import useAuth from "hooks/useAuth";
+import { useDeferredGoogleLogin } from "hooks/useDeferredGoogleLogin";
+import CustomGoogleButton from "components/auth/CustomGoogleButton";
 
 interface InvitationDetails {
 	teamName: string;
@@ -101,12 +105,19 @@ export default function AcceptInvitationPage() {
 	const auth = useSelector((state) => state.auth);
 	const isLoggedIn = auth.isLoggedIn;
 	const { refreshTeams } = useTeam();
+	const { loginWithGoogle } = useAuth();
+	// Entrar con Google desde la invitación (9/12/2026): al volver con sesión, se acepta sin otro clic.
+	const acceptAfterGoogle = useRef(false);
+	const [googleLoading, setGoogleLoading] = useState(false);
 
 	const [flowState, setFlowState] = useState<FlowState>("loading");
 	const [invitation, setInvitation] = useState<InvitationDetails | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [hasAccepted, setHasAccepted] = useState(false); // Prevents re-verification after success
+	// Aceptó con el código del correo y el hub le abrió la sesión (cookies, 9/12/2026): al ir al equipo se recarga la
+	// app para que tome esa sesión, en vez de navegar como invitado y terminar en el login.
+	const [sessionStartedByCode, setSessionStartedByCode] = useState(false);
 
 	// For resource handling flow
 	const [resourceSummary, setResourceSummary] = useState<ResourceSummary | null>(null);
@@ -163,7 +174,10 @@ export default function AcceptInvitationPage() {
 					}
 
 					// Determine flow based on auth state
-					if (isLoggedIn) {
+					if (isLoggedIn && acceptAfterGoogle.current) {
+						acceptAfterGoogle.current = false;
+						handleAccept();
+					} else if (isLoggedIn) {
 						setFlowState("logged-in");
 					} else if (response.data.userExists) {
 						setFlowState("verify-code");
@@ -183,6 +197,45 @@ export default function AcceptInvitationPage() {
 
 		verifyToken();
 	}, [token, isLoggedIn, hasAccepted]);
+
+	// Continuar con Google: crea la cuenta si no existe (o entra a la existente) y, ya con sesión, el efecto de arriba
+	// acepta la invitación. Si la cuenta de Google es de otro correo, el hub responde EMAIL_MISMATCH y se muestra.
+	const handleGoogleSuccess = async (tokenResponse: any) => {
+		setGoogleLoading(true);
+		setError(null);
+		const credentialResponse: CredentialResponse = {
+			clientId: tokenResponse.clientId || "",
+			credential: tokenResponse.access_token,
+			select_by: "user",
+		};
+		try {
+			acceptAfterGoogle.current = true;
+			await loginWithGoogle(credentialResponse);
+		} catch {
+			acceptAfterGoogle.current = false;
+			setError("No pudimos entrar con Google. Probá de nuevo o usá el correo.");
+		} finally {
+			setGoogleLoading(false);
+		}
+	};
+	const { login: googleLogin, warm: warmGoogle } = useDeferredGoogleLogin({
+		onSuccess: handleGoogleSuccess,
+		onError: () => {
+			setError("No pudimos entrar con Google. Probá de nuevo o usá el correo.");
+			setGoogleLoading(false);
+		},
+		scope: "email profile",
+	});
+	const googleButton = (
+		<CustomGoogleButton
+			onClick={() => googleLogin()}
+			onWarm={warmGoogle}
+			disabled={isSubmitting || googleLoading}
+			text={googleLoading ? "Entrando..." : "Continuar con Google"}
+			fullWidth
+			showLoader={googleLoading}
+		/>
+	);
 
 	// Accept invitation (logged in user)
 	const handleAccept = async (skipResourceCheck = false) => {
@@ -368,9 +421,10 @@ export default function AcceptInvitationPage() {
 			});
 
 			if (response.data.success) {
-				// If session tokens are returned, store them
-				if (response.data.tokens) {
-					localStorage.setItem("accessToken", response.data.tokens.accessToken);
+				if (response.data.sessionStarted) {
+					const joinedGroupId = response.data.group?._id;
+					if (joinedGroupId) localStorage.setItem("activeTeamId", joinedGroupId);
+					setSessionStartedByCode(true);
 				}
 				setHasAccepted(true);
 				setFlowState("success");
@@ -389,6 +443,8 @@ export default function AcceptInvitationPage() {
 			}
 			// Handle USER_HAS_RESOURCES error for verify flow too
 			else if (err.response?.status === 409 && err.response?.data?.code === "USER_HAS_RESOURCES") {
+				// El hub ya abrió la sesión con el código: migrar/borrar y aceptar van con ella.
+				if (err.response.data.sessionStarted) setSessionStartedByCode(true);
 				setResourceSummary(err.response.data.resourceSummary);
 				setGroupId(err.response.data.groupId);
 				setFlowState("handle-resources");
@@ -470,6 +526,10 @@ export default function AcceptInvitationPage() {
 
 	// Navigate to team (refresh teams first to ensure context is updated)
 	const handleGoToTeam = async () => {
+		if (sessionStartedByCode) {
+			window.location.assign("/apps/profiles/account/role");
+			return;
+		}
 		try {
 			// Refresh teams in both context and redux store
 			await Promise.all([refreshTeams(), dispatch(getUserTeams() as any)]);
@@ -869,6 +929,9 @@ export default function AcceptInvitationPage() {
 							Iniciar sesión para aceptar
 						</Button>
 
+						{/* Si la cuenta es de Google, entra y acepta en un paso (9/12/2026). */}
+						{googleButton}
+
 						{/* Alternative: Verification code */}
 						<Divider sx={{ my: 1 }}>
 							<Typography variant="caption" color="text.secondary">
@@ -931,6 +994,12 @@ export default function AcceptInvitationPage() {
 						<Alert severity="info" sx={{ py: 0.5 }}>
 							Crea una cuenta para unirte al equipo. Se usará: <strong>{invitation?.email}</strong>
 						</Alert>
+
+						{/* Google (9/12/2026): antes había que ir al login, entrar con Google y volver al enlace. */}
+						{googleButton}
+						<Typography variant="caption" color="text.secondary" sx={{ textAlign: "center", mt: -1 }}>
+							Usá la cuenta de Google de {invitation?.email}, o elegí una contraseña:
+						</Typography>
 
 						{/* Password Field - matching AuthRegister style */}
 						<Stack spacing={0.5}>

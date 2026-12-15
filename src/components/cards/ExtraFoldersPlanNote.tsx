@@ -1,6 +1,6 @@
 /**
  * Línea «¿Necesitás más causas?» bajo los recursos del plan Premium: ofrece el add-on
- * «Causas adicionales» (bloques de +250 causas / +100 MB).
+ * «Causas adicionales» (bloques de +250 causas / +100 MB / +2 integrantes del equipo).
  *
  * Sin `canManage` (landing, /plans, usuario con otro plan) solo informa, si el catálogo público lo
  * marca `available` (interruptor de venta services.extraFolders + precio en Stripe): la acción es
@@ -25,6 +25,12 @@ import ExtraFoldersManager, {
 import { formatMonthlyPrice } from "utils/mcpBannerCopy";
 
 export const EXTRA_FOLDERS_PLAN_ID = "premium";
+
+/** «+250 causas, +100 MB y +2 integrantes»; sin integrantes en el bloque, «+250 causas y +100 MB». */
+const loQueSumaElBloque = (block: { folders: number; storage: number; teamMembers?: number }) =>
+	block.teamMembers
+		? `+${block.folders} causas, +${block.storage} MB y +${block.teamMembers} integrantes`
+		: `+${block.folders} causas y +${block.storage} MB`;
 
 interface ExtraFoldersPlanNoteProps {
 	/** Premium es el plan actual del usuario: puede contratar o administrar bloques desde acá. */
@@ -53,9 +59,7 @@ const ExtraFoldersPlanNote = ({ canManage = false }: ExtraFoldersPlanNoteProps) 
 	const addon = addons.find((a) => a.key === "extra_folders");
 	const catalogPrice = addon ? formatMonthlyPrice(addon.priceMonthly, addon.currency) : null;
 	const offer =
-		addon?.available && catalogPrice && addon.block
-			? `bloques de +${addon.block.folders} causas y +${addon.block.storage} MB por ${catalogPrice} cada uno.`
-			: null;
+		addon?.available && catalogPrice && addon.block ? `bloques de ${loQueSumaElBloque(addon.block)} por ${catalogPrice} cada uno.` : null;
 
 	let lead: string | null = "¿Necesitás más causas?";
 	let text: string | null = offer && `Con Premium podés sumar ${offer}`;
@@ -73,7 +77,7 @@ const ExtraFoldersPlanNote = ({ canManage = false }: ExtraFoldersPlanNoteProps) 
 				lead = null;
 				text = `Tenés ${blocksLabel(status.blocks.counted)}: ${limitLabel(status.folders.limit)} causas activas en total.`;
 			} else if (price) {
-				text = `Sumá bloques de +${status.block.folders} causas y +${status.block.storage} MB por ${price} cada uno.`;
+				text = `Sumá bloques de ${loQueSumaElBloque(status.block)} por ${price} cada uno.`;
 			}
 			if (notice) text = hasBlocks ? `${text} ${notice}` : notice;
 			if (status.canIncrease || status.canDecrease) buttonLabel = hasBlocks ? "Administrar bloques" : "Sumar bloques";

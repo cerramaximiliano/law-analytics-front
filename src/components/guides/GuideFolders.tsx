@@ -659,14 +659,44 @@ const SeguimientoContent = () => (
 			<Punto titulo="Cambiá la fecha si hace falta">
 				Viene con la fecha y hora del momento. Podés cambiarla para anotar algo de otro día o dejar un pendiente a futuro.
 			</Punto>
+			<Punto titulo="Adjuntá archivos">
+				Con el clip sumás un PDF o una foto a la anotación (DNI, CBU, una resolución), hasta 10 MB cada uno. Todos los archivos de la
+				carpeta se ven juntos en Recursos → Documentación.
+			</Punto>
+			<Punto titulo="Agregale un vencimiento">
+				El botón «Vence» calcula el plazo en días hábiles o corridos, o te deja elegir la fecha, y lo lleva a la agenda. También podés
+				agregarlo después desde el ícono de calendario de cualquier fila. Si tildás «Con plazo de gracia», suma las primeras horas del día
+				hábil siguiente (las dos primeras en la justicia nacional) y la agenda muestra ese día y esa franja: sirve para saber hasta cuándo
+				puede presentar la otra parte.
+			</Punto>
 			<Punto titulo="Corregí después">
 				Con un clic en la letra de la anotación le cambiás la categoría (por ejemplo, un pendiente que ya se cumplió). Desde el menú de la
 				fila la modificás o la eliminás.
 			</Punto>
 		</Bloque>
 
+		<Bloque titulo="Anotaciones fijadas">
+			<Punto titulo="Para qué sirven">
+				Una anotación fijada queda siempre arriba de la lista, sin importar su fecha. Sirve para los datos que se consultan seguido: el CBU
+				del cliente, un teléfono, una indicación para todo el equipo.
+			</Punto>
+			<Punto titulo="Cómo fijar">
+				Al escribir la anotación, con el botón del señalador que está al lado del clip. En una anotación ya cargada, desde el menú de la
+				fila: «Fijar arriba» o «Quitar de fijadas».
+			</Punto>
+			<Punto titulo="Cómo verlas juntas">
+				Cuando hay alguna fijada aparece el filtro «Fijadas» junto a los demás; muestra solo esas anotaciones.
+			</Punto>
+			<Punto titulo="Quién las ve y quién las quita">
+				Por defecto una fijada la ve todo el que accede a la carpeta, la fija cualquiera que pueda editarla y la quitan el titular y los
+				administradores. Cada estudio puede cambiarlo; se explica en «Etiquetas y Categorías de Anotaciones».
+			</Punto>
+		</Bloque>
+
 		<Bloque titulo="Cómo encontrar y sacar la información">
-			<Punto titulo="Filtros">Mostrá solo anotaciones, movimientos, cédulas o eventos, o solo las anotaciones de una categoría.</Punto>
+			<Punto titulo="Filtros">
+				Mostrá solo anotaciones, movimientos, cédulas o eventos, solo las anotaciones de una categoría o solo las fijadas.
+			</Punto>
 			<Punto titulo="Buscador y orden">
 				Buscá por cualquier palabra. Con la flecha elegís si querés lo más nuevo arriba o lo más viejo arriba.
 			</Punto>
@@ -677,7 +707,7 @@ const SeguimientoContent = () => (
 			<AlertTitle>Seguimiento e Historial no son lo mismo</AlertTitle>
 			<Typography>
 				Seguimiento es el día a día del expediente. El <strong>Historial</strong>, la última solapa, es el registro de lo que se hizo dentro
-				del sistema: quién creó, modificó o eliminó cada cosa.
+				del sistema: quién creó, modificó o eliminó cada cosa, y quién fijó o quitó una anotación fijada.
 			</Typography>
 		</Alert>
 
@@ -686,6 +716,61 @@ const SeguimientoContent = () => (
 			<Typography>
 				En el plan gratuito se muestran los últimos 5 movimientos del portal judicial, igual que en Actividad. Las anotaciones del estudio
 				no tienen límite.
+			</Typography>
+		</Alert>
+	</Stack>
+);
+
+const UnificarContent = () => (
+	<Stack spacing={{ xs: 1.5, sm: 2, md: 3 }}>
+		<Typography paragraph>
+			Si llevaste una etapa previa en una carpeta manual (por ejemplo, el reclamo administrativo) y después entró el expediente judicial,
+			podés unir las dos carpetas y quedarte con una sola que conserva todo.
+		</Typography>
+		<Bloque titulo="Cómo unificar">
+			<Punto titulo="Desde cualquiera de las dos carpetas">
+				Abrí la carpeta del expediente o la manual, tocá «Más acciones» (los tres puntos, al final de la fila de botones) y elegí la opción
+				de unir. Desde la carpeta vinculada elegís la manual que se le une; desde la manual, la vinculada a la que se une. En los dos casos
+				queda la carpeta vinculada.
+			</Punto>
+			<Punto titulo="Reglas del equipo distintas">
+				Si las dos carpetas tienen responsables distintos, otra regla de avisos u otra nota de expediente importante, el sistema no elige
+				por vos: antes de confirmar te muestra cada diferencia y decidís cuál queda. También avisa si quien creó la carpeta manual dejaría
+				de verla, para que puedas sumarlo como responsable.
+			</Punto>
+			<Punto titulo="Qué datos quedan">
+				La carpeta resultante tiene los datos del expediente: carátula, número, fuero, jurisdicción, juzgado, estado y sincronización con el
+				portal. De la manual se toma solo lo que la vinculada no tenía: descripción, datos de la etapa previa, monto, la marca de expediente
+				importante y la regla de avisos; además se suman sus responsables y estados.
+			</Punto>
+			<Punto titulo="Qué pasa con lo cargado">
+				Todo lo de la carpeta manual pasa a la del expediente: anotaciones (con sus adjuntos y fijadas), movimientos, vencimientos y
+				eventos, tareas, cálculos, contactos, documentos y escritos. Antes de confirmar ves el detalle de lo que se mueve.
+			</Punto>
+			<Punto titulo="Qué pasa con la carpeta manual">
+				Deja de existir. En el Historial de la carpeta que queda se registra la unificación con el nombre de la manual. No se puede
+				deshacer.
+			</Punto>
+			<Punto titulo="Qué carpetas se pueden unir">
+				Siempre una manual con una vinculada a un portal judicial (PJN, SCBA, EJE y los demás). No se unen dos carpetas manuales entre sí ni
+				dos vinculadas. La carpeta vinculada no puede estar archivada.
+			</Punto>
+		</Bloque>
+		<Bloque titulo="Sugerencia automática">
+			<Punto titulo="Cuándo aparece">
+				Al abrir una carpeta vinculada, si hay una manual de la misma persona, aparece un aviso arriba; lo mismo al abrir la manual, si ya
+				existe la vinculada. Se detecta por el CUIT/CUIL o DNI de las partes del expediente y de los contactos de la carpeta manual, o
+				porque el nombre de la carpeta manual coincide con la parte actora.
+			</Punto>
+			<Punto titulo="Qué podés hacer">
+				«Unificar» abre la confirmación con esa carpeta ya elegida. «Son distintas» descarta la sugerencia y no vuelve a aparecer. Nunca se
+				unifica sin tu confirmación.
+			</Punto>
+		</Bloque>
+		<Alert severity="info">
+			<Typography variant="body2">
+				En un equipo, unifican el titular y los administradores. Para que la sugerencia por documento funcione, cargá el CUIT/CUIL o el DNI
+				del cliente como contacto en la carpeta manual.
 			</Typography>
 		</Alert>
 	</Stack>
@@ -707,8 +792,8 @@ const EtiquetasTiposContent = () => (
 				En la solapa Seguimiento de la carpeta, con el botón «Cambiar» al lado de Etiquetas. Una carpeta puede tener varias.
 			</Punto>
 			<Punto titulo="Cómo se usan">
-				En Mis Carpetas, el filtro «Etiqueta» deja solo las carpetas que la tienen, y la columna «Etiquetas» las muestra. Ese listado se
-				puede exportar.
+				En Mis Carpetas, el filtro «Etiqueta» deja solo las carpetas que la tienen, y la columna «Etiquetas» las muestra. Podés tildar más
+				de una a la vez: aparecen las carpetas que tienen cualquiera de las elegidas. Ese listado se puede exportar.
 			</Punto>
 		</Bloque>
 
@@ -728,6 +813,11 @@ const EtiquetasTiposContent = () => (
 			<Punto titulo="Permisos en un equipo">
 				Por defecto las crean y modifican el titular y los administradores. Ellos pueden habilitar también a los editores. Un lector nunca
 				puede. Poner y quitar etiquetas en una carpeta lo hace cualquiera que pueda editarla.
+			</Punto>
+			<Punto titulo="Anotaciones fijadas">
+				En la misma pantalla, el titular y los administradores eligen quién ve las fijadas: todos los que acceden a la carpeta, o solo quien
+				la fijó (cada integrante maneja las suyas). Cuando las ven todos, también eligen quién puede quitarlas: solo el titular y los
+				administradores, o también los editores.
 			</Punto>
 			<Punto titulo="Si borrás una">
 				Una etiqueta borrada se quita de las carpetas que la tenían. Las anotaciones de una categoría borrada quedan sin categoría; no se
@@ -923,6 +1013,7 @@ const GuideFolders: React.FC<GuideFoldersProps> = ({ open, onClose }) => {
 		{ title: "Creación de Nuevas Carpetas", content: <CreationContent /> },
 		{ title: "Importación Automática de Carpetas", content: <ImportContent /> },
 		{ title: "Vinculación con Poder Judicial", content: <LinkingContent /> },
+		{ title: "Unificar Carpetas", content: <UnificarContent /> },
 		{ title: "Campos del Formulario de Carpeta", content: <FormFieldsContent /> },
 		{ title: "Gestión de Carpetas", content: <ManagementContent /> },
 		{ title: "Vista Detallada de Carpeta", content: <DetailedViewContent /> },

@@ -15,6 +15,7 @@ export interface Event {
 	folderId?: string | null; // null desvincula la carpeta al editar
 	folderName?: string;
 	movementRef?: string; // movimiento vinculado (movement._id; "{causaId}:{sourceId}" en PJN)
+	noteRef?: string; // anotación del Seguimiento que originó el vencimiento
 	movementSource?: "pjn" | "mev" | "scba" | "eje" | "pjsalta" | "pjcatamarca" | "pjmendoza" | "manual" | null;
 	googleCalendarId?: string; // ID del evento en Google Calendar
 	syncedWithGoogle?: boolean; // Si el evento está sincronizado con Google

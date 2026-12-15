@@ -99,7 +99,12 @@ const DashboardDefault = () => {
 
 	// Get effective user for team-aware data fetching
 	const { effectiveUserId, isReady: isTeamReady } = useEffectiveUser();
-	const { isInitialized: isTeamsInitialized } = useTeam();
+	const { isInitialized: isTeamsInitialized, isTeamMode, isAdmin: isTeamManager, activeTeam, userRole } = useTeam();
+	// Integrante de un equipo que no es titular ni administrador (9/12/2026): no le corresponden la guía de inicio
+	// de una cuenta nueva ni los widgets del plan (no puede mejorarlo); si ve solo lo suyo, tampoco las analíticas
+	// del estudio (el hub responde `restricted`).
+	const isTeamMember = isTeamMode && !isTeamManager;
+	const statsRestricted = useSelector((state) => state.unifiedStats.restricted) === "propio";
 	const lastFetchedUserId = useSelector((state) => state.unifiedStats.lastFetchedUserId);
 
 	// Fuente de verdad EN VIVO de los vencimientos — compartida con el widget de
@@ -188,6 +193,7 @@ const DashboardDefault = () => {
 	//   2. El backend marca onboardingComplete=true (al alcanzar 4/4 el componente
 	//      lo dispara via ApiService.updateOnboarding({step: 'first_feature'})).
 	const showOnboarding = useMemo(() => {
+		if (isTeamMember) return false;
 		// Override (state hidratado desde sessionStorage + query param) — solo admin.
 		if (isAdmin) {
 			if (onboardingOverride === "force") return true;
@@ -208,7 +214,7 @@ const DashboardDefault = () => {
 		}
 
 		return true;
-	}, [onboardingStatus, onboardingLoading, dashboardData, onboardingOverride, isAdmin]);
+	}, [onboardingStatus, onboardingLoading, dashboardData, onboardingOverride, isAdmin, isTeamMember]);
 
 	// Estado combinado de carga (ambos deben estar listos)
 	const isFullyLoading = isLoading || onboardingLoading;
@@ -597,6 +603,32 @@ const DashboardDefault = () => {
 					</Grid>
 				)}
 
+				{/* Integrante que ve solo lo suyo: sin analíticas del estudio; sus vencimientos, sus tareas y su actividad. */}
+				{!isFullyLoading && !error && statsRestricted && !isDismissing && (
+					<Fade in timeout={400}>
+						<Grid container item spacing={2.75}>
+							<Grid item xs={12}>
+								<Alert severity="info" sx={{ alignItems: "center" }}>
+									<Typography variant="body2">
+										Sos {userRole === "editor" ? "editor" : userRole === "viewer" ? "visualizador" : "integrante"} de{" "}
+										<strong>{activeTeam?.name || "tu equipo"}</strong>. Acá ves tus vencimientos y tus tareas; las estadísticas del estudio
+										las ven el titular y los administradores.
+									</Typography>
+								</Alert>
+							</Grid>
+							<Grid item xs={12} md={6} lg={hayPresentacionesPjn ? 5 : 6} sx={igualAltura}>
+								<UpcomingMovementEventsWidget />
+							</Grid>
+							<Grid item xs={12} md={6} lg={hayPresentacionesPjn ? 4 : 6} sx={igualAltura}>
+								<AssignUsers />
+							</Grid>
+							<Grid item xs={12} md={6} lg={3} sx={{ ...igualAltura, display: hayPresentacionesPjn ? "flex" : "none" }}>
+								<ActividadPropiaWidget onVisible={setHayPresentacionesPjn} />
+							</Grid>
+						</Grid>
+					</Fade>
+				)}
+
 				{/* Datos normales: sin onboarding, o con onboarding si el user ya tiene
 				    carpetas (el checklist queda arriba). Sin carpetas el dashboard está
 				    vacío y el checklist ocupa toda la vista. */}
@@ -666,15 +698,20 @@ const DashboardDefault = () => {
 							</Grid>
 
 							{/* Fila 3: utilidades en tres columnas iguales */}
-							<Grid item xs={12} md={6} lg={4} sx={igualAltura}>
+							<Grid item xs={12} md={6} lg={isTeamMember ? 12 : 4} sx={igualAltura}>
 								<AssignUsers />
 							</Grid>
-							<Grid item xs={12} md={6} lg={4} sx={igualAltura}>
-								<ResourceUsageWidget />
-							</Grid>
-							<Grid item xs={12} md={6} lg={4} sx={igualAltura}>
-								<StorageWidget />
-							</Grid>
+							{/* El plan y el almacenamiento son del titular: un integrante no puede mejorarlos (9/12/2026). */}
+							{!isTeamMember && (
+								<Grid item xs={12} md={6} lg={4} sx={igualAltura}>
+									<ResourceUsageWidget />
+								</Grid>
+							)}
+							{!isTeamMember && (
+								<Grid item xs={12} md={6} lg={4} sx={igualAltura}>
+									<StorageWidget />
+								</Grid>
+							)}
 						</Grid>
 					</Fade>
 				)}

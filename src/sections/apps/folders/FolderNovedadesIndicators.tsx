@@ -2,8 +2,8 @@
  * Indicadores de la lista de carpetas (2026-09-29):
  *  - RelacionesIcon: ⛓ con tooltip (acumulación, acumuladas, incidentes); ámbar si la causa se
  *    acumuló a otra, azul si tiene relaciones. Clic → pestaña "Expedientes relacionados".
- *  - SinVerCount: "N sin ver" (movimientos vistos por primera vez desde la última visita a
- *    Actividad, todas las jurisdicciones); lo calcula el hub en el listado. Plan free: solo cuenta
+ *  - SinVerCount: "N sin ver" (movimientos vistos por primera vez desde la última vez que se
+ *    abrió la carpeta, todas las jurisdicciones); lo calcula el hub en el listado. Plan free: solo cuenta
  *    lo que ve (últimos 5); `ocultos` va al tooltip como upgrade ("+" en el texto, candado si 0).
  */
 import { Box, IconButton, Tooltip, Typography } from "@mui/material";
@@ -53,7 +53,7 @@ export function SinVerCount({ count, ocultos }: { count?: number; ocultos?: numb
 		);
 	}
 	const texto = n > 99 ? "99+" : String(n);
-	const titulo = `${mov(n)} desde tu última visita a Actividad${extra ? `. Y ${upsell}` : ""}`;
+	const titulo = `${mov(n)} desde la última vez que se abrió la carpeta${extra ? `. Y ${upsell}` : ""}`;
 	return (
 		<Tooltip title={titulo}>
 			<Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, ml: 0.75, whiteSpace: "nowrap" }}>

@@ -48,6 +48,16 @@ export const PISOS_PERCIBIDO: { value: PisoPercibido; label: string }[] = [
 /** Cómo se carga cualquier haber del retroactivo: el motor lo lleva al mínimo y suma la bonificación por zona austral. */
 export const AYUDA_HABER_PURO =
 	"Haber puro (PBU + PC + PAP), sin el complemento al mínimo ni la bonificación por zona austral: el mínimo y la bonificación se calculan solos cada mes.";
+/**
+ * La ayuda del campo según la prestación: el retiro por invalidez y la pensión directa (art. 97) son un haber único, sin
+ * PBU, PC ni PAP; se cargan igual, sin el complemento al mínimo ni la zona austral.
+ */
+export const ayudaHaberPuro = (prestacion?: string) =>
+	prestacion === "retiro_invalidez" || prestacion === "pension_directa"
+		? `Haber ${prestacion === "retiro_invalidez" ? "del retiro" : "de la pensión"} (art. 97: ${
+				prestacion === "retiro_invalidez" ? "70 % del ingreso base" : "su porcentaje de la prestación de referencia"
+		  }), sin el complemento al mínimo ni la bonificación por zona austral: el mínimo y la bonificación se calculan solos cada mes.`
+		: AYUDA_HABER_PURO;
 /** Cuándo corresponde el piso del 82 % del SMVyM. */
 export const AYUDA_PISO_82 =
 	"Con 30 años de aportes sin moratoria corresponde además el mínimo del 82 % del SMVyM (ley 27.426): elegí esa opción. Con moratoria, no.";

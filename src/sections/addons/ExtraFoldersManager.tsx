@@ -1,6 +1,6 @@
 /**
  * Controles del add-on «Causas adicionales» (extra_folders): uso, avisos, cantidad de bloques y
- * confirmación. Bloques de +250 causas activas y +100 MB que se suman al plan Premium; se acumulan.
+ * confirmación. Bloques de +250 causas activas, +100 MB y +2 integrantes del equipo que se suman al plan Premium; se acumulan.
  * Lo usan Cuenta → Suscripción (ExtraFoldersSection) y la tarjeta Premium de la página de planes
  * (ExtraFoldersPlanNote), para que las dos pantallas no puedan quedar distintas.
  *
@@ -51,7 +51,11 @@ export const blocksLabel = (n: number) => (n === 1 ? "1 bloque" : `${n} bloques`
 export const limitLabel = (n: number) => (n < 0 ? "ilimitadas" : n.toLocaleString("es-AR"));
 
 const unarchivedLabel = (n = 0) =>
-	n === 0 ? "" : n === 1 ? " Volvió a estar activa 1 causa archivada." : ` Volvieron a estar activas ${n.toLocaleString("es-AR")} causas archivadas.`;
+	n === 0
+		? ""
+		: n === 1
+		? " Volvió a estar activa 1 causa archivada."
+		: ` Volvieron a estar activas ${n.toLocaleString("es-AR")} causas archivadas.`;
 
 /** Bloques con los que renueva: la baja programada si hay, si no los vigentes. */
 export function renewalBlocks(status: ExtraFoldersStatus): number {
@@ -62,6 +66,17 @@ export function renewalBlocks(status: ExtraFoldersStatus): number {
 export function folderLimitWith(status: ExtraFoldersStatus, blocks: number): number {
 	if (status.folders.plan < 0) return status.folders.plan;
 	return status.folders.plan + (blocks + status.blocks.granted) * status.block.folders;
+}
+
+/** Límite de almacenamiento (MB) si quedara con `blocks` comprados: cada bloque suma sus MB, no solo el primero. */
+export function storageLimitWith(status: ExtraFoldersStatus, blocks: number): number {
+	if (status.storage.plan < 0) return status.storage.plan;
+	return status.storage.plan + (blocks + status.blocks.granted) * status.block.storage;
+}
+
+/** «750 causas · 400 MB»: lo que queda con `blocks` bloques (9/12/2026: antes solo se veían las causas). */
+export function limitsWithLabel(status: ExtraFoldersStatus, blocks: number): string {
+	return `${limitLabel(folderLimitWith(status, blocks))} causas · ${limitLabel(storageLimitWith(status, blocks))} MB`;
 }
 
 /** Cantidad inicial del selector: sin bloques y con la compra habilitada, arranca en 1 para ofrecer el primero. */
@@ -80,7 +95,9 @@ export function isExtraFoldersVisible(status: ExtraFoldersStatus | null): boolea
 
 export function extraFoldersSubtitle(status: ExtraFoldersStatus): string {
 	const price = status.price ? formatMonthlyPrice(status.price.amount, status.price.currency) : null;
-	return `Cada bloque suma ${status.block.folders} causas activas y ${status.block.storage} MB${price ? ` por ${price}` : ""}`;
+	return `Cada bloque suma ${status.block.folders} causas activas, ${status.block.storage} MB${
+		status.block.teamMembers ? ` y ${status.block.teamMembers} integrantes del equipo` : ""
+	}${price ? ` por ${price}` : ""}`;
 }
 
 type Pending = { blocks: number; kind: "increase" | "decrease" | "keep" };
@@ -135,7 +152,9 @@ const ExtraFoldersManager = ({ status, onChanged, atLimit = false }: ExtraFolder
 			setPending(null);
 			notify(
 				res.result === "increased"
-					? `Listo: ahora tenés ${blocksLabel(pending.blocks)} de ${EXTRA_FOLDERS_NAME.toLowerCase()}.${unarchivedLabel(res.unarchivedFolders)}`
+					? `Listo: ahora tenés ${blocksLabel(pending.blocks)} de ${EXTRA_FOLDERS_NAME.toLowerCase()}.${unarchivedLabel(
+							res.unarchivedFolders,
+					  )}`
 					: res.message || "Cambio aplicado.",
 				"success",
 			);
@@ -150,6 +169,7 @@ const ExtraFoldersManager = ({ status, onChanged, atLimit = false }: ExtraFolder
 	};
 
 	const newLimit = pending ? folderLimitWith(status, pending.blocks) : 0;
+	const newStorage = pending ? storageLimitWith(status, pending.blocks) : 0;
 	const overLimit = pending ? Math.max(0, status.folders.used - newLimit) : 0;
 	const totalLabel = (blocks: number) =>
 		status.price && blocks > 0 ? formatMonthlyPrice(status.price.amount * blocks, status.price.currency) : null;
@@ -186,6 +206,14 @@ const ExtraFoldersManager = ({ status, onChanged, atLimit = false }: ExtraFolder
 								: "Límite de tu plan",
 						)}
 					</Stack>
+				)}
+
+				{atLimit && (
+					<Typography sx={{ fontSize: "0.85rem", color: "text.secondary" }} data-testid="extra-folders-usage">
+						Hoy: {status.folders.used.toLocaleString("es-AR")} de {limitLabel(status.folders.limit)} causas activas ·{" "}
+						{status.storage.usedMB.toLocaleString("es-AR", { maximumFractionDigits: 1 })} de {limitLabel(status.storage.limit)} MB de
+						almacenamiento.
+					</Typography>
 				)}
 
 				{status.blocks.granted > 0 && (
@@ -242,6 +270,9 @@ const ExtraFoldersManager = ({ status, onChanged, atLimit = false }: ExtraFolder
 								<Typography sx={{ fontSize: "0.78rem", color: "text.secondary" }}>
 									{totalLabel(target) ? `${totalLabel(target)} en total` : "Sin cargo adicional"}
 								</Typography>
+								<Typography sx={{ fontSize: "0.78rem", color: "text.secondary" }} data-testid="extra-folders-limits">
+									{limitsWithLabel(status, target)}
+								</Typography>
 							</Box>
 							<IconButton
 								aria-label="Sumar un bloque"
@@ -282,7 +313,7 @@ const ExtraFoldersManager = ({ status, onChanged, atLimit = false }: ExtraFolder
 									<>
 										<Typography>
 											Pasás de {blocksLabel(purchased)} a {blocksLabel(pending.blocks)}: tu límite sube a {limitLabel(newLimit)} causas
-											activas.
+											activas y {limitLabel(newStorage)} MB de almacenamiento.
 										</Typography>
 										<Typography sx={{ color: "text.secondary", fontSize: "0.9rem" }}>
 											Te cobramos ahora la parte proporcional hasta {nextBilling ? `el ${nextBilling}` : "tu próxima renovación"}. Desde
@@ -300,7 +331,7 @@ const ExtraFoldersManager = ({ status, onChanged, atLimit = false }: ExtraFolder
 											reintegro.
 										</Typography>
 										<Typography sx={{ color: "text.secondary", fontSize: "0.9rem" }}>
-											Tu nuevo límite será de {limitLabel(newLimit)} causas activas.
+											Tu nuevo límite será de {limitLabel(newLimit)} causas activas y {limitLabel(newStorage)} MB de almacenamiento.
 										</Typography>
 										{overLimit > 0 && (
 											<Alert severity="warning">

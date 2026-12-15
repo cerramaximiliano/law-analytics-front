@@ -208,7 +208,7 @@ export const LimitsContent = () => {
 								<Typography variant="body2">• 1,000 Contactos activos</Typography>
 								<Typography variant="body2">• 200 MB de almacenamiento</Typography>
 								<Typography variant="body2">
-									• Opcional: bloques de «Causas adicionales» (+250 causas y +100 MB por bloque)
+									• Opcional: bloques de «Causas adicionales» (+250 causas, +100 MB y +2 integrantes del equipo por bloque)
 								</Typography>
 								<Typography variant="caption" color="text.secondary">
 									Ideal para: Firmas grandes con múltiples casos

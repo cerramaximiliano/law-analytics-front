@@ -71,6 +71,8 @@ const CustomSortingSelect = SortingSelect as any;
 const PRESTACION_LABELS: Record<string, string> = {
 	jubilacion_ordinaria: "Jubilación Ordinaria",
 	pension_derivada: "Pensión derivada",
+	retiro_invalidez: "Retiro por invalidez",
+	pension_directa: "Pensión directa (art. 97)",
 };
 
 const OBRA_SOCIAL_LABELS: Record<string, string> = {

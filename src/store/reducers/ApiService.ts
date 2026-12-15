@@ -138,7 +138,7 @@ export interface PublicAddon {
 	/** Si el user no está en uno de estos planes, debe upgradear primero. */
 	requiresIntegrationsAny: string[];
 	/** Solo extra_folders: lo que suma cada bloque (causas activas y MB). */
-	block?: { folders: number; storage: number };
+	block?: { folders: number; storage: number; teamMembers?: number };
 }
 
 export const DEFAULT_PUBLIC_ADDONS: PublicAddon[] = [];
@@ -146,7 +146,7 @@ export const DEFAULT_PUBLIC_ADDONS: PublicAddon[] = [];
 /** GET /api/subscriptions/extra-folders — add-on «Causas adicionales» (bloques de +250 causas / +100 MB, solo Premium). */
 export interface ExtraFoldersStatus {
 	key: QuantityAddonKey;
-	block: { folders: number; storage: number };
+	block: { folders: number; storage: number; teamMembers?: number };
 	maxBlocks: number;
 	/** null si Stripe no devolvió precio (no se ofrece comprar). */
 	price: { amount: number; currency: string; interval: string } | null;

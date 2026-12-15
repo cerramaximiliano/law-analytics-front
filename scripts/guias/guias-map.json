@@ -1,0 +1,50 @@
+{
+	"_comentario": "Secciones de la app que tienen guía para el usuario (src/components/guides). Si un merge o un deploy toca alguna de las rutas de `paths` sin tocar ninguna de las `guias`, scripts/guias/check-guias.py lo frena. Al sumar una guía o una sección, agregala acá.",
+	"secciones": [
+		{
+			"nombre": "Carpetas",
+			"guias": ["src/components/guides/GuideFolders.tsx"],
+			"paths": ["src/pages/apps/folders/", "src/sections/apps/folders/"]
+		},
+		{
+			"nombre": "Calendario",
+			"guias": ["src/components/guides/GuideCalendar.tsx"],
+			"paths": ["src/pages/apps/calendar/calendar.tsx", "src/sections/apps/calendar/"]
+		},
+		{
+			"nombre": "Citas",
+			"guias": ["src/components/guides/GuideBooking.tsx"],
+			"paths": ["src/pages/booking.tsx", "src/pages/apps/calendar/reservations.tsx"]
+		},
+		{
+			"nombre": "Contactos",
+			"guias": ["src/components/guides/GuideContacts.tsx"],
+			"paths": ["src/pages/apps/customer/", "src/sections/apps/customer/"]
+		},
+		{
+			"nombre": "Tareas",
+			"guias": ["src/components/guides/GuideTasks.tsx"],
+			"paths": ["src/pages/tasks/", "src/sections/apps/tasks/"]
+		},
+		{
+			"nombre": "Equipos",
+			"guias": ["src/components/guides/GuideTeams.tsx", "src/components/guides/TeamsContent.tsx"],
+			"paths": ["src/pages/teams/", "src/sections/apps/teams/"]
+		},
+		{
+			"nombre": "Cálculos laborales",
+			"guias": ["src/components/guides/GuideLaboral.tsx"],
+			"paths": ["src/pages/calculator/labor/", "src/pages/calculator/liquidacion/"]
+		},
+		{
+			"nombre": "Intereses",
+			"guias": ["src/components/guides/GuideIntereses.tsx"],
+			"paths": ["src/pages/calculator/intereses/"]
+		},
+		{
+			"nombre": "Planes y límites",
+			"guias": ["src/components/guides/GuideLimits.tsx", "src/components/guides/LimitsContent.tsx"],
+			"paths": ["src/pages/apps/subscription/"]
+		}
+	]
+}

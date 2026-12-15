@@ -179,10 +179,7 @@ describe("getUnifiedStats thunk — dedup de in-flight requests", () => {
 		axiosGet.mockImplementation(
 			() =>
 				new Promise((resolve) =>
-					setTimeout(
-						() => resolve({ data: { success: true, data: dashboardOnly, userId: "user-A", dataQuality: 80 } } as any),
-						15,
-					),
+					setTimeout(() => resolve({ data: { success: true, data: dashboardOnly, userId: "user-A", dataQuality: 80 } } as any), 15),
 				),
 		);
 
@@ -219,5 +216,68 @@ describe("getUnifiedStats thunk — dedup de in-flight requests", () => {
 
 		await getUnifiedStats("user-A", "folders")(staleStore.dispatch, staleStore.getState);
 		expect(axiosGet).toHaveBeenCalledTimes(2);
+	});
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("getUnifiedStats — las estadísticas son de quien está logueado", () => {
+	const axiosGet = vi.mocked(axios.get);
+	beforeEach(() => vi.clearAllMocks());
+
+	// Store mínimo con sesión: el viewer puede cambiar entre el pedido y la respuesta.
+	const makeSessionStore = (stats: UnifiedStatsState, viewer: { id: string | null }) => {
+		const dispatched: any[] = [];
+		const getState = () => ({ unifiedStats: stats, auth: { user: viewer.id ? { _id: viewer.id } : null } });
+		const dispatch = vi.fn((action: any) => {
+			dispatched.push(action);
+			return action;
+		});
+		return { dispatch, getState, dispatched };
+	};
+	const enCache = (viewerId: string | null): UnifiedStatsState => ({
+		...initialState,
+		isInitialized: true,
+		lastFetchedUserId: "titular",
+		lastFetchedViewerId: viewerId,
+		lastFetchTime: Date.now(),
+		restricted: "propio",
+	});
+
+	it("las que pidió un integrante no sirven de caché para el titular", async () => {
+		axiosGet.mockResolvedValue({ data: { success: true, data: foldersOnly } } as any);
+		const store = makeSessionStore(enCache("integrante"), { id: "titular" });
+		await getUnifiedStats("titular", "folders")(store.dispatch, store.getState);
+		expect(axiosGet).toHaveBeenCalledTimes(1);
+		const ok = store.dispatched.find((a) => a.type === "unifiedStats/setStatsSuccess");
+		expect(ok.payload.viewerId).toBe("titular");
+	});
+
+	it("la misma persona sí usa la caché", async () => {
+		const store = makeSessionStore(enCache("titular"), { id: "titular" });
+		await getUnifiedStats("titular", "folders")(store.dispatch, store.getState);
+		expect(axiosGet).not.toHaveBeenCalled();
+	});
+
+	it("una respuesta que llega después de cambiar de cuenta se descarta", async () => {
+		const viewer = { id: "integrante" as string | null };
+		axiosGet.mockImplementationOnce(
+			() =>
+				new Promise((resolve) =>
+					setTimeout(() => resolve({ data: { success: true, data: foldersOnly, restricted: "propio" } } as any), 10),
+				),
+		);
+		const store = makeSessionStore(initialState, viewer);
+		const enVuelo = getUnifiedStats("titular", "dashboard")(store.dispatch, store.getState);
+		viewer.id = "titular";
+		await enVuelo;
+		expect(store.dispatched.some((a) => a.type === "unifiedStats/setStatsSuccess")).toBe(false);
+	});
+
+	it("el reducer no mezcla datos de otra sesión aunque la cuenta sea la misma", () => {
+		const previo = unifiedStatsReducer(initialState, setStatsSuccess({ data: foldersOnly, userId: "titular", viewerId: "integrante" }));
+		const next = unifiedStatsReducer(previo, setStatsSuccess({ data: dashboardOnly, userId: "titular", viewerId: "titular" }));
+		expect(next.data).toEqual(dashboardOnly);
+		expect(next.lastFetchedViewerId).toBe("titular");
 	});
 });

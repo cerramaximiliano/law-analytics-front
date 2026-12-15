@@ -17,6 +17,7 @@ import logoPJBuenosAires from "assets/images/logos/logo_pj_buenos_aires.svg";
 import logoPJCatamarca from "assets/images/logos/logo_pj_catamarca.png";
 import logoPJMendoza from "assets/images/logos/logo_pj_mendoza.png";
 import { BRAND_BLUE } from "themes/dashboardTokens";
+import { useTeam } from "contexts/TeamContext";
 import { isScbaConnected, isScbaCredentialBroken, SCBA_PROFILE_PATH } from "utils/scbaBindingState";
 
 // ==============================|| CONSTANTS ||============================== //
@@ -588,6 +589,26 @@ export const ResourceUsageBar = ({
 	const percentage = isUnlimited ? 0 : Math.min((count / limit) * 100, 100);
 	const color = getUsageColor(percentage);
 	const isFolders = resourceType === "folders";
+	// El plan es del titular (9/12/2026): a un integrante que no es titular ni admin la barra le mostraba el uso del
+	// equipo contra el límite de su propio plan («507 / 5» en rojo). Sin barra; las insignias de sincronización quedan.
+	const { isTeamMode, isAdmin: isTeamManager } = useTeam();
+	const hidePlan = isTeamMode && !isTeamManager;
+
+	const syncBadges =
+		isFolders && compact ? (
+			<Box sx={{ mt: hidePlan ? 0 : 1.25, display: "flex", justifyContent: { xs: "flex-start", md: "flex-end" } }}>
+				<FoldersSyncBadges
+					onCabaClick={onCabaClick}
+					onBaClick={onBaClick}
+					onPjnClick={onPjnClick}
+					onSaltaClick={onSaltaClick}
+					onCatamarcaClick={onCatamarcaClick}
+					onMendozaClick={onMendozaClick}
+				/>
+			</Box>
+		) : null;
+
+	if (hidePlan) return syncBadges ? <Box sx={{ px: containerPx, py: containerPy }}>{syncBadges}</Box> : null;
 
 	// Skeleton mientras carga
 	if (loading && !userStats?.planInfo) {
@@ -661,18 +682,7 @@ export const ResourceUsageBar = ({
 			{/* Sync pills jurisdiccionales — fila propia debajo de la barra. Mantiene
 			    el agrupamiento visual (mismo card) sin amontonar todo en una sola
 			    línea. Escala bien cuando se sumen más jurisdicciones. */}
-			{isFolders && compact && (
-				<Box sx={{ mt: 1.25, display: "flex", justifyContent: { xs: "flex-start", md: "flex-end" } }}>
-					<FoldersSyncBadges
-						onCabaClick={onCabaClick}
-						onBaClick={onBaClick}
-						onPjnClick={onPjnClick}
-						onSaltaClick={onSaltaClick}
-						onCatamarcaClick={onCatamarcaClick}
-						onMendozaClick={onMendozaClick}
-					/>
-				</Box>
-			)}
+			{syncBadges}
 		</Box>
 	);
 };

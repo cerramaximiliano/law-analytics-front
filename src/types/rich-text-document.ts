@@ -58,6 +58,10 @@ export interface RichTextDocument {
 	_id: string;
 	userId: string;
 	groupId?: string | null;
+	/** Quién lo creó cuando es del equipo (userId = titular) o cuando es «Solo yo». */
+	createdBy?: string | null;
+	/** «Solo yo»: a nombre de quien lo creó, sin groupId; nadie más del equipo lo ve. */
+	personal?: boolean;
 	templateId?: string | null;
 	templateName: string;
 	templateCategory: string;
@@ -81,6 +85,8 @@ export interface CreateRichTextDocumentPayload {
 	linkedFolderId?: string;
 	linkedContactId?: string;
 	tags?: string[];
+	/** Solo en equipo: true = «Solo yo», false = «Todo el equipo». */
+	personal?: boolean;
 }
 
 export interface UpdateRichTextDocumentPayload extends Partial<CreateRichTextDocumentPayload> {}

@@ -48,6 +48,8 @@ export interface TeamSettings {
 	responsables?: { editableBy?: "editores" | "admins" };
 	/** Avisos del equipo (30/10/2026): regla por defecto de las carpetas con regla «según el equipo». */
 	notifications?: { defaultPolicy?: "todos" | "responsables" };
+	/** Vista por defecto del listado de carpetas (9/12/2026): columnas ocultas y solapa inicial de los integrantes. */
+	foldersListDefaults?: { hiddenColumns?: string[] | null; responsableVista?: "mias" | "todas" | "sin" | null; updatedAt?: string };
 }
 
 export interface TeamOwnerInfo {
