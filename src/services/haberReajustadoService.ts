@@ -384,7 +384,7 @@ export function parametrosDelReajuste(
 						k: "Aportes autónomos",
 						v: nombres.art97
 							? o.metodoRentas === "ripte"
-								? "Monto de la categoría de cada mes por RIPTE hasta 6/2008 y después los aumentos generales (hasta 6/1994, relación con el haber mínimo)"
+								? "Monto de la categoría de cada mes por RIPTE hasta 6/2008 y después los aumentos generales (hasta 6/1994, relación con el haber mínimo actualizada con el mismo índice)"
 								: "Volonté: cada renta del ingreso base, por la relación entre el monto de la categoría y el haber mínimo de ese mes"
 							: `Volonté (anteriores a 7/1994)${
 									o.aniosAutonomos === "ultimos180" ? ", últimos 180 meses" : o.aniosAutonomos === "necesarios" ? ", años necesarios" : ""
