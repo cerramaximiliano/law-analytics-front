@@ -227,7 +227,7 @@ const TablaFija = ({
 };
 
 /** Estado en una pastilla tenue con punto de color, como las del resto del detalle de carpeta (no un chip relleno). */
-const Pastilla = ({ label, color }: { label: string; color: "success" | "info" | "warning" | "error" | "default" }) => {
+export const Pastilla = ({ label, color }: { label: string; color: "success" | "info" | "warning" | "error" | "default" }) => {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
 	const tono = color === "default" ? theme.palette.text.secondary : theme.palette[color].main;
@@ -256,7 +256,7 @@ const Pastilla = ({ label, color }: { label: string; color: "success" | "info" |
 };
 
 // Botones con el mismo criterio que el resto del detalle de carpeta (ver FolderPreJudDataImproved).
-const BTN_PRIMARIO = {
+export const BTN_PRIMARIO = {
 	textTransform: "none",
 	fontWeight: 600,
 	letterSpacing: "-0.005em",
@@ -266,7 +266,7 @@ const BTN_PRIMARIO = {
 	boxShadow: "none",
 	"&:hover": { bgcolor: alpha(BRAND_BLUE, 0.88), boxShadow: "none" },
 } as const;
-const BTN_SECUNDARIO = {
+export const BTN_SECUNDARIO = {
 	textTransform: "none",
 	fontWeight: 600,
 	letterSpacing: "-0.005em",

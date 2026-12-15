@@ -14,6 +14,9 @@ interface InfoTabsVerticalProps {
 	// solo si la carpeta tiene la clave asociada.
 	ansesComponent?: ReactNode;
 	ansesStatus?: string;
+	// ANSES cargado a mano (cualquier plan): convive con Mi ANSES. `conAnsesManual` = ya hay datos cargados.
+	ansesManualComponent?: ReactNode;
+	conAnsesManual?: boolean;
 	isLoader?: boolean;
 }
 
@@ -50,6 +53,8 @@ const InfoTabsVertical = ({
 	judicialDataComponent,
 	ansesComponent,
 	ansesStatus,
+	ansesManualComponent,
+	conAnsesManual,
 	isLoader,
 }: InfoTabsVerticalProps) => {
 	const [value, setValue] = useState(0);
@@ -113,13 +118,20 @@ const InfoTabsVertical = ({
 	// Tab configuration — all brand-aligned, no rainbow
 	// «Etapa previa»: se muestra solo lo que la carpeta tiene (mediación, Mi ANSES); el resto se suma con un botón.
 	// Hoy los trámites administrativos son solo Mi ANSES; otro organismo es un botón más acá.
-	const [agregado, setAgregado] = useState<{ mediacion: boolean; anses: boolean }>({ mediacion: false, anses: false });
+	const [agregado, setAgregado] = useState<{ mediacion: boolean; anses: boolean; manual: boolean }>({
+		mediacion: false,
+		anses: false,
+		manual: false,
+	});
 	const conMediacion = hasMediationData();
 	const conAnses = !!ansesStatus;
 	const verMediacion = conMediacion || agregado.mediacion;
 	const verAnses = !!ansesComponent && (conAnses || agregado.anses);
 	const puedeSumarAnses = !!ansesComponent && !verAnses;
-	const hayParaSumar = !verMediacion || puedeSumarAnses;
+	const verManual = !!ansesManualComponent && (!!conAnsesManual || agregado.manual);
+	const puedeSumarManual = !!ansesManualComponent && !verManual;
+	const hayParaSumar = !verMediacion || puedeSumarAnses || puedeSumarManual;
+	const sumarManual = () => setAgregado((a) => ({ ...a, manual: true }));
 	const sumar = (
 		<Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center" data-testid="etapa-previa-agregar">
 			<Typography variant="caption" color="text.secondary" sx={{ mr: 0.5 }}>
@@ -139,7 +151,15 @@ const InfoTabsVertical = ({
 				<Button size="small" variant="outlined" startIcon={<Add size={16} />} onClick={() => setAgregado((a) => ({ ...a, anses: true }))}>
 					<Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
 						<img src={iconoAnses} alt="" style={{ width: 16, height: 16 }} />
-						ANSES
+						{puedeSumarManual ? "Seguimiento de Mi ANSES" : "ANSES"}
+					</Box>
+				</Button>
+			)}
+			{puedeSumarManual && (
+				<Button size="small" variant="outlined" startIcon={<Add size={16} />} onClick={sumarManual}>
+					<Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
+						<img src={iconoAnses} alt="" style={{ width: 16, height: 16 }} />
+						ANSES a mano
 					</Box>
 				</Button>
 			)}
@@ -148,7 +168,7 @@ const InfoTabsVertical = ({
 	const etapaPrevia = (
 		<Stack spacing={3}>
 			{/* Sin nada cargado: los dos caminos previos al juicio, cada uno con su botón. */}
-			{!verMediacion && !verAnses && (
+			{!verMediacion && !verAnses && !verManual && (
 				<Box data-testid="etapa-previa-vacia">
 					<Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
 						Esta carpeta no tiene etapa previa registrada. Sumá lo que el caso haya tenido antes del juicio.
@@ -172,7 +192,7 @@ const InfoTabsVertical = ({
 								Agregar mediación
 							</Button>
 						</Box>
-						{puedeSumarAnses && (
+						{(puedeSumarAnses || puedeSumarManual) && (
 							<Box
 								sx={{ flex: 1, p: 2, border: `1px solid ${theme.palette.divider}`, borderRadius: 1.5 }}
 								data-testid="etapa-administrativa"
@@ -183,20 +203,40 @@ const InfoTabsVertical = ({
 									Etapa administrativa
 								</Typography>
 								<Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 1.5 }}>
-									Trámites ante organismos, con seguimiento automático.
+									{puedeSumarAnses
+										? "Trámites ante organismos: con seguimiento automático o cargados a mano."
+										: "Trámites ante organismos, cargados a mano."}
 								</Typography>
-								<Button
-									size="small"
-									variant="outlined"
-									aria-label="Agregar trámite en ANSES"
-									startIcon={<Add size={16} />}
-									onClick={() => setAgregado((a) => ({ ...a, anses: true }))}
-								>
-									<Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
-										<img src={iconoAnses} alt="" style={{ width: 16, height: 16 }} />
-										Agregar ANSES
-									</Box>
-								</Button>
+								<Stack direction="row" flexWrap="wrap" gap={1}>
+									{puedeSumarAnses && (
+										<Button
+											size="small"
+											variant="outlined"
+											aria-label="Agregar trámite en ANSES"
+											startIcon={<Add size={16} />}
+											onClick={() => setAgregado((a) => ({ ...a, anses: true }))}
+										>
+											<Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
+												<img src={iconoAnses} alt="" style={{ width: 16, height: 16 }} />
+												{puedeSumarManual ? "Seguimiento de Mi ANSES" : "Agregar ANSES"}
+											</Box>
+										</Button>
+									)}
+									{puedeSumarManual && (
+										<Button
+											size="small"
+											variant="outlined"
+											aria-label="Cargar ANSES a mano"
+											startIcon={<Add size={16} />}
+											onClick={sumarManual}
+										>
+											<Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
+												<img src={iconoAnses} alt="" style={{ width: 16, height: 16 }} />
+												Cargar ANSES a mano
+											</Box>
+										</Button>
+									)}
+								</Stack>
 							</Box>
 						)}
 					</Stack>
@@ -210,7 +250,11 @@ const InfoTabsVertical = ({
 				(agregado.anses && !conAnses && isValidElement(ansesComponent)
 					? cloneElement(ansesComponent as ReactElement<any>, { abrirAlMontar: true })
 					: ansesComponent)}
-			{(verMediacion || verAnses) && hayParaSumar && sumar}
+			{verManual &&
+				(agregado.manual && !conAnsesManual && isValidElement(ansesManualComponent)
+					? cloneElement(ansesManualComponent as ReactElement<any>, { abrirAlMontar: true })
+					: ansesManualComponent)}
+			{(verMediacion || verAnses || verManual) && hayParaSumar && sumar}
 		</Stack>
 	);
 
@@ -236,12 +280,13 @@ const InfoTabsVertical = ({
 			icon: <DocumentText size={18} />,
 			description: "Mediación y trámites administrativos",
 			// ansesStatus solo viene cuando la carpeta ya tiene Mi ANSES vinculado (el bloque para vincular no cuenta como dato).
-			hasData: hasMediationData() || !!ansesStatus,
+			hasData: hasMediationData() || !!ansesStatus || !!conAnsesManual,
 			status: (() => {
 				// Una carpeta sin ningún dato de mediación no tiene una mediación
 				// "Terminada": simplemente no la hubo (o no se cargó). Antes toda
 				// carpeta judicial decía "Terminada" sin haber mediado nunca.
 				if (!hasMediationData() && ansesStatus) return `ANSES: ${ansesStatus}`;
+				if (!hasMediationData() && conAnsesManual) return "ANSES: carga manual";
 				if (!hasMediationData()) return "Sin registrar";
 				if (folderData?.status === "Cerrada") return "Terminada";
 				if (folderData?.judFolder?.numberJudFolder) return "Terminada";

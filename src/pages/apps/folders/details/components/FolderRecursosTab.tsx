@@ -29,7 +29,7 @@ function TabPanel({ children, value, index }: { children?: React.ReactNode; valu
 const SUB_TABS: SubTabItem[] = [
 	{ value: 0, label: "Documentos", description: "Escritos y modelos vinculados", icon: <DocumentText size={20} /> },
 	// Archivos adjuntos a las anotaciones del seguimiento (9/12/2026, pedido de Estudio FS Abogados).
-	{ value: 1, label: "Documentación", description: "Archivos adjuntos a las anotaciones", icon: <Paperclip2 size={20} /> },
+	{ value: 1, label: "Documentación", description: "Archivos de anotaciones y trámites", icon: <Paperclip2 size={20} /> },
 ];
 
 const FolderRecursosTab = ({ folderId, folderName }: Props) => {

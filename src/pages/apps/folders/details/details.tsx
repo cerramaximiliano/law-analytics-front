@@ -71,7 +71,8 @@ import { marcarFolderVisto } from "store/reducers/folder";
 import HistorialTab from "./components/HistorialTab";
 import SeguimientoTab from "./components/SeguimientoTab";
 import { AnsesExpedientes, AnsesResumen, AnsesVincular } from "./components/MiAnses";
-import { AnsesCarpeta, AnsesPack, ansesEnEspera, getAnsesCarpeta } from "api/anses";
+import { AnsesCarpeta, AnsesManualDatos, AnsesPack, ansesEnEspera, getAnsesCarpeta, getAnsesManual } from "api/anses";
+import { AnsesManual } from "./components/AnsesManual";
 import LinkToJudicialPower from "sections/apps/folders/LinkToJudicialPower";
 import UnlinkFolderDialog from "sections/apps/folders/UnlinkFolderDialog";
 import LinkToPJIol, { PortalIol } from "sections/apps/folders/LinkToPJIol";
@@ -206,6 +207,18 @@ const Details = () => {
 	}, [id]);
 	// Mientras Mi ANSES se está leyendo (clave recién vinculada o lectura completa pedida) la carpeta se vuelve a
 	// consultar sola cada 10 segundos, hasta 20 minutos: los datos aparecen sin recargar la página.
+	// ANSES cargado a mano (cualquier plan): expedientes y beneficios que el estudio registra sin seguimiento automático.
+	const [ansesManual, setAnsesManual] = useState<AnsesManualDatos>({ expedientes: [], beneficios: [] });
+	const cargarAnsesManual = useCallback(() => {
+		if (!id) return;
+		getAnsesManual(id)
+			.then(setAnsesManual)
+			.catch(() => undefined);
+	}, [id]);
+	useEffect(() => {
+		setAnsesManual({ expedientes: [], beneficios: [] });
+		cargarAnsesManual();
+	}, [cargarAnsesManual]);
 	const ansesEsperando = ansesEnEspera(ansesData);
 	useEffect(() => {
 		if (!id || !ansesEsperando) return;
@@ -1492,6 +1505,8 @@ const Details = () => {
 									<AnsesVincular folderId={id} pack={ansesPack} onVinculado={setAnsesData} />
 								) : undefined
 							}
+							ansesManualComponent={id ? <AnsesManual folderId={id} data={ansesManual} onCambio={cargarAnsesManual} /> : undefined}
+							conAnsesManual={ansesManual.expedientes.length + ansesManual.beneficios.length > 0}
 							ansesStatus={
 								ansesData
 									? ansesData.estado.desvinculada

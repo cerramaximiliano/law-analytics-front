@@ -258,3 +258,72 @@ export async function getAnsesRecibo(folderId: string, nroBenef: string, periodo
 	const res = await axios.get(`${API}/api/previsional/anses/folder/${folderId}/recibos/${encodeURIComponent(nroBenef)}/${periodo}`);
 	return { ...res.data.data, url: res.data.url || null };
 }
+
+// ── Trámites de ANSES cargados a mano (cualquier plan; conviven con lo leído de Mi ANSES) ──────────────────────
+
+export type AnsesSituacion = "en_curso" | "favorable" | "desfavorable" | "cerrado";
+
+export interface AnsesManualArchivo {
+	_id: string;
+	fileName: string;
+	contentType: string;
+	size: number;
+	uploadedAt?: string;
+}
+
+export interface AnsesManualTramite {
+	_id: string;
+	clase: "expediente" | "beneficio";
+	nroBenef: string;
+	notas: string;
+	archivos: AnsesManualArchivo[];
+	// Expediente
+	numero?: string;
+	tramite?: string;
+	estadoTexto?: string;
+	oficina?: string;
+	fechaAlta?: string | null;
+	fechaEstado?: string | null;
+	fechaResolucion?: string | null;
+	situacion?: AnsesSituacion;
+	// Beneficio
+	tipo?: string;
+	titular?: string;
+	apoderado?: string;
+}
+
+export interface AnsesManualDatos {
+	expedientes: AnsesManualTramite[];
+	beneficios: AnsesManualTramite[];
+}
+
+export type AnsesManualCampos = Partial<Omit<AnsesManualTramite, "_id" | "archivos">> & { clase: "expediente" | "beneficio" };
+
+const manualUrl = (folderId: string) => `${API}/api/previsional/anses/folder/${folderId}/manual`;
+
+export async function getAnsesManual(folderId: string): Promise<AnsesManualDatos> {
+	const res = await axios.get(manualUrl(folderId));
+	return res.data?.data || { expedientes: [], beneficios: [] };
+}
+
+export async function crearAnsesManual(folderId: string, campos: AnsesManualCampos): Promise<AnsesManualTramite> {
+	return (await axios.post(manualUrl(folderId), campos)).data.tramite;
+}
+
+export async function editarAnsesManual(folderId: string, tramiteId: string, campos: AnsesManualCampos): Promise<AnsesManualTramite> {
+	return (await axios.put(`${manualUrl(folderId)}/${tramiteId}`, campos)).data.tramite;
+}
+
+export async function borrarAnsesManual(folderId: string, tramiteId: string): Promise<void> {
+	await axios.delete(`${manualUrl(folderId)}/${tramiteId}`);
+}
+
+export async function subirArchivoAnsesManual(folderId: string, tramiteId: string, file: File): Promise<AnsesManualArchivo> {
+	const form = new FormData();
+	form.append("file", file);
+	return (await axios.post(`${manualUrl(folderId)}/${tramiteId}/archivos`, form)).data.archivo;
+}
+
+export async function borrarArchivoAnsesManual(folderId: string, tramiteId: string, archivoId: string): Promise<void> {
+	await axios.delete(`${manualUrl(folderId)}/${tramiteId}/archivos/${archivoId}`);
+}
