@@ -107,11 +107,17 @@ const suplementosDe = (f: object) => {
 };
 
 /** La pensión derivada del haber de caja en el formato del panel (fecha AAAA-MM-DD); null si no hay o está incompleta. */
-export const pensionDerivadaDeCaja = (p?: { fallecimiento?: string; porcentaje?: number | string } | null): { fecha: string; porcentaje: number } | null => {
+export const pensionDerivadaDeCaja = (
+	p?: { fallecimiento?: string; porcentaje?: number | string } | null,
+): { fecha: string; porcentaje: number } | null => {
 	if (!p || !p.fallecimiento) return null;
 	const t = String(p.fallecimiento);
 	const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t);
-	const fecha = dmy ? `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}` : /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : null;
+	const fecha = dmy
+		? `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`
+		: /^\d{4}-\d{2}-\d{2}/.test(t)
+		? t.slice(0, 10)
+		: null;
 	const porcentaje = Number(p.porcentaje);
 	return fecha && porcentaje > 0 && porcentaje <= 100 ? { fecha, porcentaje } : null;
 };

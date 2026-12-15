@@ -355,7 +355,15 @@ describe("haber reajustado: panel", { timeout: 60000 }, () => {
 				opcionesPrevias={{ ...OPCIONES_REAJUSTE_INICIALES, betancur: true, pbu: "siempre" }}
 			/>,
 		);
-		for (const n of [/por Volonté/, /Fallo Betancur/, /Tope de 35 años/, /Tope de la PC máxima/, /PAP al 1,5/, /todas las remuneraciones/, /AMPO a la misma/])
+		for (const n of [
+			/por Volonté/,
+			/Fallo Betancur/,
+			/Tope de 35 años/,
+			/Tope de la PC máxima/,
+			/PAP al 1,5/,
+			/todas las remuneraciones/,
+			/AMPO a la misma/,
+		])
 			expect(screen.queryByRole("checkbox", { name: n })).toBeNull();
 		expect(screen.queryByLabelText(/Reajusta la PBU inicial/)).toBeNull();
 		expect(screen.getByRole("checkbox", { name: /Tope de la remuneración \(art. 9\)/ })).toBeTruthy();
@@ -389,7 +397,10 @@ describe("haber reajustado: panel", { timeout: 60000 }, () => {
 describe("pensionDerivadaDeCaja", () => {
 	it("toma la pensión derivada del haber de caja en ISO o DD/MM/AAAA", async () => {
 		const { pensionDerivadaDeCaja } = await import("./HaberReajustadoPanel");
-		expect(pensionDerivadaDeCaja({ fallecimiento: "2019-05-20T00:00:00.000Z", porcentaje: 70 })).toEqual({ fecha: "2019-05-20", porcentaje: 70 });
+		expect(pensionDerivadaDeCaja({ fallecimiento: "2019-05-20T00:00:00.000Z", porcentaje: 70 })).toEqual({
+			fecha: "2019-05-20",
+			porcentaje: 70,
+		});
 		expect(pensionDerivadaDeCaja({ fallecimiento: "20/5/2019", porcentaje: "75" })).toEqual({ fecha: "2019-05-20", porcentaje: 75 });
 		expect(pensionDerivadaDeCaja({ fallecimiento: "2019-05-20", porcentaje: 0 })).toBeNull();
 		expect(pensionDerivadaDeCaja(undefined)).toBeNull();
