@@ -27,6 +27,7 @@ import usePlanCheckoutAddon, { type PlanCheckoutAddonOptions } from "hooks/usePl
 import { getPlanPricing } from "utils/planPricingUtils";
 import { activePercentOff, addAmounts, isAddonCompatiblePlan, PLAN_CHECKOUT_ADDON_CODES, planShortName } from "utils/planCheckoutAddon";
 import PlanCheckoutBlocksOption from "sections/addons/PlanCheckoutBlocksOption";
+import PrevisionalPackPublicCard from "sections/addons/PrevisionalPackPublicCard";
 import usePlanCheckoutBlocks from "hooks/usePlanCheckoutBlocks";
 import useAuth from "hooks/useAuth";
 import PackOfferCard from "sections/plans/PackOfferCard";
@@ -483,6 +484,10 @@ const Plans = () => {
 						<McpAddonCard variant="plans" location="plans_page" onUpgradeClick={handleMcpUpgrade} />
 					</Box>
 				)}
+				{/* Add-on «Pack Previsional»: aparece solo con su venta abierta (interruptor del panel admin) y precio en Stripe. */}
+				<Box sx={{ mt: { xs: 3, md: 4 }, "&:empty": { display: "none" } }}>
+					<PrevisionalPackPublicCard />
+				</Box>
 				{addonCheckout.dialogs}
 			</Container>
 		</Box>
