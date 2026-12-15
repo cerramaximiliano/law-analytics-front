@@ -103,6 +103,9 @@ const formInitialValues = {
 	// mes de evaluación del tope (evaluación "mes"), y períodos de aplicación además del primero
 	topeMes: "",
 	topePeriodosExtra: [],
+	// pensión: porcentaje del haber cargado y cambios por bajas de copartícipes (art. 98)
+	coparticipesInicial: "",
+	coparticipesCambios: [],
 	[villanustre.name]: false,
 	[villanustrePorcentaje.name]: 70,
 	[villanustrePauta.name]: false,

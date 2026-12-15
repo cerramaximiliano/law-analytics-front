@@ -395,6 +395,82 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 					</Grid>
 				</Grid>
 			)}
+			{(values.prestacion === "pension_directa" || values.prestacion === "pension_derivada") && <CambiosCoparticipes />}
 		</>
+	);
+}
+
+/** Bajas de copartícipes de la pensión (art. 98): porcentaje del haber cargado y porcentaje nuevo desde cada mes. */
+function CambiosCoparticipes() {
+	const { values, setFieldValue } = useFormikContext<any>();
+	const cambios: { desde: string; porcentaje: string | number }[] = values.coparticipesCambios || [];
+	return (
+		<Box sx={{ mt: 2.5 }}>
+			<Typography variant="subtitle1" gutterBottom>
+				Cambios en los copartícipes
+			</Typography>
+			<Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1.5 }}>
+				Si cargaste la pensión entera (cónyuge e hijos) y en el período algún hijo dejó de cobrar, indicá el porcentaje con que están
+				calculados los haberes cargados y el porcentaje nuevo desde cada cambio (por ejemplo, 90 % y 70 % desde 09/2018). El haber percibido
+				y el reclamado pasan al porcentaje nuevo desde ese mes. Si cargás los percibidos mes a mes, solo cambia el reclamado.
+			</Typography>
+			{cambios.length > 0 && (
+				<Grid container spacing={2.5} sx={{ mb: 1 }}>
+					<Grid item xs={12} md={5}>
+						<InputLabel>Porcentaje de los haberes cargados</InputLabel>
+						<NumberField
+							allowNegative={false}
+							decimalScale={2}
+							fullWidth
+							placeholder="90"
+							name="coparticipesInicial"
+							InputProps={{ endAdornment: "%" }}
+						/>
+					</Grid>
+				</Grid>
+			)}
+			{cambios.map((_, i) => (
+				<Grid container spacing={2.5} key={i} sx={{ mb: 1 }} alignItems="flex-end">
+					<Grid item xs={12} md={5}>
+						<InputLabel>Primer mes con el porcentaje nuevo</InputLabel>
+						<DateInputField name={`coparticipesCambios[${i}].desde`} />
+						<FormHelperText>Se toma el mes de la fecha.</FormHelperText>
+					</Grid>
+					<Grid item xs={12} md={5}>
+						<InputLabel>Porcentaje nuevo</InputLabel>
+						<NumberField
+							allowNegative={false}
+							decimalScale={2}
+							fullWidth
+							placeholder="70"
+							name={`coparticipesCambios[${i}].porcentaje`}
+							InputProps={{ endAdornment: "%" }}
+						/>
+						<FormHelperText>&nbsp;</FormHelperText>
+					</Grid>
+					<Grid item xs={12} md={2}>
+						<IconButton
+							aria-label="Quitar cambio"
+							onClick={() =>
+								setFieldValue(
+									"coparticipesCambios",
+									cambios.filter((__, j) => j !== i),
+								)
+							}
+						>
+							<Trash size={18} />
+						</IconButton>
+						<FormHelperText>&nbsp;</FormHelperText>
+					</Grid>
+				</Grid>
+			))}
+			<Button
+				size="small"
+				startIcon={<Add size={16} />}
+				onClick={() => setFieldValue("coparticipesCambios", [...cambios, { desde: "", porcentaje: "" }])}
+			>
+				Agregar un cambio de porcentaje
+			</Button>
+		</Box>
 	);
 }

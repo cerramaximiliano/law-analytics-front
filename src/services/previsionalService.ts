@@ -282,6 +282,8 @@ export interface RetroactivoInput {
 	noInferiorAlPercibido?: boolean;
 	hasta?: string;
 	consolidacion: string;
+	/** Pensión: porcentaje del haber cargado y cambios por bajas de copartícipes (`desde` AAAA-MM: primer mes con el porcentaje nuevo). */
+	coparticipes?: { porcentajeInicial: number; cambios: { desde: string; porcentaje: number }[] };
 	percibido: {
 		importe: number;
 		fecha: string;
@@ -450,6 +452,16 @@ function periodosExtra(values: any): { desde?: string; hasta?: string }[] {
 		.map((x: any) => ({ desde: aISO(x.desde) || undefined, hasta: aISO(x.hasta) || undefined }));
 }
 
+/** Cambios en los copartícipes de la pensión cargados en el wizard (solo los completos). */
+export function coparticipesDe(values: any): RetroactivoInput["coparticipes"] | undefined {
+	if (values.prestacion !== "pension_directa" && values.prestacion !== "pension_derivada") return undefined;
+	const cambios = (values.coparticipesCambios || [])
+		.map((x: any) => ({ desde: aISO(x?.desde).slice(0, 7), porcentaje: numero(x?.porcentaje) }))
+		.filter((x: any) => /^\d{4}-\d{2}$/.test(x.desde) && x.porcentaje > 0);
+	if (!cambios.length) return undefined;
+	return { porcentajeInicial: numero(values.coparticipesInicial), cambios };
+}
+
 /** Arma el input del motor a partir de los valores del wizard. */
 export function armarInputRetroactivo(values: any): RetroactivoInput {
 	const fechaPercibido = aISO(values.haberPagadoAl);
@@ -491,6 +503,7 @@ export function armarInputRetroactivo(values: any): RetroactivoInput {
 		},
 		// confiscatoriedad admitida (criterio del catálogo del haber reajustado)
 		...(values.confiscatoriedad ? { confiscatoriedad: { criterio: String(values.confiscatoriedad) } } : {}),
+		...(coparticipesDe(values) ? { coparticipes: coparticipesDe(values) } : {}),
 		zonaAustral: !!values.zonaAustral,
 		tope: {
 			tipo: values.tipoTope || "no",

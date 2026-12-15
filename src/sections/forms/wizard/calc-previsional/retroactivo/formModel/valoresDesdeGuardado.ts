@@ -68,6 +68,11 @@ export function valoresDesdeInput(input: RetroactivoInput, datosExpediente?: any
 		...(input.confiscatoriedad?.criterio ? { confiscatoriedad: input.confiscatoriedad.criterio } : {}),
 		pensionFecha: aDDMMYYYY(input.reclamado?.pension?.fecha),
 		pensionPorcentaje: oVacio(input.reclamado?.pension?.porcentaje),
+		coparticipesInicial: oVacio(input.coparticipes?.porcentajeInicial),
+		coparticipesCambios: (input.coparticipes?.cambios || []).map((x) => ({
+			desde: aDDMMYYYY(`${x.desde}-01`),
+			porcentaje: oVacio(x.porcentaje),
+		})),
 		fechaDesdeReclamado: aDDMMYYYY(input.desde),
 		fechaHastaReclamado: aDDMMYYYY(input.hasta),
 		fechaCierre: aDDMMYYYY(input.consolidacion),
