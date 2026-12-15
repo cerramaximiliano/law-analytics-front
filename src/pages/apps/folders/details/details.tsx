@@ -220,6 +220,7 @@ const Details = () => {
 		cargarAnsesManual();
 	}, [cargarAnsesManual]);
 	const ansesEsperando = ansesEnEspera(ansesData);
+	const conAnsesManual = ansesManual.expedientes.length + ansesManual.beneficios.length > 0;
 	useEffect(() => {
 		if (!id || !ansesEsperando) return;
 		let vigente = true;
@@ -589,7 +590,7 @@ const Details = () => {
 				ariaLabel: "Recursos",
 			},
 			// Con value fijo 5 y 6 para no correr los índices (hay deep-links que fuerzan setTabValue(1)).
-			...(folder?.pjn || ansesData
+			...(folder?.pjn || ansesData || conAnsesManual
 				? [
 						{
 							value: 5,
@@ -629,7 +630,7 @@ const Details = () => {
 				ariaLabel: "Historial de Cambios",
 			},
 		],
-		[folder?.pjn, relacionesTotal, chatAccess.allowed, ansesData],
+		[folder?.pjn, relacionesTotal, chatAccess.allowed, ansesData, conAnsesManual],
 	);
 
 	// Al pasar con las flechas de una causa PJN en Relaciones/Chat IA a una que no
@@ -1506,7 +1507,7 @@ const Details = () => {
 								) : undefined
 							}
 							ansesManualComponent={id ? <AnsesManual folderId={id} data={ansesManual} onCambio={cargarAnsesManual} /> : undefined}
-							conAnsesManual={ansesManual.expedientes.length + ansesManual.beneficios.length > 0}
+							conAnsesManual={conAnsesManual}
 							ansesStatus={
 								ansesData
 									? ansesData.estado.desvinculada
@@ -1557,13 +1558,19 @@ const Details = () => {
 						{folder?.pjn && (
 							<ExpedientesRelacionadosTab
 								folder={folder}
-								sinEstadoVacio={!!ansesData}
-								titulo={ansesData ? "Expedientes judiciales" : undefined}
+								sinEstadoVacio={!!ansesData || conAnsesManual}
+								titulo={ansesData || conAnsesManual ? "Expedientes judiciales" : undefined}
 							/>
 						)}
 						{id && ansesData && (
 							<Box sx={{ p: { xs: 1, sm: 2 }, pt: { xs: 1, sm: folder?.pjn ? 1 : 2 } }}>
 								<AnsesExpedientes folderId={id} data={ansesData} />
+							</Box>
+						)}
+						{/* Lo cargado a mano de ANSES: los mismos trámites que en Información General → Etapa previa. */}
+						{id && conAnsesManual && (
+							<Box sx={{ p: { xs: 1, sm: 2 }, pt: { xs: 1, sm: folder?.pjn || ansesData ? 1 : 2 } }}>
+								<AnsesManual folderId={id} data={ansesManual} onCambio={cargarAnsesManual} />
 							</Box>
 						)}
 					</TabPanel>

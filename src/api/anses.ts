@@ -28,6 +28,8 @@ export interface AnsesExpediente {
 	fechaResolucion: string | null;
 	favorable: boolean | null;
 	archivos: AnsesArchivo[];
+	/** Lo que dice Mi ANSES cuando no hay archivos para bajar (expediente en una oficina de archivo, etc.). */
+	documentosNota?: string | null;
 }
 
 /** Un beneficio (jubilación, pensión…) con sus trámites y el resumen de sus recibos. */

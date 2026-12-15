@@ -105,6 +105,8 @@ const ETIQUETAS: [string, string, string][] = [
 	["documentos", "documento", "documentos"],
 	["escritos", "escrito", "escritos"],
 	["cartas", "carta", "cartas"],
+	["miAnses", "seguimiento de Mi ANSES (con lo leído)", "seguimientos de Mi ANSES"],
+	["tramitesAnses", "trámite de ANSES cargado a mano", "trámites de ANSES cargados a mano"],
 ];
 
 export function useUnificarCarpetas(folderId: string | undefined, habilitado: boolean, onUnificada: (quedaId: string) => void) {

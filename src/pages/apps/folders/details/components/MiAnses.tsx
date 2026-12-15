@@ -307,6 +307,10 @@ const resultadoDe = (e: AnsesExpediente): { label: string; color: "info" | "succ
  * Lo administrativo de ANSES dentro de «Expedientes relacionados»: expedientes con sus archivos, recibos de
  * haberes e historia laboral, en pestañas para que la vista no crezca hacia abajo.
  */
+// Mi ANSES publica algunos expedientes sin la descripción del trámite: queda el código, que al menos los distingue.
+export const nombreTramite = (e: { tramite?: string | null; tipoTramite?: string | null }) =>
+	e.tramite || (e.tipoTramite ? `Trámite sin descripción (código ${e.tipoTramite})` : "Trámite");
+
 export function AnsesExpedientes({ folderId, data }: { folderId: string; data: AnsesCarpeta }) {
 	const { isDark, borde } = useBorde();
 	const [abriendo, setAbriendo] = useState<string | null>(null);
@@ -366,7 +370,7 @@ export function AnsesExpedientes({ folderId, data }: { folderId: string; data: A
 					{abierto ? <ArrowDown2 size={14} /> : <ArrowRight2 size={14} />}
 					<Box sx={{ minWidth: 0, flex: 1 }}>
 						<Typography variant="subtitle2" noWrap>
-							{e.tramite || "Trámite"}
+							{nombreTramite(e)}
 						</Typography>
 						<Typography variant="caption" color="text.secondary" noWrap component="div">
 							Expediente {e.numero || "—"} · Último estado: {dia(e.fechaEstado)}
@@ -382,6 +386,11 @@ export function AnsesExpedientes({ folderId, data }: { folderId: string; data: A
 							{e.oficina ? `${e.oficina} · ` : ""}Inicio: {dia(e.fechaAlta)}
 							{e.fechaResolucion ? ` · Resolución: ${dia(e.fechaResolucion)}` : ""}
 						</Typography>
+						{e.archivos.length === 0 && e.documentosNota && (
+							<Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.75 }} data-testid="anses-documentos-nota">
+								Sin archivos para descargar. Mi ANSES informa: «{e.documentosNota}»
+							</Typography>
+						)}
 						{e.archivos.length > 0 && (
 							<Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 1.25 }}>
 								{e.archivos.map((a, n) => (
@@ -1092,7 +1101,7 @@ export function AnsesResumen({
 										</Typography>
 										<Typography variant="caption" color="text.secondary" component="div">
 											{tramites.length
-												? tramites.map((e) => `${e.tramite || "Trámite"} (${resultadoDe(e).label.toLowerCase()})`).join(", ")
+												? tramites.map((e) => `${nombreTramite(e)} (${resultadoDe(e).label.toLowerCase()})`).join(", ")
 												: "Sin trámites"}
 											{b.recibos.cantidad > 0 ? ` · ${b.recibos.cantidad} recibos` : ""}
 										</Typography>
@@ -1132,7 +1141,7 @@ export function AnsesResumen({
 												? "—"
 												: tramites.map((e, i) => (
 														<Typography key={`${e.numero}-${i}`} variant="caption" component="div">
-															{e.tramite || "Trámite"} · {resultadoDe(e).label.toLowerCase()}
+															{nombreTramite(e)} · {resultadoDe(e).label.toLowerCase()}
 														</Typography>
 												  ))}
 										</TableCell>

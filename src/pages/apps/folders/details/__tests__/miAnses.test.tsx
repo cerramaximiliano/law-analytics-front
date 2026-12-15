@@ -5,7 +5,7 @@
  */
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
-import { AnsesExpedientes, AnsesResumen, AnsesVincular, cuilValido, formatearCuil } from "../components/MiAnses";
+import { AnsesExpedientes, AnsesResumen, AnsesVincular, nombreTramite, cuilValido, formatearCuil } from "../components/MiAnses";
 import type { AnsesCarpeta, AnsesPack } from "api/anses";
 
 const getAnsesArchivoUrl = vi.fn();
@@ -94,6 +94,24 @@ describe("Mi ANSES en la carpeta", () => {
 		expect(screen.queryByText(/Inicio: 01\/03\/2020/)).toBeNull();
 		fireEvent.click(screen.getByText("Jubilaciones"));
 		expect(screen.getByText(/Inicio: 01\/03\/2020/)).toBeInTheDocument();
+	});
+
+	it("expediente que ANSES publica sin descripción ni archivos: se nombra por su código y se muestra el aviso de ANSES", () => {
+		expect(nombreTramite({ tramite: null, tipoTramite: "364" })).toBe("Trámite sin descripción (código 364)");
+		expect(nombreTramite({ tramite: "Jubilaciones", tipoTramite: "364" })).toBe("Jubilaciones");
+		expect(nombreTramite({ tramite: null })).toBe("Trámite");
+		const e = {
+			...base.expedientes[0],
+			tramite: null,
+			tipoTramite: "364",
+			archivos: [],
+			documentosNota: "Su expediente se encuentra en una oficina inventada de archivo.",
+		};
+		render(<AnsesExpedientes folderId="f1" data={{ ...base, expedientes: [e] }} />);
+		fireEvent.click(screen.getByText("Trámite sin descripción (código 364)"));
+		expect(screen.getByTestId("anses-documentos-nota")).toHaveTextContent(
+			"Su expediente se encuentra en una oficina inventada de archivo.",
+		);
 	});
 
 	it("archivos que Mi ANSES nombra con el número del expediente se numeran", () => {
@@ -252,7 +270,8 @@ describe("Espera mientras se lee Mi ANSES", () => {
 			estado: estado({
 				syncStatus: "error",
 				statusReason: "portal",
-				proxima: { tipo: "alta", cuando: "2026-12-15T15:00:00Z", reintento: true },
+				// Fecha relativa a hoy: con una fija, el test deja de valer cuando esa fecha pasa.
+				proxima: { tipo: "alta", cuando: new Date(Date.now() + 2 * 86400000).toISOString(), reintento: true },
 			}),
 		};
 		render(<AnsesResumen data={data as AnsesCarpeta} />);
