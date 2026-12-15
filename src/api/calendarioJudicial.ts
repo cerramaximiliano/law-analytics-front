@@ -56,6 +56,10 @@ export interface ResultadoPlazo {
 	perfeccionamiento: string;
 	inicioPlazo: string;
 	vencimiento: string;
+	/** Con plazo de gracia pedido: día hábil siguiente al vencimiento. */
+	vencimientoConGracia?: string | null;
+	/** Horas de gracia y hora límite según la plantilla (null si no hay plantilla o no se pidió). */
+	gracia?: { horas: number; hasta: string } | null;
 	prorrogado: boolean;
 	dias: number;
 	tipo: TipoPlazo;
@@ -151,6 +155,8 @@ export async function calcularPlazo(body: {
 	tipo: TipoPlazo;
 	/** Id de plantilla o PLANTILLA_NINGUNA; sin esto, la activa de la cuenta. */
 	plantilla?: string;
+	/** Sumar el plazo de gracia (primeras horas del día hábil siguiente). */
+	gracia?: boolean;
 }): Promise<Result<ResultadoPlazo>> {
 	try {
 		const r = await axios.post(`${API}/api/calendario-judicial/calcular`, body);
