@@ -1474,7 +1474,13 @@ const Details = () => {
 							ansesComponent={
 								ansesData ? (
 									<>
-										<AnsesResumen data={ansesData} folderId={id} onCambio={setAnsesData} onVerExpedientes={() => selectTab(5)} />
+										<AnsesResumen
+											data={ansesData}
+											folderId={id}
+											pack={ansesPack}
+											onCambio={setAnsesData}
+											onVerExpedientes={() => selectTab(5)}
+										/>
 										{/* Desvinculado conservando lo leído: se puede volver a vincular al mismo cliente. */}
 										{id && ansesData.estado.desvinculada && (
 											<Box sx={{ mt: 2 }}>

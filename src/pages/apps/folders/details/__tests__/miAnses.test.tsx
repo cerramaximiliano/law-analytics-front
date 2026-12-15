@@ -498,6 +498,50 @@ describe("Beneficios, trámites y recibos de Mi ANSES", () => {
 	});
 });
 
+describe("Mi ANSES sin Pack Previsional", () => {
+	const sinPack = { activo: false, maxClientes: 0, usados: 1, disponibles: 0, clientesPorBloque: 10, enVenta: true };
+
+	it("carpeta vinculada: avisa, lleva a Suscripción y no ofrece pedir lecturas ni actualizar la clave", () => {
+		render(<AnsesResumen data={base} folderId="f1" pack={sinPack} onCambio={() => undefined} />);
+		const aviso = screen.getByTestId("anses-sin-pack");
+		expect(aviso).toHaveTextContent("Tu cuenta no tiene el Pack Previsional");
+		expect(screen.getByRole("link", { name: "Ver el pack" })).toHaveAttribute("href", "/apps/profiles/account/subscription");
+		expect(screen.getByRole("button", { name: "Actualizar clave" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Pedir lectura completa" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Pausar seguimiento" })).toBeEnabled();
+		expect(screen.getByRole("button", { name: "Desvincular" })).toBeEnabled();
+	});
+
+	it("con pack no hay aviso", () => {
+		render(
+			<AnsesResumen
+				data={base}
+				folderId="f1"
+				pack={{ ...sinPack, activo: true, maxClientes: 10, disponibles: 9 }}
+				onCambio={() => undefined}
+			/>,
+		);
+		expect(screen.queryByTestId("anses-sin-pack")).toBeNull();
+		expect(screen.getByRole("button", { name: "Pedir lectura completa" })).toBeEnabled();
+	});
+
+	it("bloque de vincular: sin pack lleva a verlo; sin lugar, a sumar un bloque", () => {
+		const { unmount } = render(<AnsesVincular folderId="f1" pack={sinPack} onVinculado={() => undefined} />);
+		expect(screen.getByTestId("anses-ir-al-pack")).toHaveTextContent("Ver el Pack Previsional");
+		expect(screen.getByTestId("anses-ir-al-pack")).toHaveAttribute("href", "/apps/profiles/account/subscription");
+		expect(screen.queryByRole("button", { name: "Vincular Mi ANSES" })).toBeNull();
+		unmount();
+		render(
+			<AnsesVincular
+				folderId="f1"
+				pack={{ ...sinPack, activo: true, maxClientes: 10, usados: 10, disponibles: 0 }}
+				onVinculado={() => undefined}
+			/>,
+		);
+		expect(screen.getByTestId("anses-ir-al-pack")).toHaveTextContent("Sumar un bloque");
+	});
+});
+
 describe("Campo CUIL", () => {
 	it("solo admite números y arma XX-XXXXXXXX-X mientras se escribe", () => {
 		expect(formatearCuil("2")).toBe("2");

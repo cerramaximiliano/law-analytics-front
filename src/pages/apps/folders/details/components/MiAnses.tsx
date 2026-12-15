@@ -780,7 +780,10 @@ export function AnsesResumen({
 	folderId,
 	onCambio,
 	onVerExpedientes,
+	pack,
 }: {
+	/** Pack del dueño de la carpeta: sin pack se avisa y no se ofrecen las acciones que el hub rechaza. */
+	pack?: AnsesPack | null;
 	data: AnsesCarpeta;
 	/** Con `folderId` y `onCambio` se muestran las acciones (actualizar clave, pausar, pedir lectura). */
 	folderId?: string;
@@ -790,6 +793,7 @@ export function AnsesResumen({
 	const { isDark, esCelular, borde } = useBorde();
 	const est = estado(data);
 	const [ocupado, setOcupado] = useState(false);
+	const sinPack = !!pack && !pack.activo;
 	const [pideClave, setPideClave] = useState(false);
 	const [clave, setClave] = useState("");
 	const [desvincula, setDesvincula] = useState(false);
@@ -887,13 +891,28 @@ export function AnsesResumen({
 				</Alert>
 			)}
 
+			{sinPack && !desvinculada && (
+				<Alert
+					severity="warning"
+					data-testid="anses-sin-pack"
+					action={
+						<Button color="inherit" size="small" href={RUTA_PACK} sx={{ textTransform: "none", whiteSpace: "nowrap" }}>
+							Ver el pack
+						</Button>
+					}
+				>
+					Tu cuenta no tiene el Pack Previsional. Lo leído sigue disponible, pero no se pueden pedir lecturas ni actualizar la clave hasta
+					sumarlo.
+				</Alert>
+			)}
+
 			<Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
 				{folderId && onCambio && !desvinculada && (
 					<>
 						<Button
 							size="small"
 							variant={claveRechazada ? "contained" : "outlined"}
-							disabled={ocupado}
+							disabled={ocupado || sinPack}
 							onClick={() => setPideClave(true)}
 							sx={claveRechazada ? BTN_PRIMARIO : BTN_SECUNDARIO}
 						>
@@ -903,7 +922,7 @@ export function AnsesResumen({
 							<Button
 								size="small"
 								variant="outlined"
-								disabled={ocupado}
+								disabled={ocupado || sinPack}
 								onClick={() => hacer(() => pedirLecturaAnses(folderId), "Lectura completa pedida. Empieza en unos minutos.")}
 								sx={BTN_SECUNDARIO}
 							>
@@ -1144,6 +1163,9 @@ export const IconoAnses = ({ lado = 40 }: { lado?: number }) => (
 
 const soloDigitos = (v: string) => v.replace(/\D/g, "");
 
+/** Dónde se contrata o se amplía el Pack Previsional. */
+export const RUTA_PACK = "/apps/profiles/account/subscription";
+
 /** Deja solo números (hasta 11) y los muestra como XX-XXXXXXXX-X mientras se escribe. */
 export function formatearCuil(v: string): string {
 	const d = soloDigitos(v).slice(0, 11);
@@ -1237,6 +1259,17 @@ export function AnsesVincular({
 				{pack.activo && !sinCupo && (
 					<Button variant="contained" size="small" onClick={() => setAbierto(true)} sx={{ textTransform: "none", flexShrink: 0 }}>
 						Vincular Mi ANSES
+					</Button>
+				)}
+				{(!pack.activo || sinCupo) && (
+					<Button
+						variant="contained"
+						size="small"
+						href={RUTA_PACK}
+						sx={{ textTransform: "none", flexShrink: 0 }}
+						data-testid="anses-ir-al-pack"
+					>
+						{sinCupo ? "Sumar un bloque" : "Ver el Pack Previsional"}
 					</Button>
 				)}
 			</Stack>
