@@ -5,7 +5,7 @@
  */
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
-import { AnsesExpedientes, AnsesResumen, AnsesVincular, cuilValido } from "../components/MiAnses";
+import { AnsesExpedientes, AnsesResumen, AnsesVincular, cuilValido, formatearCuil } from "../components/MiAnses";
 import type { AnsesCarpeta, AnsesPack } from "api/anses";
 
 const getAnsesArchivoUrl = vi.fn();
@@ -495,5 +495,18 @@ describe("Beneficios, trámites y recibos de Mi ANSES", () => {
 		expect(screen.queryByRole("tab", { name: /Recibos de haberes/ })).toBeNull();
 		render(<AnsesResumen data={base} />);
 		expect(screen.getByTestId("anses-beneficios")).toBeInTheDocument();
+	});
+});
+
+describe("Campo CUIL", () => {
+	it("solo admite números y arma XX-XXXXXXXX-X mientras se escribe", () => {
+		expect(formatearCuil("2")).toBe("2");
+		expect(formatearCuil("20")).toBe("20");
+		expect(formatearCuil("201")).toBe("20-1");
+		expect(formatearCuil("2012345678")).toBe("20-12345678");
+		expect(formatearCuil("20123456786")).toBe("20-12345678-6");
+		expect(formatearCuil("20-12345678-6")).toBe("20-12345678-6");
+		expect(formatearCuil("20.123 abc 456786999")).toBe("20-12345678-6");
+		expect(formatearCuil("abc")).toBe("");
 	});
 });

@@ -1153,6 +1153,14 @@ export function AnsesResumen({
 
 const soloDigitos = (v: string) => v.replace(/\D/g, "");
 
+/** Deja solo números (hasta 11) y los muestra como XX-XXXXXXXX-X mientras se escribe. */
+export function formatearCuil(v: string): string {
+	const d = soloDigitos(v).slice(0, 11);
+	if (d.length <= 2) return d;
+	if (d.length <= 10) return `${d.slice(0, 2)}-${d.slice(2)}`;
+	return `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}`;
+}
+
 // CUIL: 11 dígitos con dígito verificador (módulo 11). Mismo cálculo que el hub.
 export function cuilValido(cuil: string): boolean {
 	const d = soloDigitos(cuil);
@@ -1190,7 +1198,7 @@ export function AnsesVincular({
 	if (!pack || (!pack.activo && !pack.enVenta)) return null;
 
 	const sinCupo = pack.activo && pack.disponibles < 1;
-	const cuilConError = cuil.trim() !== "" && !cuilValido(cuil);
+	const cuilConError = soloDigitos(cuil).length === 11 && !cuilValido(cuil);
 	const listo = cuilValido(cuil) && clave.trim() !== "" && consentimiento;
 
 	const guardar = async () => {
@@ -1247,10 +1255,11 @@ export function AnsesVincular({
 							autoFocus
 							label="CUIL del cliente"
 							value={cuil}
-							onChange={(e) => setCuil(e.target.value)}
+							onChange={(e) => setCuil(formatearCuil(e.target.value))}
 							error={cuilConError}
-							helperText={cuilConError ? "El CUIL no es válido" : "11 dígitos, con o sin guiones"}
-							inputProps={{ inputMode: "numeric" }}
+							placeholder="XX-XXXXXXXX-X"
+							helperText={cuilConError ? "El CUIL no es válido" : "Solo números: los guiones se ponen solos"}
+							inputProps={{ inputMode: "numeric", maxLength: 13 }}
 							autoComplete="off"
 						/>
 						<TextField
