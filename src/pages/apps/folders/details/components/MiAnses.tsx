@@ -29,7 +29,8 @@ import {
 	useTheme,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { ArrowDown2, ArrowRight2, DocumentDownload, DocumentText, SecurityUser } from "iconsax-react";
+import { ArrowDown2, ArrowRight2, DocumentDownload, DocumentText } from "iconsax-react";
+import logoAnses from "assets/images/logos/logo_anses.svg";
 import {
 	AnsesBeneficio,
 	AnsesCarpeta,
@@ -823,19 +824,19 @@ export function AnsesResumen({
 					<Stack direction="row" spacing={1.5} alignItems="center" sx={{ minWidth: 0 }}>
 						<Box
 							sx={{
-								width: 40,
+								px: 1.25,
 								height: 40,
 								borderRadius: 1,
 								display: "flex",
 								alignItems: "center",
 								justifyContent: "center",
-								bgcolor: alpha(BRAND_BLUE, isDark ? 0.18 : 0.1),
+								bgcolor: isDark ? "#fff" : alpha(BRAND_BLUE, 0.06),
 								border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.28 : 0.18)}`,
 								color: BRAND_BLUE,
 								flexShrink: 0,
 							}}
 						>
-							<SecurityUser size={20} variant="Bulk" />
+							<LogoAnses alto={17} />
 						</Box>
 						<Box sx={{ minWidth: 0 }}>
 							<Rotulo>Trámite administrativo</Rotulo>
@@ -1151,6 +1152,11 @@ export function AnsesResumen({
 	);
 }
 
+/** Logo de ANSES (el del portal, en azul). Apaisado: se dimensiona por el alto. */
+export const LogoAnses = ({ alto = 16 }: { alto?: number }) => (
+	<img src={logoAnses} alt="ANSES" style={{ height: alto, width: "auto", display: "block" }} />
+);
+
 const soloDigitos = (v: string) => v.replace(/\D/g, "");
 
 /** Deja solo números (hasta 11) y los muestra como XX-XXXXXXXX-X mientras se escribe. */
@@ -1190,6 +1196,7 @@ export function AnsesVincular({
 	onVinculado: (d: AnsesCarpeta) => void;
 }) {
 	const { borde } = useBorde();
+	const isDark = useTheme().palette.mode === "dark";
 	const [abierto, setAbierto] = useState(() => !!abrirAlMontar && !!pack?.activo && (pack?.disponibles ?? 0) > 0);
 	const [guardando, setGuardando] = useState(false);
 	const [cuil, setCuil] = useState("");
@@ -1229,7 +1236,19 @@ export function AnsesVincular({
 		<Box sx={{ p: 1.75, border: borde, borderRadius: 1.5 }} data-testid="anses-vincular">
 			<Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={1.5}>
 				<Stack direction="row" spacing={1.25} alignItems="center">
-					<SecurityUser size={22} color={BRAND_BLUE} variant="Bulk" />
+					<Box
+						sx={{
+							px: 1,
+							height: 34,
+							borderRadius: 1,
+							display: "flex",
+							alignItems: "center",
+							flexShrink: 0,
+							bgcolor: isDark ? "#fff" : alpha(BRAND_BLUE, 0.06),
+						}}
+					>
+						<LogoAnses alto={15} />
+					</Box>
 					<Box>
 						<Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
 							Trámite administrativo · Mi ANSES

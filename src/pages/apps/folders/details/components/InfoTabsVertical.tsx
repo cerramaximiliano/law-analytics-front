@@ -2,6 +2,7 @@ import React, { useState, ReactNode, ReactElement, SyntheticEvent, cloneElement,
 import { Box, Button, Tabs, Tab, Stack, Typography, useTheme, alpha, Skeleton, useMediaQuery, Drawer, IconButton } from "@mui/material";
 import { Add, Folder2, DocumentText, Judge, TickCircle, Menu } from "iconsax-react";
 import MainCard from "components/MainCard";
+import logoAnses from "assets/images/logos/logo_anses.svg";
 import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
 
 interface InfoTabsVerticalProps {
@@ -136,7 +137,9 @@ const InfoTabsVertical = ({
 			)}
 			{puedeSumarAnses && (
 				<Button size="small" variant="outlined" startIcon={<Add size={16} />} onClick={() => setAgregado((a) => ({ ...a, anses: true }))}>
-					Trámite en ANSES
+					<Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
+						Trámite en <img src={logoAnses} alt="ANSES" style={{ height: 11, width: "auto" }} />
+					</Box>
 				</Button>
 			)}
 		</Stack>
