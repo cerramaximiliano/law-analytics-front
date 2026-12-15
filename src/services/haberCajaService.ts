@@ -82,7 +82,7 @@ export const PRESTACIONES_SELECTOR: PrestacionCatalogo[] = [
 		habilitada: true,
 		derechohabientes: true,
 	},
-	{ clave: "retiroInvalidez", etiqueta: "Retiro por invalidez", habilitada: true, sinServicios: true },
+	{ clave: "retiroInvalidez", etiqueta: "Retiro por invalidez", habilitada: true, sinServicios: true, pensionDerivada: true },
 	{ clave: "edadAvanzada", etiqueta: "Edad avanzada", habilitada: true, pensionDerivada: true },
 	{ clave: "anticipada", etiqueta: "Prestación anticipada por desempleo", habilitada: true, pensionDerivada: true },
 	{ clave: "baseJubilatoria", etiqueta: "Base jubilatoria", habilitada: false, leyenda: "Todavía no disponible" },

@@ -685,9 +685,12 @@ describe("haber de caja: prestaciones del selector, excedentes de 30 y monedas a
 			pensionDerivadaPorcentaje: 70,
 			pensionDerivadaFallecimiento: "2022-05-10",
 		});
-		// no se pregunta sobre la pensión directa ni sobre el retiro por invalidez
+		// no se pregunta sobre la pensión directa; el retiro por invalidez sí la lleva
 		expect(armarEntradaHaberCaja({ ...v, prestacion: "pension" }, CATALOGO_PRUEBA)).not.toHaveProperty("pensionDerivada");
-		expect(armarEntradaHaberCaja({ ...v, prestacion: "retiroInvalidez" }, CATALOGO_PRUEBA)).not.toHaveProperty("pensionDerivada");
+		expect(armarEntradaHaberCaja({ ...v, prestacion: "retiroInvalidez" }, CATALOGO_PRUEBA).pensionDerivada).toEqual({
+			fallecimiento: "2022-05-10",
+			porcentaje: 70,
+		});
 		expect(await errores(v)).toEqual({});
 		const e = await errores(completos({ pensionDerivada: true }));
 		expect(e.pensionDerivadaPorcentaje).toMatch(/porcentaje de la pensión derivada/);

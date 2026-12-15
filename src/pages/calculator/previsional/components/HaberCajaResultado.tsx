@@ -657,8 +657,11 @@ export default function HaberCajaResultado({
 								({r.pensionDerivada.norma})
 							</Typography>
 							<Typography variant="body1" sx={{ mt: 0.5 }}>
-								PBU {pesos(r.pensionDerivada.PBU)} · PC {pesos(r.pensionDerivada.PC)} · PAP {pesos(r.pensionDerivada.PAP)} · Haber{" "}
-								<strong>{pesos(r.pensionDerivada.haberConMinimo)}</strong>
+								{/* el retiro por invalidez es un haber único: sin PBU, PC ni PAP */}
+								{art97
+									? ""
+									: `PBU ${pesos(r.pensionDerivada.PBU)} · PC ${pesos(r.pensionDerivada.PC)} · PAP ${pesos(r.pensionDerivada.PAP)} · `}
+								Haber <strong>{pesos(r.pensionDerivada.haberConMinimo)}</strong>
 								{r.pensionDerivada.complementoMinimo
 									? ` (con el complemento al haber mínimo: ${pesos(r.pensionDerivada.complementoMinimo)})`
 									: ""}

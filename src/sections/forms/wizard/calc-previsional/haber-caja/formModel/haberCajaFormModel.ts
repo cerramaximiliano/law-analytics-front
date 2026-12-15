@@ -263,7 +263,8 @@ export const PORCENTAJE_PENSION_DIRECTA = 70;
 export const esAnticipada = (values: Pick<HaberCajaValues, "prestacion" | "anticipada">) =>
 	values.prestacion === "anticipada" || (values.prestacion === "jubilacion" && !!values.anticipada);
 /** Prestaciones sobre las que se puede preguntar «¿Es pensión derivada?» (la del causante). */
-export const admiteDerivada = (p: PrestacionSelector) => p === "jubilacion" || p === "edadAvanzada" || p === "anticipada";
+export const admiteDerivada = (p: PrestacionSelector) =>
+	p === "jubilacion" || p === "retiroInvalidez" || p === "edadAvanzada" || p === "anticipada";
 
 const FECHA_ISO = /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/;
 const mesDe = (fecha: unknown) => (FECHA_ISO.test(texto(fecha)) ? texto(fecha).slice(0, 7) : "");
@@ -412,7 +413,10 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 			? {
 					anticipada:
 						pctAnticipada !== undefined || conversionAnticipada
-							? { ...(pctAnticipada !== undefined ? { porcentaje: pctAnticipada } : {}), ...(conversionAnticipada ? { conversion: conversionAnticipada } : {}) }
+							? {
+									...(pctAnticipada !== undefined ? { porcentaje: pctAnticipada } : {}),
+									...(conversionAnticipada ? { conversion: conversionAnticipada } : {}),
+							  }
 							: true,
 			  }
 			: {}),
@@ -447,6 +451,8 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 		...(values.moratoria ? { moratoria: true } : {}),
 		...(values.minimo82 ? { minimo82: values.minimo82 === "si" } : {}),
 		// el módulo de la PBU viaja solo si el usuario lo eligió y el caso lo admite; sin el campo decide el motor
-		...((values.pbuAmpoAl === "cese" || values.pbuAmpoAl === "adquisicion") && admitePbuAmpoAl(values) ? { pbuAmpoAl: values.pbuAmpoAl } : {}),
+		...((values.pbuAmpoAl === "cese" || values.pbuAmpoAl === "adquisicion") && admitePbuAmpoAl(values)
+			? { pbuAmpoAl: values.pbuAmpoAl }
+			: {}),
 	};
 }

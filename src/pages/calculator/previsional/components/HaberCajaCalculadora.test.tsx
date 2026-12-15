@@ -621,9 +621,9 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		});
 		expect(screen.getByText("Retiro por invalidez")).toBeInTheDocument();
 		expect(screen.getByText("Irregular con derecho (50 %)")).toBeInTheDocument();
-		// el retiro por invalidez no lleva pensión derivada ni excedentes de 30
+		// el retiro por invalidez no lleva excedentes de 30; la pensión derivada sí se ofrece
 		expect(celda("Servicios excedentes de 30 años")).toBeNull();
-		expect(screen.getByRole("checkbox", { name: "¿Es pensión derivada?" })).toBeDisabled();
+		expect(screen.getByRole("checkbox", { name: "¿Es pensión derivada?" })).not.toBeDisabled();
 		// la lista del selector: las tres últimas, visibles y deshabilitadas con su leyenda
 		fireEvent.mouseDown(screen.getByText("Retiro por invalidez"));
 		const opciones = within(screen.getByRole("listbox")).getAllByRole("option");
