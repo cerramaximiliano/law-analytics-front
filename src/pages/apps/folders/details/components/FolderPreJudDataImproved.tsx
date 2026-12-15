@@ -124,7 +124,7 @@ const InfoCard: React.FC<InfoCardProps> = ({ icon, label, value, helper, isLoadi
 	);
 };
 
-const FolderPreJudDataImproved = ({ folder, isLoader }: { folder: any; isLoader: boolean }) => {
+const FolderPreJudDataImproved = ({ folder, isLoader, iniciarEditando }: { folder: any; isLoader: boolean; iniciarEditando?: boolean }) => {
 	const { id } = useParams<{ id: string }>();
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
@@ -158,7 +158,8 @@ const FolderPreJudDataImproved = ({ folder, isLoader }: { folder: any; isLoader:
 		},
 	};
 
-	const [isEditing, setIsEditing] = useState(false);
+	// `iniciarEditando`: la mediación recién agregada desde «Etapa previa» se abre lista para cargar.
+	const [isEditing, setIsEditing] = useState(!!iniciarEditando);
 
 	const handleEdit = () => setIsEditing(true);
 

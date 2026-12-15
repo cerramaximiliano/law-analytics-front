@@ -1,6 +1,6 @@
-import React, { useState, ReactNode, SyntheticEvent } from "react";
-import { Box, Tabs, Tab, Stack, Typography, useTheme, alpha, Skeleton, useMediaQuery, Drawer, IconButton } from "@mui/material";
-import { Folder2, DocumentText, Judge, TickCircle, Menu } from "iconsax-react";
+import React, { useState, ReactNode, ReactElement, SyntheticEvent, cloneElement, isValidElement } from "react";
+import { Box, Button, Tabs, Tab, Stack, Typography, useTheme, alpha, Skeleton, useMediaQuery, Drawer, IconButton } from "@mui/material";
+import { Add, Folder2, DocumentText, Judge, TickCircle, Menu } from "iconsax-react";
 import MainCard from "components/MainCard";
 import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
 
@@ -110,6 +110,59 @@ const InfoTabsVertical = ({
 	};
 
 	// Tab configuration — all brand-aligned, no rainbow
+	// «Etapa previa»: se muestra solo lo que la carpeta tiene (mediación, Mi ANSES); el resto se suma con un botón.
+	// Hoy los trámites administrativos son solo Mi ANSES; otro organismo es un botón más acá.
+	const [agregado, setAgregado] = useState<{ mediacion: boolean; anses: boolean }>({ mediacion: false, anses: false });
+	const conMediacion = hasMediationData();
+	const conAnses = !!ansesStatus;
+	const verMediacion = conMediacion || agregado.mediacion;
+	const verAnses = !!ansesComponent && (conAnses || agregado.anses);
+	const puedeSumarAnses = !!ansesComponent && !verAnses;
+	const hayParaSumar = !verMediacion || puedeSumarAnses;
+	const sumar = (
+		<Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center" data-testid="etapa-previa-agregar">
+			<Typography variant="caption" color="text.secondary" sx={{ mr: 0.5 }}>
+				Agregar:
+			</Typography>
+			{!verMediacion && (
+				<Button
+					size="small"
+					variant="outlined"
+					startIcon={<Add size={16} />}
+					onClick={() => setAgregado((a) => ({ ...a, mediacion: true }))}
+				>
+					Mediación
+				</Button>
+			)}
+			{puedeSumarAnses && (
+				<Button size="small" variant="outlined" startIcon={<Add size={16} />} onClick={() => setAgregado((a) => ({ ...a, anses: true }))}>
+					Trámite en ANSES
+				</Button>
+			)}
+		</Stack>
+	);
+	const etapaPrevia = (
+		<Stack spacing={3}>
+			{!verMediacion && !verAnses && (
+				<Box sx={{ p: 2, border: `1px dashed ${theme.palette.divider}`, borderRadius: 1.5 }} data-testid="etapa-previa-vacia">
+					<Typography variant="body2" color="text.secondary" sx={{ mb: 1.25 }}>
+						Esta carpeta no tiene etapa previa registrada. Sumá lo que el caso haya tenido antes del juicio.
+					</Typography>
+					{sumar}
+				</Box>
+			)}
+			{verMediacion &&
+				(agregado.mediacion && !conMediacion && isValidElement(mediationDataComponent)
+					? cloneElement(mediationDataComponent as ReactElement<any>, { iniciarEditando: true })
+					: mediationDataComponent)}
+			{verAnses &&
+				(agregado.anses && !conAnses && isValidElement(ansesComponent)
+					? cloneElement(ansesComponent as ReactElement<any>, { abrirAlMontar: true })
+					: ansesComponent)}
+			{(verMediacion || verAnses) && hayParaSumar && sumar}
+		</Stack>
+	);
+
 	const tabs = [
 		{
 			value: 0,
@@ -487,8 +540,7 @@ const InfoTabsVertical = ({
 											{basicDataComponent}
 										</TabPanel>
 										<TabPanel value={value} index={1}>
-											{mediationDataComponent}
-											{ansesComponent && <Box sx={{ mt: 3 }}>{ansesComponent}</Box>}
+											{etapaPrevia}
 										</TabPanel>
 										<TabPanel value={value} index={2}>
 											{judicialDataComponent}
@@ -536,8 +588,7 @@ const InfoTabsVertical = ({
 											{basicDataComponent}
 										</TabPanel>
 										<TabPanel value={value} index={1}>
-											{mediationDataComponent}
-											{ansesComponent && <Box sx={{ mt: 3 }}>{ansesComponent}</Box>}
+											{etapaPrevia}
 										</TabPanel>
 										<TabPanel value={value} index={2}>
 											{judicialDataComponent}

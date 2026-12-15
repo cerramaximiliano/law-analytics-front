@@ -77,7 +77,17 @@ const CompactField: React.FC<CompactFieldProps> = ({ label, value, isLoading, ed
 	);
 };
 
-const FolderPreJudDataCompact = ({ folder, isLoader, type }: { folder: any; isLoader: boolean; type: string }) => {
+const FolderPreJudDataCompact = ({
+	folder,
+	isLoader,
+	type,
+	iniciarEditando,
+}: {
+	folder: any;
+	isLoader: boolean;
+	type: string;
+	iniciarEditando?: boolean;
+}) => {
 	const { id } = useParams<{ id: string }>();
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
@@ -112,7 +122,8 @@ const FolderPreJudDataCompact = ({ folder, isLoader, type }: { folder: any; isLo
 		},
 	};
 
-	const [isEditing, setIsEditing] = useState(false);
+	// `iniciarEditando`: la mediación recién agregada desde «Etapa previa» se abre lista para cargar.
+	const [isEditing, setIsEditing] = useState(!!iniciarEditando);
 
 	const handleEdit = () => setIsEditing(true);
 

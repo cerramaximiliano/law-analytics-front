@@ -1181,13 +1181,16 @@ export function AnsesVincular({
 	folderId,
 	pack,
 	onVinculado,
+	abrirAlMontar,
 }: {
 	folderId: string;
 	pack: AnsesPack | null;
+	/** Recién agregado desde «Etapa previa»: abre el formulario sin otro clic (si el pack lo permite). */
+	abrirAlMontar?: boolean;
 	onVinculado: (d: AnsesCarpeta) => void;
 }) {
 	const { borde } = useBorde();
-	const [abierto, setAbierto] = useState(false);
+	const [abierto, setAbierto] = useState(() => !!abrirAlMontar && !!pack?.activo && (pack?.disponibles ?? 0) > 0);
 	const [guardando, setGuardando] = useState(false);
 	const [cuil, setCuil] = useState("");
 	const [clave, setClave] = useState("");
