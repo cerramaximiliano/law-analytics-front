@@ -877,10 +877,13 @@ function ReactTable({
 		return () => {
 			setIsColumnsReady(false);
 		};
+		// Depende del CONTENIDO de las columnas por defecto, no del array: `data` llega como array nuevo con cada
+		// cambio de filtro y, con la lista vacía, reiniciaba la tabla (esqueleto y remontaje) en cada pasada.
+		// Tipear el año en «Período…» con la lista vacía entraba en bucle y rompía la pantalla (15/12/2026).
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [
 		setHiddenColumns,
-		defaultHiddenColumns,
+		defaultHiddenColumns.join("|"),
 		matchDownSM,
 		disableRowSelection,
 		Array.isArray(storedHiddenColumns) ? storedHiddenColumns.join("|") : "",
