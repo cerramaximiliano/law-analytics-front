@@ -2,7 +2,7 @@ import React, { useState, ReactNode, ReactElement, SyntheticEvent, cloneElement,
 import { Box, Button, Tabs, Tab, Stack, Typography, useTheme, alpha, Skeleton, useMediaQuery, Drawer, IconButton } from "@mui/material";
 import { Add, Folder2, DocumentText, Judge, TickCircle, Menu } from "iconsax-react";
 import MainCard from "components/MainCard";
-import logoAnses from "assets/images/logos/logo_anses.svg";
+import iconoAnses from "assets/images/logos/logo_anses_icono.svg";
 import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
 
 interface InfoTabsVerticalProps {
@@ -138,7 +138,8 @@ const InfoTabsVertical = ({
 			{puedeSumarAnses && (
 				<Button size="small" variant="outlined" startIcon={<Add size={16} />} onClick={() => setAgregado((a) => ({ ...a, anses: true }))}>
 					<Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
-						Trámite en <img src={logoAnses} alt="ANSES" style={{ height: 11, width: "auto" }} />
+						<img src={iconoAnses} alt="" style={{ width: 16, height: 16 }} />
+						ANSES
 					</Box>
 				</Button>
 			)}
@@ -190,12 +191,11 @@ const InfoTabsVertical = ({
 									aria-label="Agregar trámite en ANSES"
 									startIcon={<Add size={16} />}
 									onClick={() => setAgregado((a) => ({ ...a, anses: true }))}
-									sx={{
-										bgcolor: theme.palette.mode === "dark" ? "#fff" : undefined,
-										"&:hover": { bgcolor: theme.palette.mode === "dark" ? "#f1f5f9" : undefined },
-									}}
 								>
-									<img src={logoAnses} alt="ANSES" style={{ height: 13, width: "auto", display: "block" }} />
+									<Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
+										<img src={iconoAnses} alt="" style={{ width: 16, height: 16 }} />
+										Agregar ANSES
+									</Box>
 								</Button>
 							</Box>
 						)}

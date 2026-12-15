@@ -30,7 +30,7 @@ import {
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { ArrowDown2, ArrowRight2, DocumentDownload, DocumentText } from "iconsax-react";
-import logoAnses from "assets/images/logos/logo_anses.svg";
+import iconoAnses from "assets/images/logos/logo_anses_icono.svg";
 import {
 	AnsesBeneficio,
 	AnsesCarpeta,
@@ -822,22 +822,7 @@ export function AnsesResumen({
 			<Box sx={{ p: 2.5, border: borde, borderRadius: 2, bgcolor: alpha(BRAND_BLUE, isDark ? 0.05 : 0.025) }}>
 				<Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" alignItems={{ md: "center" }} spacing={2}>
 					<Stack direction="row" spacing={1.5} alignItems="center" sx={{ minWidth: 0 }}>
-						<Box
-							sx={{
-								px: 1.25,
-								height: 40,
-								borderRadius: 1,
-								display: "flex",
-								alignItems: "center",
-								justifyContent: "center",
-								bgcolor: isDark ? "#fff" : alpha(BRAND_BLUE, 0.06),
-								border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.28 : 0.18)}`,
-								color: BRAND_BLUE,
-								flexShrink: 0,
-							}}
-						>
-							<LogoAnses alto={17} />
-						</Box>
+						<IconoAnses lado={40} />
 						<Box sx={{ minWidth: 0 }}>
 							<Rotulo>Trámite administrativo</Rotulo>
 							<Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
@@ -1152,9 +1137,9 @@ export function AnsesResumen({
 	);
 }
 
-/** Logo de ANSES (el del portal, en azul). Apaisado: se dimensiona por el alto. */
-export const LogoAnses = ({ alto = 16 }: { alto?: number }) => (
-	<img src={logoAnses} alt="ANSES" style={{ height: alto, width: "auto", display: "block" }} />
+/** Ícono cuadrado de ANSES (la «A» de la marca sobre su círculo celeste), como los de las otras jurisdicciones. */
+export const IconoAnses = ({ lado = 40 }: { lado?: number }) => (
+	<img src={iconoAnses} alt="ANSES" style={{ width: lado, height: lado, display: "block", flexShrink: 0 }} />
 );
 
 const soloDigitos = (v: string) => v.replace(/\D/g, "");
@@ -1196,7 +1181,6 @@ export function AnsesVincular({
 	onVinculado: (d: AnsesCarpeta) => void;
 }) {
 	const { borde } = useBorde();
-	const isDark = useTheme().palette.mode === "dark";
 	const [abierto, setAbierto] = useState(() => !!abrirAlMontar && !!pack?.activo && (pack?.disponibles ?? 0) > 0);
 	const [guardando, setGuardando] = useState(false);
 	const [cuil, setCuil] = useState("");
@@ -1236,19 +1220,7 @@ export function AnsesVincular({
 		<Box sx={{ p: 1.75, border: borde, borderRadius: 1.5 }} data-testid="anses-vincular">
 			<Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={1.5}>
 				<Stack direction="row" spacing={1.25} alignItems="center">
-					<Box
-						sx={{
-							px: 1,
-							height: 34,
-							borderRadius: 1,
-							display: "flex",
-							alignItems: "center",
-							flexShrink: 0,
-							bgcolor: isDark ? "#fff" : alpha(BRAND_BLUE, 0.06),
-						}}
-					>
-						<LogoAnses alto={15} />
-					</Box>
+					<IconoAnses lado={34} />
 					<Box>
 						<Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
 							Trámite administrativo · Mi ANSES
