@@ -53,7 +53,6 @@ export const MERGE_FIELD_GROUPS: MergeFieldGroup[] = [
 		fields: [
 			{ key: "expediente.numero", label: "Número de expediente" },
 			{ key: "expediente.caratula", label: "Carátula del expediente" },
-			{ key: "expediente.caratula_comillas", label: "Carátula del expediente entre comillas" },
 			{ key: "expediente.juzgado", label: "Número de juzgado" },
 			{ key: "expediente.fuero", label: "Fuero / estado" },
 			{ key: "expediente.secretaria", label: "Número de secretaría" },
