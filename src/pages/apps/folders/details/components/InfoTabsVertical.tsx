@@ -146,12 +146,60 @@ const InfoTabsVertical = ({
 	);
 	const etapaPrevia = (
 		<Stack spacing={3}>
+			{/* Sin nada cargado: los dos caminos previos al juicio, cada uno con su botón. */}
 			{!verMediacion && !verAnses && (
-				<Box sx={{ p: 2, border: `1px dashed ${theme.palette.divider}`, borderRadius: 1.5 }} data-testid="etapa-previa-vacia">
-					<Typography variant="body2" color="text.secondary" sx={{ mb: 1.25 }}>
+				<Box data-testid="etapa-previa-vacia">
+					<Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
 						Esta carpeta no tiene etapa previa registrada. Sumá lo que el caso haya tenido antes del juicio.
 					</Typography>
-					{sumar}
+					<Stack direction={{ xs: "column", sm: "row" }} spacing={2} alignItems="stretch">
+						<Box sx={{ flex: 1, p: 2, border: `1px solid ${theme.palette.divider}`, borderRadius: 1.5 }}>
+							<Typography
+								sx={{ fontSize: "0.7rem", fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: "text.secondary" }}
+							>
+								Mediación
+							</Typography>
+							<Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 1.5 }}>
+								Mediación prejudicial o conciliación previa.
+							</Typography>
+							<Button
+								size="small"
+								variant="outlined"
+								startIcon={<Add size={16} />}
+								onClick={() => setAgregado((a) => ({ ...a, mediacion: true }))}
+							>
+								Agregar mediación
+							</Button>
+						</Box>
+						{puedeSumarAnses && (
+							<Box
+								sx={{ flex: 1, p: 2, border: `1px solid ${theme.palette.divider}`, borderRadius: 1.5 }}
+								data-testid="etapa-administrativa"
+							>
+								<Typography
+									sx={{ fontSize: "0.7rem", fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: "text.secondary" }}
+								>
+									Etapa administrativa
+								</Typography>
+								<Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 1.5 }}>
+									Trámites ante organismos, con seguimiento automático.
+								</Typography>
+								<Button
+									size="small"
+									variant="outlined"
+									aria-label="Agregar trámite en ANSES"
+									startIcon={<Add size={16} />}
+									onClick={() => setAgregado((a) => ({ ...a, anses: true }))}
+									sx={{
+										bgcolor: theme.palette.mode === "dark" ? "#fff" : undefined,
+										"&:hover": { bgcolor: theme.palette.mode === "dark" ? "#f1f5f9" : undefined },
+									}}
+								>
+									<img src={logoAnses} alt="ANSES" style={{ height: 13, width: "auto", display: "block" }} />
+								</Button>
+							</Box>
+						)}
+					</Stack>
 				</Box>
 			)}
 			{verMediacion &&
