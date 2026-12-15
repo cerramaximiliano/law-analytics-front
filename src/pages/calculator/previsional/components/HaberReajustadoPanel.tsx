@@ -382,8 +382,26 @@ export default function HaberReajustadoPanel({
 						<Box sx={{ mt: 1 }}>
 							{casilla(
 								"volonte",
-								"Rentas de autónomos por Volonté",
-								"Cada renta de los 60 meses vale la relación entre el monto de la categoría y el haber mínimo de ese mes (al menos un mínimo), por el haber mínimo a la adquisición.",
+								"Reajusta las rentas de autónomos",
+								"Las rentas de los 60 meses del ingreso base, con el criterio que elijas.",
+							)}
+							{o.volonte && (
+								<TextField
+									select
+									size="small"
+									sx={{ mt: 0.5, ml: 3.5, minWidth: 240 }}
+									value={o.metodoRentas || "volonte"}
+									onChange={(e) => cambiar({ metodoRentas: e.target.value as OpcionesReajuste["metodoRentas"] })}
+									inputProps={{ "aria-label": "Cómo se reajustan las rentas de autónomos" }}
+									helperText={
+										o.metodoRentas === "ripte"
+											? "Monto de la categoría de cada mes por RIPTE hasta 6/2008 y después los aumentos generales."
+											: "Relación entre el monto de la categoría y el haber mínimo de cada mes (al menos un mínimo), por el haber mínimo a la adquisición."
+									}
+								>
+									<MenuItem value="volonte">Volonté (relación con el haber mínimo)</MenuItem>
+									<MenuItem value="ripte">RIPTE y aumentos generales</MenuItem>
+								</TextField>
 							)}
 						</Box>
 					)}

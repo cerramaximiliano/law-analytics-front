@@ -40,7 +40,7 @@ export interface ReajusteInput {
 		pap2007?: "general";
 	};
 	/** Autónomos por Volonté: el hub toma los períodos de autónomos cargados en el haber de caja. */
-	autonomos?: { volonte: true; anios?: AniosAutonomos };
+	autonomos?: { volonte: true; anios?: AniosAutonomos; metodo?: "ripte" };
 }
 
 export type AniosAutonomos = "total" | "ultimos180" | "necesarios";
@@ -145,6 +145,8 @@ export interface OpcionesReajuste {
 	/** Aportes autónomos anteriores a 7/1994 por Volonté. */
 	volonte: boolean;
 	aniosAutonomos: AniosAutonomos;
+	/** Retiro por invalidez y pensión directa: cómo se reajustan las rentas de autónomos del ingreso base. */
+	metodoRentas?: "volonte" | "ripte";
 	pbu: "no" | CriterioPbu;
 	pbuIndice: string;
 	pbu364: boolean;
@@ -296,7 +298,15 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 		});
 	return {
 		...(cadena.length ? { indiceRemuneraciones: cadena } : o.falloRemuneraciones ? { falloRemuneraciones: o.falloRemuneraciones } : {}),
-		...(o.volonte ? { autonomos: { volonte: true as const, ...(o.aniosAutonomos !== "total" ? { anios: o.aniosAutonomos } : {}) } } : {}),
+		...(o.volonte
+			? {
+					autonomos: {
+						volonte: true as const,
+						...(o.aniosAutonomos !== "total" ? { anios: o.aniosAutonomos } : {}),
+						...(o.metodoRentas === "ripte" ? { metodo: "ripte" as const } : {}),
+					},
+			  }
+			: {}),
 		...(o.pbu !== "no" ? { pbu: { tramos: indicePbu.tramos, criterio: o.pbu }, pbu364: o.pbu364 } : {}),
 		...(Object.keys(topes).length ? { topes } : {}),
 		...(o.todasLasRemuneraciones ? { promedio: { ventana: "todas" as const } } : {}),
@@ -373,7 +383,9 @@ export function parametrosDelReajuste(
 					{
 						k: "Aportes autónomos",
 						v: nombres.art97
-							? "Volonté: cada renta del ingreso base, por la relación entre el monto de la categoría y el haber mínimo de ese mes"
+							? o.metodoRentas === "ripte"
+								? "Monto de la categoría de cada mes por RIPTE hasta 6/2008 y después los aumentos generales (hasta 6/1994, relación con el haber mínimo)"
+								: "Volonté: cada renta del ingreso base, por la relación entre el monto de la categoría y el haber mínimo de ese mes"
 							: `Volonté (anteriores a 7/1994)${
 									o.aniosAutonomos === "ultimos180" ? ", últimos 180 meses" : o.aniosAutonomos === "necesarios" ? ", años necesarios" : ""
 							  }`,

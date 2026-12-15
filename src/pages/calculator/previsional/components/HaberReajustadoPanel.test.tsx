@@ -368,7 +368,7 @@ describe("haber reajustado: panel", { timeout: 60000 }, () => {
 		expect(screen.queryByLabelText(/Reajusta la PBU inicial/)).toBeNull();
 		expect(screen.getByRole("checkbox", { name: /Tope de la remuneración \(art. 9\)/ })).toBeTruthy();
 		// Volonté sí rige en el art. 97: mes a mes sobre las rentas del ingreso base
-		expect(screen.getByRole("checkbox", { name: /Rentas de autónomos por Volonté/ })).toBeTruthy();
+		expect(screen.getByRole("checkbox", { name: /Reajusta las rentas de autónomos/ })).toBeTruthy();
 		fireEvent.mouseDown(await screen.findByPlaceholderText(/Como ANSES/));
 		fireEvent.click(await screen.findByText("Elliff — CSJN"));
 		fireEvent.click(screen.getByRole("button", { name: /Calcular el haber reajustado/ }));
@@ -406,5 +406,15 @@ describe("pensionDerivadaDeCaja", () => {
 		expect(pensionDerivadaDeCaja({ fallecimiento: "20/5/2019", porcentaje: "75" })).toEqual({ fecha: "2019-05-20", porcentaje: 75 });
 		expect(pensionDerivadaDeCaja({ fallecimiento: "2019-05-20", porcentaje: 0 })).toBeNull();
 		expect(pensionDerivadaDeCaja(undefined)).toBeNull();
+	});
+});
+
+describe("rentas de autónomos del art. 97", () => {
+	it("Volonté por defecto; con «ripte» viaja el método", () => {
+		expect(armarReajuste({ ...OPCIONES_REAJUSTE_INICIALES, volonte: true }).autonomos).toEqual({ volonte: true });
+		expect(armarReajuste({ ...OPCIONES_REAJUSTE_INICIALES, volonte: true, metodoRentas: "ripte" }).autonomos).toEqual({
+			volonte: true,
+			metodo: "ripte",
+		});
 	});
 });
