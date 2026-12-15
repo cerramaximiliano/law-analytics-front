@@ -49,7 +49,12 @@ import {
 	Trash,
 	CalendarAdd,
 } from "iconsax-react";
-import CalculadoraPlazoDialog, { textoVencimiento, VinculoVencimiento } from "sections/apps/calendar/judicial/CalculadoraPlazoDialog";
+import CalculadoraPlazoDialog, {
+	eventoDeVencimiento,
+	textoGracia,
+	textoVencimiento,
+	VinculoVencimiento,
+} from "sections/apps/calendar/judicial/CalculadoraPlazoDialog";
 import { calcularPlazo, formatDia, getCalendarioConfig, plantillaInicial, ResultadoPlazo, TipoPlazo } from "api/calendarioJudicial";
 import { addEvent, deleteEvent } from "store/reducers/events";
 import TabEmptyState from "./TabEmptyState";
@@ -337,6 +342,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 	const [vDesde, setVDesde] = useState("");
 	const [vFecha, setVFecha] = useState("");
 	const [vResultado, setVResultado] = useState<ResultadoPlazo | null>(null);
+	const [vGracia, setVGracia] = useState(false);
 	const [vError, setVError] = useState<string | null>(null);
 	// Calendario de la jurisdicción de la carpeta (el mismo que preselecciona la calculadora).
 	const [vPlantilla, setVPlantilla] = useState<string | null>(null);
@@ -410,7 +416,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 	const tipoPorId = useMemo(() => new Map(tipos.map((t) => [t._id as string, t])), [tipos]);
 	const refrescar = useCallback(() => setReload((n) => n + 1), []);
 
-	// Opción B: con «Vence» abierto, calcula el vencimiento desde la fecha elegida (sin plazo de gracia).
+	// Opción B: con «Vence» abierto, calcula el vencimiento desde la fecha elegida (plazo de gracia opcional).
 	useEffect(() => {
 		if (!venceOn || vModo !== "calcular" || !vPlantilla) return;
 		const n = Number(vDias);
@@ -421,7 +427,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 		}
 		let vigente = true;
 		const t = setTimeout(async () => {
-			const r = await calcularPlazo({ fecha: vDesde, dias: n, tipo: vTipo, plantilla: vPlantilla });
+			const r = await calcularPlazo({ fecha: vDesde, dias: n, tipo: vTipo, plantilla: vPlantilla, ...(vGracia ? { gracia: true } : {}) });
 			if (!vigente) return;
 			if (r.success) {
 				setVResultado(r.data);
@@ -435,7 +441,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 			vigente = false;
 			clearTimeout(t);
 		};
-	}, [venceOn, vModo, vDias, vTipo, vDesde, vPlantilla]);
+	}, [venceOn, vModo, vDias, vTipo, vDesde, vPlantilla, vGracia]);
 
 	const abrirVence = () => {
 		if (venceOn) return setVenceOn(false);
@@ -443,6 +449,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 		setVFecha("");
 		setVResultado(null);
 		setVError(null);
+		setVGracia(false);
 		setVenceOn(true);
 		if (!vPlantilla) getCalendarioConfig(folderId).then((r) => setVPlantilla(plantillaInicial(r.success ? r.data : null)));
 	};
@@ -453,6 +460,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 		if (!venceDia) return null;
 		const groupId = getTeamIdForResource();
 		const dia = diaLocal(venceDia);
+		const cuando = vModo === "calcular" && vResultado ? eventoDeVencimiento(vResultado) : { allDay: true, start: dia, end: dia };
 		const titulo = t.length > 120 ? `${t.slice(0, 117)}…` : t;
 		const detalle =
 			vModo === "calcular" && vResultado ? textoVencimiento(vResultado, titulo).detalle : "Fecha de vencimiento elegida a mano.";
@@ -466,9 +474,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 					title: titulo,
 					description: detalle,
 					color: VENCIMIENTO_COLOR,
-					allDay: true,
-					start: dia,
-					end: dia,
+					...cuando,
 					type: "vencimiento",
 					noteRef: noteId,
 				},
@@ -1272,6 +1278,18 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 											InputLabelProps={{ shrink: true }}
 											sx={{ width: 200, "& .MuiInputBase-root": { bgcolor: "background.paper" } }}
 										/>
+										<FormControlLabel
+											sx={{ ml: 0, "& .MuiFormControlLabel-label": { fontSize: "0.8rem" } }}
+											control={
+												<Checkbox
+													size="small"
+													checked={vGracia}
+													onChange={(e) => setVGracia(e.target.checked)}
+													inputProps={{ "data-testid": "seguimiento-vence-gracia" } as React.InputHTMLAttributes<HTMLInputElement>}
+												/>
+											}
+											label="Con plazo de gracia"
+										/>
 									</>
 								) : (
 									<TextField
@@ -1293,6 +1311,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 								) : venceDia ? (
 									<>
 										<strong>Vence el {formatDia(venceDia)}</strong>
+										{vModo === "calcular" && vResultado && textoGracia(vResultado) ? ` · ${textoGracia(vResultado)}` : ""}
 										{vModo === "calcular" && vResultado
 											? `${
 													vResultado.salteados.length

@@ -69,10 +69,30 @@ export interface VinculoVencimiento {
 const TIPO_TEXTO: Record<TipoPlazo, string> = { habiles: "hábiles", corridos: "corridos" };
 const VENCIMIENTO_COLOR = "#ff4d4f";
 
-const localDate = (day: string) => {
-	const [y, m, d] = day.split("-").map(Number);
-	return new Date(y, m - 1, d);
-};
+const HORAS_TEXTO: Record<number, string> = { 2: "dos", 4: "cuatro" };
+
+/** «con las dos primeras horas, hasta el martes 15/12/2026 a las 9:30», o "" si el cálculo no lleva plazo de gracia. */
+export function textoGracia(r: ResultadoPlazo, { conDia = true } = {}) {
+	if (!r.vencimientoConGracia) return "";
+	const horas = r.gracia ? `las ${HORAS_TEXTO[r.gracia.horas] || r.gracia.horas} primeras horas` : "el plazo de gracia";
+	const hasta = r.gracia ? ` a las ${r.gracia.hasta.replace(/^0/, "")}` : " (primeras horas de despacho)";
+	return `con ${horas}, hasta el ${formatDia(r.vencimientoConGracia, { conDia })}${hasta}`;
+}
+
+/**
+ * Día y horario con que el vencimiento va a la agenda. Con plazo de gracia es el día hábil siguiente, en la franja
+ * de las primeras horas si la plantilla la define; sin gracia, el día del vencimiento entero.
+ */
+export function eventoDeVencimiento(r: ResultadoPlazo): { allDay: boolean; start: Date; end: Date } {
+	const [y, m, d] = (r.vencimientoConGracia || r.vencimiento).split("-").map(Number);
+	if (r.vencimientoConGracia && r.gracia && /^\d{2}:\d{2}$/.test(r.gracia.hasta)) {
+		const [hh, mm] = r.gracia.hasta.split(":").map(Number);
+		const end = new Date(y, m - 1, d, hh, mm);
+		return { allDay: false, start: new Date(end.getTime() - r.gracia.horas * 3600000), end };
+	}
+	const dia = new Date(y, m - 1, d);
+	return { allDay: true, start: dia, end: dia };
+}
 
 /** Texto de la anotación y de la descripción del evento: base del cálculo, para poder revisarlo después. */
 export function textoVencimiento(r: ResultadoPlazo, descripcion: string) {
@@ -89,10 +109,12 @@ export function textoVencimiento(r: ResultadoPlazo, descripcion: string) {
 				.join(", ")}.`
 		: "";
 	const calendario = r.plantilla ? ` Calendario: ${r.plantilla.nombre}.` : "";
+	const tg = textoGracia(r);
+	const gracia = tg ? ` Vence el ${formatDia(r.vencimiento, { conDia: false })}; ${tg}.` : "";
 	return {
 		titulo: que,
-		anotacion: `Vence el ${formatDia(r.vencimiento)}: ${que} — ${base}.${salteados}${calendario}`,
-		detalle: `${base}.${salteados}${calendario}`,
+		anotacion: `Vence el ${formatDia(r.vencimiento)}${tg ? ` (${tg})` : ""}: ${que} — ${base}.${salteados}${calendario}`,
+		detalle: `${base}.${gracia}${salteados}${calendario}`,
 	};
 }
 
@@ -117,6 +139,8 @@ const CalculadoraPlazoDialog = ({
 	const [descripcion, setDescripcion] = useState("");
 	const [crearEvento, setCrearEvento] = useState(true);
 	const [anotar, setAnotar] = useState(true);
+	// Plazo de gracia (primeras horas del día hábil siguiente): opcional, apagado al abrir.
+	const [conGracia, setConGracia] = useState(false);
 
 	// Calendario con el que se cuenta: arranca en el de la jurisdicción de la carpeta y se puede cambiar.
 	const [config, setConfig] = useState<CalendarioConfig | null>(null);
@@ -135,6 +159,7 @@ const CalculadoraPlazoDialog = ({
 		setTipo("habiles");
 		setDescripcion(inicial?.descripcion || "");
 		setCrearEvento(true);
+		setConGracia(false);
 		// Desde una fila: el vencimiento ya queda en la fila; la anotación aparte es opcional.
 		setAnotar(!enlazado);
 		setResultado(null);
@@ -166,7 +191,7 @@ const CalculadoraPlazoDialog = ({
 		const id = ++pedido.current;
 		setCalculando(true);
 		const t = setTimeout(async () => {
-			const r = await calcularPlazo({ fecha, dias: n, tipo, plantilla });
+			const r = await calcularPlazo({ fecha, dias: n, tipo, plantilla, ...(conGracia ? { gracia: true } : {}) });
 			if (id !== pedido.current) return;
 			setCalculando(false);
 			if (r.success) {
@@ -178,7 +203,7 @@ const CalculadoraPlazoDialog = ({
 			}
 		}, 300);
 		return () => clearTimeout(t);
-	}, [open, fecha, dias, tipo, plantilla]);
+	}, [open, fecha, dias, tipo, plantilla, conGracia]);
 
 	const conCarpeta = Boolean(folderId);
 	const guardaAlgo = enlazado || crearEvento || (conCarpeta && anotar);
@@ -192,7 +217,7 @@ const CalculadoraPlazoDialog = ({
 
 		if (crearEvento || enlazado) {
 			const groupId = getTeamIdForResource();
-			const dia = localDate(resultado.vencimiento);
+			const cuando = eventoDeVencimiento(resultado);
 			const r = (await dispatch(
 				addEvent(
 					{
@@ -202,9 +227,7 @@ const CalculadoraPlazoDialog = ({
 						title: txt.titulo,
 						description: txt.detalle,
 						color: VENCIMIENTO_COLOR,
-						allDay: true,
-						start: dia,
-						end: dia,
+						...cuando,
 						type: "vencimiento",
 						...(vinculo?.movementRef ? { movementRef: vinculo.movementRef, movementSource: vinculo.movementSource || "manual" } : {}),
 						...(vinculo?.noteRef ? { noteRef: vinculo.noteRef } : {}),
@@ -233,7 +256,7 @@ const CalculadoraPlazoDialog = ({
 		dispatch(
 			openSnackbar({
 				open: true,
-				message: `Vencimiento del ${formatDia(resultado.vencimiento, { conDia: false })} guardado`,
+				message: `Vencimiento del ${formatDia(resultado.vencimientoConGracia || resultado.vencimiento, { conDia: false })} guardado`,
 				variant: "alert",
 				alert: { color: "success" },
 				close: true,
@@ -336,13 +359,19 @@ const CalculadoraPlazoDialog = ({
 								<Typography variant="h4" sx={{ textTransform: "capitalize" }}>
 									{formatDia(resultado.vencimiento)}
 								</Typography>
+								{resultado.vencimientoConGracia && (
+									<Typography variant="body2" sx={{ mt: 0.5, fontWeight: 600 }} data-testid="calculadora-gracia-resultado">
+										{textoGracia(resultado).replace(/^c/, "C")}. Así va a la agenda.
+									</Typography>
+								)}
 								<Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
 									Empieza a correr el {formatDia(resultado.inicioPlazo, { conDia: false })}
 									{resultado.perfeccionamiento !== resultado.fechaNotificacion &&
 										` (la notificación cayó en día inhábil y se tiene por hecha el ${formatDia(resultado.perfeccionamiento, {
 											conDia: false,
 										})})`}
-									{resultado.prorrogado && ". El plazo terminaba en un día inhábil y pasa al siguiente hábil"}. Sin plazo de gracia.
+									{resultado.prorrogado && ". El plazo terminaba en un día inhábil y pasa al siguiente hábil"}.
+									{!resultado.vencimientoConGracia && " Sin plazo de gracia."}
 								</Typography>
 								{resultado.salteados.length > 0 && (
 									<Box component="ul" sx={{ m: 0, mt: 1, pl: 2.5 }}>
@@ -376,6 +405,16 @@ const CalculadoraPlazoDialog = ({
 					{error && <Alert severity="error">{error}</Alert>}
 
 					<Box>
+						<FormControlLabel
+							control={
+								<Checkbox
+									checked={conGracia}
+									onChange={(e) => setConGracia(e.target.checked)}
+									inputProps={{ "data-testid": "calculadora-gracia" } as React.InputHTMLAttributes<HTMLInputElement>}
+								/>
+							}
+							label="Sumar el plazo de gracia (primeras horas del día hábil siguiente)"
+						/>
 						{enlazado ? (
 							<Typography variant="body2" sx={{ py: 1 }}>
 								Queda enlazado a esta fila del seguimiento y va a la agenda de la carpeta.

@@ -665,7 +665,9 @@ const SeguimientoContent = () => (
 			</Punto>
 			<Punto titulo="Agregale un vencimiento">
 				El botón «Vence» calcula el plazo en días hábiles o corridos, o te deja elegir la fecha, y lo lleva a la agenda. También podés
-				agregarlo después desde el ícono de calendario de cualquier fila.
+				agregarlo después desde el ícono de calendario de cualquier fila. Si tildás «Con plazo de gracia», suma las primeras horas del día
+				hábil siguiente (las dos primeras en la justicia nacional) y la agenda muestra ese día y esa franja: sirve para saber hasta cuándo
+				puede presentar la otra parte.
 			</Punto>
 			<Punto titulo="Corregí después">
 				Con un clic en la letra de la anotación le cambiás la categoría (por ejemplo, un pendiente que ya se cumplió). Desde el menú de la
