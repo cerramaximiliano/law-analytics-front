@@ -73,6 +73,7 @@ import { UiState } from "components/tiptap-extension/ui-state-extension";
 import { DragContextMenu } from "components/tiptap-ui/drag-context-menu";
 import { SlashDropdownMenu } from "components/tiptap-ui/slash-dropdown-menu";
 import { MERGE_FIELD_GROUPS } from "pages/herramientas/editor-poc/mergeFieldsDefs";
+import { resolveMergeFieldsInJson } from "./resolveMergeFields";
 import type { SlashMenuConfig } from "components/tiptap-ui/slash-dropdown-menu/use-slash-dropdown-menu";
 
 // ==============================|| DOCUMENT EDITOR ||============================== //
@@ -121,40 +122,6 @@ const PRINT_CSS = `
 
 const normalizeHtmlForPrint = (html: string) =>
 	html.replace(/<p><\/p>/g, "<p><br></p>").replace(/\t/g, '<span style="display:inline-block;width:2cm"></span>');
-
-/** Reemplaza nodos mergeField con texto resuelto. Si la clave no está en el mapa, conserva el nodo mergeField intacto. */
-function resolveMergeFieldsInJson(
-	node: Record<string, unknown>,
-	resolved: Record<string, string>,
-): Record<string, unknown> | Record<string, unknown>[] {
-	if (node.type === "mergeField") {
-		const key = (node.attrs as Record<string, string>)?.key ?? "";
-		if (resolved[key] !== undefined) {
-			const text = resolved[key];
-			// Si el texto tiene saltos de línea, generar nodos text + hardBreak
-			if (text.includes("\n")) {
-				const nodes: Record<string, unknown>[] = [];
-				text.split("\n").forEach((line, i, arr) => {
-					if (line) nodes.push({ type: "text", text: line });
-					if (i < arr.length - 1) nodes.push({ type: "hardBreak" });
-				});
-				return nodes;
-			}
-			return { type: "text", text };
-		}
-		return node; // mantiene el nodo mergeField para que countPendingFields lo detecte
-	}
-	if (Array.isArray(node.content)) {
-		return {
-			...node,
-			content: (node.content as Record<string, unknown>[]).flatMap((child) => {
-				const result = resolveMergeFieldsInJson(child, resolved);
-				return Array.isArray(result) ? result : [result];
-			}),
-		};
-	}
-	return node;
-}
 
 /** Cuenta cuántos mergeField quedan sin resolver en el JSON */
 function countPendingFields(node: Record<string, unknown>): number {
