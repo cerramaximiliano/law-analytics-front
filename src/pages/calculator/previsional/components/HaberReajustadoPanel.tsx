@@ -378,6 +378,15 @@ export default function HaberReajustadoPanel({
 							</Typography>
 						</Stack>
 					)}
+					{tieneAutonomos && art97 && (
+						<Box sx={{ mt: 1 }}>
+							{casilla(
+								"volonte",
+								"Rentas de autónomos por Volonté",
+								"Cada renta de los 60 meses vale la relación entre el monto de la categoría y el haber mínimo de ese mes (al menos un mínimo), por el haber mínimo a la adquisición.",
+							)}
+						</Box>
+					)}
 					{tieneAutonomos && !art97 && (
 						<Box sx={{ mt: 1 }}>
 							{casilla(
@@ -829,6 +838,7 @@ export default function HaberReajustadoPanel({
 										await onDescargarPdf(
 											respuesta,
 											parametrosDelReajuste(oc, {
+												art97,
 												falloRemuneraciones: nombre(catalogo?.fallosRemuneraciones || [], o.falloRemuneraciones),
 												cadenaRemuneraciones: cadenaActiva
 													? o.cadenaRemuneraciones

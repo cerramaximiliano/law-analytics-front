@@ -261,7 +261,8 @@ export function topeParaRetroactivo(o: Partial<OpcionesReajuste>): Record<string
 export function opcionesArt97(o: OpcionesReajuste): OpcionesReajuste {
 	return {
 		...o,
-		volonte: false,
+		// Volonté sí rige, mes a mes sobre las rentas de los 60 meses del ingreso base: sin elección de años
+		aniosAutonomos: "total",
 		pbu: "no",
 		pbu364: false,
 		sinTopeArt24: false,
@@ -324,6 +325,8 @@ export function parametrosDelReajuste(
 		falloMovilidad?: string | null;
 		confiscatoriedad?: string | null;
 		cadenaRemuneraciones?: string[] | null;
+		/** Retiro por invalidez o pensión directa (art. 97): Volonté va mes a mes sobre las rentas del ingreso base. */
+		art97?: boolean;
 	} = {},
 ): { k: string; v: string }[] {
 	const PBU: Record<string, string> = {
@@ -369,9 +372,11 @@ export function parametrosDelReajuste(
 			? [
 					{
 						k: "Aportes autónomos",
-						v: `Volonté (anteriores a 7/1994)${
-							o.aniosAutonomos === "ultimos180" ? ", últimos 180 meses" : o.aniosAutonomos === "necesarios" ? ", años necesarios" : ""
-						}`,
+						v: nombres.art97
+							? "Volonté: cada renta del ingreso base, por la relación entre el monto de la categoría y el haber mínimo de ese mes"
+							: `Volonté (anteriores a 7/1994)${
+									o.aniosAutonomos === "ultimos180" ? ", últimos 180 meses" : o.aniosAutonomos === "necesarios" ? ", años necesarios" : ""
+							  }`,
 					},
 			  ]
 			: []),

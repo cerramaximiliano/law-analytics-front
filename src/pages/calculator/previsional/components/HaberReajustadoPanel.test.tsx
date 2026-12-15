@@ -356,7 +356,7 @@ describe("haber reajustado: panel", { timeout: 60000 }, () => {
 			/>,
 		);
 		for (const n of [
-			/por Volonté/,
+			/anteriores a 7\/1994 por Volonté/,
 			/Fallo Betancur/,
 			/Tope de 35 años/,
 			/Tope de la PC máxima/,
@@ -367,6 +367,8 @@ describe("haber reajustado: panel", { timeout: 60000 }, () => {
 			expect(screen.queryByRole("checkbox", { name: n })).toBeNull();
 		expect(screen.queryByLabelText(/Reajusta la PBU inicial/)).toBeNull();
 		expect(screen.getByRole("checkbox", { name: /Tope de la remuneración \(art. 9\)/ })).toBeTruthy();
+		// Volonté sí rige en el art. 97: mes a mes sobre las rentas del ingreso base
+		expect(screen.getByRole("checkbox", { name: /Rentas de autónomos por Volonté/ })).toBeTruthy();
 		fireEvent.mouseDown(await screen.findByPlaceholderText(/Como ANSES/));
 		fireEvent.click(await screen.findByText("Elliff — CSJN"));
 		fireEvent.click(screen.getByRole("button", { name: /Calcular el haber reajustado/ }));
