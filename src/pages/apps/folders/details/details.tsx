@@ -243,6 +243,33 @@ const Details = () => {
 			clearInterval(timer);
 		};
 	}, [id, ansesEsperando]);
+	// Al volver a la pestaña del navegador (o a la ventana) se vuelve a consultar en el momento: en segundo plano el
+	// navegador frena los temporizadores, y sin esto la carpeta podía mostrar un estado viejo hasta el próximo ciclo.
+	// Vale también fuera de la espera: una lectura semanal pudo haber empezado o terminado mientras tanto.
+	const hayAnses = !!ansesData;
+	useEffect(() => {
+		if (!id || !hayAnses) return;
+		let vigente = true;
+		let ultima = Date.now();
+		const refrescar = () => {
+			if (document.visibilityState !== "visible" || Date.now() - ultima < 5000) return;
+			ultima = Date.now();
+			getAnsesCarpeta(id)
+				.then((r) => {
+					if (!vigente || !r.data) return;
+					setAnsesData(r.data);
+					setAnsesPack(r.pack);
+				})
+				.catch(() => undefined);
+		};
+		document.addEventListener("visibilitychange", refrescar);
+		window.addEventListener("focus", refrescar);
+		return () => {
+			vigente = false;
+			document.removeEventListener("visibilitychange", refrescar);
+			window.removeEventListener("focus", refrescar);
+		};
+	}, [id, hayAnses]);
 	// Abrir la carpeta la da por vista: resetea el "N sin ver" del listado y la marca «Visto».
 	// Antes solo lo hacía la pestaña Actividad, y desde la lista se entra por Información General
 	// (pedido de Silvia, 10/12/2026). Se repite al entrar a Actividad por si llegó algo con la carpeta abierta.
