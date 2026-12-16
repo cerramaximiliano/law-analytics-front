@@ -68,7 +68,7 @@ export interface ReajusteInput {
 		/** Actis Caporale sobre las rentas actualizadas (fallo «Lichtenstein»): solo con los posteriores por un índice. */
 		lichtenstein?: true;
 		/** Aportes con moratoria: por defecto el método de ANSES. */
-		moratoria?: "junio1994" | "volonte" | "volonte1994";
+		moratoria?: "junio1994" | "volonte";
 		/** Haber mínimo de junio de 1994 por este índice en lugar del haber mínimo de la adquisición. */
 		base?: "isbic" | "isbicAumentos" | "badaro" | "ripte";
 		/** false = la relación de Volonté menor a 1 se deja como sale (por defecto se iguala a 1). */
@@ -90,6 +90,7 @@ export interface TopeEstado {
 }
 
 export type AniosAutonomos = "total" | "ultimos180" | "mejores180" | "necesarios";
+/** `volonte1994` es el nombre anterior de `junio1994` (cálculos guardados): se lee igual. */
 export type ModoMoratoria = "anses" | "junio1994" | "volonte" | "volonte1994";
 export type AutonomosPosteriores = "rentas" | "volonte" | "isbic" | "isbicSolo" | "ripte" | "anses";
 /** Haber mínimo que multiplica la relación de Volonté: el de la adquisición o el de junio de 1994 por un índice. */
@@ -409,7 +410,9 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 						...(o.baseVolonte && o.baseVolonte !== "fad" ? { base: o.baseVolonte } : {}),
 						...(o.pisoVolonte === false ? { pisoMinimo: false as const } : {}),
 						...(o.minimo1969 === "menor" ? { minimoAnterior1969: "menor" as const } : {}),
-						...(o.moratoria && o.moratoria !== "anses" ? { moratoria: o.moratoria } : {}),
+						...(o.moratoria && o.moratoria !== "anses"
+							? { moratoria: o.moratoria === "volonte1994" ? ("junio1994" as const) : o.moratoria }
+							: {}),
 						...(o.lichtenstein && rentasPorIndice(o) ? { lichtenstein: true as const } : {}),
 					},
 			  }
@@ -612,7 +615,7 @@ function lineasDeAutonomos(
 							anses: "Promedio de rentas conforme el método de ANSES",
 							junio1994: "Con el valor de la categoría a junio de 1994",
 							volonte: "Reajustados por Volonté, como el resto",
-							volonte1994: "Por Volonté hasta 6/1994; los posteriores, conforme el método de ANSES",
+							volonte1994: "Con el valor de la categoría a junio de 1994",
 						}[o.moratoria || "anses"],
 					},
 			  ]
@@ -628,6 +631,8 @@ function lineaHaberMaximo(o: OpcionesReajuste): { k: string; v: string }[] {
 		actis_caporale_menor_15: "Se aplica solo si la diferencia con el haber reclamado es menor al 15 % (Actis Caporale)",
 		actis_caporale_menor_15_sino_descuenta:
 			"Se aplica si la diferencia es menor al 15 %; si es mayor, se descuenta el 15 % (Actis Caporale)",
+		menor_15_sino_art9_inc2:
+			"Se aplica si la diferencia es menor al 15 %; si es mayor, la deducción del art. 9 inc. 2 (15 % de lo que excede el máximo)",
 	}[o.topeTipo || "no"];
 	if (!tipo) return [];
 	const evaluacion =

@@ -529,14 +529,13 @@ export default function HaberReajustadoPanel({
 											select
 											size="small"
 											sx={{ mt: 0.5, minWidth: 240 }}
-											value={o.moratoria || "anses"}
+											value={o.moratoria === "volonte1994" ? "junio1994" : o.moratoria || "anses"}
 											onChange={(e) => cambiar({ moratoria: e.target.value as OpcionesReajuste["moratoria"] })}
 											inputProps={{ "aria-label": "Aportes pagados con moratoria" }}
 										>
 											<MenuItem value="anses">Moratoria: conforme el método de ANSES</MenuItem>
 											<MenuItem value="junio1994">Moratoria: valor de la categoría a 6/1994</MenuItem>
 											<MenuItem value="volonte">Moratoria: también por Volonté</MenuItem>
-											<MenuItem value="volonte1994">Moratoria: por Volonté solo hasta 6/1994</MenuItem>
 										</TextField>
 									)}
 								</Box>
