@@ -534,7 +534,7 @@ export default function HaberReajustadoPanel({
 											inputProps={{ "aria-label": "Aportes pagados con moratoria" }}
 										>
 											<MenuItem value="anses">Moratoria: conforme el método de ANSES</MenuItem>
-											<MenuItem value="junio1994">Moratoria: valor de la categoría a 6/1994</MenuItem>
+											<MenuItem value="junio1994">Moratoria: a valor histórico (hasta 6/1994, el de junio de 1994)</MenuItem>
 											<MenuItem value="volonte">Moratoria: también por Volonté</MenuItem>
 										</TextField>
 									)}

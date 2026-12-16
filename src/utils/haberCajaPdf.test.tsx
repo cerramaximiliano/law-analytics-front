@@ -173,9 +173,13 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 				parametrosDelReajuste({ ...o, volonte: true, moratoria }, { tieneAutonomos: true, tieneMoratoria: true }).map((x) => [x.k, x.v]),
 			);
 		expect(mor()["Aportes pagados con moratoria"]).toBe("Promedio de rentas conforme el método de ANSES");
-		expect(mor("junio1994")["Aportes pagados con moratoria"]).toBe("Con el valor de la categoría a junio de 1994");
+		expect(mor("junio1994")["Aportes pagados con moratoria"]).toBe(
+			"A valor histórico (hasta 6/1994, el valor de la categoría a junio de 1994)",
+		);
 		// nombre anterior de «junio1994» en cálculos guardados
-		expect(mor("volonte1994")["Aportes pagados con moratoria"]).toBe("Con el valor de la categoría a junio de 1994");
+		expect(mor("volonte1994")["Aportes pagados con moratoria"]).toBe(
+			"A valor histórico (hasta 6/1994, el valor de la categoría a junio de 1994)",
+		);
 		// art. 97: solo los topes de las remuneraciones
 		expect(parametrosDelReajuste(o, { art97: true }).filter((x) => /^Tope de/.test(x.k))).toHaveLength(2);
 	});

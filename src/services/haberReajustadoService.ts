@@ -620,9 +620,9 @@ function lineasDeAutonomos(
 						k: "Aportes pagados con moratoria",
 						v: {
 							anses: "Promedio de rentas conforme el método de ANSES",
-							junio1994: "Con el valor de la categoría a junio de 1994",
+							junio1994: "A valor histórico (hasta 6/1994, el valor de la categoría a junio de 1994)",
 							volonte: "Reajustados por Volonté, como el resto",
-							volonte1994: "Con el valor de la categoría a junio de 1994",
+							volonte1994: "A valor histórico (hasta 6/1994, el valor de la categoría a junio de 1994)",
 						}[o.moratoria || "anses"],
 					},
 			  ]
