@@ -35,6 +35,7 @@ import {
 	MenuBoard,
 } from "iconsax-react";
 import { useState } from "react";
+import { MIXED_VALUE, selectorValue, textStyleValuesInRange } from "./textStyleSelection";
 
 // ==============================|| EDITOR TOOLBAR ||============================== //
 
@@ -64,6 +65,15 @@ export const FONT_FAMILIES = [
 
 // Un texto pegado puede traer otra fuente (Calibri, Cambria…): se muestra por su primer nombre.
 const fontLabel = (value: string) => FONT_FAMILIES.find((f) => f.value === value)?.label || value.split(",")[0].replace(/["']/g, "").trim();
+
+// Con texto seleccionado se miran todos los tramos: si mezclan valores el selector queda en
+// «Varias» y cualquier opción que se elija se aplica.
+const currentTextStyle = (editor: Editor, attr: "fontFamily" | "fontSize", fallback: string): string => {
+	const atCursor = (editor.getAttributes("textStyle")?.[attr] as string | undefined) || fallback;
+	const { from, to, empty } = editor.state.selection;
+	if (empty) return atCursor;
+	return selectorValue(textStyleValuesInRange(editor.state.doc, from, to, attr, fallback), atCursor);
+};
 
 const LINE_HEIGHTS = [
 	{ value: "1", label: "Simple" },
@@ -95,11 +105,16 @@ const EditorToolbar = ({ editor, onExportPdf }: EditorToolbarProps) => {
 	const [colorAnchor, setColorAnchor] = useState<HTMLButtonElement | null>(null);
 	const colorInputRef = useRef<HTMLInputElement>(null);
 
-	const { canUndo, canRedo } = useEditorState({
+	// El tipo y el tamaño de letra van en el selector para que la barra se vuelva a dibujar cuando
+	// cambian con el cursor o la selección: si no, el desplegable quedaba mostrando un valor viejo y
+	// elegir ese mismo valor no aplicaba nada.
+	const { canUndo, canRedo, fontFamilyValue, fontSizeValue } = useEditorState({
 		editor,
 		selector: (ctx) => ({
 			canUndo: ctx.editor.can().undo(),
 			canRedo: ctx.editor.can().redo(),
+			fontFamilyValue: currentTextStyle(ctx.editor, "fontFamily", ""),
+			fontSizeValue: currentTextStyle(ctx.editor, "fontSize", "12"),
 		}),
 	});
 
@@ -126,12 +141,9 @@ const EditorToolbar = ({ editor, onExportPdf }: EditorToolbarProps) => {
 		return "left";
 	};
 
-	const getCurrentFontSize = () => {
-		const attrs = editor.getAttributes("textStyle");
-		return attrs?.fontSize ?? "12";
-	};
+	const getCurrentFontSize = () => fontSizeValue;
 
-	const getCurrentFontFamily = (): string => editor.getAttributes("textStyle")?.fontFamily ?? "";
+	const getCurrentFontFamily = (): string => fontFamilyValue;
 
 	const getParagraphAttrs = () => {
 		const p = editor.getAttributes("paragraph");
@@ -208,10 +220,11 @@ const EditorToolbar = ({ editor, onExportPdf }: EditorToolbarProps) => {
 							editor.chain().focus().unsetFontFamily().run();
 						}
 					}}
-					renderValue={(val) => <span style={{ fontSize: "0.75rem" }}>{fontLabel(val as string)}</span>}
+					renderValue={(val) => <span style={{ fontSize: "0.75rem" }}>{val === MIXED_VALUE ? "Varias" : fontLabel(val as string)}</span>}
 					inputProps={{ "aria-label": "Tipo de letra" }}
 					sx={{ fontSize: "0.75rem", height: 28, minWidth: 128 }}
 				>
+					<MenuItem value={MIXED_VALUE} sx={{ display: "none" }} />
 					{FONT_FAMILIES.map((f) => (
 						<MenuItem key={f.label} value={f.value} sx={{ fontSize: "0.8rem", fontFamily: f.value || '"Times New Roman", Times, serif' }}>
 							{f.label}
@@ -224,6 +237,7 @@ const EditorToolbar = ({ editor, onExportPdf }: EditorToolbarProps) => {
 			<Select
 				size="small"
 				value={getCurrentFontSize()}
+				renderValue={(val) => (val === MIXED_VALUE ? "—" : (val as string))}
 				onChange={(e) => {
 					const val = e.target.value as string;
 					if (val) {
@@ -234,6 +248,7 @@ const EditorToolbar = ({ editor, onExportPdf }: EditorToolbarProps) => {
 				}}
 				sx={{ fontSize: "0.75rem", height: 28, minWidth: 60 }}
 			>
+				<MenuItem value={MIXED_VALUE} sx={{ display: "none" }} />
 				{FONT_SIZES.map((s) => (
 					<MenuItem key={s} value={s} sx={{ fontSize: "0.75rem" }}>
 						{s}

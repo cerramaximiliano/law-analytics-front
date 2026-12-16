@@ -19,7 +19,7 @@ import {
 } from "@mui/material";
 import { Add, Trash } from "iconsax-react";
 import { useFormikContext } from "formik";
-import { AYUDA_HABER_PURO, AYUDA_PISO_82, MONEDAS_HABER, PISOS_PERCIBIDO, pisoNormalizado } from "services/previsionalService";
+import { ayudaHaberPuro, AYUDA_PISO_82, MONEDAS_HABER, PISOS_PERCIBIDO, pisoNormalizado } from "services/previsionalService";
 import NumberField from "components/UI/NumberField";
 import DateInputField from "components/UI/DateInputField";
 import PercibidosMensuales from "./components/PercibidosMensuales";
@@ -123,7 +123,7 @@ export default function SecondForm({ formField }: SecondFormProps) {
 									name={importeReajuste.name}
 									InputProps={{ startAdornment: "$" }}
 								/>
-								<FormHelperText>{AYUDA_HABER_PURO}</FormHelperText>
+								<FormHelperText>{ayudaHaberPuro(values.prestacion)}</FormHelperText>
 							</Grid>
 
 							<Grid item xs={12} md={6}>
@@ -254,7 +254,7 @@ export default function SecondForm({ formField }: SecondFormProps) {
 							name={haberReclamado.name}
 							InputProps={{ startAdornment: "$" }}
 						/>
-						<FormHelperText>{AYUDA_HABER_PURO}</FormHelperText>
+						<FormHelperText>{ayudaHaberPuro(values.prestacion)}</FormHelperText>
 					</Grid>
 
 					<Grid item xs={12} md={6}>

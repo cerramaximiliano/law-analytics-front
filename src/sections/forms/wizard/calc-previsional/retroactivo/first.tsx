@@ -21,7 +21,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { DocumentText } from "iconsax-react";
 import { useFormikContext } from "formik";
-import { AYUDA_HABER_PURO, MONEDAS_HABER } from "services/previsionalService";
+import { ayudaHaberPuro, MONEDAS_HABER } from "services/previsionalService";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import NumberField from "components/UI/NumberField";
@@ -36,6 +36,8 @@ const esLocale = esES.components.MuiLocalizationProvider.defaultProps.localeText
 const PRESTACIONES = [
 	{ value: "jubilacion_ordinaria", label: "Jubilación Ordinaria" },
 	{ value: "pension_derivada", label: "Pensión derivada" },
+	{ value: "retiro_invalidez", label: "Retiro por invalidez" },
+	{ value: "pension_directa", label: "Pensión directa (art. 97)" },
 ];
 
 const OBRAS_SOCIALES = [{ value: "inssjyp_pami", label: "INSSJyP (PAMI)" }];
@@ -271,7 +273,7 @@ export default function FirstForm({ formField, folder, onFolderChange }: FirstFo
 						name={haberPagadoAnses.name}
 						InputProps={{ startAdornment: "$" }}
 					/>
-					<FormHelperText>{AYUDA_HABER_PURO}</FormHelperText>
+					<FormHelperText>{ayudaHaberPuro(values.prestacion)}</FormHelperText>
 				</Grid>
 				<Grid item xs={12} md={6}>
 					<InputLabel>{haberPagadoAl.label} *</InputLabel>
