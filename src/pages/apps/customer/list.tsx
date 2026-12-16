@@ -95,6 +95,9 @@ import {
 } from "store/reducers/contacts";
 import { useTeam } from "contexts/TeamContext";
 import ImportContactsDialog from "sections/apps/customer/ImportContactsDialog";
+import FiltrosPorCampo from "components/shared/FiltrosPorCampo";
+import { CampoFiltro, SeleccionFiltros, aplicarFiltros, sinGenero, tipoPersona } from "utils/filtrosPorCampo";
+import { exportarExcel, aFecha, ColumnaExcel } from "utils/exportarExcel";
 import { fetchUserStats } from "store/reducers/userStats";
 import { Contact } from "types/contact";
 import { GuideContacts } from "components/guides";
@@ -119,7 +122,23 @@ interface Props {
 	origen: CategoriaOrigen | "todos";
 	setOrigen: (o: CategoriaOrigen | "todos") => void;
 	conteoOrigen: Record<CategoriaOrigen, number>;
+	/** Botón de filtros por campo (lo arma la página, que es quien filtra). */
+	filtros?: React.ReactNode;
 }
+
+const lista = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : v ? [String(v)] : []);
+
+// Campos filtrables de contactos (los mismos por los que se puede ordenar, sin los que son únicos por contacto).
+const CAMPOS_FILTRO_CONTACTOS: CampoFiltro<Contact>[] = [
+	{ id: "type", label: "Tipo", valores: (c) => lista(c.type), equivalencia: tipoPersona },
+	{ id: "role", label: "Rol", valores: (c) => lista(c.role).flatMap((r) => r.split(",")), orden: "cantidad" },
+	{ id: "state", label: "Provincia", valores: (c) => lista(c.state) },
+	{ id: "city", label: "Ciudad", valores: (c) => lista(c.city) },
+	{ id: "status", label: "Estado civil", valores: (c) => lista(c.status), equivalencia: sinGenero },
+	{ id: "fiscal", label: "Condición fiscal", valores: (c) => lista(c.fiscal) },
+	{ id: "nationality", label: "Nacionalidad", valores: (c) => lista(c.nationality), equivalencia: sinGenero },
+	{ id: "activity", label: "Actividad", valores: (c) => lista(c.activity), orden: "cantidad" },
+];
 
 function ReactTable({
 	columns,
@@ -135,6 +154,7 @@ function ReactTable({
 	origen,
 	setOrigen,
 	conteoOrigen,
+	filtros,
 }: Props) {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
@@ -372,6 +392,22 @@ function ReactTable({
 		}));
 	}, [selectedFlatRows, data]);
 
+	// Excel (16/12/2026): lo que se ve en la lista —búsqueda, filtros y orden aplicados, todas las páginas— o lo
+	// seleccionado. Mismas columnas que el CSV, con la fecha de nacimiento como fecha.
+	const exportarContactosExcel = () => {
+		const fuente: Contact[] =
+			selectedFlatRows.length > 0 ? selectedFlatRows.map((d: Row<Contact>) => d.original) : rows.map((r: Row<Contact>) => r.original);
+		const texto = (k: keyof Contact) => (c: Contact) => {
+			const v: any = c[k];
+			return Array.isArray(v) ? v.join(", ") : v ?? "";
+		};
+		const columnasExcel: ColumnaExcel<Contact>[] = csvHeaders.map((h) => ({
+			titulo: h.label,
+			valor: h.key === "birthDate" ? (c: Contact) => aFecha(c.birthDate) : texto(h.key as keyof Contact),
+		}));
+		exportarExcel(fuente, columnasExcel, `contactos-${new Date().toISOString().slice(0, 10)}`, "Contactos");
+	};
+
 	if (!isColumnsReady || isLoading) {
 		return (
 			<>
@@ -452,7 +488,10 @@ function ReactTable({
 							<GlobalFilter preGlobalFilteredRows={preGlobalFilteredRows} globalFilter={globalFilter} setGlobalFilter={setGlobalFilter} />
 						</Box>
 
-						<Box sx={brandedInputSx}>{origenSelect}</Box>
+						<Stack direction="row" spacing={1} alignItems="center">
+							<Box sx={{ flex: 1, ...brandedInputSx }}>{origenSelect}</Box>
+							{filtros}
+						</Stack>
 
 						{/* Fila 2: Agregar contacto + overflow */}
 						<Stack direction="row" spacing={1} alignItems="center">
@@ -529,6 +568,7 @@ function ReactTable({
 							<SortingSelect sortBy={sortBy.id} setSortBy={setSortBy} allColumns={allColumns} />
 						</Box>
 						<Box sx={{ minWidth: 215, ...brandedInputSx }}>{origenSelect}</Box>
+						{filtros}
 
 						{/* Grupo 4: Búsqueda y utilidades — alineado a la derecha */}
 						<Stack direction="row" spacing={1} alignItems="center" sx={{ flex: 1, justifyContent: "flex-end" }}>
@@ -556,6 +596,18 @@ function ReactTable({
 					transformOrigin={{ vertical: "top", horizontal: "right" }}
 					slotProps={{ paper: { sx: { minWidth: 200 } } }}
 				>
+					<MenuItem
+						data-testid="contactos-exportar-excel"
+						onClick={() => {
+							handleOverflowClose();
+							exportarContactosExcel();
+						}}
+					>
+						<ListItemIcon>
+							<DocumentDownload variant="Bulk" size={18} />
+						</ListItemIcon>
+						<ListItemText>Exportar Excel</ListItemText>
+					</MenuItem>
 					<MenuItem
 						onClick={() => {
 							handleOverflowClose();
@@ -939,9 +991,15 @@ const CustomerListPage = () => {
 	const [importOpen, setImportOpen] = useState(false);
 	const [origen, setOrigen] = useState<CategoriaOrigen | "todos">("todos");
 	const conteoOrigen = useMemo(() => contarPorOrigen(contacts || []), [contacts]);
-	const contactosFiltrados = useMemo(
-		() => (origen === "todos" ? contacts : (contacts || []).filter((c: Contact) => categoriaOrigen(c) === origen)),
+	const contactosPorOrigen = useMemo(
+		() => (origen === "todos" ? contacts || [] : (contacts || []).filter((c: Contact) => categoriaOrigen(c) === origen)),
 		[contacts, origen],
+	);
+	// Filtros por campo (16/12/2026): los campos por los que se puede ordenar, también como filtro de varios valores.
+	const [filtrosCampo, setFiltrosCampo] = useState<SeleccionFiltros>({});
+	const contactosFiltrados = useMemo(
+		() => aplicarFiltros(contactosPorOrigen, CAMPOS_FILTRO_CONTACTOS, filtrosCampo),
+		[contactosPorOrigen, filtrosCampo],
 	);
 
 	const handleRefreshData = useCallback(async () => {
@@ -1553,6 +1611,16 @@ const CustomerListPage = () => {
 						origen={origen}
 						setOrigen={setOrigen}
 						conteoOrigen={conteoOrigen}
+						filtros={
+							<FiltrosPorCampo
+								campos={CAMPOS_FILTRO_CONTACTOS}
+								filas={contactosPorOrigen}
+								seleccion={filtrosCampo}
+								onChange={setFiltrosCampo}
+								resultado={contactosFiltrados.length}
+								testId="contactos-filtros"
+							/>
+						}
 						handleAdd={canCreate ? handleAddContact : undefined}
 						handleArchiveSelected={canUpdate ? handleArchiveSelected : undefined}
 						handleOpenArchivedModal={handleOpenArchivedModal}

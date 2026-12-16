@@ -182,15 +182,20 @@ const ImportExportContent = () => {
 				<Stack spacing={1.5}>
 					<Box display="flex" alignItems="center">
 						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
-						<Typography>Desde la vista principal de contactos, selecciona los contactos a exportar</Typography>
+						<Typography>
+							Filtrá la lista con el buscador, «Origen» y «Filtros» (tipo, rol, provincia, ciudad, estado civil y más; podés elegir varios
+							valores en cada uno), o seleccioná los contactos que quieras
+						</Typography>
 					</Box>
 					<Box display="flex" alignItems="center">
 						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
-						<Typography>Abrí el menú «Más opciones» (los tres puntos) y elegí «Exportar CSV»</Typography>
+						<Typography>Abrí el menú «Más opciones» (los tres puntos) y elegí «Exportar Excel» (o «Exportar CSV»)</Typography>
 					</Box>
 					<Box display="flex" alignItems="center">
 						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
-						<Typography>Se descarga un archivo CSV que podés abrir con Excel; si no seleccionaste ninguno, salen todos</Typography>
+						<Typography>
+							Se descarga una planilla con lo que ves en la lista, en el orden elegido; si seleccionaste contactos, solo esos
+						</Typography>
 					</Box>
 				</Stack>
 			</Box>

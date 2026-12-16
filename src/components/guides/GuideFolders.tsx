@@ -515,7 +515,7 @@ const ManagementContent = () => {
 					<Box display="flex" alignItems="center">
 						<DocumentText size={20} style={{ marginRight: "8px", color: theme.palette.info.main }} />
 						<Typography>
-							<strong>Exportar CSV:</strong> Exporta la lista de carpetas como archivo CSV para su uso en otras aplicaciones
+							<strong>Exportar:</strong> Descarga la lista de carpetas en Excel, CSV o PDF, con los filtros y las columnas visibles
 						</Typography>
 					</Box>
 				</Stack>
@@ -997,7 +997,7 @@ const PracticalTipsContent = () => {
 					</Box>
 					<Box display="flex" alignItems="center">
 						<DocumentText size={20} style={{ marginRight: "8px", color: theme.palette.success.main }} />
-						<Typography>Exporta regularmente tus carpetas a CSV como respaldo adicional o para compartir con colaboradores</Typography>
+						<Typography>Exporta regularmente tus carpetas a Excel como respaldo adicional o para compartir con colaboradores</Typography>
 					</Box>
 					<Box display="flex" alignItems="center">
 						<DocumentUpload size={20} style={{ marginRight: "8px", color: theme.palette.success.main }} />
