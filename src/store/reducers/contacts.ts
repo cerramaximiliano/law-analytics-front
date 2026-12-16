@@ -338,7 +338,7 @@ export const getContactsByUserId =
 			dispatch({ type: SET_CONTACT_LOADING });
 			// Campos optimizados para listas y vistas resumidas
 			const fields =
-				"_id,name,lastName,email,phone,role,type,address,city,state,zipCode,company,status,folderIds,importSource,intervinienteRef";
+				"_id,name,lastName,email,phone,role,type,address,city,state,zipCode,company,status,folderIds,importSource,intervinienteRef,birthDate,notes,importInfo";
 			const params: Record<string, string> = { fields };
 
 			// Si se solicita count de archivados por folder, agregarlo
@@ -381,7 +381,7 @@ export const getContactsByGroupId =
 
 			// Campos optimizados para listas y vistas resumidas
 			const fields =
-				"_id,name,lastName,email,phone,role,type,address,city,state,zipCode,company,status,folderIds,importSource,intervinienteRef";
+				"_id,name,lastName,email,phone,role,type,address,city,state,zipCode,company,status,folderIds,importSource,intervinienteRef,birthDate,notes,importInfo";
 
 			const params: Record<string, any> = {
 				archived,
@@ -665,7 +665,7 @@ export const getArchivedContactsByUserId =
 			dispatch({ type: SET_ARCHIVED_CONTACT_LOADING });
 			// Campos optimizados para listas y vistas resumidas
 			const fields =
-				"_id,name,lastName,email,phone,role,type,address,city,state,zipCode,company,status,folderIds,importSource,intervinienteRef";
+				"_id,name,lastName,email,phone,role,type,address,city,state,zipCode,company,status,folderIds,importSource,intervinienteRef,birthDate,notes,importInfo";
 
 			const params: Record<string, any> = {
 				archived: true,

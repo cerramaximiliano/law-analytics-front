@@ -8,6 +8,7 @@ import {
 	limpiarMatriz,
 	nombresDeColumnas,
 	tieneEncabezado,
+	origenDeContacto,
 } from "./contactImport";
 
 describe("leerDelimitado", () => {
@@ -87,5 +88,15 @@ describe("armarFilas y encabezado", () => {
 				[null, "", undefined as unknown as string],
 			]),
 		).toEqual([["20123456786", "", "2026-01-05"]]);
+	});
+});
+
+describe("origenDeContacto", () => {
+	it("describe de dónde y cuándo se importó; nada si se cargó a mano", () => {
+		expect(origenDeContacto({ importSource: "archivo", importInfo: { origen: "lex-doctor", fecha: "2026-12-16T15:00:00.000Z" } })).toBe(
+			"Importado de Lex Doctor el 16/12/2026",
+		);
+		expect(origenDeContacto({ importSource: "archivo" })).toBe("Importado de un archivo");
+		expect(origenDeContacto({ importSource: "manual" })).toBeNull();
 	});
 });

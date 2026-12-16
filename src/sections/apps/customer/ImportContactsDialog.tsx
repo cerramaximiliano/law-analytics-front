@@ -29,6 +29,7 @@ import {
 	PLANTILLA_CSV,
 	armarFilas,
 	decodificar,
+	type OrigenImportacion,
 	esFichaLex,
 	fichasLexATabla,
 	emparejar,
@@ -101,6 +102,7 @@ const ImportContactsDialog: React.FC<Props> = ({ open, onClose, onImported }) =>
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [paso, setPaso] = useState<"archivo" | "columnas" | "revisar" | "listo">("archivo");
 	const [archivo, setArchivo] = useState("");
+	const [origen, setOrigen] = useState<OrigenImportacion>("csv");
 	const [matriz, setMatriz] = useState<string[][]>([]);
 	const [conEncabezado, setConEncabezado] = useState(true);
 	const [emparejado, setEmparejado] = useState<Emparejado>({});
@@ -148,7 +150,8 @@ const ImportContactsDialog: React.FC<Props> = ({ open, onClose, onImported }) =>
 				}
 				crudo = leerXlsViejo(buffer);
 			}
-			if (crudo) m = esFichaLex(crudo) ? fichasLexATabla(crudo) : limpiarMatriz(crudo);
+			const esLex = !!crudo && esFichaLex(crudo);
+			if (crudo) m = esLex ? fichasLexATabla(crudo) : limpiarMatriz(crudo);
 			else m = leerDelimitado(decodificar(await file.arrayBuffer()));
 			if (!m.length) return setError("El archivo no tiene filas.");
 			const encabezado = tieneEncabezado(m);
@@ -156,6 +159,7 @@ const ImportContactsDialog: React.FC<Props> = ({ open, onClose, onImported }) =>
 				return setError(`El archivo tiene más de ${MAX_FILAS} contactos. Dividilo en partes e importalas de a una.`);
 			}
 			setArchivo(file.name);
+			setOrigen(esLex ? "lex-doctor" : crudo ? "excel" : "csv");
 			setMatriz(m);
 			setConEncabezado(encabezado);
 			setEmparejado(encabezado ? emparejar(m[0]) : {});
@@ -173,7 +177,7 @@ const ImportContactsDialog: React.FC<Props> = ({ open, onClose, onImported }) =>
 		try {
 			const res = await axios.post(
 				`${API}/api/contacts/import`,
-				{ filas, dryRun, incluirDuplicados: conDuplicados },
+				{ filas, dryRun, incluirDuplicados: conDuplicados, origen, archivo },
 				{ headers: getRequestHeaders(), withCredentials: true },
 			);
 			setResumen(res.data);

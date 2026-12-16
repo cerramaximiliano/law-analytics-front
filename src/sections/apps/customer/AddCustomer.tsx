@@ -342,9 +342,11 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 				...(values.zipCode?.trim() && { zipCode: values.zipCode.trim() }),
 				...(values.email?.trim() && { email: values.email.trim() }),
 				...(values.nationality?.trim() && { nationality: values.nationality.trim() }),
-				// Se mandan siempre: al editar tienen que poder vaciarse.
-				birthDate: values.type === "Jurídica" ? "" : values.birthDate?.trim() || "",
-				notes: values.notes?.trim() || "",
+				// Se mandan si tienen valor o si lo tenían: al editar tienen que poder vaciarse.
+				...((values.birthDate?.trim() || customer?.birthDate) && {
+					birthDate: values.type === "Jurídica" ? "" : values.birthDate?.trim() || "",
+				}),
+				...((values.notes?.trim() || customer?.notes) && { notes: values.notes?.trim() || "" }),
 				...(values.document?.trim() && { document: values.document.trim() }),
 				...(values.cuit?.trim() && { cuit: values.cuit.trim() }),
 				...(values.status?.trim() && { status: values.status.trim() }),

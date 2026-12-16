@@ -289,6 +289,18 @@ export function fichasLexATabla(crudo: unknown[][]): string[][] {
 	return tabla;
 }
 
+export type OrigenImportacion = "lex-doctor" | "excel" | "csv";
+const ORIGENES: Record<OrigenImportacion, string> = { "lex-doctor": "Lex Doctor", excel: "Excel", csv: "CSV" };
+
+/** «Importado de Lex Doctor el 16/12/2026», o null si el contacto no vino de un archivo. */
+export function origenDeContacto(c: { importSource?: string; importInfo?: { origen?: string; fecha?: string } } | null | undefined) {
+	if (!c || c.importSource !== "archivo") return null;
+	const de = ORIGENES[c.importInfo?.origen as OrigenImportacion] || "un archivo";
+	const d = c.importInfo?.fecha ? new Date(c.importInfo.fecha) : null;
+	const fecha = d && !isNaN(d.getTime()) ? d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
+	return `Importado de ${de}${fecha ? ` el ${fecha}` : ""}`;
+}
+
 export const PLANTILLA_CSV =
 	"﻿Nombre;Apellido;CUIT;DNI;Email;Teléfono;Domicilio;Localidad;Provincia;Código postal;Rol\r\n" +
 	"María;Gómez;27-23456789-1;23456789;maria@ejemplo.com;11 5555-5555;Av. Siempre Viva 123;CABA;CABA;1425;Cliente\r\n";
