@@ -247,7 +247,7 @@ export default function HaberReajustadoPanel({
 			>
 				<MenuItem value="aplica">Se aplica siempre</MenuItem>
 				<MenuItem value="si15">Solo si la quita no supera el 15 % (Actis Caporale)</MenuItem>
-				<MenuItem value="descuenta15">Si la quita supera el 15 %, descuenta el 15 %</MenuItem>
+				<MenuItem value="descuenta15">Si la quita supera el 15 %, descuenta el 15 % {clave === "art9" ? "de la remuneración" : "del tope de la PC"}</MenuItem>
 				{clave === "art26" && <MenuItem value="menos15dif">Descuenta el 15 % de lo que excede el tope</MenuItem>}
 			</TextField>
 		);
