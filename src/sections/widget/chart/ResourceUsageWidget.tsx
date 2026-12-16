@@ -4,7 +4,7 @@ import { Box, Stack, Typography, LinearProgress, Chip, Skeleton, Tooltip } from 
 import { alpha, useTheme } from "@mui/material/styles";
 import MainCard from "components/MainCard";
 import Avatar from "components/@extended/Avatar";
-import { FolderOpen, Profile2User, Calculator, StatusUp, TickCircle, Add, Warning2, ArrowRight2 } from "iconsax-react";
+import { FolderOpen, Profile2User, Calculator, StatusUp, TickCircle, Add, Warning2, ArrowRight2, Driver, People } from "iconsax-react";
 import { useSelector, dispatch } from "store";
 import { fetchUserStats } from "store/reducers/userStats";
 import { cleanPlanDisplayName } from "utils/planPricingUtils";
@@ -29,7 +29,7 @@ const PJSALTA_LOGO_URL =
 
 // ==============================|| TYPES ||============================== //
 
-type ResourceType = "folders" | "contacts" | "calculators";
+type ResourceType = "folders" | "contacts" | "calculators" | "storage" | "teamMembers";
 
 interface ResourceUsageBarProps {
 	resourceType: ResourceType;
@@ -49,6 +49,8 @@ interface ResourceUsageBarProps {
 
 interface ResourceUsageWidgetProps {
 	title?: string;
+	/** Suma la fila de almacenamiento (en Suscripción; el Inicio ya tiene su propio cuadro). */
+	conAlmacenamiento?: boolean;
 }
 
 // Estado funcional de la pill — define la afordancia y el indicador visual.
@@ -79,7 +81,22 @@ const RESOURCE_CONFIG: Record<ResourceType, { label: string; icon: React.ReactNo
 	folders: { label: "Carpetas", icon: <FolderOpen variant="Bold" size={18} /> },
 	contacts: { label: "Contactos", icon: <Profile2User variant="Bold" size={18} /> },
 	calculators: { label: "Calculadoras", icon: <Calculator variant="Bold" size={18} /> },
+	storage: { label: "Almacenamiento", icon: <Driver variant="Bold" size={18} /> },
+	teamMembers: { label: "Integrantes", icon: <People variant="Bold" size={18} /> },
 };
+
+/** Uso y límite de un recurso. Almacenamiento en MB (el uso llega en bytes); integrantes solo en equipo. */
+const usoDe = (type: ResourceType, userStats: any): { count: number; limit: number } => {
+	if (type === "storage")
+		return { count: (userStats?.storage?.total ?? 0) / (1024 * 1024), limit: userStats?.planInfo?.limits?.storage ?? 0 };
+	return { count: userStats?.counts?.[type] ?? 0, limit: userStats?.planInfo?.limits?.[type] ?? 0 };
+};
+
+/** «100,8 / 200 MB» para almacenamiento; «12 / 1000» para el resto. */
+const usoTexto = (type: ResourceType, count: number, limit: number) =>
+	type === "storage"
+		? `${count.toLocaleString("es-AR", { maximumFractionDigits: 1 })} / ${limit.toLocaleString("es-AR")} MB`
+		: `${count} / ${limit}`;
 
 const getUsageColor = (percentage: number): "primary" | "warning" | "error" => {
 	if (percentage < 80) return "primary";
@@ -583,8 +600,7 @@ export const ResourceUsageBar = ({
 	}, [userStats?.planInfo, loading]);
 
 	const config = RESOURCE_CONFIG[resourceType];
-	const count = userStats?.counts?.[resourceType] ?? 0;
-	const limit = userStats?.planInfo?.limits?.[resourceType] ?? 0;
+	const { count, limit } = usoDe(resourceType, userStats);
 	const isUnlimited = limit === 0;
 	const percentage = isUnlimited ? 0 : Math.min((count / limit) * 100, 100);
 	const color = getUsageColor(percentage);
@@ -641,7 +657,10 @@ export const ResourceUsageBar = ({
 				) : (
 					<>
 						<Tooltip
-							title={`${isFolders ? "Carpetas activas del plan" : config.label}: ${count} de ${limit} (${Math.round(percentage)}%)`}
+							title={`${isFolders ? "Carpetas activas del plan" : config.label}: ${usoTexto(resourceType, count, limit).replace(
+								" / ",
+								" de ",
+							)} (${Math.round(percentage)}%)`}
 							placement="top"
 						>
 							<LinearProgress
@@ -672,7 +691,7 @@ export const ResourceUsageBar = ({
 								color="text.secondary"
 								sx={{ minWidth: 55, textAlign: "right", cursor: "default", fontVariantNumeric: "tabular-nums" }}
 							>
-								{count} / {limit}
+								{usoTexto(resourceType, count, limit)}
 							</Typography>
 						</Tooltip>
 					</>
@@ -689,7 +708,7 @@ export const ResourceUsageBar = ({
 
 // ==============================|| RESOURCE USAGE WIDGET (DEFAULT EXPORT) ||============================== //
 
-const ResourceUsageWidget = ({ title = "Uso de Recursos" }: ResourceUsageWidgetProps) => {
+const ResourceUsageWidget = ({ title = "Uso de Recursos", conAlmacenamiento = false }: ResourceUsageWidgetProps) => {
 	const navigate = useNavigate();
 	const userStats = useSelector((state) => state.userStats.data);
 	const loading = useSelector((state) => state.userStats.loading);
@@ -702,10 +721,16 @@ const ResourceUsageWidget = ({ title = "Uso de Recursos" }: ResourceUsageWidgetP
 	}, [userStats?.planInfo, loading]);
 
 	// Calcular si algún recurso está en zona crítica
-	const resources: ResourceType[] = ["folders", "contacts", "calculators"];
+	// Almacenamiento si se pide; integrantes solo si la cuenta es de un equipo (el hub manda el cupo).
+	const resources: ResourceType[] = [
+		"folders",
+		"contacts",
+		"calculators",
+		...(conAlmacenamiento ? (["storage"] as ResourceType[]) : []),
+		...(typeof userStats?.planInfo?.limits?.teamMembers === "number" ? (["teamMembers"] as ResourceType[]) : []),
+	];
 	const maxPercentage = resources.reduce((max, type) => {
-		const count = userStats?.counts?.[type] ?? 0;
-		const limit = userStats?.planInfo?.limits?.[type] ?? 0;
+		const { count, limit } = usoDe(type, userStats);
 		if (limit === 0) return max;
 		return Math.max(max, Math.min((count / limit) * 100, 100));
 	}, 0);

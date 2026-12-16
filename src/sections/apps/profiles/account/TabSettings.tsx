@@ -1237,7 +1237,7 @@ const TabSubscription = () => {
 
 			{/* Uso de recursos */}
 			<Grid item xs={12} md={4}>
-				<ResourceUsageWidget />
+				<ResourceUsageWidget conAlmacenamiento />
 			</Grid>
 
 			{/* Límites de recursos */}

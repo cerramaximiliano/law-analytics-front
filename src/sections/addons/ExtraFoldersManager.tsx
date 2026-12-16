@@ -1,6 +1,6 @@
 /**
  * Controles del add-on «Causas adicionales» (extra_folders): uso, avisos, cantidad de bloques y
- * confirmación. Bloques de +250 causas activas, +100 MB y +2 integrantes del equipo que se suman al plan Premium; se acumulan.
+ * confirmación. Bloques de +250 causas activas, +250 contactos, +100 MB y +2 integrantes del equipo que se suman al plan Premium; se acumulan.
  * Lo usan Cuenta → Suscripción (ExtraFoldersSection) y la tarjeta Premium de la página de planes
  * (ExtraFoldersPlanNote), para que las dos pantallas no puedan quedar distintas.
  *
@@ -95,9 +95,14 @@ export function isExtraFoldersVisible(status: ExtraFoldersStatus | null): boolea
 
 export function extraFoldersSubtitle(status: ExtraFoldersStatus): string {
 	const price = status.price ? formatMonthlyPrice(status.price.amount, status.price.currency) : null;
-	return `Cada bloque suma ${status.block.folders} causas activas, ${status.block.storage} MB${
-		status.block.teamMembers ? ` y ${status.block.teamMembers} integrantes del equipo` : ""
-	}${price ? ` por ${price}` : ""}`;
+	const partes = [
+		`${status.block.folders} causas activas`,
+		...(status.block.contacts ? [`${status.block.contacts} contactos`] : []),
+		`${status.block.storage} MB`,
+		...(status.block.teamMembers ? [`${status.block.teamMembers} integrantes del equipo`] : []),
+	];
+	const lista = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}` : partes[0];
+	return `Cada bloque suma ${lista}${price ? ` por ${price}` : ""}`;
 }
 
 type Pending = { blocks: number; kind: "increase" | "decrease" | "keep" };

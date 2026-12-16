@@ -828,12 +828,12 @@ const Tasks = () => {
 			},
 			{
 				Header: "Carpeta",
-				accessor: "folderId",
+				// Ordena por el nombre de la carpeta, no por su id (16/12/2026: el orden parecía aleatorio).
+				id: "folderId",
+				accessor: (t: any) => (t.folderId ? folders?.find((f: any) => f._id === t.folderId)?.folderName || t.folderId : ""),
 				Cell: ({ value }: any) => {
 					return value ? (
-						<Typography sx={{ fontSize: "0.82rem", color: "text.primary", letterSpacing: "-0.005em" }}>
-							{folders?.find((f: any) => f._id === value)?.folderName || value}
-						</Typography>
+						<Typography sx={{ fontSize: "0.82rem", color: "text.primary", letterSpacing: "-0.005em" }}>{value}</Typography>
 					) : (
 						<Typography sx={{ fontSize: "0.82rem", color: "text.secondary" }}>—</Typography>
 					);

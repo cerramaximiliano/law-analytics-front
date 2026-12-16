@@ -1,6 +1,6 @@
 /**
  * Línea «¿Necesitás más causas?» bajo los recursos del plan Premium: ofrece el add-on
- * «Causas adicionales» (bloques de +250 causas / +100 MB / +2 integrantes del equipo).
+ * «Causas adicionales» (bloques de +250 causas / +250 contactos / +100 MB / +2 integrantes del equipo).
  *
  * Sin `canManage` (landing, /plans, usuario con otro plan) solo informa, si el catálogo público lo
  * marca `available` (interruptor de venta services.extraFolders + precio en Stripe): la acción es
@@ -26,11 +26,16 @@ import { formatMonthlyPrice } from "utils/mcpBannerCopy";
 
 export const EXTRA_FOLDERS_PLAN_ID = "premium";
 
-/** «+250 causas, +100 MB y +2 integrantes»; sin integrantes en el bloque, «+250 causas y +100 MB». */
-const loQueSumaElBloque = (block: { folders: number; storage: number; teamMembers?: number }) =>
-	block.teamMembers
-		? `+${block.folders} causas, +${block.storage} MB y +${block.teamMembers} integrantes`
-		: `+${block.folders} causas y +${block.storage} MB`;
+/** «+250 causas, +250 contactos, +100 MB y +2 integrantes»; omite lo que el bloque no traiga. */
+const loQueSumaElBloque = (block: { folders: number; storage: number; teamMembers?: number; contacts?: number }) => {
+	const partes = [
+		`+${block.folders} causas`,
+		...(block.contacts ? [`+${block.contacts} contactos`] : []),
+		`+${block.storage} MB`,
+		...(block.teamMembers ? [`+${block.teamMembers} integrantes`] : []),
+	];
+	return `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}`;
+};
 
 interface ExtraFoldersPlanNoteProps {
 	/** Premium es el plan actual del usuario: puede contratar o administrar bloques desde acá. */
