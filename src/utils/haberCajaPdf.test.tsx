@@ -168,6 +168,13 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 			"$ 368,54 (11 % de la diferencia en 3 meses, a valores históricos, sin intereses)",
 		);
 		expect(deuda["Remuneración máxima sujeta a aportes (arts. 9 y 25)"]).toMatch(/Badaro/);
+		const mor = (moratoria?: "junio1994" | "volonte1994") =>
+			Object.fromEntries(
+				parametrosDelReajuste({ ...o, volonte: true, moratoria }, { tieneAutonomos: true, tieneMoratoria: true }).map((x) => [x.k, x.v]),
+			);
+		expect(mor()["Aportes pagados con moratoria"]).toBe("Promedio de rentas conforme el método de ANSES");
+		expect(mor("junio1994")["Aportes pagados con moratoria"]).toBe("Con el valor de la categoría a junio de 1994");
+		expect(mor("volonte1994")["Aportes pagados con moratoria"]).toMatch(/hasta 6\/1994/);
 		// art. 97: solo los topes de las remuneraciones
 		expect(parametrosDelReajuste(o, { art97: true }).filter((x) => /^Tope de/.test(x.k))).toHaveLength(2);
 	});

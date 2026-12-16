@@ -48,7 +48,7 @@ export interface FilaAutonomoForm {
 	desde: string;
 	hasta: string;
 	categoria: string;
-	/** Visible y deshabilitado: el motor todavía no distingue la moratoria. */
+	/** Aporte pagado con moratoria: no cambia el haber de caja; el haber reajustado lo calcula aparte. */
 	moratoria: boolean;
 }
 
@@ -388,6 +388,7 @@ export function armarEntradaHaberCaja(values: HaberCajaValues, catalogo?: Catalo
 			desde: normalizarPeriodo(f.desde) as string,
 			hasta: normalizarPeriodo(f.hasta) as string,
 			categoria: texto(f.categoria),
+			...(f.moratoria ? { moratoria: true } : {}),
 		}))
 		.sort((x, y) => x.desde.localeCompare(y.desde));
 

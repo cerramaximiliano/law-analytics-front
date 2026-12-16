@@ -301,6 +301,7 @@ export default function HaberReajustadoPanel({
 	const hayAnteriores1969 = (entrada?.autonomo?.periodos || []).some(
 		(x: { desde?: string }) => String(x?.desde || "").slice(0, 7) < "1969-01",
 	);
+	const hayMoratoria = (entrada?.autonomo?.periodos || []).some((x: { moratoria?: boolean }) => x?.moratoria === true);
 	const nombreFallo = (f: { nombre: string; tribunal: string | null }) => (f.tribunal ? `${f.nombre} — ${f.tribunal}` : f.nombre);
 	const hr = respuesta?.reajustado;
 	const ingresoBase = (x: any) => (x?.retiroInvalidez || x?.pensionDirecta)?.ingresoBase as number | undefined;
@@ -508,6 +509,21 @@ export default function HaberReajustadoPanel({
 										>
 											<MenuItem value="caja">Antes de 1969: haber mínimo de la caja del aporte</MenuItem>
 											<MenuItem value="menor">Antes de 1969: el menor de las tres cajas</MenuItem>
+										</TextField>
+									)}
+									{hayMoratoria && (
+										<TextField
+											select
+											size="small"
+											sx={{ mt: 0.5, minWidth: 240 }}
+											value={o.moratoria || "anses"}
+											onChange={(e) => cambiar({ moratoria: e.target.value as OpcionesReajuste["moratoria"] })}
+											inputProps={{ "aria-label": "Aportes pagados con moratoria" }}
+										>
+											<MenuItem value="anses">Moratoria: conforme el método de ANSES</MenuItem>
+											<MenuItem value="junio1994">Moratoria: valor de la categoría a 6/1994</MenuItem>
+											<MenuItem value="volonte">Moratoria: también por Volonté</MenuItem>
+											<MenuItem value="volonte1994">Moratoria: por Volonté solo hasta 6/1994</MenuItem>
 										</TextField>
 									)}
 								</Box>
@@ -972,6 +988,7 @@ export default function HaberReajustadoPanel({
 												topesEstado: respuesta.reajustado?.reajuste?.topesEstado,
 												deudaAportes: respuesta.reajustado?.reajuste?.deudaAportes,
 												tieneAutonomos,
+												tieneMoratoria: hayMoratoria,
 												falloRemuneraciones: nombre(catalogo?.fallosRemuneraciones || [], o.falloRemuneraciones),
 												cadenaRemuneraciones: cadenaActiva
 													? o.cadenaRemuneraciones

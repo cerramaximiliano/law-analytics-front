@@ -260,6 +260,7 @@ interface FilaAutonomoProps {
 	catalogo: CatalogoHaberCaja | null;
 	sinEquiparacion: boolean;
 	onCambiar: (indice: number, campo: keyof FilaAutonomoForm, valor: string) => void;
+	onMoratoria: (indice: number, valor: boolean) => void;
 	onQuitar: (id: number) => void;
 }
 
@@ -270,6 +271,7 @@ const FilaAutonomoGrilla = memo(function FilaAutonomoGrilla({
 	catalogo,
 	sinEquiparacion,
 	onCambiar,
+	onMoratoria,
 	onQuitar,
 }: FilaAutonomoProps) {
 	const desde = normalizarPeriodo(f.desde);
@@ -352,13 +354,13 @@ const FilaAutonomoGrilla = memo(function FilaAutonomoGrilla({
 				</TextField>
 			</TableCell>
 			<TableCell align="center" sx={{ verticalAlign: "top" }}>
-				{/* El motor todavía no distingue la moratoria: entra con su categoría, valuada a la misma fecha */}
-				<Tooltip title="Todavía no cambia el cálculo: la moratoria entra con su categoría">
+				{/* No cambia el haber de caja (entra con su categoría); el haber reajustado calcula estos aportes aparte */}
+				<Tooltip title="No cambia el haber de caja. En el haber reajustado, los aportes con moratoria se calculan aparte.">
 					<span>
 						<Checkbox
 							size="small"
 							checked={!!f.moratoria}
-							disabled
+							onChange={(e) => onMoratoria(i, e.target.checked)}
 							inputProps={{ "aria-label": `Moratoria del período de autónomos ${i + 1}` }}
 						/>
 					</span>
@@ -552,6 +554,10 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 			limpiarErrorDeFila("autonomos", indice);
 		},
 		[setFieldValue, limpiarErrorDeFila],
+	);
+	const marcarMoratoria = useCallback(
+		(indice: number, valor: boolean) => setFieldValue(`autonomos[${indice}].moratoria`, valor, false),
+		[setFieldValue],
 	);
 	const quitarAutonomo = useCallback(
 		(id: number) =>
@@ -839,7 +845,11 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 					{fecha("alta", "Alta")}
 					{fecha("acuerdo", "Acuerdo", "Opcional: suma PBU, PC y PAP a ese mes")}
 					{/* Primer mes parcial de la movilidad mensual y días del primer aguinaldo */}
-					{fecha("inicioPago", "Inicial de pago", "Opcional: si falta, la adquisición o la solicitud, la posterior. El primer mes de la movilidad sale proporcional a los días")}
+					{fecha(
+						"inicioPago",
+						"Inicial de pago",
+						"Opcional: si falta, la adquisición o la solicitud, la posterior. El primer mes de la movilidad sale proporcional a los días",
+					)}
 				</Grid>
 			</Box>
 
@@ -1140,6 +1150,7 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 										catalogo={catalogo}
 										sinEquiparacion={values.sinEquiparacion}
 										onCambiar={cambiarAutonomo}
+										onMoratoria={marcarMoratoria}
 										onQuitar={quitarAutonomo}
 									/>
 								))}

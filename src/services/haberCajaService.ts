@@ -134,6 +134,8 @@ export interface PeriodoAutonomo {
 	hasta: string;
 	/** Código de categoría del catálogo (A, B', Cat.I, MONOTRI, código AFIP…). */
 	categoria: string;
+	/** Aporte pagado con moratoria: no cambia el haber de caja; el haber reajustado lo calcula aparte. */
+	moratoria?: boolean;
 }
 
 /** Criterio para quitar los meses que exceden los 35 años de la PC (Dec. 679/95 regl. art. 24 ap. 5.d). */

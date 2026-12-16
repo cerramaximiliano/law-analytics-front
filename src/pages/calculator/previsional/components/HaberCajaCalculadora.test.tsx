@@ -210,8 +210,9 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 			"J",
 			"M",
 		]);
-		// la moratoria todavía no cambia el cálculo: visible y deshabilitada
-		expect(celda("Moratoria del período de autónomos 1")).toBeDisabled();
+		// la moratoria no cambia el haber de caja: se puede marcar y viaja con el período para el haber reajustado
+		expect(celda("Moratoria del período de autónomos 1")).toBeEnabled();
+		expect(celda("Moratoria del período de autónomos 1")).not.toBeChecked();
 
 		// sin categoría no calcula
 		await calcular();

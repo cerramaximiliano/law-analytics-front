@@ -62,6 +62,8 @@ export interface ReajusteInput {
 		metodo?: "ripte";
 		/** Aportes desde 7/1994: "volonte" = Volonté en todo el período; "isbic" = rentas por ISBIC hasta 2/2009 y aumentos. */
 		posteriores?: "volonte" | "isbic" | "isbicSolo" | "ripte" | "anses";
+		/** Aportes con moratoria: por defecto el método de ANSES. */
+		moratoria?: "junio1994" | "volonte" | "volonte1994";
 		/** Haber mínimo de junio de 1994 por este índice en lugar del haber mínimo de la adquisición. */
 		base?: "isbic" | "isbicAumentos" | "badaro" | "ripte";
 		/** false = la relación de Volonté menor a 1 se deja como sale (por defecto se iguala a 1). */
@@ -83,6 +85,7 @@ export interface TopeEstado {
 }
 
 export type AniosAutonomos = "total" | "ultimos180" | "mejores180" | "necesarios";
+export type ModoMoratoria = "anses" | "junio1994" | "volonte" | "volonte1994";
 export type AutonomosPosteriores = "rentas" | "volonte" | "isbic" | "isbicSolo" | "ripte" | "anses";
 /** Haber mínimo que multiplica la relación de Volonté: el de la adquisición o el de junio de 1994 por un índice. */
 export type BaseVolonte = "fad" | "isbic" | "isbicAumentos" | "badaro" | "ripte";
@@ -207,6 +210,8 @@ export interface OpcionesReajuste {
 	sinTopeArt20?: boolean;
 	/** Volonté, aportes anteriores a 1969: haber mínimo de la caja del aporte (por defecto) o el menor de las tres cajas. */
 	minimo1969?: "caja" | "menor";
+	/** Aportes pagados con moratoria (períodos marcados en el haber de caja): cómo entran al promedio de rentas. */
+	moratoria?: ModoMoratoria;
 	/** BlueCorp «¿Actualiza la remuneración máxima sujeta a aportes (Arts. 9 y 25) por Badaro?». */
 	maximoImponibleBadaro?: boolean;
 	/** BlueCorp «¿Calcula deuda por aportes por remuneración superior al tope?». */
@@ -271,6 +276,7 @@ export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
 	maximoImponibleBadaro: false,
 	deudaAportes: false,
 	minimo1969: "caja",
+	moratoria: "anses",
 	sinTopeSimultaneos: true,
 	actisArt9: false,
 	actisArt14: false,
@@ -392,6 +398,7 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 						...(o.baseVolonte && o.baseVolonte !== "fad" ? { base: o.baseVolonte } : {}),
 						...(o.pisoVolonte === false ? { pisoMinimo: false as const } : {}),
 						...(o.minimo1969 === "menor" ? { minimoAnterior1969: "menor" as const } : {}),
+						...(o.moratoria && o.moratoria !== "anses" ? { moratoria: o.moratoria } : {}),
 					},
 			  }
 			: {}),
@@ -484,7 +491,12 @@ function lineasDeTopes(o: OpcionesReajuste, estados: TopeEstado[] | null | undef
 }
 
 /** Aportes autónomos: siempre lo que se eligió para los anteriores y los posteriores a 7/1994, los años y la relación menor a 1. */
-function lineasDeAutonomos(o: OpcionesReajuste, art97: boolean, tieneAutonomos: boolean): { k: string; v: string }[] {
+function lineasDeAutonomos(
+	o: OpcionesReajuste,
+	art97: boolean,
+	tieneAutonomos: boolean,
+	tieneMoratoria = false,
+): { k: string; v: string }[] {
 	if (!o.volonte) return tieneAutonomos ? [{ k: "Aportes autónomos", v: "Sin reajustar (rentas del haber de caja)" }] : [];
 	const piso = {
 		k: "Relación de Volonté menor a 1",
@@ -539,6 +551,19 @@ function lineasDeAutonomos(o: OpcionesReajuste, art97: boolean, tieneAutonomos: 
 		{ k: "Años de autónomos", v: anios },
 		piso,
 		...(o.minimo1969 === "menor" ? [{ k: "Aportes anteriores a 1969", v: "Con el menor haber mínimo de las tres cajas" }] : []),
+		...(tieneMoratoria
+			? [
+					{
+						k: "Aportes pagados con moratoria",
+						v: {
+							anses: "Promedio de rentas conforme el método de ANSES",
+							junio1994: "Con el valor de la categoría a junio de 1994",
+							volonte: "Reajustados por Volonté, como el resto",
+							volonte1994: "Por Volonté hasta 6/1994; los posteriores, conforme el método de ANSES",
+						}[o.moratoria || "anses"],
+					},
+			  ]
+			: []),
 	];
 }
 
@@ -578,6 +603,8 @@ export function parametrosDelReajuste(
 		topesEstado?: TopeEstado[] | null;
 		/** El haber de caja tiene aportes autónomos: el parámetro de autónomos se imprime aunque no se reajusten. */
 		tieneAutonomos?: boolean;
+		/** Hay períodos de autónomos marcados como moratoria. */
+		tieneMoratoria?: boolean;
 		/** Deuda de aportes calculada (`reajuste.deudaAportes`). */
 		deudaAportes?: { meses: number; total: number } | null;
 	} = {},
@@ -611,7 +638,7 @@ export function parametrosDelReajuste(
 				? (nombres.cadenaRemuneraciones || o.cadenaRemuneraciones.map((t) => t.indice)).join(" y después ") // sin flecha: la fuente del PDF no tiene ese signo y lo imprimía como apóstrofo
 				: nombres.falloRemuneraciones || (o.falloRemuneraciones ? o.falloRemuneraciones : "Como ANSES (sin reajustar)"),
 		},
-		...lineasDeAutonomos(o, !!nombres.art97, !!nombres.tieneAutonomos),
+		...lineasDeAutonomos(o, !!nombres.art97, !!nombres.tieneAutonomos, !!nombres.tieneMoratoria),
 		{
 			k: "Reajuste de la PBU",
 			v: o.pbu === "no" ? "No" : `${PBU[o.pbu]} · ${indicePbu.label}${o.pbu364 ? " · PBU de tabla desde 3/2009" : ""}`,
