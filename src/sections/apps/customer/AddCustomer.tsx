@@ -88,6 +88,9 @@ const getInitialValues = (customer: FormikValues | null) => {
 	if (!isJuridica && merged.lastName === "-") {
 		merged.lastName = "";
 	}
+	// Se guardaron celulares con guiones o espacios; el formulario solo admite dígitos y se limpian al guardar.
+	merged.phoneCodArea = String(merged.phoneCodArea || "").replace(/\D/g, "");
+	merged.phoneCelular = String(merged.phoneCelular || "").replace(/\D/g, "");
 	return merged;
 };
 
