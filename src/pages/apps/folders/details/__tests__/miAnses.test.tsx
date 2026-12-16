@@ -517,6 +517,22 @@ describe("Beneficios, trámites y recibos de Mi ANSES", () => {
 	});
 });
 
+describe("Integrante del equipo que no administra", () => {
+	it("no ve «Actualizar clave» ni «Desvincular»; sí pausar y pedir lectura", () => {
+		render(<AnsesResumen data={{ ...base, permisos: { administrar: false } }} folderId="f1" onCambio={() => undefined} />);
+		expect(screen.queryByRole("button", { name: "Actualizar clave" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Desvincular" })).toBeNull();
+		expect(screen.getByRole("button", { name: "Pausar seguimiento" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Pedir lectura completa" })).toBeInTheDocument();
+	});
+
+	it("sin el dato de permisos (hub viejo) se muestran como siempre", () => {
+		render(<AnsesResumen data={base} folderId="f1" onCambio={() => undefined} />);
+		expect(screen.getByRole("button", { name: "Actualizar clave" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Desvincular" })).toBeInTheDocument();
+	});
+});
+
 describe("Mi ANSES sin Pack Previsional", () => {
 	const sinPack = { activo: false, maxClientes: 0, usados: 1, disponibles: 0, clientesPorBloque: 10, enVenta: true };
 

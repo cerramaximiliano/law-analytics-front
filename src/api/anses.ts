@@ -64,6 +64,8 @@ export interface AnsesReciboDetalle {
 }
 
 export interface AnsesCarpeta {
+	/** Lo que puede hacer quien mira: `administrar` = cambiar la clave y desvincular (titular o administrador del equipo). */
+	permisos?: { administrar: boolean };
 	estado: {
 		etiqueta: string;
 		cuilMasked: string;

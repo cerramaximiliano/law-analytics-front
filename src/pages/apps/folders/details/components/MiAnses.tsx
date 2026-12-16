@@ -810,6 +810,8 @@ export function AnsesResumen({
 	const desvinculada = !!data.estado.desvinculada;
 	const carpetaEnPausa = ["carpeta_archivada", "carpeta_en_papelera"].includes(data.estado.proxima?.motivo || "");
 	const claveRechazada = ["clave_rechazada", "segundo_factor"].includes(data.estado.statusReason || "");
+	// Cambiar la clave y desvincular son del titular y de los administradores del equipo (el hub rechaza al resto).
+	const administra = data.permisos?.administrar !== false;
 	// ANSES no deja entrar hasta que el titular valide sus datos de contacto: lo hace él, y el estudio avisa cuando está.
 	const validarContacto = data.estado.statusReason === "validar_contacto";
 	// En la primera lectura todavía no hay nada que mostrar: va solo el aviso de espera, sin secciones vacías.
@@ -871,8 +873,9 @@ export function AnsesResumen({
 
 			{claveRechazada && (
 				<Alert severity="error">
-					{MOTIVOS[data.estado.statusReason || ""]}. El seguimiento queda en pausa hasta que cargues la clave nueva: no se vuelve a intentar
-					con la anterior para no bloquearla.
+					{MOTIVOS[data.estado.statusReason || ""]}. El seguimiento queda en pausa hasta que{" "}
+					{administra ? "cargues la clave nueva" : "el titular de la cuenta o un administrador del equipo cargue la clave nueva"}: no se
+					vuelve a intentar con la anterior para no bloquearla.
 				</Alert>
 			)}
 
@@ -918,15 +921,17 @@ export function AnsesResumen({
 			<Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
 				{folderId && onCambio && !desvinculada && (
 					<>
-						<Button
-							size="small"
-							variant={claveRechazada ? "contained" : "outlined"}
-							disabled={ocupado || sinPack}
-							onClick={() => setPideClave(true)}
-							sx={claveRechazada ? BTN_PRIMARIO : BTN_SECUNDARIO}
-						>
-							Actualizar clave
-						</Button>
+						{administra && (
+							<Button
+								size="small"
+								variant={claveRechazada ? "contained" : "outlined"}
+								disabled={ocupado || sinPack}
+								onClick={() => setPideClave(true)}
+								sx={claveRechazada ? BTN_PRIMARIO : BTN_SECUNDARIO}
+							>
+								Actualizar clave
+							</Button>
+						)}
 						{!claveRechazada && !validarContacto && data.estado.enabled && !carpetaEnPausa && (
 							<Button
 								size="small"
@@ -952,18 +957,20 @@ export function AnsesResumen({
 						>
 							{data.estado.enabled ? "Pausar seguimiento" : "Reanudar seguimiento"}
 						</Button>
-						<Button
-							size="small"
-							color="error"
-							disabled={ocupado}
-							onClick={() => setDesvincula(true)}
-							sx={{ textTransform: "none", fontWeight: 600, ml: { sm: "auto" } }}
-						>
-							Desvincular
-						</Button>
+						{administra && (
+							<Button
+								size="small"
+								color="error"
+								disabled={ocupado}
+								onClick={() => setDesvincula(true)}
+								sx={{ textTransform: "none", fontWeight: 600, ml: { sm: "auto" } }}
+							>
+								Desvincular
+							</Button>
+						)}
 					</>
 				)}
-				{folderId && onCambio && desvinculada && (
+				{folderId && onCambio && desvinculada && administra && (
 					<Button size="small" color="error" disabled={ocupado} onClick={() => setBorraConservado(true)} sx={{ textTransform: "none" }}>
 						Borrar lo conservado
 					</Button>
