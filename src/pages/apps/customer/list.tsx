@@ -63,7 +63,7 @@ import LinkToCause from "sections/apps/customer/LinkToCause";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
 
 import { renderFilterTypes, GlobalFilter } from "utils/react-table";
-import { CATEGORIAS_ORIGEN, CategoriaOrigen, categoriaOrigen, contarPorOrigen } from "utils/contactImport";
+import { CATEGORIAS_ORIGEN, CategoriaOrigen, categoriaOrigen, contarPorOrigen, nombreParaLista } from "utils/contactImport";
 
 // assets
 import {
@@ -1160,13 +1160,15 @@ const CustomerListPage = () => {
 			},
 			{
 				Header: "Nombre",
-				accessor: "name",
+				id: "name",
+				// «Apellido, Nombre»: así ordenar y buscar por esta columna va por apellido.
+				accessor: (contacto: any) => nombreParaLista(contacto),
 				Cell: ({ row }: any) => {
 					const { original } = row;
 					return (
 						<Stack direction="row" spacing={1.5} alignItems="center">
 							<Stack spacing={0}>
-								<Typography variant="subtitle1">{`${original.name || ""} ${original.lastName || ""}`}</Typography>
+								<Typography variant="subtitle1">{nombreParaLista(original)}</Typography>
 								<Typography color="text.secondary">{original.email || ""}</Typography>
 							</Stack>
 						</Stack>
