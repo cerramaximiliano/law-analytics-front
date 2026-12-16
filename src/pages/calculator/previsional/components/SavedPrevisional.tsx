@@ -802,6 +802,8 @@ export default function SavedPrevisional() {
 			{
 				Header: "Expediente",
 				accessor: "variables",
+				// «variables» es un objeto: ordenar por él no significa nada.
+				disableSortBy: true,
 				Cell: ({ row }: { row: Row<any> }) => (
 					<Typography noWrap sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
 						{variablesDe(row.original).expedienteAdmin || "-"}

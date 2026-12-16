@@ -292,8 +292,32 @@ export function fichasLexATabla(crudo: unknown[][]): string[][] {
 export type OrigenImportacion = "lex-doctor" | "excel" | "csv";
 const ORIGENES: Record<OrigenImportacion, string> = { "lex-doctor": "Lex Doctor", excel: "Excel", csv: "CSV" };
 
-/** «Importado de Lex Doctor el 16/12/2026», o null si el contacto no vino de un archivo. */
+/**
+ * De dónde salió un contacto, para filtrar el listado:
+ * - `manual`: lo cargó una persona con el formulario.
+ * - `expediente`: lo trajo la app de un expediente vinculado (PJN, EJE o los portales de Salta, Catamarca y Mendoza).
+ * - `archivo`: entró por «Importar contactos» (Lex Doctor, Excel o CSV).
+ */
+export type CategoriaOrigen = "manual" | "expediente" | "archivo";
+export const CATEGORIAS_ORIGEN: { id: CategoriaOrigen; label: string; ayuda: string }[] = [
+	{ id: "manual", label: "Cargados a mano", ayuda: "Los que cargaste con el formulario" },
+	{ id: "expediente", label: "Del expediente", ayuda: "Partes y letrados que la app trajo de tus causas" },
+	{ id: "archivo", label: "Importados de un archivo", ayuda: "Lex Doctor, Excel o CSV" },
+];
+export function categoriaOrigen(c: { importSource?: string } | null | undefined): CategoriaOrigen {
+	if (c?.importSource === "interviniente") return "expediente";
+	if (c?.importSource === "archivo") return "archivo";
+	return "manual";
+}
+export function contarPorOrigen(lista: { importSource?: string }[]): Record<CategoriaOrigen, number> {
+	const n = { manual: 0, expediente: 0, archivo: 0 };
+	for (const c of lista || []) n[categoriaOrigen(c)] += 1;
+	return n;
+}
+
+/** «Importado de Lex Doctor el 16/12/2026», «Tomado del expediente», o null si se cargó a mano. */
 export function origenDeContacto(c: { importSource?: string; importInfo?: { origen?: string; fecha?: string } } | null | undefined) {
+	if (c?.importSource === "interviniente") return "Tomado del expediente";
 	if (!c || c.importSource !== "archivo") return null;
 	const de = ORIGENES[c.importInfo?.origen as OrigenImportacion] || "un archivo";
 	const d = c.importInfo?.fecha ? new Date(c.importInfo.fecha) : null;
