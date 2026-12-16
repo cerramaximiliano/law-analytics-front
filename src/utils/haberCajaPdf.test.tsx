@@ -142,6 +142,19 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 		expect(v["Haber máximo (art. 9 inc. 3 Ley 24.463)"]).toBe(
 			"Se aplica solo si la diferencia con el haber reclamado es menor al 15 % (Actis Caporale), mes a mes",
 		);
+		const de = (extra: object, estado: object) =>
+			parametrosDelReajuste({ ...OPCIONES_REAJUSTE_INICIALES, ...extra }, { topesEstado: [estado as any] }).find(
+				(x) => /art\. 26|arts\. 9/.test(x.k) && /descont|aplicó/i.test(x.v),
+			)?.v;
+		expect(
+			de(
+				{ modoArt26: "menos15dif" },
+				{ clave: "art26", opcion: "menos15dif", alcanza: 1, aplicado: 0, descontado: 1, estado: "descontado" },
+			),
+		).toBe("Se descontó el 15 % de lo que excede el tope");
+		expect(
+			de({ modoArt9: "descuenta15" }, { clave: "art9", opcion: "descuenta15", alcanza: 10, aplicado: 4, descontado: 6, estado: "parcial" }),
+		).toBe("Se aplicó en 4 meses y se descontó el 15 % en 6 meses, donde la quita supera el 15 %");
 		// un estado calculado con otra opción no se usa: queda lo elegido
 		const viejo = parametrosDelReajuste({ ...o, sinTopeArt14: false }, { topesEstado }).find((x) => /art\. 14/.test(x.k));
 		expect(viejo?.v).toBe("Se aplica");

@@ -212,7 +212,7 @@ export default function HaberReajustadoPanel({
 		}
 	};
 	// «Actis Caporale» (BlueCorp): si el tope no se quita, que corra solo cuando la quita no supera el 15 %
-	const actis = (campo: "actisArt9" | "actisArt14" | "actisArt24" | "actisArt26" | "actisSimultaneos") => (
+	const actis = (campo: "actisArt14" | "actisSimultaneos") => (
 		<Box sx={{ ml: 3.5, mt: -0.75 }}>
 			<FormControlLabel
 				control={
@@ -226,6 +226,32 @@ export default function HaberReajustadoPanel({
 			/>
 		</Box>
 	);
+	// arts. 9 y 26: cómo corre el tope cuando no se quita, con las opciones intermedias de BlueCorp
+	const modoTope = (clave: "art9" | "art26") => {
+		const [campoActis, campoModo] = clave === "art9" ? (["actisArt9", "modoArt9"] as const) : (["actisArt26", "modoArt26"] as const);
+		const valor = o[campoModo] || (o[campoActis] ? "si15" : "aplica");
+		return (
+			<TextField
+				select
+				size="small"
+				sx={{ ml: 3.5, mb: 0.5, minWidth: 240 }}
+				value={valor}
+				onChange={(e) => {
+					const v = e.target.value;
+					cambiar({
+						[campoActis]: v === "si15",
+						[campoModo]: v === "descuenta15" || v === "menos15dif" ? v : "",
+					} as Partial<OpcionesReajuste>);
+				}}
+				inputProps={{ "aria-label": clave === "art9" ? "Cómo se aplica el tope del art. 9" : "Cómo se aplica el tope del art. 26" }}
+			>
+				<MenuItem value="aplica">Se aplica siempre</MenuItem>
+				<MenuItem value="si15">Solo si la quita no supera el 15 % (Actis Caporale)</MenuItem>
+				<MenuItem value="descuenta15">Si la quita supera el 15 %, descuenta el 15 %</MenuItem>
+				{clave === "art26" && <MenuItem value="menos15dif">Descuenta el 15 % de lo que excede el tope</MenuItem>}
+			</TextField>
+		);
+	};
 	const casilla = (campo: keyof OpcionesReajuste, label: string, ayuda?: string) => (
 		<Box>
 			<FormControlLabel
@@ -443,7 +469,8 @@ export default function HaberReajustadoPanel({
 									inputProps={{ "aria-label": "Años de autónomos que se toman" }}
 								>
 									<MenuItem value="total">Todos los años aportados</MenuItem>
-									<MenuItem value="ultimos180">Los últimos 180 meses</MenuItem>
+									<MenuItem value="ultimos180">Los últimos 180 meses (Rodríguez)</MenuItem>
+									<MenuItem value="mejores180">Los mejores 180 meses</MenuItem>
 									<MenuItem value="necesarios">Los años necesarios (Makler)</MenuItem>
 								</TextField>
 							)}
@@ -524,7 +551,7 @@ export default function HaberReajustadoPanel({
 						Topes que se quitan
 					</Typography>
 					{casilla("sinTopeArt9", "Tope de la remuneración (art. 9)")}
-					{!o.sinTopeArt9 && !art97 && actis("actisArt9")}
+					{!o.sinTopeArt9 && !art97 && modoTope("art9")}
 					{casilla("sinTopeArt14", "Tope de la remuneración actualizada (art. 14 Res. SSS 6/09)")}
 					{!o.sinTopeArt14 && !art97 && actis("actisArt14")}
 					{!art97 &&
@@ -535,9 +562,8 @@ export default function HaberReajustadoPanel({
 						)}
 					{o.sinTopeSimultaneos === false && !art97 && actis("actisSimultaneos")}
 					{!art97 && casilla("sinTopeArt24", "Tope de 35 años de la PC (art. 24)")}
-					{!o.sinTopeArt24 && !art97 && actis("actisArt24")}
 					{!art97 && casilla("sinTopeArt26", "Tope de la PC máxima (art. 26)")}
-					{!o.sinTopeArt26 && !art97 && actis("actisArt26")}
+					{!o.sinTopeArt26 && !art97 && modoTope("art26")}
 				</Grid>
 				<Grid item xs={12} md={6}>
 					<Typography variant="subtitle2" sx={{ mb: 0.5 }}>

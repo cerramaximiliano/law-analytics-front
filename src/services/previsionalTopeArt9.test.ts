@@ -58,11 +58,17 @@ describe("haber reajustado: Actis Caporale en los topes", () => {
 		const o = { ...OPCIONES_REAJUSTE_INICIALES, actisArt9: true, actisArt14: true, sinTopeArt26: true, actisArt26: true };
 		expect(armarReajuste(o).topes).toEqual({ art9: "si15", art14: "si15", art26: false, simultaneos: false });
 	});
-	it("art. 24 y simultáneos también admiten el 15 %; simultáneos se puede aplicar", () => {
+	it("simultáneos admite el 15 % y se puede aplicar; el art. 24 solo sí o no, como BlueCorp", () => {
 		const base = { ...OPCIONES_REAJUSTE_INICIALES, sinTopeSimultaneos: false };
-		expect(armarReajuste({ ...base, actisArt24: true, actisSimultaneos: true }).topes).toEqual({ art24: "si15", simultaneos: "si15" });
+		expect(armarReajuste({ ...base, actisSimultaneos: true }).topes).toEqual({ simultaneos: "si15" });
 		expect(armarReajuste(base).topes).toEqual({ simultaneos: true });
-		expect(armarReajuste({ ...base, sinTopeArt24: true, actisArt24: true }).topes).toEqual({ art24: false, simultaneos: true });
+		expect(armarReajuste({ ...base, sinTopeArt24: true }).topes).toEqual({ art24: false, simultaneos: true });
+	});
+	it("opciones intermedias de BlueCorp: «Desc. al 15%» (arts. 9 y 26) y «-15% de la Dif» (art. 26)", () => {
+		const o = { ...OPCIONES_REAJUSTE_INICIALES, modoArt9: "descuenta15" as const, actisArt9: true, modoArt26: "menos15dif" as const };
+		expect(armarReajuste(o).topes).toEqual({ art9: "descuenta15", art26: "menos15dif", simultaneos: false });
+		// quitar el tope manda
+		expect(armarReajuste({ ...o, sinTopeArt26: true }).topes).toEqual({ art9: "descuenta15", art26: false, simultaneos: false });
 	});
 	it("autónomos: método posterior a 7/1994 y relación de Volonté menor a 1", () => {
 		const o = { ...OPCIONES_REAJUSTE_INICIALES, volonte: true };

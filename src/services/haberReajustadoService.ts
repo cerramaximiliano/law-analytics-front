@@ -20,12 +20,15 @@ export interface ReajusteInput {
 	indiceRemuneraciones?: TramoIndice[];
 	pbu?: { tramos: TramoIndice[]; criterio: CriterioPbu };
 	pbu364?: boolean;
-	/** false = tope eliminado; "si15" = el tope corre solo si la quita no supera el 15 %; `simultaneos: true` lo aplica. */
+	/**
+	 * false = tope eliminado; "si15" = el tope corre solo si la quita no supera el 15 %; "descuenta15" = si la supera se
+	 * descuenta el 15 %; "menos15dif" = se descuenta el 15 % de lo que excede el tope; `simultaneos: true` lo aplica.
+	 */
 	topes?: {
-		art9?: boolean | "si15";
+		art9?: boolean | "si15" | "descuenta15";
 		art14?: boolean | "si15";
-		art24?: boolean | "si15";
-		art26?: boolean | "si15";
+		art24?: boolean;
+		art26?: boolean | "si15" | "descuenta15" | "menos15dif";
 		simultaneos?: boolean | "si15";
 		haberMaximo?: boolean;
 	};
@@ -61,13 +64,15 @@ export interface ReajusteInput {
 /** Estado de un tope en el haber reajustado (`reajuste.topesEstado` del hub). */
 export interface TopeEstado {
 	clave: "art9" | "art14" | "simultaneos" | "art24" | "art26";
-	opcion: "aplica" | "elimina" | "si15";
+	opcion: "aplica" | "elimina" | "si15" | "descuenta15" | "menos15dif";
 	alcanza: number;
 	aplicado: number;
-	estado: "aplicado" | "eliminado" | "parcial" | "noSupera";
+	/** Meses (o 1 en la PC) que recibieron el descuento del 15 % en lugar del tope. */
+	descontado?: number;
+	estado: "aplicado" | "eliminado" | "descontado" | "parcial" | "noSupera";
 }
 
-export type AniosAutonomos = "total" | "ultimos180" | "necesarios";
+export type AniosAutonomos = "total" | "ultimos180" | "mejores180" | "necesarios";
 export type AutonomosPosteriores = "rentas" | "volonte" | "isbic";
 
 export interface HaberReajustadoResultado extends HaberCajaResultado {
@@ -190,8 +195,10 @@ export interface OpcionesReajuste {
 	actisArt9: boolean;
 	actisArt14: boolean;
 	actisArt26: boolean;
-	actisArt24: boolean;
 	actisSimultaneos: boolean;
+	/** Opciones intermedias de BlueCorp: «Desc. al 15%» (arts. 9 y 26) y «-15% de la Dif» (art. 26). Mandan sobre `actis…`. */
+	modoArt9?: "" | "descuenta15";
+	modoArt26?: "" | "descuenta15" | "menos15dif";
 	todasLasRemuneraciones: boolean;
 	pap15: boolean;
 	betancur: boolean;
@@ -241,8 +248,9 @@ export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
 	actisArt9: false,
 	actisArt14: false,
 	actisArt26: false,
-	actisArt24: false,
 	actisSimultaneos: false,
+	modoArt9: "",
+	modoArt26: "",
 	todasLasRemuneraciones: false,
 	pap15: false,
 	betancur: false,
@@ -312,8 +320,9 @@ export function opcionesArt97(o: OpcionesReajuste): OpcionesReajuste {
 		actisArt9: false,
 		actisArt14: false,
 		actisArt26: false,
-		actisArt24: false,
 		actisSimultaneos: false,
+		modoArt9: "",
+		modoArt26: "",
 		todasLasRemuneraciones: false,
 		pap15: false,
 		betancur: false,
@@ -325,10 +334,10 @@ export function opcionesArt97(o: OpcionesReajuste): OpcionesReajuste {
 /** Bloque `reajuste` de la entrada a partir de las opciones de la pantalla (solo lo que se aparta del haber de caja). */
 export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 	const topes = {
-		...(o.sinTopeArt9 ? { art9: false } : o.actisArt9 ? { art9: "si15" as const } : {}),
+		...(o.sinTopeArt9 ? { art9: false } : o.modoArt9 ? { art9: o.modoArt9 } : o.actisArt9 ? { art9: "si15" as const } : {}),
 		...(o.sinTopeArt14 ? { art14: false } : o.actisArt14 ? { art14: "si15" as const } : {}),
-		...(o.sinTopeArt24 ? { art24: false } : o.actisArt24 ? { art24: "si15" as const } : {}),
-		...(o.sinTopeArt26 ? { art26: false } : o.actisArt26 ? { art26: "si15" as const } : {}),
+		...(o.sinTopeArt24 ? { art24: false } : {}),
+		...(o.sinTopeArt26 ? { art26: false } : o.modoArt26 ? { art26: o.modoArt26 } : o.actisArt26 ? { art26: "si15" as const } : {}),
 		// siempre explícito: el hub, sin el dato, sigue al programa (BlueCorp no lo aplica, ANSES sí)
 		simultaneos: o.sinTopeSimultaneos !== false ? false : o.actisSimultaneos ? ("si15" as const) : true,
 	};
@@ -384,14 +393,16 @@ const TOPES_REAJUSTE: { clave: TopeEstado["clave"]; k: string; porMes: boolean; 
 
 /** Opción elegida para cada tope en la pantalla. */
 export function opcionDeTope(o: OpcionesReajuste, clave: TopeEstado["clave"]): TopeEstado["opcion"] {
-	const [sin, actis] = {
-		art9: [o.sinTopeArt9, o.actisArt9],
-		art14: [o.sinTopeArt14, o.actisArt14],
-		simultaneos: [o.sinTopeSimultaneos !== false, o.actisSimultaneos],
-		art24: [o.sinTopeArt24, o.actisArt24],
-		art26: [o.sinTopeArt26, o.actisArt26],
-	}[clave];
-	return sin ? "elimina" : actis ? "si15" : "aplica";
+	const [sin, actis, modo] = (
+		{
+			art9: [o.sinTopeArt9, o.actisArt9, o.modoArt9],
+			art14: [o.sinTopeArt14, o.actisArt14],
+			simultaneos: [o.sinTopeSimultaneos !== false, o.actisSimultaneos],
+			art24: [o.sinTopeArt24, false],
+			art26: [o.sinTopeArt26, o.actisArt26, o.modoArt26],
+		} as Record<string, [boolean, boolean, (TopeEstado["opcion"] | "")?]>
+	)[clave];
+	return sin ? "elimina" : modo || (actis ? "si15" : "aplica");
 }
 
 /**
@@ -403,13 +414,30 @@ function lineasDeTopes(o: OpcionesReajuste, estados: TopeEstado[] | null | undef
 	return TOPES_REAJUSTE.filter((t) => !(art97 && t.soloJubilacion)).map((t) => {
 		const opcion = opcionDeTope(o, t.clave);
 		const e = (estados || []).find((x) => x.clave === t.clave && x.opcion === opcion);
-		const elegido = { aplica: "Se aplica", elimina: "Se elimina siempre", si15: "Se elimina solo si la quita supera el 15 %" }[opcion];
+		const elegido = {
+			aplica: "Se aplica",
+			elimina: "Se elimina siempre",
+			si15: "Se elimina solo si la quita supera el 15 %",
+			descuenta15: "Se aplica si la quita no supera el 15 %; si la supera, se descuenta el 15 %",
+			menos15dif: "Se descuenta el 15 % de lo que excede el tope",
+		}[opcion];
 		if (!e) return { k: t.k, v: elegido };
 		const alcance = t.porMes ? ` (${meses(e.alcanza)})` : "";
+		const descontado = e.descontado || 0;
 		if (e.estado === "noSupera")
 			return { k: t.k, v: `No supera el tope. Opción elegida: ${elegido.charAt(0).toLowerCase()}${elegido.slice(1)}` };
 		if (opcion === "aplica") return { k: t.k, v: `Se aplicó${alcance}` };
 		if (opcion === "elimina") return { k: t.k, v: `Se eliminó siempre${t.porMes ? ` (alcanzaba ${meses(e.alcanza)})` : ""}` };
+		if (opcion === "menos15dif") return { k: t.k, v: "Se descontó el 15 % de lo que excede el tope" };
+		if (opcion === "descuenta15") {
+			if (!descontado) return { k: t.k, v: `Se aplicó: la quita no supera el 15 %${alcance}` };
+			if (!e.aplicado)
+				return { k: t.k, v: `Se descontó el 15 %: la quita del tope supera el 15 %${t.porMes ? ` (${meses(descontado)})` : ""}` };
+			return {
+				k: t.k,
+				v: `Se aplicó en ${meses(e.aplicado)} y se descontó el 15 % en ${meses(descontado)}, donde la quita supera el 15 %`,
+			};
+		}
 		if (e.estado === "eliminado") return { k: t.k, v: `Se eliminó: la quita supera el 15 %${alcance}` };
 		if (e.estado === "aplicado") return { k: t.k, v: `Se aplicó: la quita no supera el 15 %${alcance}` };
 		return {
@@ -453,7 +481,8 @@ function lineasDeAutonomos(o: OpcionesReajuste, art97: boolean, tieneAutonomos: 
 			  }`;
 	const anios = {
 		total: "Todos los años aportados (Makler)",
-		ultimos180: "Los últimos 180 meses",
+		ultimos180: "Los últimos 180 meses (Rodríguez)",
+		mejores180: "Los mejores 180 meses",
 		necesarios: "Los años necesarios (Makler)",
 	}[o.aniosAutonomos];
 	return [{ k: "Aportes autónomos", v: metodo }, { k: "Años de autónomos", v: anios }, piso];
