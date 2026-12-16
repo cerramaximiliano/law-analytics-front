@@ -45,6 +45,9 @@ export type Contact = {
 	email: string;
 	phone: string;
 	nationality: string;
+	/** DD/MM/AAAA */
+	birthDate?: string;
+	notes?: string;
 	document: string;
 	cuit: string;
 	status: string;
@@ -61,7 +64,9 @@ export type Contact = {
 		dni?: string;
 	};
 	// Campos para contactos importados de intervinientes
-	importSource?: "manual" | "interviniente";
+	importSource?: "manual" | "interviniente" | "archivo";
+	/** De dónde vino un contacto importado desde un archivo. */
+	importInfo?: { origen?: "lex-doctor" | "excel" | "csv"; archivo?: string; fecha?: string; por?: string };
 	intervinienteRef?: IntervinienteRef;
 };
 

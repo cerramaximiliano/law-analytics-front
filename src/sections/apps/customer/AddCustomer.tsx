@@ -44,6 +44,8 @@ interface CustomerFormValues {
 	phoneCodArea: string;
 	phoneCelular: string;
 	nationality: string;
+	birthDate: string;
+	notes: string;
 	document: string;
 	cuit: string;
 	status: string;
@@ -71,6 +73,8 @@ const getInitialValues = (customer: FormikValues | null) => {
 		phoneCodArea: "",
 		phoneCelular: "",
 		nationality: "",
+		birthDate: "",
+		notes: "",
 		document: "",
 		cuit: "",
 		status: "",
@@ -84,6 +88,9 @@ const getInitialValues = (customer: FormikValues | null) => {
 	if (!isJuridica && merged.lastName === "-") {
 		merged.lastName = "";
 	}
+	// Se guardaron celulares con guiones o espacios; el formulario solo admite dígitos y se limpian al guardar.
+	merged.phoneCodArea = String(merged.phoneCodArea || "").replace(/\D/g, "");
+	merged.phoneCelular = String(merged.phoneCelular || "").replace(/\D/g, "");
 	return merged;
 };
 
@@ -338,6 +345,11 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 				...(values.zipCode?.trim() && { zipCode: values.zipCode.trim() }),
 				...(values.email?.trim() && { email: values.email.trim() }),
 				...(values.nationality?.trim() && { nationality: values.nationality.trim() }),
+				// Se mandan si tienen valor o si lo tenían: al editar tienen que poder vaciarse.
+				...((values.birthDate?.trim() || customer?.birthDate) && {
+					birthDate: values.type === "Jurídica" ? "" : values.birthDate?.trim() || "",
+				}),
+				...((values.notes?.trim() || customer?.notes) && { notes: values.notes?.trim() || "" }),
 				...(values.document?.trim() && { document: values.document.trim() }),
 				...(values.cuit?.trim() && { cuit: values.cuit.trim() }),
 				...(values.status?.trim() && { status: values.status.trim() }),
@@ -347,7 +359,7 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 			};
 
 			Object.keys(cleanedValues).forEach((key) => {
-				if (cleanedValues[key] === "" && !["name", "lastName", "role", "type", "state", "city"].includes(key)) {
+				if (cleanedValues[key] === "" && !["name", "lastName", "role", "type", "state", "city", "birthDate", "notes"].includes(key)) {
 					delete cleanedValues[key];
 				}
 			});
@@ -475,12 +487,7 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 
 			{/* Verificando disponibilidad */}
 			{isCheckingLimit && (
-				<Stack
-					alignItems="center"
-					justifyContent="center"
-					spacing={1.5}
-					sx={{ minHeight: 400, p: 4 }}
-				>
+				<Stack alignItems="center" justifyContent="center" spacing={1.5} sx={{ minHeight: 400, p: 4 }}>
 					<CircularProgress size={32} sx={{ color: BRAND_BLUE }} />
 					<Typography sx={{ fontSize: "0.85rem", color: "text.secondary", letterSpacing: "-0.005em" }}>
 						Verificando disponibilidad…
