@@ -631,8 +631,6 @@ function lineaHaberMaximo(o: OpcionesReajuste): { k: string; v: string }[] {
 		actis_caporale_menor_15: "Se aplica solo si la diferencia con el haber reclamado es menor al 15 % (Actis Caporale)",
 		actis_caporale_menor_15_sino_descuenta:
 			"Se aplica si la diferencia es menor al 15 %; si es mayor, se descuenta el 15 % (Actis Caporale)",
-		menor_15_sino_art9_inc2:
-			"Se aplica si la diferencia es menor al 15 %; si es mayor, la deducción del art. 9 inc. 2 (15 % de lo que excede el máximo)",
 	}[o.topeTipo || "no"];
 	if (!tipo) return [];
 	const evaluacion =
