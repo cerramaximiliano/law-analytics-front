@@ -9,6 +9,8 @@ import {
 	nombresDeColumnas,
 	tieneEncabezado,
 	origenDeContacto,
+	categoriaOrigen,
+	contarPorOrigen,
 } from "./contactImport";
 
 describe("leerDelimitado", () => {
@@ -98,5 +100,18 @@ describe("origenDeContacto", () => {
 		);
 		expect(origenDeContacto({ importSource: "archivo" })).toBe("Importado de un archivo");
 		expect(origenDeContacto({ importSource: "manual" })).toBeNull();
+		expect(origenDeContacto({ importSource: "interviniente" })).toBe("Tomado del expediente");
+	});
+
+	it("agrupa por origen: a mano, del expediente o de un archivo", () => {
+		expect(categoriaOrigen({ importSource: "interviniente" })).toBe("expediente");
+		expect(categoriaOrigen({ importSource: "archivo" })).toBe("archivo");
+		expect(categoriaOrigen({ importSource: "manual" })).toBe("manual");
+		expect(categoriaOrigen({})).toBe("manual");
+		expect(contarPorOrigen([{ importSource: "interviniente" }, {}, { importSource: "archivo" }, { importSource: "manual" }])).toEqual({
+			manual: 2,
+			expediente: 1,
+			archivo: 1,
+		});
 	});
 });

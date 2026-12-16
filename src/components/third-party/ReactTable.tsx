@@ -459,6 +459,13 @@ const PieDeMenu = ({ children }: { children?: ReactNode }) => (
  */
 const esColumnaDeFecha = (id: string) => /date|fecha|movement/i.test(id) && !/due|vencimiento/i.test(id);
 
+/**
+ * Columnas técnicas (identificadores internos) que las tablas declaran para tener el dato en la fila pero que no
+ * sirven como criterio de orden: se reconocen por su título («Id», «#», «folderId», «folderIds»).
+ */
+const esColumnaTecnica = (column: ColumnInstance) =>
+	typeof column.Header === "string" && /^(#|_?id|folder_?ids?)$/i.test(column.Header.trim());
+
 export const SortingSelect = ({ sortBy, sortDesc, setSortBy, allColumns, menuFooter }: SortingSelectProps) => {
 	const [sort, setSort] = useState<string>(sortBy);
 	const [isDescending, setIsDescending] = useState<boolean>(sortDesc === true);
@@ -511,7 +518,7 @@ export const SortingSelect = ({ sortBy, sortDesc, setSortBy, allColumns, menuFoo
 					}}
 				>
 					{allColumns
-						.filter((column: ColumnInstance) => column.canSort)
+						.filter((column: ColumnInstance) => column.canSort && !esColumnaTecnica(column))
 						.map((column: ColumnInstance) => (
 							<MenuItem key={column.id} value={column.id}>
 								<ListItemText primary={typeof column.Header === "string" ? column.Header : column?.title} />

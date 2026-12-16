@@ -21,6 +21,7 @@ import {
 	Portal,
 	Box,
 	Collapse,
+	TextField,
 } from "@mui/material";
 
 // third-party
@@ -62,6 +63,7 @@ import LinkToCause from "sections/apps/customer/LinkToCause";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
 
 import { renderFilterTypes, GlobalFilter } from "utils/react-table";
+import { CATEGORIAS_ORIGEN, CategoriaOrigen, categoriaOrigen, contarPorOrigen } from "utils/contactImport";
 
 // assets
 import {
@@ -113,6 +115,9 @@ interface Props {
 	handleOpenGuide: () => void;
 	handleImport?: () => void;
 	expandedRowId?: string | null;
+	origen: CategoriaOrigen | "todos";
+	setOrigen: (o: CategoriaOrigen | "todos") => void;
+	conteoOrigen: Record<CategoriaOrigen, number>;
 }
 
 function ReactTable({
@@ -126,6 +131,9 @@ function ReactTable({
 	handleOpenGuide,
 	handleImport,
 	expandedRowId: parentExpandedRowId,
+	origen,
+	setOrigen,
+	conteoOrigen,
 }: Props) {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
@@ -211,6 +219,27 @@ function ReactTable({
 
 	const filterTypes = useMemo(() => renderFilterTypes, []);
 	const sortBy = { id: "name", desc: false };
+
+	// Filtro por origen: a mano, del expediente o importados de un archivo (16/12/2026).
+	const totalOrigen = conteoOrigen.manual + conteoOrigen.expediente + conteoOrigen.archivo;
+	const origenSelect = (
+		<TextField
+			select
+			size="small"
+			fullWidth
+			value={origen}
+			onChange={(e) => setOrigen(e.target.value as CategoriaOrigen | "todos")}
+			inputProps={{ "aria-label": "Filtrar por origen" }}
+			data-testid="contacts-origen-filter"
+		>
+			<MenuItem value="todos">Origen: todos ({totalOrigen})</MenuItem>
+			{CATEGORIAS_ORIGEN.map((c) => (
+				<MenuItem key={c.id} value={c.id} disabled={conteoOrigen[c.id] === 0 && origen !== c.id}>
+					{c.label} ({conteoOrigen[c.id]})
+				</MenuItem>
+			))}
+		</TextField>
+	);
 
 	const defaultHiddenColumns = useMemo(
 		() =>
@@ -310,10 +339,10 @@ function ReactTable({
 		{ label: "Fecha de nacimiento", key: "birthDate" },
 		{ label: "Documento", key: "document" },
 		{ label: "CUIT", key: "cuit" },
-		{ label: "Estado", key: "status" },
+		{ label: "Estado civil", key: "status" },
 		{ label: "Actividad", key: "activity" },
 		{ label: "Empresa", key: "company" },
-		{ label: "Fiscal", key: "fiscal" },
+		{ label: "Condición fiscal", key: "fiscal" },
 		{ label: "Observaciones", key: "notes" },
 	];
 
@@ -422,6 +451,8 @@ function ReactTable({
 							<GlobalFilter preGlobalFilteredRows={preGlobalFilteredRows} globalFilter={globalFilter} setGlobalFilter={setGlobalFilter} />
 						</Box>
 
+						<Box sx={brandedInputSx}>{origenSelect}</Box>
+
 						{/* Fila 2: Agregar contacto + overflow */}
 						<Stack direction="row" spacing={1} alignItems="center">
 							{handleAdd && (
@@ -496,6 +527,7 @@ function ReactTable({
 						<Box sx={{ minWidth: 200, ...brandedInputSx }}>
 							<SortingSelect sortBy={sortBy.id} setSortBy={setSortBy} allColumns={allColumns} />
 						</Box>
+						<Box sx={{ minWidth: 215, ...brandedInputSx }}>{origenSelect}</Box>
 
 						{/* Grupo 4: Búsqueda y utilidades — alineado a la derecha */}
 						<Stack direction="row" spacing={1} alignItems="center" sx={{ flex: 1, justifyContent: "flex-end" }}>
@@ -904,6 +936,12 @@ const CustomerListPage = () => {
 	}, []);
 
 	const [importOpen, setImportOpen] = useState(false);
+	const [origen, setOrigen] = useState<CategoriaOrigen | "todos">("todos");
+	const conteoOrigen = useMemo(() => contarPorOrigen(contacts || []), [contacts]);
+	const contactosFiltrados = useMemo(
+		() => (origen === "todos" ? contacts : (contacts || []).filter((c: Contact) => categoriaOrigen(c) === origen)),
+		[contacts, origen],
+	);
 
 	const handleRefreshData = useCallback(async () => {
 		if (!user?._id || loadingRef.current) return;
@@ -1160,7 +1198,7 @@ const CustomerListPage = () => {
 				accessor: "company",
 			},
 			{
-				Header: "Fiscal",
+				Header: "Condición fiscal",
 				accessor: "fiscal",
 			},
 			{
@@ -1170,6 +1208,7 @@ const CustomerListPage = () => {
 			{
 				Header: "Código Postal",
 				accessor: "zipCode",
+				disableSortBy: true,
 			},
 			{
 				Header: "Rol",
@@ -1183,6 +1222,7 @@ const CustomerListPage = () => {
 			{
 				Header: "Teléfono",
 				accessor: "phone",
+				disableSortBy: true,
 				Cell: ({ value }: any) => <PatternFormat displayType="text" format="+54 (###) ###-####" mask="_" defaultValue={value || ""} />,
 			},
 			{
@@ -1193,9 +1233,10 @@ const CustomerListPage = () => {
 			{
 				Header: "Domicilio",
 				accessor: "address",
+				disableSortBy: true,
 			},
 			{
-				Header: "Estado",
+				Header: "Estado civil",
 				accessor: "status",
 				Cell: ({ value }: any) => <Typography>{value || ""}</Typography>,
 			},
@@ -1505,7 +1546,10 @@ const CustomerListPage = () => {
 				<ScrollX>
 					<ReactTable
 						columns={columns}
-						data={contacts}
+						data={contactosFiltrados}
+						origen={origen}
+						setOrigen={setOrigen}
+						conteoOrigen={conteoOrigen}
 						handleAdd={canCreate ? handleAddContact : undefined}
 						handleArchiveSelected={canUpdate ? handleArchiveSelected : undefined}
 						handleOpenArchivedModal={handleOpenArchivedModal}
