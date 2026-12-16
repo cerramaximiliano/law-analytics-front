@@ -10,6 +10,7 @@ import {
 	tieneEncabezado,
 	origenDeContacto,
 	categoriaOrigen,
+	nombreParaLista,
 	contarPorOrigen,
 } from "./contactImport";
 
@@ -113,5 +114,18 @@ describe("origenDeContacto", () => {
 			expediente: 1,
 			archivo: 1,
 		});
+	});
+});
+
+describe("nombreParaLista", () => {
+	it("pone el apellido primero", () => {
+		expect(nombreParaLista({ name: "RAMON", lastName: "ABARCA" })).toBe("ABARCA, RAMON");
+	});
+	it("deja tal cual los contactos del expediente (guion en el apellido)", () => {
+		expect(nombreParaLista({ name: "AGOSTO ONILDO LUIS", lastName: "-" })).toBe("AGOSTO ONILDO LUIS");
+	});
+	it("sin apellido o sin nombre", () => {
+		expect(nombreParaLista({ name: "ACME SA", lastName: "" })).toBe("ACME SA");
+		expect(nombreParaLista({ name: "", lastName: "PEREZ" })).toBe("PEREZ");
 	});
 });

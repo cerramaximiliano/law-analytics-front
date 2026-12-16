@@ -328,3 +328,15 @@ export function origenDeContacto(c: { importSource?: string; importInfo?: { orig
 export const PLANTILLA_CSV =
 	"﻿Nombre;Apellido;CUIT;DNI;Email;Teléfono;Domicilio;Localidad;Provincia;Código postal;Rol\r\n" +
 	"María;Gómez;27-23456789-1;23456789;maria@ejemplo.com;11 5555-5555;Av. Siempre Viva 123;CABA;CABA;1425;Cliente\r\n";
+
+/**
+ * Nombre para el listado: «Apellido, Nombre». Los contactos tomados del expediente traen todo en `name`
+ * (ya en formato APELLIDO NOMBRE) y un guion en `lastName`: esos se muestran tal cual. Así el listado
+ * queda ordenado por apellido venga de donde venga el contacto.
+ */
+export const nombreParaLista = (c: { name?: string | null; lastName?: string | null }): string => {
+	const nombre = (c?.name || "").trim();
+	const apellido = (c?.lastName || "").trim();
+	if (!apellido || /^[-–—.]+$/.test(apellido)) return nombre;
+	return nombre ? `${apellido}, ${nombre}` : apellido;
+};
