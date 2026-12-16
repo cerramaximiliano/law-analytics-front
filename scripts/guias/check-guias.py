@@ -95,7 +95,7 @@ def main():
             if lista:
                 archivos += lista
                 motivo = "merge"
-    m = re.search(r"(?<![\w.-])(?:\./)?deploy\.sh\b", command)
+    m = re.search(r"(?<![\w.-])(?:\./)?deploy(?:-local)?\.sh\b", command)
     if m and es_el_front(dir_en(command, m.start(), cwd)):
         lista = archivos_del_deploy()
         if lista:
