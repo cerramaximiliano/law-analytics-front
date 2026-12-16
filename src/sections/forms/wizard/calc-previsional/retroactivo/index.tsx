@@ -23,6 +23,7 @@ import { fechaCalculo } from "utils/calculatorDate";
 import previsionalFormModel from "./formModel/previsionalFormModel";
 import formInitialValues from "./formModel/formInitialValues";
 import validationSchema from "./formModel/validationSchema";
+import RevalidarAlCorregir from "./components/RevalidarAlCorregir";
 import { valoresDesdeCalculadora } from "./formModel/valoresDesdeGuardado";
 import { PrecargaRetroactivo } from "../haber-caja/formModel/valoresDesdeGuardado";
 
@@ -289,6 +290,7 @@ const PrevisionalRetroactivoWizard = ({
 			>
 				{({ isSubmitting, values, setValues }) => (
 					<Form id={formId}>
+						<RevalidarAlCorregir />
 						{_renderStepContent(activeStep, formField, folder, onFolderChange)}
 
 						<Stack direction="row" justifyContent={activeStep !== 0 ? "space-between" : "flex-end"} alignItems="center">
