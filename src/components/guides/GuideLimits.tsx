@@ -142,7 +142,9 @@ const PlansComparisonContent = () => {
 	return (
 		<Stack spacing={{ xs: 1.5, sm: 2, md: 3 }}>
 			<Typography paragraph>
-				Compara los límites y características de cada plan para elegir el que mejor se adapte a tus necesidades. En Premium puedes sumar bloques de «Causas adicionales» (+250 causas, +100 MB y +2 integrantes del equipo por bloque) desde Cuenta → Suscripción.
+				Compara los límites y características de cada plan para elegir el que mejor se adapte a tus necesidades. En Premium puedes sumar
+				bloques de «Causas adicionales» (+250 causas, +250 contactos, +100 MB y +2 integrantes del equipo por bloque) desde Cuenta →
+				Suscripción.
 			</Typography>
 
 			<TableContainer component={Paper}>
@@ -354,7 +356,8 @@ const StorageSystemContent = () => {
 	return (
 		<Stack spacing={{ xs: 1.5, sm: 2, md: 3 }}>
 			<Typography paragraph>
-				El almacenamiento cuenta solo tus elementos archivados, con un tamaño estimado por tipo. Los elementos activos y los archivos adjuntos no ocupan almacenamiento. Aquí está el desglose:
+				El almacenamiento cuenta solo tus elementos archivados, con un tamaño estimado por tipo. Los elementos activos y los archivos
+				adjuntos no ocupan almacenamiento. Aquí está el desglose:
 			</Typography>
 
 			<TableContainer component={Paper}>
