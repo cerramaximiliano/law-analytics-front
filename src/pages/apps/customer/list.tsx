@@ -95,6 +95,7 @@ import {
 } from "store/reducers/contacts";
 import { useTeam } from "contexts/TeamContext";
 import ImportContactsDialog from "sections/apps/customer/ImportContactsDialog";
+import { fetchUserStats } from "store/reducers/userStats";
 import { Contact } from "types/contact";
 import { GuideContacts } from "components/guides";
 import DowngradeGracePeriodAlert from "components/DowngradeGracePeriodAlert";
@@ -1562,7 +1563,15 @@ const CustomerListPage = () => {
 						expandedRowId={expandedRowId}
 					/>
 				</ScrollX>
-				<ImportContactsDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={handleRefreshData} />
+				<ImportContactsDialog
+					open={importOpen}
+					onClose={() => setImportOpen(false)}
+					onImported={() => {
+						handleRefreshData();
+						// La barra «N / límite» sale de las estadísticas: sin esto quedaba vieja hasta recargar.
+						dispatch(fetchUserStats() as any);
+					}}
+				/>
 				<AlertCustomerDelete title={customerDeleteId} open={open} handleClose={handleClose} id={customerId} onDelete={handleRefreshData} />
 				{add && (
 					<Dialog
