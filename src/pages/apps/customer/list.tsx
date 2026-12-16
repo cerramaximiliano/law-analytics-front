@@ -339,10 +339,10 @@ function ReactTable({
 		{ label: "Fecha de nacimiento", key: "birthDate" },
 		{ label: "Documento", key: "document" },
 		{ label: "CUIT", key: "cuit" },
-		{ label: "Estado", key: "status" },
+		{ label: "Estado civil", key: "status" },
 		{ label: "Actividad", key: "activity" },
 		{ label: "Empresa", key: "company" },
-		{ label: "Fiscal", key: "fiscal" },
+		{ label: "Condición fiscal", key: "fiscal" },
 		{ label: "Observaciones", key: "notes" },
 	];
 
@@ -1198,7 +1198,7 @@ const CustomerListPage = () => {
 				accessor: "company",
 			},
 			{
-				Header: "Fiscal",
+				Header: "Condición fiscal",
 				accessor: "fiscal",
 			},
 			{
@@ -1208,6 +1208,7 @@ const CustomerListPage = () => {
 			{
 				Header: "Código Postal",
 				accessor: "zipCode",
+				disableSortBy: true,
 			},
 			{
 				Header: "Rol",
@@ -1221,6 +1222,7 @@ const CustomerListPage = () => {
 			{
 				Header: "Teléfono",
 				accessor: "phone",
+				disableSortBy: true,
 				Cell: ({ value }: any) => <PatternFormat displayType="text" format="+54 (###) ###-####" mask="_" defaultValue={value || ""} />,
 			},
 			{
@@ -1231,9 +1233,10 @@ const CustomerListPage = () => {
 			{
 				Header: "Domicilio",
 				accessor: "address",
+				disableSortBy: true,
 			},
 			{
-				Header: "Estado",
+				Header: "Estado civil",
 				accessor: "status",
 				Cell: ({ value }: any) => <Typography>{value || ""}</Typography>,
 			},
