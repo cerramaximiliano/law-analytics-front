@@ -19,6 +19,10 @@ PREVIEW_MODE=false
 # 99% de los deploys: solo agrega minutos de app caída. Queda opcional
 # para cambios que sí la ameriten (migraciones, cortes de compatibilidad).
 MAINTENANCE=false
+# Desde el 16/12/2026 el build NO se hace en el servidor: ya no entra en la memoria del hub
+# (murió dos veces ese día) y arriesga tirar el box entero. Producción se publica con
+# ./deploy-local.sh desde la máquina de desarrollo. Esta opción queda solo para una emergencia.
+BUILD_EN_SERVIDOR=false
 
 # Parsear argumentos
 for arg in "$@"; do
@@ -35,6 +39,10 @@ for arg in "$@"; do
             MAINTENANCE=true
             shift
             ;;
+        --build-en-servidor)
+            BUILD_EN_SERVIDOR=true
+            shift
+            ;;
         --help)
             echo "Uso: ./deploy.sh [opciones]"
             echo ""
@@ -43,6 +51,7 @@ for arg in "$@"; do
             echo "  --preview        Solo build y preview local (sin deploy)"
             echo "  --maintenance    Mostrar página de mantenimiento durante el build"
             echo "                   (por defecto NO: el swap del build ya es atómico)"
+            echo "  --build-en-servidor  Compilar en el servidor (emergencia; lo normal es ./deploy-local.sh)"
             echo "  --help           Mostrar esta ayuda"
             exit 0
             ;;
@@ -64,6 +73,14 @@ fi
 IS_SERVER=false
 if [ -d "/var/www/law-analytics-front" ] && [ "$PWD" == "/var/www/law-analytics-front" ]; then
     IS_SERVER=true
+fi
+
+# En el servidor ya no se compila: ver ./deploy-local.sh
+if [ "$IS_SERVER" = true ] && [ "$BUILD_EN_SERVIDOR" = false ]; then
+    echo -e "${RED}Este script ya no compila en el servidor: el build no entra en la memoria del hub.${NC}"
+    echo -e "${YELLOW}Publicá desde la máquina de desarrollo con ./deploy-local.sh (compila ahí y sube el resultado).${NC}"
+    echo -e "${YELLOW}Solo en una emergencia: ./deploy.sh --build-en-servidor${NC}"
+    exit 1
 fi
 
 # Modo preview solo para local
