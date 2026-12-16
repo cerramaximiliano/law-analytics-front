@@ -45,6 +45,7 @@ import {
 	Refresh2,
 	SearchNormal1,
 	Setting2,
+	Flag,
 	TickCircle,
 	Trash,
 	CalendarAdd,
@@ -58,6 +59,7 @@ import CalculadoraPlazoDialog, {
 import { calcularPlazo, formatDia, getCalendarioConfig, plantillaInicial, ResultadoPlazo, TipoPlazo } from "api/calendarioJudicial";
 import { addEvent, deleteEvent } from "store/reducers/events";
 import TabEmptyState from "./TabEmptyState";
+import { situacionLabel } from "utils/controlCarpetas";
 import { dispatch } from "store";
 import { addNote, deleteNote, updateNote } from "store/reducers/notes";
 import { openSnackbar } from "store/reducers/snackbar";
@@ -90,6 +92,17 @@ import AttachmentViewer, { AttachmentToView } from "sections/apps/folders/attach
 // hay ninguno fijo.
 
 type Fuente = "anotacion" | "movimiento" | "cedula" | "evento";
+/** Las filas suman los cambios de situación del expediente PJN, que no son un filtro: entran con «Movimientos». */
+type FuenteItem = Fuente | "situacion";
+
+/** Opciones de Seguimiento de cada usuario (16/12/2026); las dos arrancan apagadas. */
+interface PrefsSeguimiento {
+	/** Aviso arriba de la solapa con la situación actual del expediente (EN DESPACHO, EN LETRA…). */
+	situacionAviso: boolean;
+	/** Cada cambio de situación como una fila de la lista. */
+	situacionCambios: boolean;
+}
+const PREFS_DEFAULT: PrefsSeguimiento = { situacionAviso: false, situacionCambios: false };
 
 interface Tipo {
 	_id?: string;
@@ -100,7 +113,10 @@ interface Tipo {
 
 interface Item {
 	id: string;
-	fuente: Fuente;
+	fuente: FuenteItem;
+	/** Cambios de situación: la nueva y la anterior, tal como las informa el portal. */
+	situacion?: string;
+	anterior?: string | null;
 	fecha: string;
 	texto: string;
 	detalle?: string;
@@ -148,6 +164,9 @@ interface Respuesta {
 	canDesfijar?: boolean;
 	/** 'todos' = la fijada la ve todo el equipo; 'propio' = solo quien la fijó. */
 	fijadasVisibilidad?: "todos" | "propio";
+	/** Situación del expediente PJN (null si no es PJN o el portal no la informa). */
+	situacion?: { situacion: string; desde: string | null } | null;
+	preferencias?: PrefsSeguimiento;
 }
 
 interface SeguimientoTabProps {
@@ -172,7 +191,23 @@ const LOADER_MIN_MS = 300;
 const API = import.meta.env.VITE_BASE_URL;
 
 const FUENTE_LABEL: Record<Fuente, string> = { anotacion: "Anotaciones", movimiento: "Movimientos", cedula: "Cédulas", evento: "Eventos" };
-const FUENTE_SINGULAR: Record<Fuente, string> = { anotacion: "Anotación", movimiento: "Movimiento", cedula: "Cédula", evento: "Evento" };
+const FUENTE_SINGULAR: Record<FuenteItem, string> = {
+	anotacion: "Anotación",
+	movimiento: "Movimiento",
+	cedula: "Cédula",
+	evento: "Evento",
+	situacion: "Situación del expediente",
+};
+
+// Situación del expediente: el pase a despacho se destaca en ámbar; el resto va en un tono neutro.
+const esDespacho = (s?: string | null) => /DESPACHO/i.test(String(s || ""));
+const diaAR = (iso: string | null | undefined) => {
+	if (!iso) return "";
+	const d = new Date(iso);
+	return Number.isNaN(d.getTime())
+		? ""
+		: d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" });
+};
 const ORIGEN_LABEL: Record<string, string> = {
 	pjn: "PJN",
 	mev: "MEV",
@@ -310,6 +345,9 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 	const [showLoader, setShowLoader] = useState(true);
 	const [page, setPage] = useState(1);
 	const [order, setOrder] = useState<"desc" | "asc">("desc");
+	// Situación del expediente: preferencias de cada usuario; se eligen en «Etiquetas y categorías» del listado de carpetas.
+	// Las preferencias de cada usuario se eligen en «Etiquetas y categorías» (listado de carpetas).
+	const prefs: PrefsSeguimiento = data?.preferencias || PREFS_DEFAULT;
 	const [fuentes, setFuentes] = useState<Fuente[]>([]);
 	const [tipoFiltro, setTipoFiltro] = useState<string>("");
 	// Fijadas (12/12/2026, pedido de Estudio FS): el filtro y si la anotación que se está escribiendo nace fijada.
@@ -751,14 +789,25 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 	const total = data?.pagination.total ?? 0;
 
 	const renderItem = (item: Item) => {
-		const fh = fechaHora(item.fecha, item.fuente === "anotacion");
+		const esSituacion = item.fuente === "situacion";
+		// Un cambio de situación vale por el día (el portal no da la hora).
+		const fh = esSituacion ? { fecha: diaAR(item.fecha), hora: "" } : fechaHora(item.fecha, item.fuente === "anotacion");
 		const tipo = item.fuente === "anotacion" ? tipoPorId.get(item.tipoId || "") : undefined;
 		const esAnotacion = item.fuente === "anotacion";
+		const acentoSituacion = esDespacho(item.situacion) ? theme.palette.warning.main : theme.palette.text.secondary;
 		const color = tipo ? colorDeTexto(tipo.color, isDark, theme.palette.text.primary) : theme.palette.text.primary;
 		const enEdicion = editId === item.id;
 		const puedeTipar = Boolean(data?.canEditar) && tipos.length > 0;
 		const Icono =
-			item.fuente === "movimiento" ? Judge : item.fuente === "cedula" ? Notification : item.fuente === "evento" ? Calendar1 : NoteText;
+			item.fuente === "movimiento"
+				? Judge
+				: item.fuente === "cedula"
+				? Notification
+				: item.fuente === "evento"
+				? Calendar1
+				: esSituacion
+				? Flag
+				: NoteText;
 		return (
 			<Box
 				key={item.id}
@@ -771,9 +820,19 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 					px: 1.25,
 					py: 0.9,
 					borderBottom: `1px solid ${theme.palette.divider}`,
-					borderLeft: `3px solid ${tipo ? colorVisible(tipo.color, isDark) : esAnotacion ? alpha(BRAND_BLUE, 0.5) : "transparent"}`,
+					borderLeft: `3px solid ${
+						tipo
+							? colorVisible(tipo.color, isDark)
+							: esAnotacion
+							? alpha(BRAND_BLUE, 0.5)
+							: esSituacion
+							? alpha(acentoSituacion, 0.7)
+							: "transparent"
+					}`,
 					bgcolor: item.fijada
 						? alpha(theme.palette.warning.main, isDark ? 0.12 : 0.08)
+						: esSituacion
+						? alpha(acentoSituacion, isDark ? 0.1 : 0.06)
 						: esAnotacion
 						? "transparent"
 						: alpha(theme.palette.text.primary, isDark ? 0.04 : 0.025),
@@ -821,7 +880,7 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 						<TipoBoton tipo={tipo} activo size={22} />
 					) : (
 						<Tooltip title={FUENTE_SINGULAR[item.fuente]}>
-							<Box sx={{ display: "inline-flex", color: "text.secondary" }}>
+							<Box sx={{ display: "inline-flex", color: esSituacion ? acentoSituacion : "text.secondary" }}>
 								<Icono size={16} variant={esAnotacion ? "Linear" : "Bulk"} />
 							</Box>
 						</Tooltip>
@@ -868,7 +927,13 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 								data-testid="seguimiento-texto"
 								sx={{ fontSize: "0.86rem", color, whiteSpace: "pre-wrap", wordBreak: "break-word", lineHeight: 1.4 }}
 							>
-								{item.texto || "—"}
+								{esSituacion ? (
+									<>
+										Pasó a <b>{situacionLabel(item.situacion).toLowerCase()}</b>
+									</>
+								) : (
+									item.texto || "—"
+								)}
 							</Typography>
 							<Typography sx={{ fontSize: "0.72rem", color: "text.secondary", mt: 0.2, lineHeight: 1.35 }}>
 								{item.fijada && (
@@ -883,6 +948,10 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 								)}
 								{esAnotacion
 									? [tipo?.nombre, item.autor].filter(Boolean).join(" · ") || "Anotación"
+									: esSituacion
+									? [FUENTE_SINGULAR.situacion, "PJN", item.anterior ? `antes ${situacionLabel(item.anterior).toLowerCase()}` : null]
+											.filter(Boolean)
+											.join(" · ")
 									: [FUENTE_SINGULAR[item.fuente], item.origen ? ORIGEN_LABEL[item.origen] || item.origen : null, item.detalle]
 											.filter(Boolean)
 											.join(" · ")}
@@ -1076,6 +1145,45 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 					<MenuItem onClick={() => exportar("csv")}>Planilla (CSV)</MenuItem>
 				</Menu>
 			</Box>
+
+			{/* Situación del expediente PJN (opción del usuario, apagada por defecto) */}
+			{prefs.situacionAviso && data?.situacion && (
+				<Box
+					data-testid="seguimiento-situacion"
+					sx={{
+						display: "flex",
+						alignItems: "center",
+						gap: 1.25,
+						mb: 2,
+						px: 1.5,
+						py: 1,
+						borderRadius: 1,
+						border: `1px solid ${alpha(
+							esDespacho(data.situacion.situacion) ? theme.palette.warning.main : theme.palette.text.secondary,
+							0.35,
+						)}`,
+						bgcolor: alpha(
+							esDespacho(data.situacion.situacion) ? theme.palette.warning.main : theme.palette.text.secondary,
+							isDark ? 0.12 : 0.07,
+						),
+					}}
+				>
+					<Flag
+						size={18}
+						variant="Bulk"
+						color={esDespacho(data.situacion.situacion) ? theme.palette.warning.main : theme.palette.text.secondary}
+					/>
+					<Box>
+						<Typography sx={{ fontSize: "0.9rem", fontWeight: 600, lineHeight: 1.3 }}>
+							{situacionLabel(data.situacion.situacion)}
+							{data.situacion.desde ? ` desde el ${diaAR(data.situacion.desde)}` : ""}
+						</Typography>
+						<Typography sx={{ fontSize: "0.72rem", color: "text.secondary", lineHeight: 1.3 }}>
+							Situación del expediente en el PJN{data.situacion.desde ? "" : " · todavía no registramos desde cuándo"}
+						</Typography>
+					</Box>
+				</Box>
+			)}
 
 			{/* Etiquetas del expediente (los «estados» del estudio) */}
 			{data && (

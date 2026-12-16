@@ -16,6 +16,8 @@ import {
 	TextField,
 	Tooltip,
 	Typography,
+	Checkbox,
+	FormControlLabel,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { PALETA, colorVisible } from "utils/coloresSeguimiento";
@@ -51,6 +53,8 @@ interface Config {
 	fijadas?: Fijadas;
 	uso: { estados: Record<string, number>; tipos: Record<string, number> };
 	canConfig: boolean;
+	/** Falso en una cuenta sin equipo: el diálogo no separa lo del equipo de lo personal. */
+	enEquipo?: boolean;
 	canPermisos: boolean;
 }
 
@@ -138,6 +142,19 @@ const ColorInput = ({
 	);
 };
 
+// Encabezado de cada parte del diálogo: lo del equipo (lo define quien administra) y lo personal.
+const Bloque = ({ titulo, quien, ayuda, separado }: { titulo: string; quien: string; ayuda: string; separado?: boolean }) => (
+	<Box sx={{ mb: 2, ...(separado ? { pt: 2.5, borderTop: 1, borderColor: "divider" } : {}) }}>
+		<Stack direction="row" spacing={1} alignItems="center">
+			<Typography sx={{ fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "primary.main" }}>
+				{titulo}
+			</Typography>
+			<Typography sx={{ fontSize: "0.7rem", color: "text.secondary" }}>· {quien}</Typography>
+		</Stack>
+		<Typography sx={{ fontSize: "0.78rem", color: "text.secondary" }}>{ayuda}</Typography>
+	</Box>
+);
+
 const Seccion = ({ titulo, ayuda, children }: { titulo: string; ayuda: string; children: React.ReactNode }) => (
 	<Box sx={{ mb: 3 }}>
 		<Typography sx={{ fontSize: "0.92rem", fontWeight: 600 }}>{titulo}</Typography>
@@ -151,6 +168,13 @@ const uso = (n: number | undefined, uno: string, muchos: string) => (
 		{n ? `${n} ${n === 1 ? uno : muchos}` : "Sin usar"}
 	</Typography>
 );
+
+/** Opciones de Seguimiento de quien usa la app (16/12/2026): son personales, no de la cuenta ni del equipo. */
+interface PrefsSeguimiento {
+	situacionAviso: boolean;
+	situacionCambios: boolean;
+}
+const PREFS_DEFAULT: PrefsSeguimiento = { situacionAviso: false, situacionCambios: false };
 
 interface Props {
 	open: boolean;
@@ -169,6 +193,25 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 	const [fijadas, setFijadas] = useState<Fijadas>(FIJADAS_DEFAULT);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [prefs, setPrefs] = useState<PrefsSeguimiento>(PREFS_DEFAULT);
+	const [prefsGuardadas, setPrefsGuardadas] = useState<PrefsSeguimiento>(PREFS_DEFAULT);
+
+	useEffect(() => {
+		if (!open) return;
+		let vivo = true;
+		axios
+			.get(`${API}/api/seguimiento/preferencias`)
+			.then((res) => {
+				if (!vivo) return;
+				const p = { ...PREFS_DEFAULT, ...(res.data?.preferencias || {}) };
+				setPrefs(p);
+				setPrefsGuardadas(p);
+			})
+			.catch(() => undefined);
+		return () => {
+			vivo = false;
+		};
+	}, [open]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -213,6 +256,8 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 				await axios.put(`${API}/api/seguimiento/config`, { quienConfigura: quien }, { headers });
 			if (cfg.canPermisos && cambio(fijadas, { ...FIJADAS_DEFAULT, ...(cfg.fijadas || {}) }))
 				await axios.put(`${API}/api/seguimiento/config`, { fijadas }, { headers });
+			// Las preferencias personales las guarda cualquiera, también un lector.
+			if (cambio(prefs, prefsGuardadas)) await axios.put(`${API}/api/seguimiento/preferencias`, prefs);
 			dispatch(
 				openSnackbar({ open: true, message: "Configuración guardada.", variant: "alert", alert: { color: "success" }, close: true }),
 			);
@@ -229,9 +274,6 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 		<Dialog open={open} onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth data-testid="etiquetas-tipos-dialog">
 			<DialogTitle sx={{ pb: 0.5 }}>Etiquetas y categorías</DialogTitle>
 			<DialogContent>
-				<Typography sx={{ fontSize: "0.8rem", color: "text.secondary", mb: 2 }}>
-					Lo que definas acá vale para todas las carpetas{cfg?.canPermisos ? " y todo el equipo" : ""}.
-				</Typography>
 				{error && (
 					<Alert severity="error" sx={{ mb: 2 }}>
 						{error}
@@ -240,11 +282,18 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 				{!cfg && !error && <Skeleton variant="rounded" height={220} />}
 				{cfg && soloLectura && (
 					<Alert severity="info" sx={{ mb: 2 }}>
-						Tu rol en el equipo no permite modificar esta configuración.
+						Tu rol en el equipo no permite modificar lo del equipo. Tus preferencias, al final, sí las podés cambiar.
 					</Alert>
 				)}
 				{cfg && (
 					<>
+						{cfg.enEquipo && (
+							<Bloque
+								titulo="Del equipo"
+								quien={cfg.quienConfigura === "editores" ? "Titular, administradores y editores" : "Titular y administradores"}
+								ayuda={`Valen para todas las carpetas y todo el equipo.${soloLectura ? " Las podés ver, pero no modificar." : ""}`}
+							/>
+						)}
 						<Seccion
 							titulo="Etiquetas del expediente"
 							ayuda="Se ponen en cada carpeta (por ejemplo «Haber reajustado» o «Embargo») para después filtrar Mis Carpetas y armar listados."
@@ -414,14 +463,67 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 								</Stack>
 							</Seccion>
 						)}
+						{cfg.enEquipo ? (
+							<Bloque
+								titulo="Tus preferencias"
+								quien="Solo para vos"
+								ayuda="Cada integrante elige las suyas. Valen para todas tus carpetas y no cambian lo que ven los demás."
+								separado
+							/>
+						) : (
+							<Box sx={{ mb: 2, borderTop: 1, borderColor: "divider" }} />
+						)}
+						<Seccion
+							titulo="Situación del expediente en Seguimiento"
+							ayuda="Para las carpetas del PJN: la situación que informa el portal aunque no haya un movimiento nuevo."
+						>
+							<Stack spacing={0.5} data-testid="preferencias-seguimiento">
+								<FormControlLabel
+									control={
+										<Checkbox
+											size="small"
+											checked={prefs.situacionAviso}
+											onChange={(e) => setPrefs((p) => ({ ...p, situacionAviso: e.target.checked }))}
+											inputProps={{ "aria-label": "Mostrar la situación del expediente arriba" }}
+										/>
+									}
+									label={
+										<Typography sx={{ fontSize: "0.85rem" }}>
+											Mostrar la situación del expediente arriba{" "}
+											<Box component="span" sx={{ color: "text.secondary", fontSize: "0.78rem" }}>
+												(a despacho, en letra, y desde cuándo)
+											</Box>
+										</Typography>
+									}
+								/>
+								<FormControlLabel
+									control={
+										<Checkbox
+											size="small"
+											checked={prefs.situacionCambios}
+											onChange={(e) => setPrefs((p) => ({ ...p, situacionCambios: e.target.checked }))}
+											inputProps={{ "aria-label": "Mostrar los cambios de situación en la lista" }}
+										/>
+									}
+									label={
+										<Typography sx={{ fontSize: "0.85rem" }}>
+											Mostrar los cambios de situación en la lista{" "}
+											<Box component="span" sx={{ color: "text.secondary", fontSize: "0.78rem" }}>
+												(cada pase a despacho o a letra, junto a los movimientos)
+											</Box>
+										</Typography>
+									}
+								/>
+							</Stack>
+						</Seccion>
 					</>
 				)}
 			</DialogContent>
 			<DialogActions sx={{ px: 3, pb: 2 }}>
 				<Button onClick={onClose} disabled={saving} color="secondary">
-					{soloLectura ? "Cerrar" : "Cancelar"}
+					{soloLectura && !cambio(prefs, prefsGuardadas) ? "Cerrar" : "Cancelar"}
 				</Button>
-				{cfg && (!soloLectura || cfg.canPermisos) && (
+				{cfg && (!soloLectura || cfg.canPermisos || cambio(prefs, prefsGuardadas)) && (
 					<Button onClick={guardar} disabled={saving || incompleto} variant="contained">
 						{saving ? "Guardando…" : "Guardar"}
 					</Button>
