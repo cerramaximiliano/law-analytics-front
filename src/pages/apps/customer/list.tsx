@@ -96,7 +96,7 @@ import {
 import { useTeam } from "contexts/TeamContext";
 import ImportContactsDialog from "sections/apps/customer/ImportContactsDialog";
 import FiltrosPorCampo from "components/shared/FiltrosPorCampo";
-import { CampoFiltro, SeleccionFiltros, aplicarFiltros } from "utils/filtrosPorCampo";
+import { CampoFiltro, SeleccionFiltros, aplicarFiltros, sinGenero, tipoPersona } from "utils/filtrosPorCampo";
 import { exportarExcel, aFecha, ColumnaExcel } from "utils/exportarExcel";
 import { fetchUserStats } from "store/reducers/userStats";
 import { Contact } from "types/contact";
@@ -130,13 +130,13 @@ const lista = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : v ? 
 
 // Campos filtrables de contactos (los mismos por los que se puede ordenar, sin los que son únicos por contacto).
 const CAMPOS_FILTRO_CONTACTOS: CampoFiltro<Contact>[] = [
-	{ id: "type", label: "Tipo", valores: (c) => lista(c.type) },
+	{ id: "type", label: "Tipo", valores: (c) => lista(c.type), equivalencia: tipoPersona },
 	{ id: "role", label: "Rol", valores: (c) => lista(c.role).flatMap((r) => r.split(",")), orden: "cantidad" },
 	{ id: "state", label: "Provincia", valores: (c) => lista(c.state) },
 	{ id: "city", label: "Ciudad", valores: (c) => lista(c.city) },
-	{ id: "status", label: "Estado civil", valores: (c) => lista(c.status) },
+	{ id: "status", label: "Estado civil", valores: (c) => lista(c.status), equivalencia: sinGenero },
 	{ id: "fiscal", label: "Condición fiscal", valores: (c) => lista(c.fiscal) },
-	{ id: "nationality", label: "Nacionalidad", valores: (c) => lista(c.nationality) },
+	{ id: "nationality", label: "Nacionalidad", valores: (c) => lista(c.nationality), equivalencia: sinGenero },
 	{ id: "activity", label: "Actividad", valores: (c) => lista(c.activity), orden: "cantidad" },
 ];
 

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { CampoFiltro, SIN_DATO, aplicarFiltros, cantidadFiltrosActivos, opcionesDe } from "./filtrosPorCampo";
+import {
+	CampoFiltro,
+	SIN_DATO,
+	aplicarFiltros,
+	cantidadFiltrosActivos,
+	claveFiltro,
+	opcionesDe,
+	sinGenero,
+	tipoPersona,
+} from "./filtrosPorCampo";
 
 type C = { prov?: string; rol?: string[] | string };
 const campos: CampoFiltro<C>[] = [
@@ -48,5 +57,29 @@ describe("filtrosPorCampo", () => {
 
 	it("cuenta campos activos", () => {
 		expect(cantidadFiltrosActivos({ prov: ["CABA"], rol: [] })).toBe(1);
+	});
+
+	it("palabras repetidas y puntuación en los bordes no crean opciones nuevas", () => {
+		expect(claveFiltro("LETRADO LETRADO APODERADO")).toBe(claveFiltro("Letrado apoderado"));
+		expect(claveFiltro("Actor.")).toBe("actor");
+		expect(claveFiltro("Mandatario (AGIP)")).toBe("mandatario (agip)");
+	});
+
+	it("equivalencias de género y de tipo de persona (datos reales de un estudio)", () => {
+		const nac: CampoFiltro<{ n: string }> = { id: "n", label: "N", valores: (x) => [x.n], equivalencia: sinGenero };
+		const ops = opcionesDe(nac, [{ n: "ARGENTINA" }, { n: "argentina" }, { n: "argentino" }, { n: "Uruguaya" }]);
+		expect(ops.map((o) => `${o.label}:${o.cantidad}`)).toEqual(["ARGENTINA:3", "Uruguaya:1"]);
+		expect(sinGenero("casado")).toBe(sinGenero("casada"));
+		expect(sinGenero("viudo")).toBe(sinGenero("viuda"));
+		const tipo: CampoFiltro<{ t: string }> = { id: "t", label: "T", valores: (x) => [x.t], equivalencia: tipoPersona };
+		const tipos = opcionesDe(tipo, [
+			{ t: "Humana" },
+			{ t: "Humana" },
+			{ t: "Persona Física" },
+			{ t: "Persona Jurídica" },
+			{ t: "Jurídica" },
+		]);
+		expect(tipos.map((o) => `${o.label}:${o.cantidad}`)).toEqual(["Humana:3", "Jurídica:2"]);
+		expect(aplicarFiltros([{ t: "Persona Física" }, { t: "Humana" }], [tipo], { t: ["humana"] })).toHaveLength(2);
 	});
 });
