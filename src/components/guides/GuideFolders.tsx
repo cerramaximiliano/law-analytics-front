@@ -693,6 +693,21 @@ const SeguimientoContent = () => (
 			</Punto>
 		</Bloque>
 
+		<Bloque titulo="Situación del expediente (PJN)">
+			<Punto titulo="Qué muestra">
+				La situación que informa el portal (a despacho, en letra, etc.), aunque no haya un movimiento nuevo. Así no hace falta anotarla a
+				mano en cada carpeta.
+			</Punto>
+			<Punto titulo="Dos opciones, apagadas por defecto">
+				«Mostrar la situación del expediente arriba»: un aviso con la situación actual y desde cuándo. «Mostrar los cambios de situación en
+				la lista»: cada pase a despacho o a letra como una fila, junto a los movimientos; los pases a despacho se destacan en ámbar.
+			</Punto>
+			<Punto titulo="Dónde se eligen">
+				En Mis Carpetas, menú de más opciones → «Etiquetas y categorías», al final («Tus preferencias»). Son de cada persona: valen para
+				todas sus carpetas y no cambian lo que ven los demás integrantes. Cualquier rol las puede elegir, también un lector.
+			</Punto>
+		</Bloque>
+
 		<Bloque titulo="Cómo encontrar y sacar la información">
 			<Punto titulo="Filtros">
 				Mostrá solo anotaciones, movimientos, cédulas o eventos, solo las anotaciones de una categoría o solo las fijadas.
