@@ -642,6 +642,14 @@ const Details = () => {
 		if (!tabItems.some((tab) => tab.value === tabValue)) setTabValue(0);
 	}, [folder?._id, id, tabItems, tabValue]);
 
+	// «Expedientes relacionados» puede aparecer después (los datos de ANSES llegan más tarde que la carpeta):
+	// si la URL la pedía y el efecto de arriba ya había vuelto a Información General, se abre al aparecer.
+	const hayRelaciones = tabItems.some((tab) => tab.value === 5);
+	useEffect(() => {
+		if (hayRelaciones && tabIndexFromParam(searchParams.get("tab"), chatAccess.allowed) === 5) setTabValue(5);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [hayRelaciones]);
+
 	// Flags de causa removida del listado origen (afectan el styling del chip).
 	// Soporta listRemoved + listRemovedSource (nuevo) y pjnNotFound (legacy).
 	// El tracking de "Mis Causas" sólo aplica a causas agregadas por los workers
