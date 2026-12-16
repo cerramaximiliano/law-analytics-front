@@ -45,6 +45,9 @@ export type Contact = {
 	email: string;
 	phone: string;
 	nationality: string;
+	/** DD/MM/AAAA */
+	birthDate?: string;
+	notes?: string;
 	document: string;
 	cuit: string;
 	status: string;

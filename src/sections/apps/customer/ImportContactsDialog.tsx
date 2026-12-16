@@ -6,6 +6,7 @@ import {
 	Box,
 	Button,
 	Checkbox,
+	Chip,
 	CircularProgress,
 	Dialog,
 	DialogActions,
@@ -39,6 +40,26 @@ import {
 import { esXlsViejo, leerXlsViejo } from "utils/xlsViejo";
 
 // ==============================|| IMPORTAR CONTACTOS DESDE UN ARCHIVO ||============================== //
+const FORMATOS = [
+	{
+		titulo: "Lex Doctor",
+		extension: ".xls",
+		detalle:
+			"El listado de contactos tal como lo exporta Lex Doctor, sin tocarlo. Se reconoce solo y trae nombre, DNI, estado civil, nacionalidad, domicilio, teléfonos, email, fecha de nacimiento y observaciones.",
+	},
+	{
+		titulo: "Excel o CSV",
+		extension: ".xlsx · .csv",
+		detalle:
+			"Un contacto por fila, con los títulos de las columnas en la primera. Sirve la exportación de cualquier otro programa o la planilla de ejemplo.",
+	},
+];
+const CONDICIONES = [
+	"Hasta 2.000 contactos y 10 MB por archivo; si tenés más, importalos en partes.",
+	"Los que ya existen (mismo CUIT, DNI o nombre) se saltean, salvo que elijas incluirlos: no se pisa nada.",
+	"Entran como «Cliente» salvo que el archivo indique el rol, y cuentan para el límite de contactos de tu plan.",
+];
+
 // Excel (.xlsx) o texto delimitado (CSV). El archivo se lee en el navegador; al servidor van las filas ya
 // emparejadas. Tres pasos: elegir archivo → emparejar columnas → revisar (simulación) e importar.
 
@@ -194,7 +215,7 @@ const ImportContactsDialog: React.FC<Props> = ({ open, onClose, onImported }) =>
 
 	return (
 		<Dialog open={open} onClose={cerrar} maxWidth="md" fullWidth data-testid="importar-contactos">
-			<DialogTitle>Importar contactos</DialogTitle>
+			<DialogTitle>Importar contactos · Excel, CSV o Lex Doctor</DialogTitle>
 			<DialogContent dividers>
 				<Stack spacing={2}>
 					{error && (
@@ -206,9 +227,29 @@ const ImportContactsDialog: React.FC<Props> = ({ open, onClose, onImported }) =>
 					{paso === "archivo" && (
 						<>
 							<Typography variant="body2" color="text.secondary">
-								Subí un Excel (.xlsx) o un CSV con un contacto por fila, o el listado de contactos que exporta Lex Doctor (.xls), tal como
-								sale. En el paso siguiente elegís qué columna va a cada dato.
+								Traé tus contactos desde otro programa sin cargarlos uno por uno. Antes de guardar vas a ver qué columna va a cada dato y un
+								resumen de lo que entra.
 							</Typography>
+							<Grid container spacing={1.5} data-testid="importar-formatos">
+								{FORMATOS.map((f) => (
+									<Grid item xs={12} sm={6} key={f.titulo}>
+										<Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 1.5, height: "100%" }}>
+											<Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
+												<Typography variant="subtitle2">{f.titulo}</Typography>
+												<Chip size="small" variant="outlined" label={f.extension} />
+											</Stack>
+											<Typography variant="caption" color="text.secondary" display="block">
+												{f.detalle}
+											</Typography>
+										</Box>
+									</Grid>
+								))}
+							</Grid>
+							<Box component="ul" sx={{ m: 0, pl: 2.5, color: "text.secondary", typography: "caption" }}>
+								{CONDICIONES.map((c) => (
+									<li key={c}>{c}</li>
+								))}
+							</Box>
 							<Box
 								onDragOver={(e) => e.preventDefault()}
 								onDrop={(e) => {

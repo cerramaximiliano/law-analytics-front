@@ -17,6 +17,8 @@ export type CampoContacto =
 	| "zipCode"
 	| "nationality"
 	| "status"
+	| "birthDate"
+	| "notes"
 	| "company"
 	| "activity"
 	| "role"
@@ -35,10 +37,12 @@ export const CAMPOS: { campo: CampoContacto; label: string; ayuda?: string }[] =
 	{ campo: "zipCode", label: "Código postal" },
 	{ campo: "nationality", label: "Nacionalidad" },
 	{ campo: "status", label: "Estado civil" },
+	{ campo: "birthDate", label: "Fecha de nacimiento", ayuda: "Día/mes/año." },
 	{ campo: "company", label: "Empresa" },
 	{ campo: "activity", label: "Actividad" },
 	{ campo: "role", label: "Rol", ayuda: "Si no elegís columna, entran como «Cliente»." },
 	{ campo: "type", label: "Tipo de persona", ayuda: "Humana o Jurídica. Si falta, se deduce del CUIT." },
+	{ campo: "notes", label: "Observaciones" },
 ];
 
 /** Encabezados que reconoce cada campo, ya plegados (sin acentos, en minúscula, solo letras y números). */
@@ -67,6 +71,8 @@ const SINONIMOS: Record<CampoContacto, string[]> = {
 	zipCode: ["codigopostal", "cp", "codpostal", "cpostal"],
 	nationality: ["nacionalidad"],
 	status: ["estadocivil", "ecivil"],
+	birthDate: ["fechadenacimiento", "fechanacimiento", "nacimiento", "fecnac", "fnacimiento", "fechanac"],
+	notes: ["observaciones", "observacion", "notas", "nota", "comentarios", "comentario", "obs"],
 	company: ["empresa", "compania", "organizacion", "empleador"],
 	activity: ["actividad", "profesion", "ocupacion"],
 	role: ["rol", "caracter", "categoria"],

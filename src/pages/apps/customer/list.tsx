@@ -307,12 +307,14 @@ function ReactTable({
 		{ label: "Provincia", key: "state" },
 		{ label: "Código Postal", key: "zipCode" },
 		{ label: "Nacionalidad", key: "nationality" },
+		{ label: "Fecha de nacimiento", key: "birthDate" },
 		{ label: "Documento", key: "document" },
 		{ label: "CUIT", key: "cuit" },
 		{ label: "Estado", key: "status" },
 		{ label: "Actividad", key: "activity" },
 		{ label: "Empresa", key: "company" },
 		{ label: "Fiscal", key: "fiscal" },
+		{ label: "Observaciones", key: "notes" },
 	];
 
 	const csvData = useMemo(() => {
@@ -329,12 +331,14 @@ function ReactTable({
 			state: contact.state || "",
 			zipCode: contact.zipCode || "",
 			nationality: contact.nationality || "",
+			birthDate: contact.birthDate || "",
 			document: contact.document || "",
 			cuit: contact.cuit || "",
 			status: contact.status || "",
 			activity: contact.activity || "",
 			company: contact.company || "",
 			fiscal: contact.fiscal || "",
+			notes: contact.notes || "",
 		}));
 	}, [selectedFlatRows, data]);
 

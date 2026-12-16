@@ -54,7 +54,7 @@ describe("emparejar", () => {
 			"Pcia.",
 			"Observaciones",
 		]);
-		expect(m).toEqual({ name: 0, cuit: 1, document: 2, email: 3, phone: 4, address: 5, city: 6, state: 7 });
+		expect(m).toEqual({ name: 0, cuit: 1, document: 2, email: 3, phone: 4, address: 5, city: 6, state: 7, notes: 8 });
 	});
 	it("nombre y apellido en columnas separadas; cada columna se usa una vez", () => {
 		expect(emparejar(["Apellido", "Nombre", "Celular", "Teléfono"])).toEqual({ lastName: 0, name: 1, phone: 2 });

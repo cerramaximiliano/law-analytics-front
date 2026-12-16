@@ -80,6 +80,8 @@ describe("fichas de Lex", () => {
 			zipCode: 7,
 			phone: 8,
 			email: 9,
+			birthDate: 10,
+			notes: 11,
 		});
 	});
 
