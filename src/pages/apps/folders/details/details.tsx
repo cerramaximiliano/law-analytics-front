@@ -308,7 +308,9 @@ const Details = () => {
 	const userId = useSelector((state: StateType) => state.auth.user?._id);
 
 	// Desarchivar desde el banner de carpeta archivada
-	const { getRequestHeaders, isTeamMode } = useTeam();
+	const { getRequestHeaders, isTeamMode, canUpdate } = useTeam();
+	// Rol de solo lectura en el equipo: se ve todo, sin acciones (el hub las rechaza igual).
+	const soloLectura = isTeamMode && !canUpdate;
 
 	// Seguimiento de expediente importante (6/11/2026).
 	const handleToggleSeguimiento = useCallback(async () => {
@@ -1527,22 +1529,27 @@ const Details = () => {
 											data={ansesData}
 											folderId={id}
 											pack={ansesPack}
-											onCambio={setAnsesData}
+											onCambio={soloLectura ? undefined : setAnsesData}
 											onVerExpedientes={() => selectTab(5)}
 										/>
 										{/* Desvinculado conservando lo leído: se puede volver a vincular al mismo cliente. */}
-										{id && ansesData.estado.desvinculada && (
+										{id && ansesData.estado.desvinculada && !soloLectura && (
 											<Box sx={{ mt: 2 }}>
 												<AnsesVincular folderId={id} pack={ansesPack} onVinculado={setAnsesData} />
 											</Box>
 										)}
 									</>
-								) : id && (ansesPack?.activo || ansesPack?.enVenta) ? (
+								) : id && !soloLectura && (ansesPack?.activo || ansesPack?.enVenta) ? (
 									<AnsesVincular folderId={id} pack={ansesPack} onVinculado={setAnsesData} />
 								) : undefined
 							}
-							ansesManualComponent={id ? <AnsesManual folderId={id} data={ansesManual} onCambio={cargarAnsesManual} /> : undefined}
+							ansesManualComponent={
+								id && (!soloLectura || conAnsesManual) ? (
+									<AnsesManual folderId={id} data={ansesManual} onCambio={cargarAnsesManual} soloLectura={soloLectura} />
+								) : undefined
+							}
 							conAnsesManual={conAnsesManual}
+							soloLectura={soloLectura}
 							ansesStatus={
 								ansesData
 									? ansesData.estado.desvinculada
@@ -1605,7 +1612,7 @@ const Details = () => {
 						{/* Lo cargado a mano de ANSES: los mismos trámites que en Información General → Etapa previa. */}
 						{id && conAnsesManual && (
 							<Box sx={{ p: { xs: 1, sm: 2 }, pt: { xs: 1, sm: folder?.pjn || ansesData ? 1 : 2 } }}>
-								<AnsesManual folderId={id} data={ansesManual} onCambio={cargarAnsesManual} />
+								<AnsesManual folderId={id} data={ansesManual} onCambio={cargarAnsesManual} soloLectura={soloLectura} />
 							</Box>
 						)}
 					</TabPanel>

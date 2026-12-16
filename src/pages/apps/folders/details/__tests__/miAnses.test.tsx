@@ -518,6 +518,12 @@ describe("Beneficios, trámites y recibos de Mi ANSES", () => {
 });
 
 describe("Integrante del equipo que no administra", () => {
+	it("con rol de solo lectura (sin onCambio) no hay ninguna acción sobre la clave ni el seguimiento", () => {
+		render(<AnsesResumen data={base} folderId="f1" />);
+		for (const name of ["Actualizar clave", "Desvincular", "Pausar seguimiento", "Pedir lectura completa"])
+			expect(screen.queryByRole("button", { name })).toBeNull();
+	});
+
 	it("no ve «Actualizar clave» ni «Desvincular»; sí pausar y pedir lectura", () => {
 		render(<AnsesResumen data={{ ...base, permisos: { administrar: false } }} folderId="f1" onCambio={() => undefined} />);
 		expect(screen.queryByRole("button", { name: "Actualizar clave" })).toBeNull();

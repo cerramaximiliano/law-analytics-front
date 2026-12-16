@@ -17,6 +17,8 @@ interface InfoTabsVerticalProps {
 	// ANSES cargado a mano (cualquier plan): convive con Mi ANSES. `conAnsesManual` = ya hay datos cargados.
 	ansesManualComponent?: ReactNode;
 	conAnsesManual?: boolean;
+	// Quien mira no puede editar la carpeta (rol de solo lectura): no se ofrecen los botones de agregar.
+	soloLectura?: boolean;
 	isLoader?: boolean;
 }
 
@@ -55,6 +57,7 @@ const InfoTabsVertical = ({
 	ansesStatus,
 	ansesManualComponent,
 	conAnsesManual,
+	soloLectura,
 	isLoader,
 }: InfoTabsVerticalProps) => {
 	const [value, setValue] = useState(0);
@@ -130,7 +133,7 @@ const InfoTabsVertical = ({
 	const puedeSumarAnses = !!ansesComponent && !verAnses;
 	const verManual = !!ansesManualComponent && (!!conAnsesManual || agregado.manual);
 	const puedeSumarManual = !!ansesManualComponent && !verManual;
-	const hayParaSumar = !verMediacion || puedeSumarAnses || puedeSumarManual;
+	const hayParaSumar = !soloLectura && (!verMediacion || puedeSumarAnses || puedeSumarManual);
 	const sumarManual = () => setAgregado((a) => ({ ...a, manual: true }));
 	const sumar = (
 		<Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center" data-testid="etapa-previa-agregar">
@@ -171,9 +174,9 @@ const InfoTabsVertical = ({
 			{!verMediacion && !verAnses && !verManual && (
 				<Box data-testid="etapa-previa-vacia">
 					<Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-						Esta carpeta no tiene etapa previa registrada. Sumá lo que el caso haya tenido antes del juicio.
+						Esta carpeta no tiene etapa previa registrada.{soloLectura ? "" : " Sumá lo que el caso haya tenido antes del juicio."}
 					</Typography>
-					<Stack direction={{ xs: "column", sm: "row" }} spacing={2} alignItems="stretch">
+					<Stack direction={{ xs: "column", sm: "row" }} spacing={2} alignItems="stretch" sx={{ display: soloLectura ? "none" : "flex" }}>
 						<Box sx={{ flex: 1, p: 2, border: `1px solid ${theme.palette.divider}`, borderRadius: 1.5 }}>
 							<Typography
 								sx={{ fontSize: "0.7rem", fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: "text.secondary" }}

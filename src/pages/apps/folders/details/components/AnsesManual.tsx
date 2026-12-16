@@ -193,11 +193,13 @@ function Fila({
 	t,
 	onEditar,
 	onCambio,
+	soloLectura,
 }: {
 	folderId: string;
 	t: AnsesManualTramite;
 	onEditar: () => void;
 	onCambio: () => void;
+	soloLectura?: boolean;
 }) {
 	const theme = useTheme();
 	const [abierta, setAbierta] = useState(false);
@@ -314,20 +316,22 @@ function Fila({
 							<Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
 								{peso(a.size)}
 							</Typography>
-							<Tooltip title="Quitar documento">
-								<span>
-									<IconButton
-										size="small"
-										aria-label={`Quitar ${a.fileName}`}
-										disabled={ocupado}
-										onClick={() =>
-											hacer(() => borrarArchivoAnsesManual(folderId, t._id, a._id), "Documento quitado", "No se pudo quitar el documento")
-										}
-									>
-										<Trash size={14} />
-									</IconButton>
-								</span>
-							</Tooltip>
+							{!soloLectura && (
+								<Tooltip title="Quitar documento">
+									<span>
+										<IconButton
+											size="small"
+											aria-label={`Quitar ${a.fileName}`}
+											disabled={ocupado}
+											onClick={() =>
+												hacer(() => borrarArchivoAnsesManual(folderId, t._id, a._id), "Documento quitado", "No se pudo quitar el documento")
+											}
+										>
+											<Trash size={14} />
+										</IconButton>
+									</span>
+								</Tooltip>
+							)}
 						</Stack>
 					))}
 					<input
@@ -341,7 +345,7 @@ function Fila({
 							e.target.value = "";
 						}}
 					/>
-					<Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 1 }}>
+					<Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 1, display: soloLectura ? "none" : "flex" }}>
 						<Button
 							size="small"
 							variant="outlined"
@@ -409,7 +413,10 @@ export function AnsesManual({
 	data,
 	onCambio,
 	abrirAlMontar,
+	soloLectura,
 }: {
+	/** Quien mira no puede editar la carpeta (rol de solo lectura): sin agregar, editar, subir ni eliminar. */
+	soloLectura?: boolean;
 	folderId: string;
 	data: AnsesManualDatos;
 	/** Vuelve a pedir los datos al hub. */
@@ -421,7 +428,7 @@ export function AnsesManual({
 	const isDark = theme.palette.mode === "dark";
 	const [form, setForm] = useState<{ clase: Clase; tramite: AnsesManualTramite | null } | null>(null);
 	useEffect(() => {
-		if (abrirAlMontar) setForm({ clase: "expediente", tramite: null });
+		if (abrirAlMontar && !soloLectura) setForm({ clase: "expediente", tramite: null });
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 	const vacio = !data.expedientes.length && !data.beneficios.length;
@@ -442,7 +449,14 @@ export function AnsesManual({
 					{titulo} ({items.length})
 				</Typography>
 				{items.map((t) => (
-					<Fila key={t._id} folderId={folderId} t={t} onCambio={onCambio} onEditar={() => setForm({ clase: t.clase, tramite: t })} />
+					<Fila
+						key={t._id}
+						folderId={folderId}
+						t={t}
+						onCambio={onCambio}
+						soloLectura={soloLectura}
+						onEditar={() => setForm({ clase: t.clase, tramite: t })}
+					/>
 				))}
 			</Box>
 		);
@@ -471,7 +485,7 @@ export function AnsesManual({
 						</Typography>
 					</Box>
 				</Stack>
-				<Stack direction="row" spacing={1} flexShrink={0}>
+				<Stack direction="row" spacing={1} flexShrink={0} sx={{ display: soloLectura ? "none" : "flex" }}>
 					<Button
 						size="small"
 						variant="outlined"

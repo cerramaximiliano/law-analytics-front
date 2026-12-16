@@ -286,7 +286,9 @@ const ContactProfileModal: React.FC<ContactProfileModalProps> = ({ open, onClose
 						<Stack spacing={1}>
 							{contact.activity && (
 								<Stack direction="row" spacing={1} alignItems="baseline">
-									<Typography sx={{ fontSize: "0.7rem", fontWeight: 600, color: "text.secondary", letterSpacing: "-0.005em", minWidth: 90 }}>
+									<Typography
+										sx={{ fontSize: "0.7rem", fontWeight: 600, color: "text.secondary", letterSpacing: "-0.005em", minWidth: 90 }}
+									>
 										Actividad
 									</Typography>
 									<Typography sx={{ fontSize: "0.82rem", fontWeight: 500, color: "text.primary", letterSpacing: "-0.005em" }}>
@@ -296,7 +298,9 @@ const ContactProfileModal: React.FC<ContactProfileModalProps> = ({ open, onClose
 							)}
 							{contact.company && (
 								<Stack direction="row" spacing={1} alignItems="baseline">
-									<Typography sx={{ fontSize: "0.7rem", fontWeight: 600, color: "text.secondary", letterSpacing: "-0.005em", minWidth: 90 }}>
+									<Typography
+										sx={{ fontSize: "0.7rem", fontWeight: 600, color: "text.secondary", letterSpacing: "-0.005em", minWidth: 90 }}
+									>
 										Empresa
 									</Typography>
 									<Typography sx={{ fontSize: "0.82rem", fontWeight: 500, color: "text.primary", letterSpacing: "-0.005em" }}>
@@ -306,7 +310,9 @@ const ContactProfileModal: React.FC<ContactProfileModalProps> = ({ open, onClose
 							)}
 							{contact.nationality && (
 								<Stack direction="row" spacing={1} alignItems="baseline">
-									<Typography sx={{ fontSize: "0.7rem", fontWeight: 600, color: "text.secondary", letterSpacing: "-0.005em", minWidth: 90 }}>
+									<Typography
+										sx={{ fontSize: "0.7rem", fontWeight: 600, color: "text.secondary", letterSpacing: "-0.005em", minWidth: 90 }}
+									>
 										Nacionalidad
 									</Typography>
 									<Typography sx={{ fontSize: "0.82rem", fontWeight: 500, color: "text.primary", letterSpacing: "-0.005em" }}>
