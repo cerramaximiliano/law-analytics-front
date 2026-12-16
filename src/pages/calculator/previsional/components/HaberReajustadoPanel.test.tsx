@@ -75,7 +75,8 @@ describe("haber reajustado: opciones → bloque `reajuste`", () => {
 	});
 
 	it("por defecto solo viaja la movilidad con el mínimo garantizado; cada opción suma lo suyo", () => {
-		expect(armarReajuste(OPCIONES_REAJUSTE_INICIALES)).toEqual({ movilidad: { piso: "minimo" } });
+		// el tope de simultáneos viaja siempre: eliminado por defecto, como el haber reajustado de BlueCorp
+		expect(armarReajuste(OPCIONES_REAJUSTE_INICIALES)).toEqual({ topes: { simultaneos: false }, movilidad: { piso: "minimo" } });
 		expect(
 			armarReajuste({
 				...OPCIONES_REAJUSTE_INICIALES,
@@ -106,7 +107,7 @@ describe("haber reajustado: opciones → bloque `reajuste`", () => {
 				criterio: "vargas",
 			},
 			pbu364: true,
-			topes: { art9: false, art26: false },
+			topes: { art9: false, art26: false, simultaneos: false },
 			promedio: { ventana: "todas" },
 			papPct: 1.5,
 			betancur: true,
@@ -134,6 +135,7 @@ describe("haber reajustado: cadena de índices a mano y Volonté", () => {
 		).toEqual({
 			indiceRemuneraciones: [{ indice: "isbic", hasta: "2009-02" }, { indice: "ripte" }],
 			autonomos: { volonte: true, anios: "ultimos180" },
+			topes: { simultaneos: false },
 			movilidad: { piso: "minimo" },
 		});
 	});
@@ -184,7 +186,7 @@ describe("haber reajustado: panel", { timeout: 60000 }, () => {
 		expect(post.mock.calls[0][0]).toBe("/api/previsional/haber-reajustado/calcular");
 		expect(post.mock.calls[0][1]).toMatchObject({
 			prestacion: "jubilacion",
-			reajuste: { falloRemuneraciones: "elliff", topes: { art9: false }, movilidad: { piso: "minimo" } },
+			reajuste: { falloRemuneraciones: "elliff", topes: { art9: false, simultaneos: false }, movilidad: { piso: "minimo" } },
 		});
 		expect((await screen.findAllByText("+100 %", { exact: false })).length).toBe(5);
 		fireEvent.click(screen.getByRole("button", { name: /Llevar los dos haberes al retroactivo/ }));
@@ -374,7 +376,11 @@ describe("haber reajustado: panel", { timeout: 60000 }, () => {
 		fireEvent.click(screen.getByRole("button", { name: /Calcular el haber reajustado/ }));
 		await waitFor(() => expect(post).toHaveBeenCalled());
 		// las opciones de la jubilación que venían prendidas no viajan
-		expect(post.mock.calls[0][1].reajuste).toEqual({ falloRemuneraciones: "elliff", movilidad: { piso: "minimo" } });
+		expect(post.mock.calls[0][1].reajuste).toEqual({
+			falloRemuneraciones: "elliff",
+			topes: { simultaneos: false },
+			movilidad: { piso: "minimo" },
+		});
 		expect(await screen.findByText("Ingreso base (60 meses)")).toBeTruthy();
 		expect(screen.getByText("Retiro por invalidez")).toBeTruthy();
 		expect(screen.queryByText("PBU")).toBeNull();

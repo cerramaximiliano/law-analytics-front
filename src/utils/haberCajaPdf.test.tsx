@@ -95,12 +95,17 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 		expect(reajuste.parametros).toEqual([
 			{ k: "Actualización de las remuneraciones", v: "Como ANSES (sin reajustar)" },
 			{ k: "Reajuste de la PBU", v: "Sí · ISBIC (salario básico de la industria y la construcción)" },
-			{ k: "Topes que se quitan", v: "art. 9" },
+			{ k: "Tope de la remuneración sujeta a aportes (arts. 9 y 25)", v: "Se elimina siempre" },
+			{ k: "Tope de la remuneración actualizada (art. 14 Res. SSS 6/09)", v: "Se aplica" },
+			{ k: "Tope de las remuneraciones simultáneas (Dec. 679/95)", v: "Se elimina siempre" },
+			{ k: "Tope de 35 años de la PC (art. 24)", v: "Se aplica" },
+			{ k: "Tope de la PC máxima (art. 26)", v: "Se aplica" },
 			{ k: "Otras decisiones", v: "fallo Betancur (70 % del promedio)" },
 			{ k: "Movilidad", v: "Badaro — CSJN" },
 			{ k: "Haber mínimo garantizado", v: "Sí" },
 			{ k: "Refuerzos previsionales", v: "No" },
 			{ k: "Confiscatoriedad admitida", v: "Sin confiscatoriedad" },
+			{ k: "Haber máximo (art. 9 inc. 3 Ley 24.463)", v: "No se aplica" },
 		]);
 		const sin = await renderToBuffer(<HaberCajaPDF entrada={entrada} resultado={resultado} datos={datos} />);
 		const con = await renderToBuffer(<HaberCajaPDF entrada={entrada} resultado={resultado} datos={datos} reajuste={reajuste} />);
@@ -108,6 +113,56 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 		expect(con).toContain("Haber reajustado - Caso de prueba");
 		expect(sin).toContain("Haber de caja - Caso de prueba");
 		expect(con.length).toBeGreaterThan(sin.length);
+	});
+
+	it("parámetros del reajuste: cada tope con su estado, como la carátula de BlueCorp", () => {
+		const o = {
+			...OPCIONES_REAJUSTE_INICIALES,
+			sinTopeArt14: true,
+			actisArt26: true,
+			sinTopeSimultaneos: false,
+			actisSimultaneos: true,
+			topeTipo: "actis_caporale_menor_15",
+		};
+		const topesEstado = [
+			{ clave: "art9" as const, opcion: "aplica" as const, alcanza: 0, aplicado: 0, estado: "noSupera" as const },
+			{ clave: "art14" as const, opcion: "elimina" as const, alcanza: 34, aplicado: 0, estado: "eliminado" as const },
+			{ clave: "simultaneos" as const, opcion: "si15" as const, alcanza: 30, aplicado: 12, estado: "parcial" as const },
+			{ clave: "art24" as const, opcion: "aplica" as const, alcanza: 1, aplicado: 1, estado: "aplicado" as const },
+			{ clave: "art26" as const, opcion: "si15" as const, alcanza: 1, aplicado: 0, estado: "eliminado" as const },
+		];
+		const v = Object.fromEntries(parametrosDelReajuste(o, { topesEstado }).map((x) => [x.k, x.v]));
+		expect(v["Tope de la remuneración sujeta a aportes (arts. 9 y 25)"]).toBe("No supera el tope. Opción elegida: se aplica");
+		expect(v["Tope de la remuneración actualizada (art. 14 Res. SSS 6/09)"]).toBe("Se eliminó siempre (alcanzaba 34 meses)");
+		expect(v["Tope de las remuneraciones simultáneas (Dec. 679/95)"]).toBe(
+			"Se eliminó en 18 meses, donde la quita supera el 15 %, y se aplicó en 12 meses",
+		);
+		expect(v["Tope de 35 años de la PC (art. 24)"]).toBe("Se aplicó");
+		expect(v["Tope de la PC máxima (art. 26)"]).toBe("Se eliminó: la quita supera el 15 %");
+		expect(v["Haber máximo (art. 9 inc. 3 Ley 24.463)"]).toBe(
+			"Se aplica solo si la diferencia con el haber reclamado es menor al 15 % (Actis Caporale), mes a mes",
+		);
+		// un estado calculado con otra opción no se usa: queda lo elegido
+		const viejo = parametrosDelReajuste({ ...o, sinTopeArt14: false }, { topesEstado }).find((x) => /art\. 14/.test(x.k));
+		expect(viejo?.v).toBe("Se aplica");
+		// art. 97: solo los topes de las remuneraciones
+		expect(parametrosDelReajuste(o, { art97: true }).filter((x) => /^Tope de/.test(x.k))).toHaveLength(2);
+	});
+
+	it("parámetros del reajuste: autónomos según lo elegido", () => {
+		const de = (extra: object, nombres: object = {}) =>
+			Object.fromEntries(parametrosDelReajuste({ ...OPCIONES_REAJUSTE_INICIALES, ...extra }, nombres).map((x) => [x.k, x.v]));
+		expect(de({})["Aportes autónomos"]).toBeUndefined();
+		expect(de({}, { tieneAutonomos: true })["Aportes autónomos"]).toBe("Sin reajustar (rentas del haber de caja)");
+		const defecto = de({ volonte: true });
+		expect(defecto["Aportes autónomos"]).toMatch(/^Hasta 6\/1994: relación .*\(Volonté\)\. Desde 7\/1994: .*salarios INDEC hasta 12\/2006/);
+		expect(defecto["Años de autónomos"]).toBe("Todos los años aportados (Makler)");
+		expect(defecto["Relación de Volonté menor a 1"]).toBe("Se iguala a 1 (el mes vale al menos un haber mínimo)");
+		const makler = de({ volonte: true, autonomosPosteriores: "volonte", pisoVolonte: false, aniosAutonomos: "necesarios" });
+		expect(makler["Aportes autónomos"]).toMatch(/^Todo el período: relación/);
+		expect(makler["Años de autónomos"]).toBe("Los años necesarios (Makler)");
+		expect(makler["Relación de Volonté menor a 1"]).toBe("Se deja el porcentaje que resulta");
+		expect(de({ volonte: true, autonomosPosteriores: "isbic" })["Aportes autónomos"]).toMatch(/ISBIC hasta 2\/2009/);
 	});
 
 	it("arma el detalle del cálculo: cuenta de los componentes, coeficiente, obra social y neto", async () => {

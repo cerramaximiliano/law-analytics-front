@@ -20,8 +20,15 @@ export interface ReajusteInput {
 	indiceRemuneraciones?: TramoIndice[];
 	pbu?: { tramos: TramoIndice[]; criterio: CriterioPbu };
 	pbu364?: boolean;
-	/** false = tope eliminado; "si15" = el tope corre solo si la quita no supera el 15 % («Actis Caporale», arts. 9, 14 y 26). */
-	topes?: { art9?: boolean | "si15"; art14?: boolean | "si15"; art24?: boolean; art26?: boolean | "si15"; haberMaximo?: boolean };
+	/** false = tope eliminado; "si15" = el tope corre solo si la quita no supera el 15 %; `simultaneos: true` lo aplica. */
+	topes?: {
+		art9?: boolean | "si15";
+		art14?: boolean | "si15";
+		art24?: boolean | "si15";
+		art26?: boolean | "si15";
+		simultaneos?: boolean | "si15";
+		haberMaximo?: boolean;
+	};
 	promedio?: { ventana: "todas" | "ultimos120" };
 	papPct?: number;
 	betancur?: boolean;
@@ -40,13 +47,32 @@ export interface ReajusteInput {
 		pap2007?: "general";
 	};
 	/** Autónomos por Volonté: el hub toma los períodos de autónomos cargados en el haber de caja. */
-	autonomos?: { volonte: true; anios?: AniosAutonomos; metodo?: "ripte" };
+	autonomos?: {
+		volonte: true;
+		anios?: AniosAutonomos;
+		metodo?: "ripte";
+		/** Aportes desde 7/1994: "volonte" = Volonté en todo el período; "isbic" = rentas por ISBIC hasta 2/2009 y aumentos. */
+		posteriores?: "volonte" | "isbic";
+		/** false = la relación de Volonté menor a 1 se deja como sale (por defecto se iguala a 1). */
+		pisoMinimo?: false;
+	};
+}
+
+/** Estado de un tope en el haber reajustado (`reajuste.topesEstado` del hub). */
+export interface TopeEstado {
+	clave: "art9" | "art14" | "simultaneos" | "art24" | "art26";
+	opcion: "aplica" | "elimina" | "si15";
+	alcanza: number;
+	aplicado: number;
+	estado: "aplicado" | "eliminado" | "parcial" | "noSupera";
 }
 
 export type AniosAutonomos = "total" | "ultimos180" | "necesarios";
+export type AutonomosPosteriores = "rentas" | "volonte" | "isbic";
 
 export interface HaberReajustadoResultado extends HaberCajaResultado {
 	reajuste?: {
+		topesEstado?: TopeEstado[] | null;
 		pbu?: { criterio: string; sinReajustar: number; reajustada: number; mopreReajustado: number; aplicada: boolean } | null;
 		betancur?: { aplicado: boolean; factor?: number; objetivo?: number };
 	};
@@ -145,6 +171,10 @@ export interface OpcionesReajuste {
 	/** Aportes autónomos anteriores a 7/1994 por Volonté. */
 	volonte: boolean;
 	aniosAutonomos: AniosAutonomos;
+	/** Aportes autónomos desde 7/1994: como rentas (fórmula por defecto), por Volonté en todo el período o por ISBIC y aumentos. */
+	autonomosPosteriores: AutonomosPosteriores;
+	/** Volonté: la relación de un mes menor a 1 se iguala a 1 (como BlueCorp); false la deja como sale. */
+	pisoVolonte: boolean;
 	/** Retiro por invalidez y pensión directa: cómo se reajustan las rentas de autónomos del ingreso base. */
 	metodoRentas?: "volonte" | "ripte";
 	pbu: "no" | CriterioPbu;
@@ -154,10 +184,14 @@ export interface OpcionesReajuste {
 	sinTopeArt14: boolean;
 	sinTopeArt24: boolean;
 	sinTopeArt26: boolean;
+	/** Tope conjunto por servicios simultáneos (Dec. 679/95): eliminado por defecto, como el haber reajustado de BlueCorp. */
+	sinTopeSimultaneos: boolean;
 	/** «Actis Caporale»: el tope corre solo si la quita no supera el 15 % (si el tope no se quita). */
 	actisArt9: boolean;
 	actisArt14: boolean;
 	actisArt26: boolean;
+	actisArt24: boolean;
+	actisSimultaneos: boolean;
 	todasLasRemuneraciones: boolean;
 	pap15: boolean;
 	betancur: boolean;
@@ -194,6 +228,8 @@ export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
 	cadenaRemuneraciones: [],
 	volonte: false,
 	aniosAutonomos: "total",
+	autonomosPosteriores: "rentas",
+	pisoVolonte: true,
 	pbu: "no",
 	pbuIndice: "isbic",
 	pbu364: false,
@@ -201,9 +237,12 @@ export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
 	sinTopeArt14: false,
 	sinTopeArt24: false,
 	sinTopeArt26: false,
+	sinTopeSimultaneos: true,
 	actisArt9: false,
 	actisArt14: false,
 	actisArt26: false,
+	actisArt24: false,
+	actisSimultaneos: false,
 	todasLasRemuneraciones: false,
 	pap15: false,
 	betancur: false,
@@ -265,6 +304,7 @@ export function opcionesArt97(o: OpcionesReajuste): OpcionesReajuste {
 		...o,
 		// Volonté sí rige, mes a mes sobre las rentas de los 60 meses del ingreso base: sin elección de años
 		aniosAutonomos: "total",
+		autonomosPosteriores: "rentas",
 		pbu: "no",
 		pbu364: false,
 		sinTopeArt24: false,
@@ -272,6 +312,8 @@ export function opcionesArt97(o: OpcionesReajuste): OpcionesReajuste {
 		actisArt9: false,
 		actisArt14: false,
 		actisArt26: false,
+		actisArt24: false,
+		actisSimultaneos: false,
 		todasLasRemuneraciones: false,
 		pap15: false,
 		betancur: false,
@@ -285,8 +327,10 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 	const topes = {
 		...(o.sinTopeArt9 ? { art9: false } : o.actisArt9 ? { art9: "si15" as const } : {}),
 		...(o.sinTopeArt14 ? { art14: false } : o.actisArt14 ? { art14: "si15" as const } : {}),
-		...(o.sinTopeArt24 ? { art24: false } : {}),
+		...(o.sinTopeArt24 ? { art24: false } : o.actisArt24 ? { art24: "si15" as const } : {}),
 		...(o.sinTopeArt26 ? { art26: false } : o.actisArt26 ? { art26: "si15" as const } : {}),
+		// siempre explícito: el hub, sin el dato, sigue al programa (BlueCorp no lo aplica, ANSES sí)
+		simultaneos: o.sinTopeSimultaneos !== false ? false : o.actisSimultaneos ? ("si15" as const) : true,
 	};
 	const indicePbu = indicePbuDe(o.pbuIndice);
 	// «MM/AAAA» → «AAAA-MM»; el último tramo va abierto aunque traiga fecha
@@ -304,11 +348,13 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 						volonte: true as const,
 						...(o.aniosAutonomos !== "total" ? { anios: o.aniosAutonomos } : {}),
 						...(o.metodoRentas === "ripte" ? { metodo: "ripte" as const } : {}),
+						...(o.autonomosPosteriores === "volonte" || o.autonomosPosteriores === "isbic" ? { posteriores: o.autonomosPosteriores } : {}),
+						...(o.pisoVolonte === false ? { pisoMinimo: false as const } : {}),
 					},
 			  }
 			: {}),
 		...(o.pbu !== "no" ? { pbu: { tramos: indicePbu.tramos, criterio: o.pbu }, pbu364: o.pbu364 } : {}),
-		...(Object.keys(topes).length ? { topes } : {}),
+		topes,
 		...(o.todasLasRemuneraciones ? { promedio: { ventana: "todas" as const } } : {}),
 		...(o.pap15 ? { papPct: 1.5 } : {}),
 		...(o.betancur ? { betancur: true } : {}),
@@ -327,6 +373,114 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 	};
 }
 
+/** Los topes del haber inicial, en el orden y con el nombre con que los imprime BlueCorp. */
+const TOPES_REAJUSTE: { clave: TopeEstado["clave"]; k: string; porMes: boolean; soloJubilacion?: boolean }[] = [
+	{ clave: "art9", k: "Tope de la remuneración sujeta a aportes (arts. 9 y 25)", porMes: true },
+	{ clave: "art14", k: "Tope de la remuneración actualizada (art. 14 Res. SSS 6/09)", porMes: true },
+	{ clave: "simultaneos", k: "Tope de las remuneraciones simultáneas (Dec. 679/95)", porMes: true, soloJubilacion: true },
+	{ clave: "art24", k: "Tope de 35 años de la PC (art. 24)", porMes: false, soloJubilacion: true },
+	{ clave: "art26", k: "Tope de la PC máxima (art. 26)", porMes: false, soloJubilacion: true },
+];
+
+/** Opción elegida para cada tope en la pantalla. */
+export function opcionDeTope(o: OpcionesReajuste, clave: TopeEstado["clave"]): TopeEstado["opcion"] {
+	const [sin, actis] = {
+		art9: [o.sinTopeArt9, o.actisArt9],
+		art14: [o.sinTopeArt14, o.actisArt14],
+		simultaneos: [o.sinTopeSimultaneos !== false, o.actisSimultaneos],
+		art24: [o.sinTopeArt24, o.actisArt24],
+		art26: [o.sinTopeArt26, o.actisArt26],
+	}[clave];
+	return sin ? "elimina" : actis ? "si15" : "aplica";
+}
+
+/**
+ * Una línea por tope con la opción elegida y, si viene el cálculo, lo que pasó («Se aplicó / Se eliminó / No supera el
+ * tope», como la carátula de BlueCorp). En el art. 97 solo corren los topes de las remuneraciones.
+ */
+function lineasDeTopes(o: OpcionesReajuste, estados: TopeEstado[] | null | undefined, art97: boolean): { k: string; v: string }[] {
+	const meses = (n: number) => (n === 1 ? "1 mes" : `${n} meses`);
+	return TOPES_REAJUSTE.filter((t) => !(art97 && t.soloJubilacion)).map((t) => {
+		const opcion = opcionDeTope(o, t.clave);
+		const e = (estados || []).find((x) => x.clave === t.clave && x.opcion === opcion);
+		const elegido = { aplica: "Se aplica", elimina: "Se elimina siempre", si15: "Se elimina solo si la quita supera el 15 %" }[opcion];
+		if (!e) return { k: t.k, v: elegido };
+		const alcance = t.porMes ? ` (${meses(e.alcanza)})` : "";
+		if (e.estado === "noSupera")
+			return { k: t.k, v: `No supera el tope. Opción elegida: ${elegido.charAt(0).toLowerCase()}${elegido.slice(1)}` };
+		if (opcion === "aplica") return { k: t.k, v: `Se aplicó${alcance}` };
+		if (opcion === "elimina") return { k: t.k, v: `Se eliminó siempre${t.porMes ? ` (alcanzaba ${meses(e.alcanza)})` : ""}` };
+		if (e.estado === "eliminado") return { k: t.k, v: `Se eliminó: la quita supera el 15 %${alcance}` };
+		if (e.estado === "aplicado") return { k: t.k, v: `Se aplicó: la quita no supera el 15 %${alcance}` };
+		return {
+			k: t.k,
+			v: `Se eliminó en ${meses(e.alcanza - e.aplicado)}, donde la quita supera el 15 %, y se aplicó en ${meses(e.aplicado)}`,
+		};
+	});
+}
+
+/** Aportes autónomos: siempre lo que se eligió para los anteriores y los posteriores a 7/1994, los años y la relación menor a 1. */
+function lineasDeAutonomos(o: OpcionesReajuste, art97: boolean, tieneAutonomos: boolean): { k: string; v: string }[] {
+	if (!o.volonte) return tieneAutonomos ? [{ k: "Aportes autónomos", v: "Sin reajustar (rentas del haber de caja)" }] : [];
+	const piso = {
+		k: "Relación de Volonté menor a 1",
+		v: o.pisoVolonte === false ? "Se deja el porcentaje que resulta" : "Se iguala a 1 (el mes vale al menos un haber mínimo)",
+	};
+	if (art97)
+		return o.metodoRentas === "ripte"
+			? [
+					{
+						k: "Aportes autónomos",
+						v: "Monto de la categoría de cada mes por RIPTE hasta 6/2008 y después los aumentos generales (hasta 6/1994, relación con el haber mínimo actualizada con el mismo índice)",
+					},
+			  ]
+			: [
+					{
+						k: "Aportes autónomos",
+						v: "Volonté: cada renta del ingreso base, por la relación entre el monto de la categoría y el haber mínimo de ese mes",
+					},
+			  ];
+	const volonte =
+		"relación entre el monto de la categoría y el haber mínimo de cada mes, por el haber mínimo a la adquisición del derecho (Volonté)";
+	const posteriores = o.autonomosPosteriores || "rentas";
+	const metodo =
+		posteriores === "volonte"
+			? `Todo el período: ${volonte}`
+			: `Hasta 6/1994: ${volonte}. Desde 7/1994: renta de la categoría de cada mes, ${
+					posteriores === "isbic"
+						? "actualizada por ISBIC hasta 2/2009 y después por los aumentos generales"
+						: "sin variación hasta 12/2001, por salarios INDEC hasta 12/2006 y después por los aumentos generales"
+			  }`;
+	const anios = {
+		total: "Todos los años aportados (Makler)",
+		ultimos180: "Los últimos 180 meses",
+		necesarios: "Los años necesarios (Makler)",
+	}[o.aniosAutonomos];
+	return [{ k: "Aportes autónomos", v: metodo }, { k: "Años de autónomos", v: anios }, piso];
+}
+
+/** Haber máximo (art. 9 inc. 3 Ley 24.463): lo elegido en la pantalla, que se aplica en el retroactivo. */
+function lineaHaberMaximo(o: OpcionesReajuste): { k: string; v: string }[] {
+	const tipo = {
+		no: "No se aplica",
+		si: "Se aplica",
+		actis_caporale_menor_15: "Se aplica solo si la diferencia con el haber reclamado es menor al 15 % (Actis Caporale)",
+		actis_caporale_menor_15_sino_descuenta:
+			"Se aplica si la diferencia es menor al 15 %; si es mayor, se descuenta el 15 % (Actis Caporale)",
+	}[o.topeTipo || "no"];
+	if (!tipo) return [];
+	const evaluacion =
+		o.topeTipo && o.topeTipo !== "no"
+			? {
+					cadaPeriodo: ", mes a mes",
+					haberActual: ", medido en el haber actual",
+					haberInicial: ", medido en el haber inicial",
+					mes: ", medido en un mes elegido",
+			  }[o.topeEvaluacion || "cadaPeriodo"] || ""
+			: "";
+	return [{ k: "Haber máximo (art. 9 inc. 3 Ley 24.463)", v: `${tipo}${evaluacion}` }];
+}
+
 /** Los parámetros del reajuste en palabras, para la planilla (solo lo que se aparta del haber de caja). */
 export function parametrosDelReajuste(
 	o: OpcionesReajuste,
@@ -337,6 +491,10 @@ export function parametrosDelReajuste(
 		cadenaRemuneraciones?: string[] | null;
 		/** Retiro por invalidez o pensión directa (art. 97): Volonté va mes a mes sobre las rentas del ingreso base. */
 		art97?: boolean;
+		/** Estado de cada tope según el cálculo (`reajuste.topesEstado`): sin él se imprime solo la opción elegida. */
+		topesEstado?: TopeEstado[] | null;
+		/** El haber de caja tiene aportes autónomos: el parámetro de autónomos se imprime aunque no se reajusten. */
+		tieneAutonomos?: boolean;
 	} = {},
 ): { k: string; v: string }[] {
 	const PBU: Record<string, string> = {
@@ -348,17 +506,7 @@ export function parametrosDelReajuste(
 		marinati: "Fallo Marinati, Nilda Ana",
 		quintana: "Fallo Quintana (15 % o más)",
 	};
-	const topes = [
-		o.sinTopeArt9 && "art. 9",
-		o.sinTopeArt14 && "art. 14 Res. SSS 6/09",
-		o.sinTopeArt24 && "art. 24",
-		o.sinTopeArt26 && "art. 26",
-	].filter(Boolean);
-	const actis = [
-		!o.sinTopeArt9 && o.actisArt9 && "art. 9",
-		!o.sinTopeArt14 && o.actisArt14 && "art. 14 Res. SSS 6/09",
-		!o.sinTopeArt26 && o.actisArt26 && "art. 26",
-	].filter(Boolean);
+	const topes = lineasDeTopes(o, nombres.topesEstado, !!nombres.art97);
 	const otras = [
 		o.todasLasRemuneraciones && "promedio con todas las remuneraciones",
 		o.pap15 && "PAP al 1,5 % desde el inicio",
@@ -378,26 +526,12 @@ export function parametrosDelReajuste(
 				? (nombres.cadenaRemuneraciones || o.cadenaRemuneraciones.map((t) => t.indice)).join(" y después ") // sin flecha: la fuente del PDF no tiene ese signo y lo imprimía como apóstrofo
 				: nombres.falloRemuneraciones || (o.falloRemuneraciones ? o.falloRemuneraciones : "Como ANSES (sin reajustar)"),
 		},
-		...(o.volonte
-			? [
-					{
-						k: "Aportes autónomos",
-						v: nombres.art97
-							? o.metodoRentas === "ripte"
-								? "Monto de la categoría de cada mes por RIPTE hasta 6/2008 y después los aumentos generales (hasta 6/1994, relación con el haber mínimo actualizada con el mismo índice)"
-								: "Volonté: cada renta del ingreso base, por la relación entre el monto de la categoría y el haber mínimo de ese mes"
-							: `Volonté (anteriores a 7/1994)${
-									o.aniosAutonomos === "ultimos180" ? ", últimos 180 meses" : o.aniosAutonomos === "necesarios" ? ", años necesarios" : ""
-							  }`,
-					},
-			  ]
-			: []),
+		...lineasDeAutonomos(o, !!nombres.art97, !!nombres.tieneAutonomos),
 		{
 			k: "Reajuste de la PBU",
 			v: o.pbu === "no" ? "No" : `${PBU[o.pbu]} · ${indicePbu.label}${o.pbu364 ? " · PBU de tabla desde 3/2009" : ""}`,
 		},
-		{ k: "Topes que se quitan", v: topes.length ? topes.join(", ") : "Ninguno" },
-		...(actis.length ? [{ k: "Topes solo si la quita no supera el 15 % (Actis Caporale)", v: actis.join(", ") }] : []),
+		...topes,
 		...(otras.length ? [{ k: "Otras decisiones", v: otras.join("; ") }] : []),
 		{ k: "Movilidad", v: nombres.falloMovilidad || (o.falloMovilidad ? o.falloMovilidad : "Aumentos generales de ANSES") },
 		{ k: "Haber mínimo garantizado", v: piso },
@@ -410,5 +544,6 @@ export function parametrosDelReajuste(
 			? [{ k: "Pensión derivada", v: `${o.pensionPct} % desde el ${o.pensionFecha.split("-").reverse().join("/")}` }]
 			: []),
 		{ k: "Confiscatoriedad admitida", v: nombres.confiscatoriedad || (o.confiscatoriedad ? o.confiscatoriedad : "Sin confiscatoriedad") },
+		...lineaHaberMaximo(o),
 	];
 }

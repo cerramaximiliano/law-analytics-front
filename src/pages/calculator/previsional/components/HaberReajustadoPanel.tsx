@@ -212,7 +212,7 @@ export default function HaberReajustadoPanel({
 		}
 	};
 	// «Actis Caporale» (BlueCorp): si el tope no se quita, que corra solo cuando la quita no supera el 15 %
-	const actis = (campo: "actisArt9" | "actisArt14" | "actisArt26") => (
+	const actis = (campo: "actisArt9" | "actisArt14" | "actisArt24" | "actisArt26" | "actisSimultaneos") => (
 		<Box sx={{ ml: 3.5, mt: -0.75 }}>
 			<FormControlLabel
 				control={
@@ -410,7 +410,28 @@ export default function HaberReajustadoPanel({
 							{casilla(
 								"volonte",
 								"Aportes autónomos anteriores a 7/1994 por Volonté",
-								"Toma los períodos de autónomos del haber de caja; los posteriores se actualizan como rentas.",
+								"Toma los períodos de autónomos del haber de caja; elegí abajo cómo van los posteriores.",
+							)}
+							{o.volonte && (
+								<TextField
+									select
+									size="small"
+									sx={{ mt: 0.5, mb: 1, ml: 3.5, minWidth: 240 }}
+									value={o.autonomosPosteriores || "rentas"}
+									onChange={(e) => cambiar({ autonomosPosteriores: e.target.value as OpcionesReajuste["autonomosPosteriores"] })}
+									inputProps={{ "aria-label": "Aportes autónomos desde 7/1994" }}
+									helperText={
+										o.autonomosPosteriores === "volonte"
+											? "Volonté en todo el período: relación con el haber mínimo de cada mes, también después de 7/1994."
+											: o.autonomosPosteriores === "isbic"
+											? "Desde 7/1994, la renta de la categoría por ISBIC hasta 2/2009 y después los aumentos generales."
+											: "Desde 7/1994, la renta de la categoría sin variación hasta 12/2001, salarios INDEC hasta 12/2006 y aumentos generales."
+									}
+								>
+									<MenuItem value="rentas">Desde 7/1994: rentas por salarios INDEC y aumentos</MenuItem>
+									<MenuItem value="volonte">Desde 7/1994: también por Volonté (Makler)</MenuItem>
+									<MenuItem value="isbic">Desde 7/1994: rentas por ISBIC y aumentos</MenuItem>
+								</TextField>
 							)}
 							{o.volonte && (
 								<TextField
@@ -425,6 +446,15 @@ export default function HaberReajustadoPanel({
 									<MenuItem value="ultimos180">Los últimos 180 meses</MenuItem>
 									<MenuItem value="necesarios">Los años necesarios (Makler)</MenuItem>
 								</TextField>
+							)}
+							{o.volonte && (
+								<Box sx={{ ml: 3.5 }}>
+									{casilla(
+										"pisoVolonte",
+										"Si la relación de un mes es menor a 1, se iguala a 1",
+										"Como BlueCorp: el mes vale al menos un haber mínimo. Sin tildar, se deja el porcentaje que resulta.",
+									)}
+								</Box>
 							)}
 						</Box>
 					)}
@@ -497,7 +527,15 @@ export default function HaberReajustadoPanel({
 					{!o.sinTopeArt9 && !art97 && actis("actisArt9")}
 					{casilla("sinTopeArt14", "Tope de la remuneración actualizada (art. 14 Res. SSS 6/09)")}
 					{!o.sinTopeArt14 && !art97 && actis("actisArt14")}
+					{!art97 &&
+						casilla(
+							"sinTopeSimultaneos",
+							"Tope de las remuneraciones simultáneas (Dec. 679/95)",
+							"Remuneración y renta de autónomo del mismo mes. BlueCorp no lo aplica en el haber reajustado.",
+						)}
+					{o.sinTopeSimultaneos === false && !art97 && actis("actisSimultaneos")}
 					{!art97 && casilla("sinTopeArt24", "Tope de 35 años de la PC (art. 24)")}
+					{!o.sinTopeArt24 && !art97 && actis("actisArt24")}
 					{!art97 && casilla("sinTopeArt26", "Tope de la PC máxima (art. 26)")}
 					{!o.sinTopeArt26 && !art97 && actis("actisArt26")}
 				</Grid>
@@ -857,6 +895,8 @@ export default function HaberReajustadoPanel({
 											respuesta,
 											parametrosDelReajuste(oc, {
 												art97,
+												topesEstado: respuesta.reajustado?.reajuste?.topesEstado,
+												tieneAutonomos,
 												falloRemuneraciones: nombre(catalogo?.fallosRemuneraciones || [], o.falloRemuneraciones),
 												cadenaRemuneraciones: cadenaActiva
 													? o.cadenaRemuneraciones

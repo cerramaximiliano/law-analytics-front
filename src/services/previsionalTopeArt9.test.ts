@@ -56,7 +56,23 @@ describe("tope art. 9 en la entrada del retroactivo", () => {
 describe("haber reajustado: Actis Caporale en los topes", () => {
 	it("'si15' si el tope no se quita; quitar el tope manda", () => {
 		const o = { ...OPCIONES_REAJUSTE_INICIALES, actisArt9: true, actisArt14: true, sinTopeArt26: true, actisArt26: true };
-		expect(armarReajuste(o).topes).toEqual({ art9: "si15", art14: "si15", art26: false });
+		expect(armarReajuste(o).topes).toEqual({ art9: "si15", art14: "si15", art26: false, simultaneos: false });
+	});
+	it("art. 24 y simultáneos también admiten el 15 %; simultáneos se puede aplicar", () => {
+		const base = { ...OPCIONES_REAJUSTE_INICIALES, sinTopeSimultaneos: false };
+		expect(armarReajuste({ ...base, actisArt24: true, actisSimultaneos: true }).topes).toEqual({ art24: "si15", simultaneos: "si15" });
+		expect(armarReajuste(base).topes).toEqual({ simultaneos: true });
+		expect(armarReajuste({ ...base, sinTopeArt24: true, actisArt24: true }).topes).toEqual({ art24: false, simultaneos: true });
+	});
+	it("autónomos: método posterior a 7/1994 y relación de Volonté menor a 1", () => {
+		const o = { ...OPCIONES_REAJUSTE_INICIALES, volonte: true };
+		expect(armarReajuste(o).autonomos).toEqual({ volonte: true });
+		expect(armarReajuste({ ...o, autonomosPosteriores: "volonte" as const, pisoVolonte: false }).autonomos).toEqual({
+			volonte: true,
+			posteriores: "volonte",
+			pisoMinimo: false,
+		});
+		expect(armarReajuste({ ...o, autonomosPosteriores: "isbic" as const }).autonomos).toEqual({ volonte: true, posteriores: "isbic" });
 	});
 });
 
