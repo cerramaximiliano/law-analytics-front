@@ -57,6 +57,7 @@ export interface UserStatsState {
 			foldersTotal?: number;
 			contactsTotal?: number;
 			calculatorsTotal?: number;
+			teamMembers?: number; // Integrantes activos del equipo, titular incluido (solo en equipo)
 		};
 		storage?: {
 			total: number;
@@ -78,6 +79,7 @@ export interface UserStatsState {
 				contacts: number;
 				calculators: number;
 				storage: number; // En MB
+				teamMembers?: number; // Cupo de integrantes con bloques (solo en equipo)
 			};
 		};
 		lastUpdated: string | null;
