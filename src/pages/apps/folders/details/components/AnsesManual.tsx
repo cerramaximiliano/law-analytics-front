@@ -130,7 +130,12 @@ function Formulario({
 					<Stack spacing={2} sx={{ mt: 1 }}>
 						<Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
 							<TextField {...campo("numero")} autoFocus label="N° de expediente" placeholder="024-27-00000000-0-000-000001" />
-							<TextField {...campo("tramite")} label="Tipo de trámite" placeholder="Jubilaciones, Pensión derivada…" />
+							<TextField
+								{...campo("tramite")}
+								label="Tipo de trámite"
+								placeholder="Jubilaciones, Pensión derivada…"
+								helperText="Para el expediente de cumplimiento, «Liquidación de sentencia»."
+							/>
 						</Stack>
 						<Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
 							<TextField {...campo("situacion")} select label="Situación">
@@ -284,6 +289,7 @@ function Fila({
 						<Typography variant="caption">{t.archivos.length}</Typography>
 					</Stack>
 				)}
+				{esExp && t.cumplimientoSentencia && <Pastilla label="Cumplimiento de sentencia" color="info" />}
 				{esExp && <Pastilla label={sit.rotulo} color={sit.color} />}
 			</Stack>
 			<Collapse in={abierta} unmountOnExit>

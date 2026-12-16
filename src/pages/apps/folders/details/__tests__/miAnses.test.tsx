@@ -517,6 +517,17 @@ describe("Beneficios, trámites y recibos de Mi ANSES", () => {
 	});
 });
 
+describe("Expediente de cumplimiento de sentencia", () => {
+	it("el resumen lo nombra cuando el hub lo marca, y no aparece si no hay", () => {
+		const conMarca = { ...base, expedientes: base.expedientes.map((e, i) => (i === 0 ? { ...e, cumplimientoSentencia: true } : e)) };
+		const { unmount } = render(<AnsesResumen data={conMarca} folderId="f1" onCambio={() => undefined} />);
+		expect(screen.getByTestId("anses-cumplimiento")).toHaveTextContent(base.expedientes[0].numero || "sin número");
+		unmount();
+		render(<AnsesResumen data={base} folderId="f1" onCambio={() => undefined} />);
+		expect(screen.queryByTestId("anses-cumplimiento")).toBeNull();
+	});
+});
+
 describe("Integrante del equipo que no administra", () => {
 	it("con rol de solo lectura (sin onCambio) no hay ninguna acción sobre la clave ni el seguimiento", () => {
 		render(<AnsesResumen data={base} folderId="f1" />);

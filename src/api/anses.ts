@@ -30,6 +30,8 @@ export interface AnsesExpediente {
 	archivos: AnsesArchivo[];
 	/** Lo que dice Mi ANSES cuando no hay archivos para bajar (expediente en una oficina de archivo, etc.). */
 	documentosNota?: string | null;
+	/** Expediente de cumplimiento de sentencia (lo decide el hub por el código de trámite de ANSES). */
+	cumplimientoSentencia?: boolean;
 }
 
 /** Un beneficio (jubilación, pensión…) con sus trámites y el resumen de sus recibos. */
@@ -290,6 +292,8 @@ export interface AnsesManualTramite {
 	fechaEstado?: string | null;
 	fechaResolucion?: string | null;
 	situacion?: AnsesSituacion;
+	/** Expediente de cumplimiento de sentencia (lo decide el hub por el tipo de trámite). */
+	cumplimientoSentencia?: boolean;
 	// Beneficio
 	tipo?: string;
 	titular?: string;
