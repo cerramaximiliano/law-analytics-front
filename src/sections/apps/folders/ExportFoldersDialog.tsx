@@ -1,4 +1,4 @@
-// Exportación del listado de carpetas (16/11/2026): el usuario elige CSV o PDF y se descargan todas las filas de la
+// Exportación del listado de carpetas (16/11/2026): el usuario elige Excel (desde el 16/12/2026), CSV o PDF y se descargan todas las filas de la
 // lista (no solo la página) con las columnas que tiene visibles. Los valores llegan ya como texto, uno por columna.
 import { useEffect, useState } from "react";
 import {
@@ -19,6 +19,7 @@ import {
 } from "@mui/material";
 import dayjs from "utils/dayjs-config";
 import { BRAND_BLUE } from "themes/dashboardTokens";
+import { exportarExcel, aFecha } from "utils/exportarExcel";
 import {
 	MAX_TEXTO_PDF,
 	TipoSeguimiento,
@@ -69,7 +70,10 @@ const guardarPref = (v: boolean) => {
 const enumerar = (nombres: string[]) =>
 	nombres.length <= 1 ? nombres.join("") : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
 
-type Formato = "csv" | "pdf";
+type Formato = "xlsx" | "csv" | "pdf";
+
+// Columnas que en Excel van como fecha (se pueden ordenar y filtrar por fecha), no como texto.
+const COLUMNAS_FECHA = new Set(["initialDateFolder", "lastMovementDate", "finalDateFolder", "createdAt", "updatedAt"]);
 
 const download = (blob: Blob, filename: string) => {
 	const url = URL.createObjectURL(blob);
@@ -165,7 +169,7 @@ export async function buildPdf(
 }
 
 const ExportFoldersDialog = ({ open, onClose, columns, rows, scopeLabel, folderIds, requestHeaders }: ExportFoldersDialogProps) => {
-	const [formato, setFormato] = useState<Formato>("csv");
+	const [formato, setFormato] = useState<Formato>("xlsx");
 	const [working, setWorking] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	// Seguimiento (4/12/2026): la última anotación de cada categoría del estudio, una columna por categoría. La casilla
@@ -206,7 +210,17 @@ const ExportFoldersDialog = ({ open, onClose, columns, rows, scopeLabel, folderI
 				weights = { ...PDF_WEIGHT, ...pesosSeguimiento(vigentes) };
 				paso = "archivo";
 			}
-			if (formato === "csv") {
+			if (formato === "xlsx") {
+				exportarExcel(
+					filas,
+					cols.map((c) => ({
+						titulo: c.label,
+						valor: (r: Record<string, string>) => (COLUMNAS_FECHA.has(c.id) ? aFecha(r[c.id]) : r[c.id] || ""),
+					})),
+					`carpetas-${stamp}`,
+					"Carpetas",
+				);
+			} else if (formato === "csv") {
 				download(new Blob([buildCsv(cols, filas)], { type: "text/csv;charset=utf-8" }), `carpetas-${stamp}.csv`);
 			} else {
 				const subtitle = `${filas.length} ${filas.length === 1 ? "carpeta" : "carpetas"} · ${dayjs().format("DD/MM/YYYY HH:mm")}`;
@@ -266,15 +280,30 @@ const ExportFoldersDialog = ({ open, onClose, columns, rows, scopeLabel, folderI
 					)}
 					<RadioGroup value={formato} onChange={(e) => setFormato(e.target.value as Formato)}>
 						<FormControlLabel
+							value="xlsx"
+							control={<Radio size="small" inputProps={{ "data-testid": "export-folders-xlsx" } as any} />}
+							label={
+								<Stack>
+									<Typography variant="body2" sx={{ fontWeight: 600 }}>
+										Excel
+									</Typography>
+									<Typography variant="caption" color="text.secondary">
+										Planilla lista para filtrar y ordenar, con las fechas como fechas.
+									</Typography>
+								</Stack>
+							}
+							sx={{ alignItems: "flex-start", mb: 1, "& .MuiRadio-root": { pt: 0.25 } }}
+						/>
+						<FormControlLabel
 							value="csv"
 							control={<Radio size="small" />}
 							label={
 								<Stack>
 									<Typography variant="body2" sx={{ fontWeight: 600 }}>
-										CSV (planilla)
+										CSV
 									</Typography>
 									<Typography variant="caption" color="text.secondary">
-										Para abrir y trabajar en Excel o Google Sheets.
+										Texto separado por comas, para Google Sheets u otros programas.
 									</Typography>
 								</Stack>
 							}
