@@ -7,6 +7,7 @@ import {
 	Button,
 	Checkbox,
 	Chip,
+	CircularProgress,
 	IconButton,
 	InputAdornment,
 	Skeleton,
@@ -25,6 +26,7 @@ import {
 import { alpha } from "@mui/material/styles";
 import {
 	CloseCircle,
+	DocumentDownload,
 	DocumentText,
 	FolderOpen,
 	Key,
@@ -43,6 +45,7 @@ import { useSelector } from "store";
 import { BRAND_BLUE } from "themes/dashboardTokens";
 import dayjs from "utils/dayjs-config";
 import { readListPrefs, writeListPrefs } from "utils/listPrefs";
+import { exportarExcel, aFecha } from "utils/exportarExcel";
 import { PJN_PROFILE_PATH } from "utils/pjnBindingState";
 import { getPjnCedulaPdfUrl, getPjnCedulasBandeja } from "services/pjnMovementsService";
 import type { PjnCedulaGlobal, PjnCedulaTribunal, PjnCedulasBandejaResponse } from "types/pjnCedula";
@@ -53,6 +56,9 @@ import type { PjnMovement } from "types/pjnMovement";
 const PAGE_SIZE_DEFAULT = 10;
 const PAGE_SIZES = [5, 10, 25, 50, 100];
 const PREFS_KEY = "la.notificaciones.list.v1";
+
+const EXPORT_PAGINA = 200; // tope por pedido del hub (LIMIT_MAX)
+const EXPORT_MAX = 2000;
 
 // Filtro por juzgado, sala o Corte (14/12/2026, pedido de Estudio FS Abogados): el hub agrupa las oficinas del portal
 // sin la secretaría ni la vocalía y manda las opciones con su cantidad.
@@ -295,6 +301,57 @@ const NotificacionesPage = () => {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [qDebounced, from, to, tribunales, instancias, page, pageSize, teamId, reloadKey]);
 
+	// Exportar a Excel (16/12/2026): todas las cédulas con los filtros actuales, no solo la página visible. El hub
+	// devuelve hasta 200 por pedido; se piden en orden hasta completar o llegar al tope.
+	const [exportando, setExportando] = useState(false);
+	const [exportError, setExportError] = useState<string | null>(null);
+	const exportarNotificaciones = async () => {
+		setExportando(true);
+		setExportError(null);
+		try {
+			const todas: PjnCedulaGlobal[] = [];
+			for (let p = 1; todas.length < EXPORT_MAX; p++) {
+				const r = await getPjnCedulasBandeja(
+					{
+						q: qDebounced || undefined,
+						from: from || undefined,
+						to: to || undefined,
+						instancia: instancias.length ? instancias : undefined,
+						tribunal: tribunales.length ? tribunales.map((t) => t.nombre) : undefined,
+						page: p,
+						limit: EXPORT_PAGINA,
+					},
+					getRequestHeaders(),
+				);
+				todas.push(...(r.data || []));
+				if (!r.data?.length || todas.length >= (r.total || 0)) break;
+			}
+			exportarExcel(
+				todas.slice(0, EXPORT_MAX),
+				[
+					{ titulo: "Fecha", valor: (c) => aFecha(c.fecha) },
+					{ titulo: "Carpeta", valor: (c) => c.folder.folderName || "" },
+					{ titulo: "Expediente", valor: (c) => c.expediente.numeracion || c.folder.numero || "" },
+					{ titulo: "Carátula", valor: (c) => c.expediente.caratula || "" },
+					{ titulo: "Cédula N°", valor: (c) => c.numeroCedula || "" },
+					{ titulo: "Oficina", valor: (c) => c.oficina || "" },
+					{
+						titulo: "Firmante",
+						valor: (c) => (c.autor && c.autor.trim().toUpperCase() !== (c.oficina || "").trim().toUpperCase() ? c.autor : ""),
+					},
+					{ titulo: "Destinatarios", valor: (c) => c.destinatarios.join(", ") },
+					...(isPlatformAdmin ? [{ titulo: "Vencimiento", valor: (c: PjnCedulaGlobal) => aFecha(c.vencimiento) }] : []),
+				],
+				`notificaciones-${dayjs().format("YYYY-MM-DD")}`,
+				"Notificaciones",
+			);
+		} catch (e: any) {
+			setExportError(e?.response?.data?.message || "No se pudo exportar. Probá de nuevo en unos minutos.");
+		} finally {
+			setExportando(false);
+		}
+	};
+
 	// Las opciones siguen a la búsqueda y a las fechas; lo ya elegido se conserva aunque quede en cero.
 	const opcionesTribunal = useMemo(() => {
 		const nombres = new Set(tribunalOpciones.map((t) => t.nombre));
@@ -436,7 +493,12 @@ const NotificacionesPage = () => {
 					</Stack>
 				</Box>
 
-				<Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${borderColor}` }}>
+				<Stack
+					direction={{ xs: "column", md: "row" }}
+					spacing={1.5}
+					alignItems={{ md: "center" }}
+					sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${borderColor}` }}
+				>
 					<TextField
 						size="small"
 						fullWidth
@@ -532,6 +594,17 @@ const NotificacionesPage = () => {
 						InputLabelProps={{ shrink: true }}
 						sx={{ minWidth: 150 }}
 					/>
+					<Button
+						size="small"
+						variant="outlined"
+						startIcon={exportando ? <CircularProgress size={14} /> : <DocumentDownload size={16} />}
+						onClick={exportarNotificaciones}
+						disabled={exportando || !total}
+						data-testid="notificaciones-exportar-excel"
+						sx={{ textTransform: "none", whiteSpace: "nowrap", flexShrink: 0, alignSelf: { xs: "flex-start", md: "center" } }}
+					>
+						{exportando ? "Exportando…" : "Exportar Excel"}
+					</Button>
 					{hayFiltros && (
 						<Button
 							size="small"
@@ -549,6 +622,12 @@ const NotificacionesPage = () => {
 						</Button>
 					)}
 				</Stack>
+
+				{exportError && (
+					<Alert severity="error" onClose={() => setExportError(null)} sx={{ mt: 1 }}>
+						{exportError}
+					</Alert>
+				)}
 
 				{/* Instancia: todos los juzgados, las cámaras o la Corte, sin elegir uno por uno. */}
 				{(instanciaOpciones.length > 0 || instancias.length > 0) && (
