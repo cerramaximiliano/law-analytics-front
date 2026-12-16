@@ -2,7 +2,13 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { armarInputRetroactivo } from "services/previsionalService";
-import { armarReajuste, OPCIONES_REAJUSTE_INICIALES, topeParaRetroactivo } from "services/haberReajustadoService";
+import {
+	armarReajuste,
+	detalleDeuda,
+	OPCIONES_REAJUSTE_INICIALES,
+	rentasPorIndice,
+	topeParaRetroactivo,
+} from "services/haberReajustadoService";
 import { precargaConReajustado } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
 import { valoresDesdeInput } from "sections/forms/wizard/calc-previsional/retroactivo/formModel/valoresDesdeGuardado";
 
@@ -92,6 +98,39 @@ describe("haber reajustado: Actis Caporale en los topes", () => {
 		const badaro = armarReajuste({ ...o, maximoImponibleBadaro: true, deudaAportes: true });
 		expect(badaro.topes).toEqual({ simultaneos: false, maximoImponibleBadaro: true });
 		expect(badaro.deudaAportes).toBe(true);
+	});
+});
+
+describe("haber reajustado: deuda de aportes y Lichtenstein (BlueCorp, 16/12/2026)", () => {
+	const o = { ...OPCIONES_REAJUSTE_INICIALES, volonte: true, deudaAportes: true };
+	it("la deuda viaja como `true`, o como objeto si se actualiza por el índice o lleva intereses", () => {
+		expect(armarReajuste(o).deudaAportes).toBe(true);
+		expect(armarReajuste({ ...o, deudaAjustaPorIndice: true }).deudaAportes).toEqual({ ajustaPorIndice: true });
+		expect(armarReajuste({ ...o, deudaInteresesCierre: "2026-11-30" }).deudaAportes).toEqual({ intereses: { cierre: "2026-11-30" } });
+		expect(armarReajuste({ ...o, deudaAjustaPorIndice: true, deudaInteresesCierre: "2026-11-30" }).deudaAportes).toEqual({
+			ajustaPorIndice: true,
+			intereses: { cierre: "2026-11-30" },
+		});
+		// una fecha a medio escribir no pide intereses; sin la casilla principal no viaja nada
+		expect(armarReajuste({ ...o, deudaInteresesCierre: "2026-11" }).deudaAportes).toBe(true);
+		expect(armarReajuste({ ...o, deudaAportes: false, deudaAjustaPorIndice: true }).deudaAportes).toBeUndefined();
+	});
+	it("Lichtenstein solo viaja si los aportes desde 7/1994 van por un índice", () => {
+		expect(rentasPorIndice(o)).toBe(true);
+		expect(armarReajuste({ ...o, lichtenstein: true }).autonomos?.lichtenstein).toBe(true);
+		expect(armarReajuste({ ...o, lichtenstein: true, autonomosPosteriores: "isbic" }).autonomos?.lichtenstein).toBe(true);
+		expect(armarReajuste({ ...o, lichtenstein: true, autonomosPosteriores: "anses" }).autonomos?.lichtenstein).toBeUndefined();
+		expect(armarReajuste({ ...o, lichtenstein: true, autonomosPosteriores: "volonte" }).autonomos?.lichtenstein).toBeUndefined();
+		expect(armarReajuste(o).autonomos?.lichtenstein).toBeUndefined();
+	});
+	it("el detalle de la deuda dice cómo se valuó y los intereses", () => {
+		expect(detalleDeuda({})).toBe("a valores históricos, sin intereses");
+		expect(detalleDeuda({ deudaAjustaPorIndice: true, deudaInteresesCierre: "2026-11-30" })).toBe(
+			"actualizada por el índice de las remuneraciones, con intereses a tasa pasiva BCRA hasta el 30/11/2026",
+		);
+		expect(
+			detalleDeuda({}, { intereses: { cierre: "2026-11-30", tasa: "Tasa pasiva BCRA", total: 28292.71 }, totalConIntereses: 28437.91 }),
+		).toBe("a valores históricos; intereses a tasa pasiva BCRA hasta el 30/11/2026: $ 28.292,71; total $ 28.437,91");
 	});
 });
 

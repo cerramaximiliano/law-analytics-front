@@ -32,6 +32,8 @@ import type { FalloMovilidad } from "services/previsionalService";
 import {
 	armarReajuste,
 	calcularHaberReajustado,
+	detalleDeuda,
+	rentasPorIndice,
 	parametrosDelReajuste,
 	INDICES_PBU,
 	obtenerCatalogoReajuste,
@@ -247,7 +249,9 @@ export default function HaberReajustadoPanel({
 			>
 				<MenuItem value="aplica">Se aplica siempre</MenuItem>
 				<MenuItem value="si15">Solo si la quita no supera el 15 % (Actis Caporale)</MenuItem>
-				<MenuItem value="descuenta15">Si la quita supera el 15 %, descuenta el 15 % {clave === "art9" ? "de la remuneración" : "del tope de la PC"}</MenuItem>
+				<MenuItem value="descuenta15">
+					Si la quita supera el 15 %, descuenta el 15 % {clave === "art9" ? "de la remuneración" : "del tope de la PC"}
+				</MenuItem>
 				{clave === "art26" && <MenuItem value="menos15dif">Descuenta el 15 % de lo que excede el tope</MenuItem>}
 			</TextField>
 		);
@@ -459,6 +463,15 @@ export default function HaberReajustadoPanel({
 									<MenuItem value="ripte">Desde 7/1994: rentas por RIPTE y aumentos generales</MenuItem>
 								</TextField>
 							)}
+							{rentasPorIndice(o) && (
+								<Box sx={{ ml: 3.5 }}>
+									{casilla(
+										"lichtenstein",
+										"Actis Caporale sobre las rentas actualizadas (Lichtenstein)",
+										"Si la renta actualizada supera a la de las tablas de ANSES en menos del 15 %, entra la de ANSES.",
+									)}
+								</Box>
+							)}
 							{o.volonte && (
 								<TextField
 									select
@@ -607,6 +620,21 @@ export default function HaberReajustadoPanel({
 						"deudaAportes",
 						"Calcula la deuda de aportes por remuneraciones sobre el tope",
 						"11 % de lo que excede el tope en los meses en que no se aplicó.",
+					)}
+					{o.deudaAportes && (
+						<Box sx={{ ml: 3.5 }}>
+							{casilla("deudaAjustaPorIndice", "Actualiza la diferencia por el índice de las remuneraciones")}
+							<TextField
+								type="date"
+								size="small"
+								label="Intereses hasta (tasa pasiva BCRA)"
+								InputLabelProps={{ shrink: true }}
+								sx={{ mt: 0.5, mb: 0.5, minWidth: 240 }}
+								value={o.deudaInteresesCierre || ""}
+								onChange={(e) => cambiar({ deudaInteresesCierre: e.target.value })}
+								helperText="Vacío: sin intereses. Corren desde el último día de cada mes."
+							/>
+						</Box>
 					)}
 					{casilla("sinTopeArt14", "Tope de la remuneración actualizada (art. 14 Res. SSS 6/09)")}
 					{!o.sinTopeArt14 && !art97 && actis("actisArt14")}
@@ -953,8 +981,8 @@ export default function HaberReajustadoPanel({
 					{hr.reajuste?.deudaAportes && (
 						<Alert severity="info" sx={{ mt: 1.5 }}>
 							Deuda de aportes por remuneraciones superiores al tope del art. 9: {pesos(hr.reajuste.deudaAportes.total)} (11 % de la
-							diferencia en {hr.reajuste.deudaAportes.meses} {hr.reajuste.deudaAportes.meses === 1 ? "mes" : "meses"}, a valores históricos,
-							sin intereses).
+							diferencia en {hr.reajuste.deudaAportes.meses} {hr.reajuste.deudaAportes.meses === 1 ? "mes" : "meses"},{" "}
+							{detalleDeuda(o, hr.reajuste.deudaAportes)}).
 						</Alert>
 					)}
 					{(hr.avisos || []).length > 0 && (

@@ -37,8 +37,11 @@ export interface ReajusteInput {
 		haberMaximo?: boolean;
 	};
 	promedio?: { ventana: "todas" | "ultimos120" };
-	/** Informa la deuda de aportes por remuneraciones superiores al tope del art. 9 (11 % de la diferencia). */
-	deudaAportes?: boolean;
+	/**
+	 * Informa la deuda de aportes por remuneraciones superiores al tope del art. 9 (11 % de la diferencia). Con el objeto:
+	 * la diferencia actualizada por el índice de las remuneraciones y/o con intereses hasta la fecha de cierre.
+	 */
+	deudaAportes?: boolean | { ajustaPorIndice?: true; intereses?: { cierre: string } };
 	papPct?: number;
 	betancur?: boolean;
 	ampoFechaCaja?: boolean;
@@ -62,6 +65,8 @@ export interface ReajusteInput {
 		metodo?: "ripte";
 		/** Aportes desde 7/1994: "volonte" = Volonté en todo el período; "isbic" = rentas por ISBIC hasta 2/2009 y aumentos. */
 		posteriores?: "volonte" | "isbic" | "isbicSolo" | "ripte" | "anses";
+		/** Actis Caporale sobre las rentas actualizadas (fallo «Lichtenstein»): solo con los posteriores por un índice. */
+		lichtenstein?: true;
 		/** Aportes con moratoria: por defecto el método de ANSES. */
 		moratoria?: "junio1994" | "volonte" | "volonte1994";
 		/** Haber mínimo de junio de 1994 por este índice en lugar del haber mínimo de la adquisición. */
@@ -93,7 +98,7 @@ export type BaseVolonte = "fad" | "isbic" | "isbicAumentos" | "badaro" | "ripte"
 export interface HaberReajustadoResultado extends HaberCajaResultado {
 	reajuste?: {
 		topesEstado?: TopeEstado[] | null;
-		deudaAportes?: { alicuota: number; meses: number; total: number } | null;
+		deudaAportes?: DeudaAportes | null;
 		pbu?: { criterio: string; sinReajustar: number; reajustada: number; mopreReajustado: number; aplicada: boolean } | null;
 		betancur?: { aplicado: boolean; factor?: number; objetivo?: number };
 	};
@@ -216,6 +221,12 @@ export interface OpcionesReajuste {
 	maximoImponibleBadaro?: boolean;
 	/** BlueCorp «¿Calcula deuda por aportes por remuneración superior al tope?». */
 	deudaAportes?: boolean;
+	/** BlueCorp «¿Ajusta las diferencias de aportes por el índice de ajuste de las remuneraciones?». */
+	deudaAjustaPorIndice?: boolean;
+	/** Fecha de cierre (AAAA-MM-DD) de los intereses de la deuda de aportes, a tasa pasiva BCRA; vacío = sin intereses. */
+	deudaInteresesCierre?: string;
+	/** BlueCorp «¿Aplica el Actis Caporale sobre las rentas actualizadas? (fallo Lichtenstein)». */
+	lichtenstein?: boolean;
 	/** Tope conjunto por servicios simultáneos (Dec. 679/95): eliminado por defecto, como el haber reajustado de BlueCorp. */
 	sinTopeSimultaneos: boolean;
 	/** «Actis Caporale»: el tope corre solo si la quita no supera el 15 % (si el tope no se quita). */
@@ -399,12 +410,13 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 						...(o.pisoVolonte === false ? { pisoMinimo: false as const } : {}),
 						...(o.minimo1969 === "menor" ? { minimoAnterior1969: "menor" as const } : {}),
 						...(o.moratoria && o.moratoria !== "anses" ? { moratoria: o.moratoria } : {}),
+						...(o.lichtenstein && rentasPorIndice(o) ? { lichtenstein: true as const } : {}),
 					},
 			  }
 			: {}),
 		...(o.pbu !== "no" ? { pbu: { tramos: indicePbu.tramos, criterio: o.pbu }, pbu364: o.pbu364 } : {}),
 		topes,
-		...(o.deudaAportes ? { deudaAportes: true } : {}),
+		...(o.deudaAportes ? { deudaAportes: deudaAportesDe(o) } : {}),
 		...(o.todasLasRemuneraciones ? { promedio: { ventana: "todas" as const } } : {}),
 		...(o.pap15 ? { papPct: 1.5 } : {}),
 		...(o.betancur ? { betancur: true } : {}),
@@ -488,6 +500,47 @@ function lineasDeTopes(o: OpcionesReajuste, estados: TopeEstado[] | null | undef
 			v: `Se eliminó en ${meses(e.alcanza - e.aplicado)}, donde la quita supera el 15 %, y se aplicó en ${meses(e.aplicado)}`,
 		};
 	});
+}
+
+/** Deuda de aportes por remuneraciones sobre el tope del art. 9, como la devuelve el servidor. */
+export interface DeudaAportes {
+	alicuota: number;
+	meses: number;
+	total: number;
+	ajustaPorIndice?: boolean;
+	intereses?: { cierre: string; tasa: string | null; total: number };
+	totalConIntereses?: number;
+}
+
+/** Los aportes desde 7/1994 van por un índice (ni por las tablas de ANSES ni todo el período por Volonté). */
+export const rentasPorIndice = (o: Pick<OpcionesReajuste, "volonte" | "autonomosPosteriores">): boolean =>
+	!!o.volonte && o.autonomosPosteriores !== "anses" && o.autonomosPosteriores !== "volonte";
+
+const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+function deudaAportesDe(o: OpcionesReajuste): true | { ajustaPorIndice?: true; intereses?: { cierre: string } } {
+	const cierre = (o.deudaInteresesCierre || "").trim();
+	const conIntereses = FECHA_ISO.test(cierre);
+	if (!o.deudaAjustaPorIndice && !conIntereses) return true;
+	return { ...(o.deudaAjustaPorIndice ? { ajustaPorIndice: true as const } : {}), ...(conIntereses ? { intereses: { cierre } } : {}) };
+}
+
+const fechaAR = (iso: string): string => iso.split("-").reverse().join("/");
+const pesosAR = (n: number): string => `$ ${n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Cómo se valúa la deuda de aportes: histórica o por el índice, y los intereses si se pidieron. */
+export function detalleDeuda(
+	o: Pick<OpcionesReajuste, "deudaAjustaPorIndice" | "deudaInteresesCierre">,
+	deuda?: Pick<DeudaAportes, "intereses" | "totalConIntereses"> | null,
+): string {
+	const base = o.deudaAjustaPorIndice ? "actualizada por el índice de las remuneraciones" : "a valores históricos";
+	if (deuda?.intereses) {
+		return `${base}; intereses a tasa pasiva BCRA hasta el ${fechaAR(deuda.intereses.cierre)}: ${pesosAR(deuda.intereses.total)}${
+			deuda.totalConIntereses !== undefined ? `; total ${pesosAR(deuda.totalConIntereses)}` : ""
+		}`;
+	}
+	const cierre = (o.deudaInteresesCierre || "").trim();
+	return FECHA_ISO.test(cierre) ? `${base}, con intereses a tasa pasiva BCRA hasta el ${fechaAR(cierre)}` : `${base}, sin intereses`;
 }
 
 /** Aportes autónomos: siempre lo que se eligió para los anteriores y los posteriores a 7/1994, los años y la relación menor a 1. */
@@ -606,7 +659,7 @@ export function parametrosDelReajuste(
 		/** Hay períodos de autónomos marcados como moratoria. */
 		tieneMoratoria?: boolean;
 		/** Deuda de aportes calculada (`reajuste.deudaAportes`). */
-		deudaAportes?: { meses: number; total: number } | null;
+		deudaAportes?: Pick<DeudaAportes, "meses" | "total" | "ajustaPorIndice" | "intereses" | "totalConIntereses"> | null;
 	} = {},
 ): { k: string; v: string }[] {
 	const PBU: Record<string, string> = {
@@ -662,8 +715,8 @@ export function parametrosDelReajuste(
 									maximumFractionDigits: 2,
 							  })} (11 % de la diferencia en ${nombres.deudaAportes.meses} ${
 									nombres.deudaAportes.meses === 1 ? "mes" : "meses"
-							  }, a valores históricos, sin intereses)`
-							: "Se calcula (11 % de la diferencia, a valores históricos, sin intereses)",
+							  }, ${detalleDeuda(o, nombres.deudaAportes)})`
+							: `Se calcula (11 % de la diferencia, ${detalleDeuda(o)})`,
 					},
 			  ]
 			: []),
