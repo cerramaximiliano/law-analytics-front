@@ -423,4 +423,13 @@ describe("rentas de autónomos del art. 97", () => {
 			metodo: "ripte",
 		});
 	});
+
+	test("la casilla del art. 20 solo aparece cuando puede cambiar algo: adquisición anterior a 3/2009 o PBU reajustada", () => {
+		const etiqueta = /Tope del excedente de 45 años de aportes en la PBU/;
+		const { unmount } = render(<HaberReajustadoPanel entrada={{ prestacion: "jubilacion", fechas: { fad: "2005-06-10" } } as any} caja={caja} onIrAlRetroactivo={vi.fn()} />);
+		expect(screen.getByLabelText(etiqueta)).toBeInTheDocument();
+		unmount();
+		render(<HaberReajustadoPanel entrada={{ prestacion: "jubilacion", fechas: { fad: "2015-11-06" } } as any} caja={caja} onIrAlRetroactivo={vi.fn()} />);
+		expect(screen.queryByLabelText(etiqueta)).toBeNull();
+	});
 });

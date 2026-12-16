@@ -148,7 +148,12 @@ export default function HaberReajustadoPanel({
 	});
 	// retiro por invalidez y pensión directa (art. 97): haber único, sin las opciones propias de la jubilación
 	const art97 = !!(caja.retiroInvalidez || caja.pensionDirecta);
-	const oc = art97 ? opcionesArt97(o) : o;
+	// El excedente de 30 años (art. 20) solo bonifica la PBU de las adquisiciones anteriores a 3/2009 (2,5 AMPO/MOPRE);
+	// desde esa fecha la PBU es la suma fija de la tabla y el tope solo cuenta si además se reajusta la PBU inicial.
+	const mesFad = String(entrada?.fechas?.fad || "").slice(0, 7);
+	const art20Aplica = !art97 && (!mesFad || mesFad < "2009-03" || (!!o.pbu && o.pbu !== "no"));
+	const oBase = art97 ? opcionesArt97(o) : o;
+	const oc = art20Aplica || !oBase.sinTopeArt20 ? oBase : { ...oBase, sinTopeArt20: false };
 	const [catalogo, setCatalogo] = useState<CatalogoReajuste | null>(null);
 	const [fallosMovilidad, setFallosMovilidad] = useState<FalloMovilidad[]>([]);
 	const [errorCatalogo, setErrorCatalogo] = useState(false);
@@ -652,7 +657,7 @@ export default function HaberReajustadoPanel({
 							"Tope por aportes simultáneos entre remuneraciones y rentas",
 							"Sin quitar (como BlueCorp): la renta según tablas de ANSES entra reducida en los meses en que, sumada a la remuneración, supera el máximo.",
 						)}
-					{!art97 && casilla("sinTopeArt20", "Tope del excedente de 45 años de aportes en la PBU (art. 20)")}
+					{art20Aplica && casilla("sinTopeArt20", "Tope del excedente de 45 años de aportes en la PBU (art. 20)")}
 					{!art97 && casilla("sinTopeArt24", "Tope de 35 años de la PC (art. 24)")}
 					{!art97 && casilla("sinTopeArt26", "Tope de la PC máxima (art. 26)")}
 					{!o.sinTopeArt26 && !art97 && modoTope("art26")}
