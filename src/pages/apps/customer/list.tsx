@@ -64,7 +64,21 @@ import { LimitErrorModal } from "sections/auth/LimitErrorModal";
 import { renderFilterTypes, GlobalFilter } from "utils/react-table";
 
 // assets
-import { Add, UserAdd, Edit2, Eye, Trash, Link1, Archive, Box1, InfoCircle, DocumentDownload, Profile2User, More } from "iconsax-react";
+import {
+	Add,
+	UserAdd,
+	Edit2,
+	Eye,
+	Trash,
+	Link1,
+	Archive,
+	Box1,
+	InfoCircle,
+	DocumentDownload,
+	DocumentUpload,
+	Profile2User,
+	More,
+} from "iconsax-react";
 import { Menu, MenuItem, ListItemIcon, ListItemText } from "@mui/material";
 
 // types
@@ -78,6 +92,7 @@ import {
 	unarchiveContacts,
 } from "store/reducers/contacts";
 import { useTeam } from "contexts/TeamContext";
+import ImportContactsDialog from "sections/apps/customer/ImportContactsDialog";
 import { Contact } from "types/contact";
 import { GuideContacts } from "components/guides";
 import DowngradeGracePeriodAlert from "components/DowngradeGracePeriodAlert";
@@ -96,6 +111,7 @@ interface Props {
 	isLoading?: boolean;
 	handleOpenArchivedModal: () => void;
 	handleOpenGuide: () => void;
+	handleImport?: () => void;
 	expandedRowId?: string | null;
 }
 
@@ -108,6 +124,7 @@ function ReactTable({
 	isLoading,
 	handleOpenArchivedModal,
 	handleOpenGuide,
+	handleImport,
 	expandedRowId: parentExpandedRowId,
 }: Props) {
 	const theme = useTheme();
@@ -290,12 +307,14 @@ function ReactTable({
 		{ label: "Provincia", key: "state" },
 		{ label: "Código Postal", key: "zipCode" },
 		{ label: "Nacionalidad", key: "nationality" },
+		{ label: "Fecha de nacimiento", key: "birthDate" },
 		{ label: "Documento", key: "document" },
 		{ label: "CUIT", key: "cuit" },
 		{ label: "Estado", key: "status" },
 		{ label: "Actividad", key: "activity" },
 		{ label: "Empresa", key: "company" },
 		{ label: "Fiscal", key: "fiscal" },
+		{ label: "Observaciones", key: "notes" },
 	];
 
 	const csvData = useMemo(() => {
@@ -312,12 +331,14 @@ function ReactTable({
 			state: contact.state || "",
 			zipCode: contact.zipCode || "",
 			nationality: contact.nationality || "",
+			birthDate: contact.birthDate || "",
 			document: contact.document || "",
 			cuit: contact.cuit || "",
 			status: contact.status || "",
 			activity: contact.activity || "",
 			company: contact.company || "",
 			fiscal: contact.fiscal || "",
+			notes: contact.notes || "",
 		}));
 	}, [selectedFlatRows, data]);
 
@@ -513,6 +534,20 @@ function ReactTable({
 						</ListItemIcon>
 						<ListItemText>Exportar CSV</ListItemText>
 					</MenuItem>
+					{handleImport && (
+						<MenuItem
+							data-testid="contactos-importar"
+							onClick={() => {
+								handleOverflowClose();
+								handleImport();
+							}}
+						>
+							<ListItemIcon>
+								<DocumentUpload variant="Bulk" size={18} />
+							</ListItemIcon>
+							<ListItemText>Importar contactos</ListItemText>
+						</MenuItem>
+					)}
 					<MenuItem
 						onClick={() => {
 							handleOverflowClose();
@@ -867,6 +902,8 @@ const CustomerListPage = () => {
 	const handleClose = useCallback(() => {
 		setOpen((prev) => !prev);
 	}, []);
+
+	const [importOpen, setImportOpen] = useState(false);
 
 	const handleRefreshData = useCallback(async () => {
 		if (!user?._id || loadingRef.current) return;
@@ -1473,11 +1510,13 @@ const CustomerListPage = () => {
 						handleArchiveSelected={canUpdate ? handleArchiveSelected : undefined}
 						handleOpenArchivedModal={handleOpenArchivedModal}
 						handleOpenGuide={handleOpenGuide}
+						handleImport={canCreate ? () => setImportOpen(true) : undefined}
 						renderRowSubComponent={renderRowSubComponent}
 						isLoading={isLoader}
 						expandedRowId={expandedRowId}
 					/>
 				</ScrollX>
+				<ImportContactsDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={handleRefreshData} />
 				<AlertCustomerDelete title={customerDeleteId} open={open} handleClose={handleClose} id={customerId} onDelete={handleRefreshData} />
 				{add && (
 					<Dialog

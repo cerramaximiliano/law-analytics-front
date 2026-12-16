@@ -5,6 +5,7 @@ import { alpha, useTheme } from "@mui/material/styles";
 // third-party
 import { PatternFormat } from "react-number-format";
 import { useNavigate } from "react-router-dom";
+import { origenDeContacto } from "utils/contactImport";
 
 // project-imports
 import Transitions from "components/@extended/Transitions";
@@ -214,9 +215,7 @@ const CustomerView: React.FC<ContactViewProps> = ({ data }) => {
 								{eyebrow}
 							</Typography>
 						</Stack>
-						<Typography sx={{ fontSize: "0.88rem", fontWeight: 600, letterSpacing: "-0.005em", color: "text.primary" }}>
-							{title}
-						</Typography>
+						<Typography sx={{ fontSize: "0.88rem", fontWeight: 600, letterSpacing: "-0.005em", color: "text.primary" }}>{title}</Typography>
 					</Stack>
 				</Stack>
 			</Box>
@@ -376,7 +375,9 @@ const CustomerView: React.FC<ContactViewProps> = ({ data }) => {
 										<KeyValueRow label="Nombre completo" value={data.name} />
 										<KeyValueRow label="Email" value={data.email} />
 										<KeyValueRow label="Teléfono" value={data.phone || notAvailableMsg} />
-										<KeyValueRow label="Notas" value="Sin notas" />
+										{data.birthDate && <KeyValueRow label="Nacimiento" value={data.birthDate} />}
+										{origenDeContacto(data) && <KeyValueRow label="Origen" value={origenDeContacto(data)} />}
+										<KeyValueRow label="Notas" value={<span style={{ whiteSpace: "pre-wrap" }}>{data.notes || "Sin notas"}</span>} />
 									</Stack>
 								</SectionCard>
 							</Grid>
@@ -391,7 +392,9 @@ const CustomerView: React.FC<ContactViewProps> = ({ data }) => {
 											</Typography>
 										</Stack>
 									) : error ? (
-										<Typography sx={{ fontSize: "0.78rem", color: theme.palette.error.main, letterSpacing: "-0.005em" }}>{error}</Typography>
+										<Typography sx={{ fontSize: "0.78rem", color: theme.palette.error.main, letterSpacing: "-0.005em" }}>
+											{error}
+										</Typography>
 									) : folders.length > 0 ? (
 										<Stack spacing={0.75}>
 											{folders.map((folder) => {
