@@ -45,7 +45,6 @@ import {
 	Refresh2,
 	SearchNormal1,
 	Setting2,
-	Setting4,
 	Flag,
 	TickCircle,
 	Trash,
@@ -346,9 +345,9 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 	const [showLoader, setShowLoader] = useState(true);
 	const [page, setPage] = useState(1);
 	const [order, setOrder] = useState<"desc" | "asc">("desc");
-	// Opciones de la vista (situación del expediente): de cada usuario, se guardan en su perfil.
-	const [prefs, setPrefs] = useState<PrefsSeguimiento>(PREFS_DEFAULT);
-	const [opcionesAnchor, setOpcionesAnchor] = useState<HTMLElement | null>(null);
+	// Situación del expediente: preferencias de cada usuario; se eligen en «Etiquetas y categorías» del listado de carpetas.
+	// Las preferencias de cada usuario se eligen en «Etiquetas y categorías» (listado de carpetas).
+	const prefs: PrefsSeguimiento = data?.preferencias || PREFS_DEFAULT;
 	const [fuentes, setFuentes] = useState<Fuente[]>([]);
 	const [tipoFiltro, setTipoFiltro] = useState<string>("");
 	// Fijadas (12/12/2026, pedido de Estudio FS): el filtro y si la anotación que se está escribiendo nace fijada.
@@ -454,23 +453,6 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 	const tipos = useMemo(() => data?.tipos || [], [data?.tipos]);
 	const tipoPorId = useMemo(() => new Map(tipos.map((t) => [t._id as string, t])), [tipos]);
 	const refrescar = useCallback(() => setReload((n) => n + 1), []);
-
-	useEffect(() => {
-		if (data?.preferencias) setPrefs(data.preferencias);
-	}, [data?.preferencias]);
-
-	const cambiarPref = async (clave: keyof PrefsSeguimiento, valor: boolean) => {
-		const previas = prefs;
-		setPrefs({ ...prefs, [clave]: valor });
-		try {
-			const res = await axios.put(`${API}/api/seguimiento/preferencias`, { [clave]: valor });
-			if (res.data?.preferencias) setPrefs(res.data.preferencias);
-			// Los cambios de situación los agrega el servidor a la lista: hay que volver a pedirla.
-			if (clave === "situacionCambios") refrescar();
-		} catch {
-			setPrefs(previas);
-		}
-	};
 
 	// Opción B: con «Vence» abierto, calcula el vencimiento desde la fecha elegida (plazo de gracia opcional).
 	useEffect(() => {
@@ -1150,19 +1132,6 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 							</IconButton>
 						</span>
 					</Tooltip>
-					{data?.situacion && (
-						<Tooltip title="Opciones de la vista">
-							<IconButton
-								size="small"
-								onClick={(e) => setOpcionesAnchor(e.currentTarget)}
-								aria-label="Opciones de la vista"
-								data-testid="seguimiento-opciones"
-								sx={iconBtnSx}
-							>
-								<Setting4 size={16} />
-							</IconButton>
-						</Tooltip>
-					)}
 					{data?.canConfig && (
 						<Tooltip title="Etiquetas y categorías">
 							<IconButton size="small" onClick={() => setConfigOpen(true)} aria-label="Etiquetas y categorías" sx={iconBtnSx}>
@@ -1174,42 +1143,6 @@ const SeguimientoTab: React.FC<SeguimientoTabProps> = ({ folderId, folderName })
 				<Menu anchorEl={exportAnchor} open={!!exportAnchor} onClose={() => setExportAnchor(null)}>
 					<MenuItem onClick={() => exportar("pdf")}>PDF, para imprimir</MenuItem>
 					<MenuItem onClick={() => exportar("csv")}>Planilla (CSV)</MenuItem>
-				</Menu>
-				<Menu
-					anchorEl={opcionesAnchor}
-					open={!!opcionesAnchor}
-					onClose={() => setOpcionesAnchor(null)}
-					data-testid="seguimiento-opciones-menu"
-				>
-					<Typography
-						sx={{ px: 2, pt: 1, pb: 0.5, fontSize: "0.7rem", fontWeight: 600, color: "text.secondary", textTransform: "uppercase" }}
-					>
-						Situación del expediente
-					</Typography>
-					<MenuItem onClick={() => cambiarPref("situacionAviso", !prefs.situacionAviso)} sx={{ alignItems: "flex-start", maxWidth: 360 }}>
-						<Checkbox size="small" checked={prefs.situacionAviso} sx={{ p: 0, mr: 1, mt: 0.1 }} />
-						<Box>
-							<Typography sx={{ fontSize: "0.85rem" }}>Mostrar la situación arriba</Typography>
-							<Typography sx={{ fontSize: "0.72rem", color: "text.secondary", whiteSpace: "normal" }}>
-								Un aviso con la situación actual (a despacho, en letra) y desde cuándo.
-							</Typography>
-						</Box>
-					</MenuItem>
-					<MenuItem
-						onClick={() => cambiarPref("situacionCambios", !prefs.situacionCambios)}
-						sx={{ alignItems: "flex-start", maxWidth: 360 }}
-					>
-						<Checkbox size="small" checked={prefs.situacionCambios} sx={{ p: 0, mr: 1, mt: 0.1 }} />
-						<Box>
-							<Typography sx={{ fontSize: "0.85rem" }}>Mostrar los cambios de situación en la lista</Typography>
-							<Typography sx={{ fontSize: "0.72rem", color: "text.secondary", whiteSpace: "normal" }}>
-								Cada pase a despacho o a letra como una fila, junto a los movimientos.
-							</Typography>
-						</Box>
-					</MenuItem>
-					<Typography sx={{ px: 2, pt: 0.5, pb: 1, fontSize: "0.7rem", color: "text.secondary", maxWidth: 360, whiteSpace: "normal" }}>
-						Son opciones tuyas: valen para todas tus carpetas y no cambian lo que ven los demás.
-					</Typography>
 				</Menu>
 			</Box>
 
