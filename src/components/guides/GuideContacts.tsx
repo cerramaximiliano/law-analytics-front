@@ -219,8 +219,8 @@ const ImportExportContent = () => {
 					<Box display="flex" alignItems="center">
 						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
 						<Typography>
-							Después podés separar el listado con el selector «Origen»: cargados a mano, del expediente (partes y letrados que la app
-							trajo de tus causas) o importados de un archivo
+							Después podés separar el listado con el selector «Origen»: cargados a mano, del expediente (partes y letrados que la app trajo
+							de tus causas) o importados de un archivo
 						</Typography>
 					</Box>
 					<Box display="flex" alignItems="center">
