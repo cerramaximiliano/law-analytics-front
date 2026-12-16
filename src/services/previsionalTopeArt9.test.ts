@@ -79,6 +79,16 @@ describe("haber reajustado: Actis Caporale en los topes", () => {
 			pisoMinimo: false,
 		});
 		expect(armarReajuste({ ...o, autonomosPosteriores: "isbic" as const }).autonomos).toEqual({ volonte: true, posteriores: "isbic" });
+		expect(
+			armarReajuste({ ...o, autonomosPosteriores: "anses" as const, baseVolonte: "ripte" as const, minimo1969: "menor" as const })
+				.autonomos,
+		).toEqual({
+			volonte: true,
+			posteriores: "anses",
+			base: "ripte",
+			minimoAnterior1969: "menor",
+		});
+		expect(armarReajuste({ ...o, sinTopeArt20: true }).topes).toEqual({ art20: false, simultaneos: false });
 	});
 });
 

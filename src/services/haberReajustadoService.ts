@@ -27,6 +27,8 @@ export interface ReajusteInput {
 	topes?: {
 		art9?: boolean | "si15" | "descuenta15";
 		art14?: boolean | "si15";
+		/** Tope del excedente de 45 años de aportes en la PBU (art. 20). */
+		art20?: boolean;
 		art24?: boolean;
 		art26?: boolean | "si15" | "descuenta15" | "menos15dif";
 		simultaneos?: boolean | "si15";
@@ -55,15 +57,19 @@ export interface ReajusteInput {
 		anios?: AniosAutonomos;
 		metodo?: "ripte";
 		/** Aportes desde 7/1994: "volonte" = Volonté en todo el período; "isbic" = rentas por ISBIC hasta 2/2009 y aumentos. */
-		posteriores?: "volonte" | "isbic";
+		posteriores?: "volonte" | "isbic" | "isbicSolo" | "ripte" | "anses";
+		/** Haber mínimo de junio de 1994 por este índice en lugar del haber mínimo de la adquisición. */
+		base?: "isbic" | "isbicAumentos" | "badaro" | "ripte";
 		/** false = la relación de Volonté menor a 1 se deja como sale (por defecto se iguala a 1). */
 		pisoMinimo?: false;
+		/** Aportes anteriores a 1969: el menor haber mínimo de las tres cajas en lugar del de la caja del aporte. */
+		minimoAnterior1969?: "menor";
 	};
 }
 
 /** Estado de un tope en el haber reajustado (`reajuste.topesEstado` del hub). */
 export interface TopeEstado {
-	clave: "art9" | "art14" | "simultaneos" | "art24" | "art26";
+	clave: "art9" | "art14" | "simultaneos" | "art20" | "art24" | "art26";
 	opcion: "aplica" | "elimina" | "si15" | "descuenta15" | "menos15dif";
 	alcanza: number;
 	aplicado: number;
@@ -73,7 +79,9 @@ export interface TopeEstado {
 }
 
 export type AniosAutonomos = "total" | "ultimos180" | "mejores180" | "necesarios";
-export type AutonomosPosteriores = "rentas" | "volonte" | "isbic";
+export type AutonomosPosteriores = "rentas" | "volonte" | "isbic" | "isbicSolo" | "ripte" | "anses";
+/** Haber mínimo que multiplica la relación de Volonté: el de la adquisición o el de junio de 1994 por un índice. */
+export type BaseVolonte = "fad" | "isbic" | "isbicAumentos" | "badaro" | "ripte";
 
 export interface HaberReajustadoResultado extends HaberCajaResultado {
 	reajuste?: {
@@ -178,6 +186,7 @@ export interface OpcionesReajuste {
 	aniosAutonomos: AniosAutonomos;
 	/** Aportes autónomos desde 7/1994: como rentas (fórmula por defecto), por Volonté en todo el período o por ISBIC y aumentos. */
 	autonomosPosteriores: AutonomosPosteriores;
+	baseVolonte?: BaseVolonte;
 	/** Volonté: la relación de un mes menor a 1 se iguala a 1 (como BlueCorp); false la deja como sale. */
 	pisoVolonte: boolean;
 	/** Retiro por invalidez y pensión directa: cómo se reajustan las rentas de autónomos del ingreso base. */
@@ -189,6 +198,10 @@ export interface OpcionesReajuste {
 	sinTopeArt14: boolean;
 	sinTopeArt24: boolean;
 	sinTopeArt26: boolean;
+	/** Tope del art. 20: no más de 15 años de excedente sobre los 30 en la PBU (45 años de aportes). */
+	sinTopeArt20?: boolean;
+	/** Volonté, aportes anteriores a 1969: haber mínimo de la caja del aporte (por defecto) o el menor de las tres cajas. */
+	minimo1969?: "caja" | "menor";
 	/** Tope conjunto por servicios simultáneos (Dec. 679/95): eliminado por defecto, como el haber reajustado de BlueCorp. */
 	sinTopeSimultaneos: boolean;
 	/** «Actis Caporale»: el tope corre solo si la quita no supera el 15 % (si el tope no se quita). */
@@ -236,6 +249,7 @@ export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
 	volonte: false,
 	aniosAutonomos: "total",
 	autonomosPosteriores: "rentas",
+	baseVolonte: "fad",
 	pisoVolonte: true,
 	pbu: "no",
 	pbuIndice: "isbic",
@@ -244,6 +258,8 @@ export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
 	sinTopeArt14: false,
 	sinTopeArt24: false,
 	sinTopeArt26: false,
+	sinTopeArt20: false,
+	minimo1969: "caja",
 	sinTopeSimultaneos: true,
 	actisArt9: false,
 	actisArt14: false,
@@ -313,8 +329,10 @@ export function opcionesArt97(o: OpcionesReajuste): OpcionesReajuste {
 		// Volonté sí rige, mes a mes sobre las rentas de los 60 meses del ingreso base: sin elección de años
 		aniosAutonomos: "total",
 		autonomosPosteriores: "rentas",
+		baseVolonte: "fad",
 		pbu: "no",
 		pbu364: false,
+		sinTopeArt20: false,
 		sinTopeArt24: false,
 		sinTopeArt26: false,
 		actisArt9: false,
@@ -336,6 +354,7 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 	const topes = {
 		...(o.sinTopeArt9 ? { art9: false } : o.modoArt9 ? { art9: o.modoArt9 } : o.actisArt9 ? { art9: "si15" as const } : {}),
 		...(o.sinTopeArt14 ? { art14: false } : o.actisArt14 ? { art14: "si15" as const } : {}),
+		...(o.sinTopeArt20 ? { art20: false } : {}),
 		...(o.sinTopeArt24 ? { art24: false } : {}),
 		...(o.sinTopeArt26 ? { art26: false } : o.modoArt26 ? { art26: o.modoArt26 } : o.actisArt26 ? { art26: "si15" as const } : {}),
 		// siempre explícito: el hub, sin el dato, sigue al programa (BlueCorp no lo aplica, ANSES sí)
@@ -357,8 +376,10 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 						volonte: true as const,
 						...(o.aniosAutonomos !== "total" ? { anios: o.aniosAutonomos } : {}),
 						...(o.metodoRentas === "ripte" ? { metodo: "ripte" as const } : {}),
-						...(o.autonomosPosteriores === "volonte" || o.autonomosPosteriores === "isbic" ? { posteriores: o.autonomosPosteriores } : {}),
+						...(o.autonomosPosteriores && o.autonomosPosteriores !== "rentas" ? { posteriores: o.autonomosPosteriores } : {}),
+						...(o.baseVolonte && o.baseVolonte !== "fad" ? { base: o.baseVolonte } : {}),
 						...(o.pisoVolonte === false ? { pisoMinimo: false as const } : {}),
+						...(o.minimo1969 === "menor" ? { minimoAnterior1969: "menor" as const } : {}),
 					},
 			  }
 			: {}),
@@ -387,6 +408,7 @@ const TOPES_REAJUSTE: { clave: TopeEstado["clave"]; k: string; porMes: boolean; 
 	{ clave: "art9", k: "Tope de la remuneración sujeta a aportes (arts. 9 y 25)", porMes: true },
 	{ clave: "art14", k: "Tope de la remuneración actualizada (art. 14 Res. SSS 6/09)", porMes: true },
 	{ clave: "simultaneos", k: "Tope de las remuneraciones simultáneas (Dec. 679/95)", porMes: true, soloJubilacion: true },
+	{ clave: "art20", k: "Tope del excedente de 45 años de aportes en la PBU (art. 20)", porMes: false, soloJubilacion: true },
 	{ clave: "art24", k: "Tope de 35 años de la PC (art. 24)", porMes: false, soloJubilacion: true },
 	{ clave: "art26", k: "Tope de la PC máxima (art. 26)", porMes: false, soloJubilacion: true },
 ];
@@ -398,6 +420,7 @@ export function opcionDeTope(o: OpcionesReajuste, clave: TopeEstado["clave"]): T
 			art9: [o.sinTopeArt9, o.actisArt9, o.modoArt9],
 			art14: [o.sinTopeArt14, o.actisArt14],
 			simultaneos: [o.sinTopeSimultaneos !== false, o.actisSimultaneos],
+			art20: [!!o.sinTopeArt20, false],
 			art24: [o.sinTopeArt24, false],
 			art26: [o.sinTopeArt26, o.actisArt26, o.modoArt26],
 		} as Record<string, [boolean, boolean, (TopeEstado["opcion"] | "")?]>
@@ -468,16 +491,29 @@ function lineasDeAutonomos(o: OpcionesReajuste, art97: boolean, tieneAutonomos: 
 						v: "Volonté: cada renta del ingreso base, por la relación entre el monto de la categoría y el haber mínimo de ese mes",
 					},
 			  ];
-	const volonte =
-		"relación entre el monto de la categoría y el haber mínimo de cada mes, por el haber mínimo a la adquisición del derecho (Volonté)";
+	const INDICE: Record<string, string> = {
+		isbic: "ISBIC",
+		isbicSolo: "ISBIC",
+		isbicAumentos: "ISBIC hasta 2/2009 y después los aumentos generales",
+		badaro: "sin variación hasta 12/2001, índice de salarios hasta 12/2006 y después los aumentos generales",
+		ripte: "RIPTE hasta 6/2008 y después los aumentos generales",
+	};
+	const base = o.baseVolonte && o.baseVolonte !== "fad" ? o.baseVolonte : null;
+	const volonte = `relación entre el monto de la categoría y el haber mínimo de cada mes (Volonté), por ${
+		base
+			? `el haber mínimo de junio de 1994 actualizado a la adquisición del derecho: ${INDICE[base]}`
+			: "el haber mínimo a la adquisición del derecho"
+	}`;
 	const posteriores = o.autonomosPosteriores || "rentas";
 	const metodo =
 		posteriores === "volonte"
 			? `Todo el período: ${volonte}`
-			: `Hasta 6/1994: ${volonte}. Desde 7/1994: renta de la categoría de cada mes, ${
-					posteriores === "isbic"
-						? "actualizada por ISBIC hasta 2/2009 y después por los aumentos generales"
-						: "sin variación hasta 12/2001, por salarios INDEC hasta 12/2006 y después por los aumentos generales"
+			: `Hasta 6/1994: ${volonte}. Desde 7/1994: ${
+					posteriores === "anses"
+						? "renta de la categoría según las tablas de ANSES, sin reajustar"
+						: `renta de la categoría de cada mes, ${
+								INDICE[posteriores === "isbic" ? "isbicAumentos" : posteriores === "rentas" ? "badaro" : posteriores]
+						  }`
 			  }`;
 	const anios = {
 		total: "Todos los años aportados (Makler)",
@@ -485,7 +521,12 @@ function lineasDeAutonomos(o: OpcionesReajuste, art97: boolean, tieneAutonomos: 
 		mejores180: "Los mejores 180 meses",
 		necesarios: "Los años necesarios (Makler)",
 	}[o.aniosAutonomos];
-	return [{ k: "Aportes autónomos", v: metodo }, { k: "Años de autónomos", v: anios }, piso];
+	return [
+		{ k: "Aportes autónomos", v: metodo },
+		{ k: "Años de autónomos", v: anios },
+		piso,
+		...(o.minimo1969 === "menor" ? [{ k: "Aportes anteriores a 1969", v: "Con el menor haber mínimo de las tres cajas" }] : []),
+	];
 }
 
 /** Haber máximo (art. 9 inc. 3 Ley 24.463): lo elegido en la pantalla, que se aplica en el retroactivo. */

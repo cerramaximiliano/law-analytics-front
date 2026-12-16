@@ -298,6 +298,9 @@ export default function HaberReajustadoPanel({
 		cambiar({ cadenaRemuneraciones: o.cadenaRemuneraciones.map((t, j) => (j === i ? { ...t, ...cambio } : t)) });
 	const quitarTramo = (i: number) => cambiar({ cadenaRemuneraciones: o.cadenaRemuneraciones.filter((_, j) => j !== i) });
 	const tieneAutonomos = !!entrada?.autonomo?.periodos?.length;
+	const hayAnteriores1969 = (entrada?.autonomo?.periodos || []).some(
+		(x: { desde?: string }) => String(x?.desde || "").slice(0, 7) < "1969-01",
+	);
 	const nombreFallo = (f: { nombre: string; tribunal: string | null }) => (f.tribunal ? `${f.nombre} — ${f.tribunal}` : f.nombre);
 	const hr = respuesta?.reajustado;
 	const ingresoBase = (x: any) => (x?.retiroInvalidez || x?.pensionDirecta)?.ingresoBase as number | undefined;
@@ -446,17 +449,30 @@ export default function HaberReajustadoPanel({
 									value={o.autonomosPosteriores || "rentas"}
 									onChange={(e) => cambiar({ autonomosPosteriores: e.target.value as OpcionesReajuste["autonomosPosteriores"] })}
 									inputProps={{ "aria-label": "Aportes autónomos desde 7/1994" }}
-									helperText={
-										o.autonomosPosteriores === "volonte"
-											? "Volonté en todo el período: relación con el haber mínimo de cada mes, también después de 7/1994."
-											: o.autonomosPosteriores === "isbic"
-											? "Desde 7/1994, la renta de la categoría por ISBIC hasta 2/2009 y después los aumentos generales."
-											: "Desde 7/1994, la renta de la categoría sin variación hasta 12/2001, salarios INDEC hasta 12/2006 y aumentos generales."
-									}
 								>
-									<MenuItem value="rentas">Desde 7/1994: rentas por salarios INDEC y aumentos</MenuItem>
+									<MenuItem value="rentas">Desde 7/1994: rentas por índice de salarios y aumentos</MenuItem>
 									<MenuItem value="volonte">Desde 7/1994: también por Volonté (Makler)</MenuItem>
-									<MenuItem value="isbic">Desde 7/1994: rentas por ISBIC y aumentos</MenuItem>
+									<MenuItem value="anses">Desde 7/1994: según tablas de ANSES, sin reajustar</MenuItem>
+									<MenuItem value="isbicSolo">Desde 7/1994: rentas por ISBIC</MenuItem>
+									<MenuItem value="isbic">Desde 7/1994: rentas por ISBIC y aumentos desde 3/2009</MenuItem>
+									<MenuItem value="ripte">Desde 7/1994: rentas por RIPTE y aumentos generales</MenuItem>
+								</TextField>
+							)}
+							{o.volonte && (
+								<TextField
+									select
+									size="small"
+									sx={{ mt: 0.5, mb: 1, ml: 3.5, minWidth: 240 }}
+									value={o.baseVolonte || "fad"}
+									onChange={(e) => cambiar({ baseVolonte: e.target.value as OpcionesReajuste["baseVolonte"] })}
+									inputProps={{ "aria-label": "Haber mínimo de Volonté" }}
+									helperText="La relación de cada mes se multiplica por este haber mínimo."
+								>
+									<MenuItem value="fad">Haber mínimo de la adquisición del derecho</MenuItem>
+									<MenuItem value="isbic">Haber mínimo de 6/1994 por ISBIC</MenuItem>
+									<MenuItem value="isbicAumentos">Haber mínimo de 6/1994 por ISBIC y aumentos de ANSES</MenuItem>
+									<MenuItem value="badaro">Haber mínimo de 6/1994 por Badaro (salarios y aumentos)</MenuItem>
+									<MenuItem value="ripte">Haber mínimo de 6/1994 por RIPTE y aumentos generales</MenuItem>
 								</TextField>
 							)}
 							{o.volonte && (
@@ -480,6 +496,19 @@ export default function HaberReajustadoPanel({
 										"pisoVolonte",
 										"Si la relación de un mes es menor a 1, se iguala a 1",
 										"Como BlueCorp: el mes vale al menos un haber mínimo. Sin tildar, se deja el porcentaje que resulta.",
+									)}
+									{hayAnteriores1969 && (
+										<TextField
+											select
+											size="small"
+											sx={{ mt: 0.5, minWidth: 240 }}
+											value={o.minimo1969 || "caja"}
+											onChange={(e) => cambiar({ minimo1969: e.target.value as OpcionesReajuste["minimo1969"] })}
+											inputProps={{ "aria-label": "Haber mínimo para aportes anteriores a 1969" }}
+										>
+											<MenuItem value="caja">Antes de 1969: haber mínimo de la caja del aporte</MenuItem>
+											<MenuItem value="menor">Antes de 1969: el menor de las tres cajas</MenuItem>
+										</TextField>
 									)}
 								</Box>
 							)}
@@ -561,6 +590,7 @@ export default function HaberReajustadoPanel({
 							"Remuneración y renta de autónomo del mismo mes. BlueCorp no lo aplica en el haber reajustado.",
 						)}
 					{o.sinTopeSimultaneos === false && !art97 && actis("actisSimultaneos")}
+					{!art97 && casilla("sinTopeArt20", "Tope del excedente de 45 años de aportes en la PBU (art. 20)")}
 					{!art97 && casilla("sinTopeArt24", "Tope de 35 años de la PC (art. 24)")}
 					{!art97 && casilla("sinTopeArt26", "Tope de la PC máxima (art. 26)")}
 					{!o.sinTopeArt26 && !art97 && modoTope("art26")}

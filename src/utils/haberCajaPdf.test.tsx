@@ -98,6 +98,7 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 			{ k: "Tope de la remuneración sujeta a aportes (arts. 9 y 25)", v: "Se elimina siempre" },
 			{ k: "Tope de la remuneración actualizada (art. 14 Res. SSS 6/09)", v: "Se aplica" },
 			{ k: "Tope de las remuneraciones simultáneas (Dec. 679/95)", v: "Se elimina siempre" },
+			{ k: "Tope del excedente de 45 años de aportes en la PBU (art. 20)", v: "Se aplica" },
 			{ k: "Tope de 35 años de la PC (art. 24)", v: "Se aplica" },
 			{ k: "Tope de la PC máxima (art. 26)", v: "Se aplica" },
 			{ k: "Otras decisiones", v: "fallo Betancur (70 % del promedio)" },
@@ -168,7 +169,9 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 		expect(de({})["Aportes autónomos"]).toBeUndefined();
 		expect(de({}, { tieneAutonomos: true })["Aportes autónomos"]).toBe("Sin reajustar (rentas del haber de caja)");
 		const defecto = de({ volonte: true });
-		expect(defecto["Aportes autónomos"]).toMatch(/^Hasta 6\/1994: relación .*\(Volonté\)\. Desde 7\/1994: .*salarios INDEC hasta 12\/2006/);
+		expect(defecto["Aportes autónomos"]).toMatch(
+			/^Hasta 6\/1994: relación .*\(Volonté\), por el haber mínimo a la adquisición del derecho\. Desde 7\/1994: .*índice de salarios hasta 12\/2006/,
+		);
 		expect(defecto["Años de autónomos"]).toBe("Todos los años aportados (Makler)");
 		expect(defecto["Relación de Volonté menor a 1"]).toBe("Se iguala a 1 (el mes vale al menos un haber mínimo)");
 		const makler = de({ volonte: true, autonomosPosteriores: "volonte", pisoVolonte: false, aniosAutonomos: "necesarios" });
@@ -176,6 +179,12 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 		expect(makler["Años de autónomos"]).toBe("Los años necesarios (Makler)");
 		expect(makler["Relación de Volonté menor a 1"]).toBe("Se deja el porcentaje que resulta");
 		expect(de({ volonte: true, autonomosPosteriores: "isbic" })["Aportes autónomos"]).toMatch(/ISBIC hasta 2\/2009/);
+		const ripte = de({ volonte: true, autonomosPosteriores: "anses", baseVolonte: "ripte", minimo1969: "menor" });
+		expect(ripte["Aportes autónomos"]).toMatch(
+			/haber mínimo de junio de 1994 actualizado a la adquisición del derecho: RIPTE hasta 6\/2008/,
+		);
+		expect(ripte["Aportes autónomos"]).toMatch(/Desde 7\/1994: renta de la categoría según las tablas de ANSES, sin reajustar$/);
+		expect(ripte["Aportes anteriores a 1969"]).toBe("Con el menor haber mínimo de las tres cajas");
 	});
 
 	it("arma el detalle del cálculo: cuenta de los componentes, coeficiente, obra social y neto", async () => {
