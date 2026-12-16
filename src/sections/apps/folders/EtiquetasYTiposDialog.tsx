@@ -53,6 +53,8 @@ interface Config {
 	fijadas?: Fijadas;
 	uso: { estados: Record<string, number>; tipos: Record<string, number> };
 	canConfig: boolean;
+	/** Falso en una cuenta sin equipo: el diálogo no separa lo del equipo de lo personal. */
+	enEquipo?: boolean;
 	canPermisos: boolean;
 }
 
@@ -285,11 +287,13 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 				)}
 				{cfg && (
 					<>
-						<Bloque
-							titulo="Del equipo"
-							quien={cfg.quienConfigura === "editores" ? "Titular, administradores y editores" : "Titular y administradores"}
-							ayuda={`Valen para todas las carpetas y todo el equipo.${soloLectura ? " Las podés ver, pero no modificar." : ""}`}
-						/>
+						{cfg.enEquipo && (
+							<Bloque
+								titulo="Del equipo"
+								quien={cfg.quienConfigura === "editores" ? "Titular, administradores y editores" : "Titular y administradores"}
+								ayuda={`Valen para todas las carpetas y todo el equipo.${soloLectura ? " Las podés ver, pero no modificar." : ""}`}
+							/>
+						)}
 						<Seccion
 							titulo="Etiquetas del expediente"
 							ayuda="Se ponen en cada carpeta (por ejemplo «Haber reajustado» o «Embargo») para después filtrar Mis Carpetas y armar listados."
@@ -459,12 +463,16 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 								</Stack>
 							</Seccion>
 						)}
-						<Bloque
-							titulo="Tus preferencias"
-							quien="Solo para vos"
-							ayuda="Cada integrante elige las suyas. Valen para todas tus carpetas y no cambian lo que ven los demás."
-							separado
-						/>
+						{cfg.enEquipo ? (
+							<Bloque
+								titulo="Tus preferencias"
+								quien="Solo para vos"
+								ayuda="Cada integrante elige las suyas. Valen para todas tus carpetas y no cambian lo que ven los demás."
+								separado
+							/>
+						) : (
+							<Box sx={{ mb: 2, borderTop: 1, borderColor: "divider" }} />
+						)}
 						<Seccion
 							titulo="Situación del expediente en Seguimiento"
 							ayuda="Para las carpetas del PJN: la situación que informa el portal aunque no haya un movimiento nuevo."
