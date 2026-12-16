@@ -1,3 +1,7 @@
+> **Desde el 16/12/2026 producción se publica con `./deploy-local.sh`** (build en la máquina de desarrollo, el servidor
+> solo recibe el paquete y hace el cambio atómico). Lo que sigue describe el esquema anterior, con el build en el
+> servidor, que ya no se usa: ver «Deploy a producción» en `CLAUDE.md`.
+
 # 📦 Guía de Deployment - Law Analytics
 
 ## 🚀 Script Único de Deployment

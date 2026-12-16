@@ -9,6 +9,18 @@
 - `npm run lint` - Run ESLint to check for issues
 - `npm run format` - Format code with Prettier
 
+## Deploy a producción
+
+`./deploy-local.sh` (desde el 16/12/2026). Compila **en esta máquina** y sube el resultado; el servidor solo hace el
+cambio atómico de `build/`. Publica siempre `origin/main`, desde cualquier rama, en una copia aparte
+(`~/.cache/la-front-build`), con el `.env` del servidor.
+
+- **No compilar en el hub**: el build ya no entra en su memoria (murió dos veces el 16/12/2026) y arriesga tirar el box,
+  que sirve la autenticación de todo el ecosistema. `./deploy.sh` en el servidor se niega salvo `--build-en-servidor`.
+- **Sin cortes para quien navega**: no hay página de mantenimiento y los archivos de la versión anterior
+  (`build/assets`) se conservan 14 días, así quien tiene la app abierta sigue cargando sus pantallas.
+- Desde una rama que todavía no tiene el script: `git fetch origin && git show origin/main:deploy-local.sh > /tmp/dl.sh && bash /tmp/dl.sh`.
+
 ## Code Style Guidelines
 
 - **TypeScript**: Use strict typing and interfaces
