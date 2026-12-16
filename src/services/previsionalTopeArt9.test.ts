@@ -89,6 +89,9 @@ describe("haber reajustado: Actis Caporale en los topes", () => {
 			minimoAnterior1969: "menor",
 		});
 		expect(armarReajuste({ ...o, sinTopeArt20: true }).topes).toEqual({ art20: false, simultaneos: false });
+		const badaro = armarReajuste({ ...o, maximoImponibleBadaro: true, deudaAportes: true });
+		expect(badaro.topes).toEqual({ simultaneos: false, maximoImponibleBadaro: true });
+		expect(badaro.deudaAportes).toBe(true);
 	});
 });
 

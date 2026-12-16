@@ -581,6 +581,17 @@ export default function HaberReajustadoPanel({
 					</Typography>
 					{casilla("sinTopeArt9", "Tope de la remuneración (art. 9)")}
 					{!o.sinTopeArt9 && !art97 && modoTope("art9")}
+					{!art97 &&
+						casilla(
+							"maximoImponibleBadaro",
+							"Actualiza la remuneración máxima (arts. 9 y 25) por Badaro",
+							"No quita el tope: lo mueve desde 12/2001 con la movilidad del haber máximo por Badaro.",
+						)}
+					{casilla(
+						"deudaAportes",
+						"Calcula la deuda de aportes por remuneraciones sobre el tope",
+						"11 % de lo que excede el tope en los meses en que no se aplicó.",
+					)}
 					{casilla("sinTopeArt14", "Tope de la remuneración actualizada (art. 14 Res. SSS 6/09)")}
 					{!o.sinTopeArt14 && !art97 && actis("actisArt14")}
 					{!art97 &&
@@ -923,6 +934,13 @@ export default function HaberReajustadoPanel({
 							{pesos(hr.reajuste.pbu.sinReajustar)}).
 						</Alert>
 					)}
+					{hr.reajuste?.deudaAportes && (
+						<Alert severity="info" sx={{ mt: 1.5 }}>
+							Deuda de aportes por remuneraciones superiores al tope del art. 9: {pesos(hr.reajuste.deudaAportes.total)} (11 % de la
+							diferencia en {hr.reajuste.deudaAportes.meses} {hr.reajuste.deudaAportes.meses === 1 ? "mes" : "meses"}, a valores históricos,
+							sin intereses).
+						</Alert>
+					)}
 					{(hr.avisos || []).length > 0 && (
 						<Alert severity="info" sx={{ mt: 1.5 }}>
 							{(hr.avisos || []).map((a, i) => (
@@ -952,6 +970,7 @@ export default function HaberReajustadoPanel({
 											parametrosDelReajuste(oc, {
 												art97,
 												topesEstado: respuesta.reajustado?.reajuste?.topesEstado,
+												deudaAportes: respuesta.reajustado?.reajuste?.deudaAportes,
 												tieneAutonomos,
 												falloRemuneraciones: nombre(catalogo?.fallosRemuneraciones || [], o.falloRemuneraciones),
 												cadenaRemuneraciones: cadenaActiva

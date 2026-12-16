@@ -32,9 +32,13 @@ export interface ReajusteInput {
 		art24?: boolean;
 		art26?: boolean | "si15" | "descuenta15" | "menos15dif";
 		simultaneos?: boolean | "si15";
+		/** El máximo del art. 9 sigue desde 12/2001 la movilidad del haber máximo por Badaro. */
+		maximoImponibleBadaro?: boolean;
 		haberMaximo?: boolean;
 	};
 	promedio?: { ventana: "todas" | "ultimos120" };
+	/** Informa la deuda de aportes por remuneraciones superiores al tope del art. 9 (11 % de la diferencia). */
+	deudaAportes?: boolean;
 	papPct?: number;
 	betancur?: boolean;
 	ampoFechaCaja?: boolean;
@@ -86,6 +90,7 @@ export type BaseVolonte = "fad" | "isbic" | "isbicAumentos" | "badaro" | "ripte"
 export interface HaberReajustadoResultado extends HaberCajaResultado {
 	reajuste?: {
 		topesEstado?: TopeEstado[] | null;
+		deudaAportes?: { alicuota: number; meses: number; total: number } | null;
 		pbu?: { criterio: string; sinReajustar: number; reajustada: number; mopreReajustado: number; aplicada: boolean } | null;
 		betancur?: { aplicado: boolean; factor?: number; objetivo?: number };
 	};
@@ -202,6 +207,10 @@ export interface OpcionesReajuste {
 	sinTopeArt20?: boolean;
 	/** Volonté, aportes anteriores a 1969: haber mínimo de la caja del aporte (por defecto) o el menor de las tres cajas. */
 	minimo1969?: "caja" | "menor";
+	/** BlueCorp «¿Actualiza la remuneración máxima sujeta a aportes (Arts. 9 y 25) por Badaro?». */
+	maximoImponibleBadaro?: boolean;
+	/** BlueCorp «¿Calcula deuda por aportes por remuneración superior al tope?». */
+	deudaAportes?: boolean;
 	/** Tope conjunto por servicios simultáneos (Dec. 679/95): eliminado por defecto, como el haber reajustado de BlueCorp. */
 	sinTopeSimultaneos: boolean;
 	/** «Actis Caporale»: el tope corre solo si la quita no supera el 15 % (si el tope no se quita). */
@@ -259,6 +268,8 @@ export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
 	sinTopeArt24: false,
 	sinTopeArt26: false,
 	sinTopeArt20: false,
+	maximoImponibleBadaro: false,
+	deudaAportes: false,
 	minimo1969: "caja",
 	sinTopeSimultaneos: true,
 	actisArt9: false,
@@ -359,6 +370,7 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 		...(o.sinTopeArt26 ? { art26: false } : o.modoArt26 ? { art26: o.modoArt26 } : o.actisArt26 ? { art26: "si15" as const } : {}),
 		// siempre explícito: el hub, sin el dato, sigue al programa (BlueCorp no lo aplica, ANSES sí)
 		simultaneos: o.sinTopeSimultaneos !== false ? false : o.actisSimultaneos ? ("si15" as const) : true,
+		...(o.maximoImponibleBadaro ? { maximoImponibleBadaro: true } : {}),
 	};
 	const indicePbu = indicePbuDe(o.pbuIndice);
 	// «MM/AAAA» → «AAAA-MM»; el último tramo va abierto aunque traiga fecha
@@ -385,6 +397,7 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 			: {}),
 		...(o.pbu !== "no" ? { pbu: { tramos: indicePbu.tramos, criterio: o.pbu }, pbu364: o.pbu364 } : {}),
 		topes,
+		...(o.deudaAportes ? { deudaAportes: true } : {}),
 		...(o.todasLasRemuneraciones ? { promedio: { ventana: "todas" as const } } : {}),
 		...(o.pap15 ? { papPct: 1.5 } : {}),
 		...(o.betancur ? { betancur: true } : {}),
@@ -565,6 +578,8 @@ export function parametrosDelReajuste(
 		topesEstado?: TopeEstado[] | null;
 		/** El haber de caja tiene aportes autónomos: el parámetro de autónomos se imprime aunque no se reajusten. */
 		tieneAutonomos?: boolean;
+		/** Deuda de aportes calculada (`reajuste.deudaAportes`). */
+		deudaAportes?: { meses: number; total: number } | null;
 	} = {},
 ): { k: string; v: string }[] {
 	const PBU: Record<string, string> = {
@@ -602,6 +617,29 @@ export function parametrosDelReajuste(
 			v: o.pbu === "no" ? "No" : `${PBU[o.pbu]} · ${indicePbu.label}${o.pbu364 ? " · PBU de tabla desde 3/2009" : ""}`,
 		},
 		...topes,
+		...(o.maximoImponibleBadaro
+			? [
+					{
+						k: "Remuneración máxima sujeta a aportes (arts. 9 y 25)",
+						v: "Actualizada desde 12/2001 con la movilidad del haber máximo por Badaro",
+					},
+			  ]
+			: []),
+		...(o.deudaAportes
+			? [
+					{
+						k: "Deuda de aportes por remuneraciones superiores al tope del art. 9",
+						v: nombres.deudaAportes
+							? `$ ${nombres.deudaAportes.total.toLocaleString("es-AR", {
+									minimumFractionDigits: 2,
+									maximumFractionDigits: 2,
+							  })} (11 % de la diferencia en ${nombres.deudaAportes.meses} ${
+									nombres.deudaAportes.meses === 1 ? "mes" : "meses"
+							  }, a valores históricos, sin intereses)`
+							: "Se calcula (11 % de la diferencia, a valores históricos, sin intereses)",
+					},
+			  ]
+			: []),
 		...(otras.length ? [{ k: "Otras decisiones", v: otras.join("; ") }] : []),
 		{ k: "Movilidad", v: nombres.falloMovilidad || (o.falloMovilidad ? o.falloMovilidad : "Aumentos generales de ANSES") },
 		{ k: "Haber mínimo garantizado", v: piso },

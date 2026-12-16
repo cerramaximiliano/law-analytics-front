@@ -159,6 +159,15 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 		// un estado calculado con otra opción no se usa: queda lo elegido
 		const viejo = parametrosDelReajuste({ ...o, sinTopeArt14: false }, { topesEstado }).find((x) => /art\. 14/.test(x.k));
 		expect(viejo?.v).toBe("Se aplica");
+		const deuda = Object.fromEntries(
+			parametrosDelReajuste({ ...o, deudaAportes: true, maximoImponibleBadaro: true }, { deudaAportes: { meses: 3, total: 368.54 } }).map(
+				(x) => [x.k, x.v],
+			),
+		);
+		expect(deuda["Deuda de aportes por remuneraciones superiores al tope del art. 9"]).toBe(
+			"$ 368,54 (11 % de la diferencia en 3 meses, a valores históricos, sin intereses)",
+		);
+		expect(deuda["Remuneración máxima sujeta a aportes (arts. 9 y 25)"]).toMatch(/Badaro/);
 		// art. 97: solo los topes de las remuneraciones
 		expect(parametrosDelReajuste(o, { art97: true }).filter((x) => /^Tope de/.test(x.k))).toHaveLength(2);
 	});
