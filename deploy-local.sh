@@ -107,7 +107,10 @@ if [ "$SKIP_CHECKS" = false ]; then
 	ok "Tipos verificados"
 fi
 paso "5. Compilando (acá, no en el servidor)..."
-NODE_OPTIONS="--max-old-space-size=6144" npx vite build --outDir build --mode production >/tmp/la-front-build.log 2>&1 </dev/null \
+# Node directo, NO npx: el .npmrc del repo trae `node-options=--no-deprecation` y npm/npx lo exportan como
+# NODE_OPTIONS, pisando el tope de memoria (así el build moría con el heap por defecto, ~2 GB, aunque se
+# pidieran 3 o 6 GB). El build necesita más que eso.
+node --max-old-space-size=6144 node_modules/vite/bin/vite.js build --outDir build --mode production >/tmp/la-front-build.log 2>&1 </dev/null \
 	|| { tail -n 25 /tmp/la-front-build.log; falla "Falló el build: producción no se tocó"; }
 ok "Build completado"
 
