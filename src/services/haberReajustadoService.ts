@@ -230,6 +230,11 @@ export interface OpcionesReajuste {
 	lichtenstein?: boolean;
 	/** Tope conjunto por servicios simultáneos (Dec. 679/95): eliminado por defecto, como el haber reajustado de BlueCorp. */
 	sinTopeSimultaneos: boolean;
+	/**
+	 * BlueCorp «¿Aplica el tope por aportes simultáneos entre Remuneraciones y Rentas?» (Sí por defecto): con los aportes
+	 * desde 7/1994 «según tablas de ANSES», la renta de los meses que con la remuneración superan el máximo entra reducida.
+	 */
+	sinTopeSimultaneosRentas?: boolean;
 	/** «Actis Caporale»: el tope corre solo si la quita no supera el 15 % (si el tope no se quita). */
 	actisArt9: boolean;
 	actisArt14: boolean;
@@ -388,6 +393,8 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 		...(o.sinTopeArt26 ? { art26: false } : o.modoArt26 ? { art26: o.modoArt26 } : o.actisArt26 ? { art26: "si15" as const } : {}),
 		// siempre explícito: el hub, sin el dato, sigue al programa (BlueCorp no lo aplica, ANSES sí)
 		simultaneos: o.sinTopeSimultaneos !== false ? false : o.actisSimultaneos ? ("si15" as const) : true,
+		// BlueCorp «¿Aplica el tope por aportes simultáneos entre Remuneraciones y Rentas?»: Sí por defecto
+		...(o.sinTopeSimultaneosRentas ? { simultaneosRentas: false as const } : {}),
 		...(o.maximoImponibleBadaro ? { maximoImponibleBadaro: true } : {}),
 	};
 	const indicePbu = indicePbuDe(o.pbuIndice);
@@ -681,6 +688,10 @@ export function parametrosDelReajuste(
 		o.betancur && "fallo Betancur (70 % del promedio)",
 		o.ampoFechaCaja && "AMPO a la misma fecha que el haber de caja",
 		o.desagregaMismoIndice && "remuneraciones anuales desagregadas con el mismo índice",
+		o.volonte &&
+			o.autonomosPosteriores === "anses" &&
+			o.sinTopeSimultaneosRentas &&
+			"sin el tope por aportes simultáneos entre remuneraciones y rentas",
 	].filter(Boolean);
 	const indicePbu = indicePbuDe(o.pbuIndice);
 	const refuerzos = { no: "No", reclamado: "En el haber reclamado", percibido: "En el haber percibido", ambos: "En los dos haberes" }[

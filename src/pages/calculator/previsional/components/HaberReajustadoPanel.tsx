@@ -644,6 +644,14 @@ export default function HaberReajustadoPanel({
 							"Remuneración y renta de autónomo del mismo mes. BlueCorp no lo aplica en el haber reajustado.",
 						)}
 					{o.sinTopeSimultaneos === false && !art97 && actis("actisSimultaneos")}
+					{!art97 &&
+						o.volonte &&
+						o.autonomosPosteriores === "anses" &&
+						casilla(
+							"sinTopeSimultaneosRentas",
+							"Tope por aportes simultáneos entre remuneraciones y rentas",
+							"Sin quitar (como BlueCorp): la renta según tablas de ANSES entra reducida en los meses en que, sumada a la remuneración, supera el máximo.",
+						)}
 					{!art97 && casilla("sinTopeArt20", "Tope del excedente de 45 años de aportes en la PBU (art. 20)")}
 					{!art97 && casilla("sinTopeArt24", "Tope de 35 años de la PC (art. 24)")}
 					{!art97 && casilla("sinTopeArt26", "Tope de la PC máxima (art. 26)")}

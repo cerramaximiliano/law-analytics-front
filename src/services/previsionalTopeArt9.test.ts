@@ -123,6 +123,13 @@ describe("haber reajustado: deuda de aportes y Lichtenstein (BlueCorp, 16/12/202
 		expect(armarReajuste({ ...o, lichtenstein: true, autonomosPosteriores: "volonte" }).autonomos?.lichtenstein).toBeUndefined();
 		expect(armarReajuste(o).autonomos?.lichtenstein).toBeUndefined();
 	});
+	it("el tope entre remuneraciones y rentas es independiente del de las remuneraciones simultáneas", () => {
+		// por defecto, como BlueCorp: el conjunto del Dec. 679/95 apagado y el de las rentas aplicado (no viaja)
+		expect(armarReajuste(o).topes).toMatchObject({ simultaneos: false });
+		expect(armarReajuste(o).topes).not.toHaveProperty("simultaneosRentas");
+		expect(armarReajuste({ ...o, sinTopeSimultaneosRentas: true }).topes).toMatchObject({ simultaneos: false, simultaneosRentas: false });
+		expect(armarReajuste({ ...o, sinTopeSimultaneos: false }).topes).toMatchObject({ simultaneos: true });
+	});
 	it("el detalle de la deuda dice cómo se valuó y los intereses", () => {
 		expect(detalleDeuda({})).toBe("a valores históricos, sin intereses");
 		expect(detalleDeuda({ deudaAjustaPorIndice: true, deudaInteresesCierre: "2026-11-30" })).toBe(
