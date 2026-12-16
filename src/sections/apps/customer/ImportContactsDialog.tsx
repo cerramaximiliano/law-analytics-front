@@ -28,12 +28,15 @@ import {
 	PLANTILLA_CSV,
 	armarFilas,
 	decodificar,
+	esFichaLex,
+	fichasLexATabla,
 	emparejar,
 	leerDelimitado,
 	limpiarMatriz,
 	nombresDeColumnas,
 	tieneEncabezado,
 } from "utils/contactImport";
+import { esXlsViejo, leerXlsViejo } from "utils/xlsViejo";
 
 // ==============================|| IMPORTAR CONTACTOS DESDE UN ARCHIVO ||============================== //
 // Excel (.xlsx) o texto delimitado (CSV). El archivo se lee en el navegador; al servidor van las filas ya
@@ -113,14 +116,19 @@ const ImportContactsDialog: React.FC<Props> = ({ open, onClose, onImported }) =>
 		setCargando(true);
 		try {
 			let m: string[][];
+			let crudo: unknown[][] | null = null;
 			if (nombre.endsWith(".xlsx")) {
 				const { readSheet } = await import("read-excel-file/browser");
-				m = limpiarMatriz((await readSheet(file)) as unknown[][]);
+				crudo = (await readSheet(file)) as unknown[][];
 			} else if (nombre.endsWith(".xls")) {
-				return setError("El formato .xls viejo no se puede leer. Abrilo en Excel y guardalo como .xlsx o como CSV.");
-			} else {
-				m = leerDelimitado(decodificar(await file.arrayBuffer()));
+				const buffer = await file.arrayBuffer();
+				if (!esXlsViejo(buffer)) {
+					return setError("Este tipo de .xls no se puede leer. Abrilo en Excel y guardalo como .xlsx o como CSV.");
+				}
+				crudo = leerXlsViejo(buffer);
 			}
+			if (crudo) m = esFichaLex(crudo) ? fichasLexATabla(crudo) : limpiarMatriz(crudo);
+			else m = leerDelimitado(decodificar(await file.arrayBuffer()));
 			if (!m.length) return setError("El archivo no tiene filas.");
 			const encabezado = tieneEncabezado(m);
 			if (m.length - (encabezado ? 1 : 0) > MAX_FILAS) {
@@ -198,8 +206,8 @@ const ImportContactsDialog: React.FC<Props> = ({ open, onClose, onImported }) =>
 					{paso === "archivo" && (
 						<>
 							<Typography variant="body2" color="text.secondary">
-								Subí un Excel (.xlsx) o un CSV con un contacto por fila. Sirve la exportación de otro programa (por ejemplo, Lex Doctor) tal
-								como sale: en el paso siguiente elegís qué columna va a cada dato.
+								Subí un Excel (.xlsx) o un CSV con un contacto por fila, o el listado de contactos que exporta Lex Doctor (.xls), tal como
+								sale. En el paso siguiente elegís qué columna va a cada dato.
 							</Typography>
 							<Box
 								onDragOver={(e) => e.preventDefault()}

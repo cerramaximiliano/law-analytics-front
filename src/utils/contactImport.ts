@@ -16,6 +16,7 @@ export type CampoContacto =
 	| "state"
 	| "zipCode"
 	| "nationality"
+	| "status"
 	| "company"
 	| "activity"
 	| "role"
@@ -33,6 +34,7 @@ export const CAMPOS: { campo: CampoContacto; label: string; ayuda?: string }[] =
 	{ campo: "state", label: "Provincia" },
 	{ campo: "zipCode", label: "Código postal" },
 	{ campo: "nationality", label: "Nacionalidad" },
+	{ campo: "status", label: "Estado civil" },
 	{ campo: "company", label: "Empresa" },
 	{ campo: "activity", label: "Actividad" },
 	{ campo: "role", label: "Rol", ayuda: "Si no elegís columna, entran como «Cliente»." },
@@ -64,6 +66,7 @@ const SINONIMOS: Record<CampoContacto, string[]> = {
 	state: ["provincia", "pcia", "prov"],
 	zipCode: ["codigopostal", "cp", "codpostal", "cpostal"],
 	nationality: ["nacionalidad"],
+	status: ["estadocivil", "ecivil"],
 	company: ["empresa", "compania", "organizacion", "empleador"],
 	activity: ["actividad", "profesion", "ocupacion"],
 	role: ["rol", "caracter", "categoria"],
@@ -191,6 +194,93 @@ export function armarFilas(datos: string[][], emparejado: Emparejado): Record<st
 export function nombresDeColumnas(filas: string[][], conEncabezado: boolean): string[] {
 	const ancho = Math.max(0, ...filas.slice(0, 50).map((f) => f.length));
 	return Array.from({ length: ancho }, (_, i) => (conEncabezado && filas[0]?.[i] ? filas[0][i] : `Columna ${i + 1}`));
+}
+
+/**
+ * Exportación de contactos de Lex Doctor: una sola columna, sin títulos, con una ficha de 21 renglones por contacto
+ * (renglón 1 «APELLIDO, NOMBRE»; los vacíos se respetan). Se reconoce por esa forma.
+ */
+export const RENGLONES_FICHA_LEX = 21;
+const FICHA_LEX = {
+	nombre: 0,
+	estadoCivil: 4,
+	nacimiento: 5,
+	dni: 6,
+	nacionalidad: 7,
+	domicilio: 10,
+	localidad: 11,
+	cp: 12,
+	provincia: 13,
+};
+const FICHA_LEX_TELEFONOS = [14, 15];
+const FICHA_LEX_EMAIL = 16;
+const FICHA_LEX_NOTAS = [17, 18, 19, 20, 1, 2, 3, 8, 9];
+
+export const ENCABEZADO_FICHA_LEX = [
+	"Apellido y nombre",
+	"DNI",
+	"Estado civil",
+	"Nacionalidad",
+	"Domicilio",
+	"Localidad",
+	"Provincia",
+	"Código postal",
+	"Teléfono",
+	"Email",
+	"Fecha de nacimiento",
+	"Observaciones",
+];
+
+const celda = (v: unknown): string =>
+	String(v ?? "")
+		.replace(/\s+/g, " ")
+		.trim();
+
+export function esFichaLex(crudo: unknown[][]): boolean {
+	if (!crudo.length || crudo.some((f) => (f || []).slice(1).some((c) => celda(c) !== ""))) return false;
+	const col = crudo.map((f) => celda((f || [])[0]));
+	// La hoja puede terminar antes del último renglón vacío de la última ficha.
+	const fichas = Math.ceil(col.length / RENGLONES_FICHA_LEX);
+	if (col.length < RENGLONES_FICHA_LEX - 6 || fichas * RENGLONES_FICHA_LEX - col.length > 6) return false;
+	for (let b = 0; b < fichas; b++) {
+		const base = b * RENGLONES_FICHA_LEX;
+		if (!col[base] || /@|^\d[\d./-]*$/.test(col[base])) return false;
+		const nac = col[base + FICHA_LEX.nacimiento] || "";
+		if (nac && !/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(nac)) return false;
+	}
+	return true;
+}
+
+/** Fichas de Lex → tabla con títulos, lista para emparejar como cualquier otro archivo. */
+export function fichasLexATabla(crudo: unknown[][]): string[][] {
+	const col = crudo.map((f) => celda((f || [])[0]));
+	const tabla: string[][] = [ENCABEZADO_FICHA_LEX];
+	for (let base = 0; base < col.length; base += RENGLONES_FICHA_LEX) {
+		const en = (i: number) => col[base + i] || "";
+		let localidad = en(FICHA_LEX.localidad);
+		let provincia = en(FICHA_LEX.provincia);
+		// «Moreno - Buenos Aires» en el renglón de la localidad, con el de provincia vacío.
+		const partes = localidad.split(/\s+-\s+/);
+		if (!provincia && partes.length === 2 && partes[0] && partes[1]) [localidad, provincia] = partes;
+		const dni = en(FICHA_LEX.dni).replace(/\D/g, "");
+		tabla.push([
+			en(FICHA_LEX.nombre),
+			dni.length >= 6 && dni.length <= 9 ? dni : en(FICHA_LEX.dni),
+			en(FICHA_LEX.estadoCivil),
+			en(FICHA_LEX.nacionalidad),
+			en(FICHA_LEX.domicilio),
+			localidad,
+			provincia,
+			en(FICHA_LEX.cp),
+			FICHA_LEX_TELEFONOS.map(en).filter(Boolean).join(" / "),
+			en(FICHA_LEX_EMAIL),
+			en(FICHA_LEX.nacimiento),
+			FICHA_LEX_NOTAS.map(en)
+				.filter((n) => /[a-z0-9]/i.test(n))
+				.join(" · "),
+		]);
+	}
+	return tabla;
 }
 
 export const PLANTILLA_CSV =

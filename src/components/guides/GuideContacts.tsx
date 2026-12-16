@@ -208,7 +208,7 @@ const ImportExportContent = () => {
 						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
 						<Typography>
 							Subí un Excel (.xlsx) o un CSV con un contacto por fila, hasta 2.000 por archivo. Sirve la exportación de otro programa tal
-							como sale; también podés descargar la planilla de ejemplo
+							como sale, incluido el listado de contactos de Lex Doctor (.xls); también podés descargar la planilla de ejemplo
 						</Typography>
 					</Box>
 					<Box display="flex" alignItems="center">
