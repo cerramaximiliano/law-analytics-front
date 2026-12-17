@@ -642,6 +642,17 @@ const EtapaPreviaContent = () => (
 				Cargás el expediente o el beneficio con sus datos (número, tipo de trámite, estado, fechas) y le adjuntás documentos. Los documentos
 				cuentan contra el almacenamiento de tu plan.
 			</Punto>
+			<Punto titulo="Datos del caso">
+				Tipo de proceso, ley aplicable, referente, DNI y CUIL del cliente, en el mismo recuadro. La ley y el tipo de proceso se eligen de
+				una lista o se escriben. Sirven en cualquier carpeta, manual o del portal judicial.
+			</Punto>
+			<Punto titulo="Filtrar por esos datos">
+				En Mis Carpetas → Filtros aparecen «Tipo de proceso», «Ley aplicable» y «Referente» apenas alguna carpeta los tiene cargados. Podés
+				elegir varios valores en cada uno.
+			</Punto>
+			<Punto titulo="Al unir la carpeta administrativa con la judicial">
+				La judicial toma los datos del caso que no tenía. Con el CUIL o el DNI cargados, el sistema también sugiere qué carpetas unir.
+			</Punto>
 		</Bloque>
 
 		<Bloque titulo="Seguimiento automático de Mi ANSES (Pack Previsional)">
