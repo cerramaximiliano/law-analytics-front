@@ -54,6 +54,21 @@ describe("Pack Previsional en la página pública de planes", () => {
 		expect(navigate).toHaveBeenCalledWith("/register?source=previsional_pack&plan=standard");
 	});
 
+	it("muestra el subtítulo y lo que incluye que manda el hub (editable desde el panel)", () => {
+		addons = [pack({ subtitle: "Subtítulo editado", incluye: ["Renglón uno", "Renglón dos"] })];
+		render(<PrevisionalPackPublicCard />);
+		expect(screen.getByText("Subtítulo editado")).toBeInTheDocument();
+		expect(screen.getByText("Renglón uno")).toBeInTheDocument();
+		expect(screen.getByText("Renglón dos")).toBeInTheDocument();
+		expect(screen.queryByText(/Historia laboral/)).not.toBeInTheDocument();
+	});
+
+	it("sin contenido del hub usa la lista de respaldo, que nombra el retroactivo", () => {
+		addons = [pack()];
+		render(<PrevisionalPackPublicCard />);
+		expect(screen.getByText("Cálculos de haber de caja, haber reajustado y retroactivo")).toBeInTheDocument();
+	});
+
 	it("con sesión lleva a Suscripción", () => {
 		addons = [pack()];
 		isLoggedIn = true;

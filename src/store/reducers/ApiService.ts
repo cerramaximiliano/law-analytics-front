@@ -139,6 +139,10 @@ export interface PublicAddon {
 	requiresIntegrationsAny: string[];
 	/** Solo extra_folders: lo que suma cada bloque (causas activas y MB). */
 	block?: { folders: number; storage: number; teamMembers?: number; contacts?: number };
+	/** Texto de la oferta editable desde el panel admin (hub: addonContenidoService). */
+	subtitle?: string;
+	/** Qué incluye, en orden (hub: addonContenidoService). Sin dato, cada tarjeta usa su lista de respaldo. */
+	incluye?: string[];
 }
 
 export const DEFAULT_PUBLIC_ADDONS: PublicAddon[] = [];
