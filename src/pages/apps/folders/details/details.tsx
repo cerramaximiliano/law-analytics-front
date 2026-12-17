@@ -70,6 +70,9 @@ import { useExpedienteChatAccess } from "hooks/useExpedienteChatAccess";
 import { marcarFolderVisto } from "store/reducers/folder";
 import HistorialTab from "./components/HistorialTab";
 import SeguimientoTab from "./components/SeguimientoTab";
+import { AnsesExpedientes, AnsesResumen, AnsesVincular } from "./components/MiAnses";
+import { AnsesCarpeta, AnsesManualDatos, AnsesPack, ansesEnEspera, getAnsesCarpeta, getAnsesManual } from "api/anses";
+import { AnsesManual } from "./components/AnsesManual";
 import LinkToJudicialPower from "sections/apps/folders/LinkToJudicialPower";
 import UnlinkFolderDialog from "sections/apps/folders/UnlinkFolderDialog";
 import LinkToPJIol, { PortalIol } from "sections/apps/folders/LinkToPJIol";
@@ -181,6 +184,92 @@ const Details = () => {
 	// Chat con IA sobre el expediente (feature expediente_chat): la pestaña solo
 	// existe para carpetas PJN de usuarios con acceso.
 	const chatAccess = useExpedienteChatAccess();
+	// Mi ANSES (solo si la carpeta tiene una Clave de la Seguridad Social asociada): los expedientes administrativos
+	// van en «Expedientes relacionados» y el resumen, dentro de «Etapa previa» de Información General.
+	const [ansesData, setAnsesData] = useState<AnsesCarpeta | null>(null);
+	// Pack Previsional del dueño de la carpeta: con el pack se puede vincular la clave desde «Etapa previa».
+	const [ansesPack, setAnsesPack] = useState<AnsesPack | null>(null);
+	useEffect(() => {
+		let vigente = true;
+		setAnsesData(null);
+		setAnsesPack(null);
+		if (!id) return;
+		getAnsesCarpeta(id)
+			.then((r) => {
+				if (!vigente) return;
+				setAnsesData(r.data);
+				setAnsesPack(r.pack);
+			})
+			.catch(() => vigente && setAnsesData(null));
+		return () => {
+			vigente = false;
+		};
+	}, [id]);
+	// Mientras Mi ANSES se está leyendo (clave recién vinculada o lectura completa pedida) la carpeta se vuelve a
+	// consultar sola cada 10 segundos, hasta 20 minutos: los datos aparecen sin recargar la página.
+	// ANSES cargado a mano (cualquier plan): expedientes y beneficios que el estudio registra sin seguimiento automático.
+	const [ansesManual, setAnsesManual] = useState<AnsesManualDatos>({ expedientes: [], beneficios: [] });
+	const cargarAnsesManual = useCallback(() => {
+		if (!id) return;
+		getAnsesManual(id)
+			.then(setAnsesManual)
+			.catch(() => undefined);
+	}, [id]);
+	useEffect(() => {
+		setAnsesManual({ expedientes: [], beneficios: [] });
+		cargarAnsesManual();
+	}, [cargarAnsesManual]);
+	const ansesEsperando = ansesEnEspera(ansesData);
+	const conAnsesManual = ansesManual.expedientes.length + ansesManual.beneficios.length > 0;
+	useEffect(() => {
+		if (!id || !ansesEsperando) return;
+		let vigente = true;
+		const hasta = Date.now() + 20 * 60 * 1000;
+		const timer: ReturnType<typeof setInterval> = setInterval(() => {
+			if (Date.now() > hasta) {
+				clearInterval(timer);
+				return;
+			}
+			getAnsesCarpeta(id)
+				.then((r) => {
+					if (!vigente || !r.data) return;
+					setAnsesData(r.data);
+					setAnsesPack(r.pack);
+				})
+				.catch(() => undefined);
+		}, 10000);
+		return () => {
+			vigente = false;
+			clearInterval(timer);
+		};
+	}, [id, ansesEsperando]);
+	// Al volver a la pestaña del navegador (o a la ventana) se vuelve a consultar en el momento: en segundo plano el
+	// navegador frena los temporizadores, y sin esto la carpeta podía mostrar un estado viejo hasta el próximo ciclo.
+	// Vale también fuera de la espera: una lectura semanal pudo haber empezado o terminado mientras tanto.
+	const hayAnses = !!ansesData;
+	useEffect(() => {
+		if (!id || !hayAnses) return;
+		let vigente = true;
+		let ultima = Date.now();
+		const refrescar = () => {
+			if (document.visibilityState !== "visible" || Date.now() - ultima < 5000) return;
+			ultima = Date.now();
+			getAnsesCarpeta(id)
+				.then((r) => {
+					if (!vigente || !r.data) return;
+					setAnsesData(r.data);
+					setAnsesPack(r.pack);
+				})
+				.catch(() => undefined);
+		};
+		document.addEventListener("visibilitychange", refrescar);
+		window.addEventListener("focus", refrescar);
+		return () => {
+			vigente = false;
+			document.removeEventListener("visibilitychange", refrescar);
+			window.removeEventListener("focus", refrescar);
+		};
+	}, [id, hayAnses]);
 	// Abrir la carpeta la da por vista: resetea el "N sin ver" del listado y la marca «Visto».
 	// Antes solo lo hacía la pestaña Actividad, y desde la lista se entra por Información General
 	// (pedido de Silvia, 10/12/2026). Se repite al entrar a Actividad por si llegó algo con la carpeta abierta.
@@ -219,7 +308,9 @@ const Details = () => {
 	const userId = useSelector((state: StateType) => state.auth.user?._id);
 
 	// Desarchivar desde el banner de carpeta archivada
-	const { getRequestHeaders, isTeamMode } = useTeam();
+	const { getRequestHeaders, isTeamMode, canUpdate } = useTeam();
+	// Rol de solo lectura en el equipo: se ve todo, sin acciones (el hub las rechaza igual).
+	const soloLectura = isTeamMode && !canUpdate;
 
 	// Seguimiento de expediente importante (6/11/2026).
 	const handleToggleSeguimiento = useCallback(async () => {
@@ -365,33 +456,20 @@ const Details = () => {
 		return () => clearTimeout(timeoutId);
 	}, [id, contacts]);
 
-	// Track the previous folder name to avoid unnecessary updates
-	const prevFolderNameRef = useRef<string>();
-
-	// Set placeholder in breadcrumb when ID changes (loading state)
+	// Carátula en el título grande. Un solo efecto: mientras llega la carpeta deja un espacio (mantiene el alto) y con la
+	// carpeta cargada pone el nombre. Antes eran dos efectos y un ref que recordaba el último nombre puesto: si el
+	// primero volvía a correr (otra carpeta con la misma carátula, o una recarga en caliente) reponía el espacio y
+	// el segundo no reescribía el nombre, y el título quedaba solo con el número de expediente.
 	useEffect(() => {
 		if (!id) return;
-
-		// Set a non-breaking space as placeholder to maintain height
-		setCustomLabel(`apps/folders/details/${id}`, "\u00A0");
-
-		return () => {
-			clearCustomLabel(`apps/folders/details/${id}`);
-		};
-	}, [id, setCustomLabel, clearCustomLabel]);
-
-	// Update breadcrumb with folder name when loaded
+		const path = `apps/folders/details/${id}`;
+		const propia = folder?._id === id;
+		setCustomLabel(path, propia && folder?.folderName ? formatFolderName(folder.folderName) : "\u00A0");
+	}, [id, folder?._id, folder?.folderName, setCustomLabel]);
 	useEffect(() => {
-		if (!folder?.folderName || !id || isLoader) return;
-
-		// Only update if the folder name has actually changed
-		if (prevFolderNameRef.current === folder.folderName) return;
-
-		const formattedName = formatFolderName(folder.folderName);
-		setCustomLabel(`apps/folders/details/${id}`, formattedName);
-		prevFolderNameRef.current = folder.folderName;
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [folder?.folderName, id, isLoader]);
+		if (!id) return;
+		return () => clearCustomLabel(`apps/folders/details/${id}`);
+	}, [id, clearCustomLabel]);
 
 	// Número de expediente al lado de la carátula en el título grande: dos carátulas
 	// pueden ser idénticas (ej. reajuste de jubilación y de pensión del mismo actor).
@@ -541,7 +619,7 @@ const Details = () => {
 				ariaLabel: "Recursos",
 			},
 			// Con value fijo 5 y 6 para no correr los índices (hay deep-links que fuerzan setTabValue(1)).
-			...(folder?.pjn
+			...(folder?.pjn || ansesData || conAnsesManual
 				? [
 						{
 							value: 5,
@@ -549,7 +627,7 @@ const Details = () => {
 							icon: <Link21 size="20" />,
 							shortLabel: "Relac.",
 							ariaLabel: "Expedientes relacionados",
-							badge: relacionesTotal || undefined,
+							badge: relacionesTotal + (ansesData?.novedades.length || 0) || undefined,
 						},
 				  ]
 				: []),
@@ -581,7 +659,7 @@ const Details = () => {
 				ariaLabel: "Historial de Cambios",
 			},
 		],
-		[folder?.pjn, relacionesTotal, chatAccess.allowed],
+		[folder?.pjn, relacionesTotal, chatAccess.allowed, ansesData, conAnsesManual],
 	);
 
 	// Al pasar con las flechas de una causa PJN en Relaciones/Chat IA a una que no
@@ -592,6 +670,14 @@ const Details = () => {
 		if (!folder?._id || folder._id !== id) return;
 		if (!tabItems.some((tab) => tab.value === tabValue)) setTabValue(0);
 	}, [folder?._id, id, tabItems, tabValue]);
+
+	// «Expedientes relacionados» puede aparecer después (los datos de ANSES llegan más tarde que la carpeta):
+	// si la URL la pedía y el efecto de arriba ya había vuelto a Información General, se abre al aparecer.
+	const hayRelaciones = tabItems.some((tab) => tab.value === 5);
+	useEffect(() => {
+		if (hayRelaciones && tabIndexFromParam(searchParams.get("tab"), chatAccess.allowed) === 5) setTabValue(5);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [hayRelaciones]);
 
 	// Flags de causa removida del listado origen (afectan el styling del chip).
 	// Soporta listRemoved + listRemovedSource (nuevo) y pjnNotFound (legacy).
@@ -1436,6 +1522,45 @@ const Details = () => {
 							basicDataComponent={MemoizedFolderData}
 							mediationDataComponent={MemoizedPreJudData}
 							judicialDataComponent={MemoizedJudData}
+							ansesComponent={
+								ansesData ? (
+									<>
+										<AnsesResumen
+											data={ansesData}
+											folderId={id}
+											pack={ansesPack}
+											onCambio={soloLectura ? undefined : setAnsesData}
+											onVerExpedientes={() => selectTab(5)}
+										/>
+										{/* Desvinculado conservando lo leído: se puede volver a vincular al mismo cliente. */}
+										{id && ansesData.estado.desvinculada && !soloLectura && (
+											<Box sx={{ mt: 2 }}>
+												<AnsesVincular folderId={id} pack={ansesPack} onVinculado={setAnsesData} />
+											</Box>
+										)}
+									</>
+								) : id && !soloLectura && (ansesPack?.activo || ansesPack?.enVenta) ? (
+									<AnsesVincular folderId={id} pack={ansesPack} onVinculado={setAnsesData} />
+								) : undefined
+							}
+							ansesManualComponent={
+								id && (!soloLectura || conAnsesManual) ? (
+									<AnsesManual folderId={id} data={ansesManual} onCambio={cargarAnsesManual} soloLectura={soloLectura} />
+								) : undefined
+							}
+							conAnsesManual={conAnsesManual}
+							soloLectura={soloLectura}
+							ansesStatus={
+								ansesData
+									? ansesData.estado.desvinculada
+										? "desvinculado"
+										: ansesData.estado.statusReason === "ok"
+										? "al día"
+										: ansesData.leidoEl
+										? "con avisos"
+										: "sin leer"
+									: undefined
+							}
 							isLoader={isLoader}
 						/>
 					</TabPanel>
@@ -1470,9 +1595,26 @@ const Details = () => {
 						{id && tabValue === 7 && <SeguimientoTab folderId={id} folderName={folder?.folderName} />}
 					</TabPanel>
 
-					{/* Tab 6: Expedientes relacionados (PJN) */}
+					{/* Tab 6: expedientes judiciales relacionados (PJN) y, aparte, los administrativos de ANSES */}
 					<TabPanel value={tabValue} index={5}>
-						{folder?.pjn && <ExpedientesRelacionadosTab folder={folder} />}
+						{folder?.pjn && (
+							<ExpedientesRelacionadosTab
+								folder={folder}
+								sinEstadoVacio={!!ansesData || conAnsesManual}
+								titulo={ansesData || conAnsesManual ? "Expedientes judiciales" : undefined}
+							/>
+						)}
+						{id && ansesData && (
+							<Box sx={{ p: { xs: 1, sm: 2 }, pt: { xs: 1, sm: folder?.pjn ? 1 : 2 } }}>
+								<AnsesExpedientes folderId={id} data={ansesData} />
+							</Box>
+						)}
+						{/* Lo cargado a mano de ANSES: los mismos trámites que en Información General → Etapa previa. */}
+						{id && conAnsesManual && (
+							<Box sx={{ p: { xs: 1, sm: 2 }, pt: { xs: 1, sm: folder?.pjn || ansesData ? 1 : 2 } }}>
+								<AnsesManual folderId={id} data={ansesManual} onCambio={cargarAnsesManual} soloLectura={soloLectura} />
+							</Box>
+						)}
 					</TabPanel>
 
 					{/* Tab 7: Chat con IA sobre el expediente (PJN, usuarios con acceso) */}

@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { Grid } from "@mui/material";
+import { Box } from "@mui/material";
 import { FolderAdd } from "iconsax-react";
 
 import ApiService, { type ExtraFoldersStatus } from "store/reducers/ApiService";
@@ -34,7 +34,7 @@ const ExtraFoldersSection = () => {
 	if (!isExtraFoldersVisible(status) || !status) return null;
 
 	return (
-		<Grid item xs={12}>
+		<Box sx={{ minWidth: 0 }}>
 			<McpSectionShell
 				eyebrow="Add-on"
 				title={EXTRA_FOLDERS_NAME}
@@ -43,7 +43,7 @@ const ExtraFoldersSection = () => {
 			>
 				<ExtraFoldersManager status={status} onChanged={load} />
 			</McpSectionShell>
-		</Grid>
+		</Box>
 	);
 };
 

@@ -131,8 +131,8 @@ const FolderDocumentacionTab = ({ folderId }: Props) => {
 				sx={{ mb: 1.5 }}
 			>
 				<Typography variant="body2" color="text.secondary">
-					{items.length} {items.length === 1 ? "archivo" : "archivos"} · {formatBytes(totalBytes)}. Se suben y se borran desde la anotación,
-					en Seguimiento.
+					{items.length} {items.length === 1 ? "archivo" : "archivos"} · {formatBytes(totalBytes)}. Se suben y se borran desde su origen: la
+					anotación, en Seguimiento, o el trámite de ANSES, en Etapa previa.
 				</Typography>
 				<TextField
 					size="small"
@@ -156,7 +156,7 @@ const FolderDocumentacionTab = ({ folderId }: Props) => {
 						<TableRow>
 							<TableCell sx={{ width: 110 }}>Fecha</TableCell>
 							<TableCell>Archivo</TableCell>
-							<TableCell>Anotación</TableCell>
+							<TableCell>Origen</TableCell>
 							<TableCell sx={{ width: 140 }}>Subido por</TableCell>
 							<TableCell align="right" sx={{ width: 96 }} />
 						</TableRow>

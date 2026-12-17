@@ -18,6 +18,7 @@ vi.mock("react-redux", () => ({ useDispatch: () => mockDispatch }));
 vi.mock("hooks/useMcpAddon", () => ({
 	default: () => ({ addon: mockAddon, loading: false, source: "consolidated", refresh: mockRefresh }),
 }));
+vi.mock("components/icons/AiSparklesIcon", () => ({ default: () => null }));
 vi.mock("sections/mcp/McpAddonCard", () => ({
 	default: ({ variant, location, onUpgradeClick }: any) => (
 		<button type="button" data-variant={variant} data-location={location} onClick={onUpgradeClick}>
@@ -63,13 +64,13 @@ describe("PricingTablesMcpAddon — visibilidad", () => {
 		["add-on ya contratado", { status: "active" as const }],
 		["grant beta", { hasManualGrant: true }],
 		["adminBypass", { adminBypass: true }],
-	])("se muestra con %s, con ancla #conectores-ia y la variante plans", (_label, patch) => {
+	])("se muestra con %s, con ancla #conectores-ia y el panel", (_label, patch) => {
 		mockAddon = { ...baseAddon, ...patch };
 		renderSection();
 		const section = screen.getByTestId("pricing-tables-mcp-addon");
 		expect(section.id).toBe("conectores-ia");
 		const card = screen.getByRole("button", { name: "card" });
-		expect(card.dataset.variant).toBe("plans");
+		expect(card.dataset.variant).toBe("panel");
 		expect(card.dataset.location).toBe("pricing_tables");
 	});
 });

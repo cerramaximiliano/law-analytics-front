@@ -42,6 +42,8 @@ import ResourceUsageWidget from "sections/widget/chart/ResourceUsageWidget";
 import McpAddonCard from "sections/mcp/McpAddonCard";
 import McpSectionShell from "sections/mcp/McpSectionShell";
 import ExtraFoldersSection from "sections/addons/ExtraFoldersSection";
+import PrevisionalPackSection from "sections/addons/PrevisionalPackSection";
+import AddonsGrid from "sections/addons/AddonsGrid";
 import { extraFoldersEndingText, purchasedExtraFolderBlocks } from "utils/extraFoldersNotice";
 import AiSparklesIcon from "components/icons/AiSparklesIcon";
 import useMcpAddon from "hooks/useMcpAddon";
@@ -1739,22 +1741,26 @@ const TabSubscription = () => {
 				</Grid>
 			)}
 
-			{/* Add-on Conectores de IA (mcp_access) */}
-			{showMcpAddon && (
-				<Grid item xs={12}>
-					<McpSectionShell
-						eyebrow="Add-on"
-						title="Conectores de IA"
-						subtitle="Claude.ai y ChatGPT consultan tu cuenta en modo solo lectura"
-						icon={<AiSparklesIcon size={18} animated={false} sx={{ stroke: "currentColor" }} />}
-					>
-						<McpAddonCard variant="panel" location="account_subscription" />
-					</McpSectionShell>
-				</Grid>
-			)}
-
-			{/* Add-on «Causas adicionales» (solo Premium): la sección decide si se muestra. */}
-			{subscription.plan !== "free" && <ExtraFoldersSection />}
+			{/* Add-ons: dos tarjetas por fila, todas con el mismo marco. Cada una decide si se muestra. */}
+			<Grid item xs={12} sx={{ "&:has(> [data-testid='addons-grid']:empty)": { display: "none" } }}>
+				<AddonsGrid>
+					{showMcpAddon && (
+						<Box sx={{ minWidth: 0 }}>
+							<McpSectionShell
+								eyebrow="Add-on"
+								title="Conectores de IA"
+								subtitle="Claude.ai y ChatGPT consultan tu cuenta en modo solo lectura"
+								icon={<AiSparklesIcon size={18} animated={false} sx={{ stroke: "currentColor" }} />}
+							>
+								<McpAddonCard variant="panel" location="account_subscription" />
+							</McpSectionShell>
+						</Box>
+					)}
+					{/* «Causas adicionales» (solo Premium) y «Pack Previsional» (activo o a la venta) */}
+					{subscription.plan !== "free" && <ExtraFoldersSection />}
+					<PrevisionalPackSection />
+				</AddonsGrid>
+			</Grid>
 
 			{/* Métodos de pago */}
 			{subscription.plan !== "free" && (

@@ -77,7 +77,17 @@ const CompactField: React.FC<CompactFieldProps> = ({ label, value, isLoading, ed
 	);
 };
 
-const FolderPreJudDataCompact = ({ folder, isLoader, type }: { folder: any; isLoader: boolean; type: string }) => {
+const FolderPreJudDataCompact = ({
+	folder,
+	isLoader,
+	type,
+	iniciarEditando,
+}: {
+	folder: any;
+	isLoader: boolean;
+	type: string;
+	iniciarEditando?: boolean;
+}) => {
 	const { id } = useParams<{ id: string }>();
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
@@ -112,7 +122,8 @@ const FolderPreJudDataCompact = ({ folder, isLoader, type }: { folder: any; isLo
 		},
 	};
 
-	const [isEditing, setIsEditing] = useState(false);
+	// `iniciarEditando`: la mediación recién agregada desde «Etapa previa» se abre lista para cargar.
+	const [isEditing, setIsEditing] = useState(!!iniciarEditando);
 
 	const handleEdit = () => setIsEditing(true);
 
@@ -277,9 +288,12 @@ const FolderPreJudDataCompact = ({ folder, isLoader, type }: { folder: any; isLo
 											</Stack>
 											<Stack direction="row" spacing={0.875} alignItems="center" flexWrap="wrap" useFlexGap>
 												<Typography sx={{ fontSize: "0.88rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.005em" }}>
-													Proceso de mediación
+													Mediación
 												</Typography>
-												{values.preFolder.statusPreFolder && <StatusPill label={values.preFolder.statusPreFolder} />}
+												{hasData && values.preFolder.statusPreFolder && <StatusPill label={values.preFolder.statusPreFolder} />}
+												{!hasData && !isEditing && (
+													<Typography sx={{ fontSize: "0.72rem", color: "text.secondary" }}>Sin registrar · opcional</Typography>
+												)}
 												{hasData && (
 													<Stack direction="row" spacing={0.375} alignItems="center">
 														<TickCircle size={12} variant="Bold" color={LIVE_GREEN} />
@@ -325,141 +339,143 @@ const FolderPreJudDataCompact = ({ folder, isLoader, type }: { folder: any; isLo
 							</Box>
 
 							{/* Compact Content */}
-							<Box sx={{ p: 2 }}>
-								<Grid container spacing={2}>
-									<Grid item xs={6} md={3}>
-										<CompactField
-											label="MEDIADOR"
-											value={values.preFolder.memberPreFolder}
-											isLoading={isLoader}
-											icon={<User size={12} />}
-											isEditing={isEditing}
-											editComponent={
-												<InputField size="small" fullWidth placeholder="Nombre" name="preFolder.memberPreFolder" sx={customInputStyles} />
-											}
-										/>
-									</Grid>
-									<Grid item xs={6} md={3}>
-										<CompactField
-											label="EXPEDIENTE"
-											value={values.preFolder.numberPreFolder}
-											isLoading={isLoader}
-											icon={<HashtagSquare size={12} />}
-											isEditing={isEditing}
-											editComponent={
-												<InputField size="small" fullWidth placeholder="Número" name="preFolder.numberPreFolder" sx={customInputStyles} />
-											}
-										/>
-									</Grid>
-									<Grid item xs={6} md={3}>
-										<CompactField
-											label="INICIO"
-											value={values.preFolder.initialDatePreFolder}
-											isLoading={isLoader}
-											icon={<Calendar size={12} />}
-											isEditing={isEditing}
-											editComponent={<DateInputField customInputStyles={customInputStyles} name="preFolder.initialDatePreFolder" />}
-										/>
-									</Grid>
-									<Grid item xs={6} md={3}>
-										<CompactField
-											label="MONTO DE RECLAMO"
-											value={values.preFolder.amountPreFolder ? `$ ${values.preFolder.amountPreFolder}` : null}
-											isLoading={isLoader}
-											icon={<DollarCircle size={12} />}
-											isEditing={isEditing}
-											editComponent={
-												<NumberField
-													thousandSeparator={","}
-													allowNegative={false}
-													decimalScale={2}
-													fullWidth
-													placeholder="0.00"
-													InputProps={{ startAdornment: "$" }}
-													name="preFolder.amountPreFolder"
-													sx={customInputStyles}
-												/>
-											}
-										/>
-									</Grid>
-
-									{/* Observaciones - Solo si existe */}
-									{(values.preFolder.descriptionPreFolder || isEditing) && (
-										<Grid item xs={12}>
+							{(hasData || isEditing) && (
+								<Box sx={{ p: 2 }}>
+									<Grid container spacing={2}>
+										<Grid item xs={6} md={3}>
 											<CompactField
-												label="OBSERVACIONES"
-												value={values.preFolder.descriptionPreFolder}
+												label="MEDIADOR"
+												value={values.preFolder.memberPreFolder}
 												isLoading={isLoader}
+												icon={<User size={12} />}
 												isEditing={isEditing}
 												editComponent={
-													<InputField
-														name="preFolder.descriptionPreFolder"
-														multiline
-														rows={2}
+													<InputField size="small" fullWidth placeholder="Nombre" name="preFolder.memberPreFolder" sx={customInputStyles} />
+												}
+											/>
+										</Grid>
+										<Grid item xs={6} md={3}>
+											<CompactField
+												label="EXPEDIENTE"
+												value={values.preFolder.numberPreFolder}
+												isLoading={isLoader}
+												icon={<HashtagSquare size={12} />}
+												isEditing={isEditing}
+												editComponent={
+													<InputField size="small" fullWidth placeholder="Número" name="preFolder.numberPreFolder" sx={customInputStyles} />
+												}
+											/>
+										</Grid>
+										<Grid item xs={6} md={3}>
+											<CompactField
+												label="INICIO"
+												value={values.preFolder.initialDatePreFolder}
+												isLoading={isLoader}
+												icon={<Calendar size={12} />}
+												isEditing={isEditing}
+												editComponent={<DateInputField customInputStyles={customInputStyles} name="preFolder.initialDatePreFolder" />}
+											/>
+										</Grid>
+										<Grid item xs={6} md={3}>
+											<CompactField
+												label="MONTO DE RECLAMO"
+												value={values.preFolder.amountPreFolder ? `$ ${values.preFolder.amountPreFolder}` : null}
+												isLoading={isLoader}
+												icon={<DollarCircle size={12} />}
+												isEditing={isEditing}
+												editComponent={
+													<NumberField
+														thousandSeparator={","}
+														allowNegative={false}
+														decimalScale={2}
 														fullWidth
-														placeholder="Observaciones"
+														placeholder="0.00"
+														InputProps={{ startAdornment: "$" }}
+														name="preFolder.amountPreFolder"
 														sx={customInputStyles}
 													/>
 												}
 											/>
 										</Grid>
-									)}
-								</Grid>
 
-								{/* Actions — ghost cancel + sober brand submit */}
-								{isEditing && (
-									<Stack
-										direction="row"
-										spacing={1}
-										justifyContent="flex-end"
-										mt={2}
-										pt={1.5}
-										sx={{ borderTop: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.16 : 0.1)}` }}
-									>
-										<Button
-											size="small"
-											onClick={() => setIsEditing(false)}
-											sx={{
-												textTransform: "none",
-												fontWeight: 600,
-												letterSpacing: "-0.005em",
-												color: "text.secondary",
-												borderRadius: 1,
-												px: 1.5,
-												py: 0.625,
-												border: `1px solid ${alpha(theme.palette.text.primary, isDark ? 0.14 : 0.1)}`,
-												"&:hover": {
-													color: BRAND_BLUE,
-													bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
-													borderColor: alpha(BRAND_BLUE, 0.28),
-												},
-											}}
+										{/* Observaciones - Solo si existe */}
+										{(values.preFolder.descriptionPreFolder || isEditing) && (
+											<Grid item xs={12}>
+												<CompactField
+													label="OBSERVACIONES"
+													value={values.preFolder.descriptionPreFolder}
+													isLoading={isLoader}
+													isEditing={isEditing}
+													editComponent={
+														<InputField
+															name="preFolder.descriptionPreFolder"
+															multiline
+															rows={2}
+															fullWidth
+															placeholder="Observaciones"
+															sx={customInputStyles}
+														/>
+													}
+												/>
+											</Grid>
+										)}
+									</Grid>
+
+									{/* Actions — ghost cancel + sober brand submit */}
+									{isEditing && (
+										<Stack
+											direction="row"
+											spacing={1}
+											justifyContent="flex-end"
+											mt={2}
+											pt={1.5}
+											sx={{ borderTop: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.16 : 0.1)}` }}
 										>
-											Cancelar
-										</Button>
-										<Button
-											size="small"
-											type="submit"
-											variant="contained"
-											disabled={isSubmitting}
-											sx={{
-												textTransform: "none",
-												fontWeight: 600,
-												letterSpacing: "-0.005em",
-												bgcolor: BRAND_BLUE,
-												color: "#fff",
-												borderRadius: 1,
-												px: 1.75,
-												py: 0.625,
-												boxShadow: "none",
-												"&:hover": { bgcolor: alpha(BRAND_BLUE, 0.88), boxShadow: "none" },
-											}}
-										>
-											Guardar
-										</Button>
-									</Stack>
-								)}
-							</Box>
+											<Button
+												size="small"
+												onClick={() => setIsEditing(false)}
+												sx={{
+													textTransform: "none",
+													fontWeight: 600,
+													letterSpacing: "-0.005em",
+													color: "text.secondary",
+													borderRadius: 1,
+													px: 1.5,
+													py: 0.625,
+													border: `1px solid ${alpha(theme.palette.text.primary, isDark ? 0.14 : 0.1)}`,
+													"&:hover": {
+														color: BRAND_BLUE,
+														bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
+														borderColor: alpha(BRAND_BLUE, 0.28),
+													},
+												}}
+											>
+												Cancelar
+											</Button>
+											<Button
+												size="small"
+												type="submit"
+												variant="contained"
+												disabled={isSubmitting}
+												sx={{
+													textTransform: "none",
+													fontWeight: 600,
+													letterSpacing: "-0.005em",
+													bgcolor: BRAND_BLUE,
+													color: "#fff",
+													borderRadius: 1,
+													px: 1.75,
+													py: 0.625,
+													boxShadow: "none",
+													"&:hover": { bgcolor: alpha(BRAND_BLUE, 0.88), boxShadow: "none" },
+												}}
+											>
+												Guardar
+											</Button>
+										</Stack>
+									)}
+								</Box>
+							)}
 						</Box>
 					</Form>
 				)}

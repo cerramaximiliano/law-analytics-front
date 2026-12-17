@@ -228,9 +228,7 @@ const ModalPayment = ({ open, setOpen, handlerAddress, folderId }: AddressModalT
 									</Grid>
 								</Grid>
 							</DialogContent>
-							<DialogActions
-								sx={{ px: 2.5, py: 1.75, borderTop: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.16 : 0.1)}` }}
-							>
+							<DialogActions sx={{ px: 2.5, py: 1.75, borderTop: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.16 : 0.1)}` }}>
 								<Button
 									onClick={handleClose}
 									sx={{

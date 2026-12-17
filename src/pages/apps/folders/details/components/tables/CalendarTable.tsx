@@ -348,7 +348,15 @@ const CalendarTable: React.FC<CalendarTableProps> = ({ events, searchQuery, onEd
 												<Typography sx={{ fontSize: "0.95rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.015em" }}>
 													Sin eventos en el calendario
 												</Typography>
-												<Typography sx={{ fontSize: "0.78rem", color: "text.secondary", letterSpacing: "-0.005em", maxWidth: 360, textAlign: "center" }}>
+												<Typography
+													sx={{
+														fontSize: "0.78rem",
+														color: "text.secondary",
+														letterSpacing: "-0.005em",
+														maxWidth: 360,
+														textAlign: "center",
+													}}
+												>
 													Cuando agregues audiencias o eventos, vas a verlos acá.
 												</Typography>
 											</Stack>

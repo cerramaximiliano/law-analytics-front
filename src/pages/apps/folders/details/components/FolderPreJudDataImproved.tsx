@@ -113,9 +113,7 @@ const InfoCard: React.FC<InfoCardProps> = ({ icon, label, value, helper, isLoadi
 								{value || "—"}
 							</Typography>
 							{helper && hasValue && (
-								<Typography sx={{ fontSize: "0.7rem", color: "text.secondary", letterSpacing: "-0.005em", mt: 0.25 }}>
-									{helper}
-								</Typography>
+								<Typography sx={{ fontSize: "0.7rem", color: "text.secondary", letterSpacing: "-0.005em", mt: 0.25 }}>{helper}</Typography>
 							)}
 						</>
 					)}
@@ -126,7 +124,7 @@ const InfoCard: React.FC<InfoCardProps> = ({ icon, label, value, helper, isLoadi
 	);
 };
 
-const FolderPreJudDataImproved = ({ folder, isLoader }: { folder: any; isLoader: boolean }) => {
+const FolderPreJudDataImproved = ({ folder, isLoader, iniciarEditando }: { folder: any; isLoader: boolean; iniciarEditando?: boolean }) => {
 	const { id } = useParams<{ id: string }>();
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
@@ -160,7 +158,8 @@ const FolderPreJudDataImproved = ({ folder, isLoader }: { folder: any; isLoader:
 		},
 	};
 
-	const [isEditing, setIsEditing] = useState(false);
+	// `iniciarEditando`: la mediación recién agregada desde «Etapa previa» se abre lista para cargar.
+	const [isEditing, setIsEditing] = useState(!!iniciarEditando);
 
 	const handleEdit = () => setIsEditing(true);
 
@@ -289,8 +288,13 @@ const FolderPreJudDataImproved = ({ folder, isLoader }: { folder: any; isLoader:
 														</Typography>
 													</Stack>
 													<Typography sx={{ fontSize: "1.25rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.015em" }}>
-														Proceso de mediación
+														Mediación
 													</Typography>
+													{!hasData && (
+														<Typography sx={{ fontSize: "0.78rem", color: "text.secondary", mt: 0.25 }}>
+															Sin mediación registrada. Es opcional: cargala solo si el caso la tuvo.
+														</Typography>
+													)}
 													{hasData && (
 														<Stack direction="row" spacing={0.5} alignItems="center" mt={0.5}>
 															<TickCircle size={12} variant="Bold" color={LIVE_GREEN} />
@@ -311,53 +315,55 @@ const FolderPreJudDataImproved = ({ folder, isLoader }: { folder: any; isLoader:
 											</Stack>
 
 											{/* Progress — brand */}
-											<Box>
-												<Stack direction="row" justifyContent="space-between" mb={0.75}>
-													<Stack direction="row" spacing={0.5} alignItems="center">
-														<Box sx={{ width: 3, height: 3, borderRadius: "50%", bgcolor: BRAND_BLUE }} />
+											{(hasData || isEditing) && (
+												<Box>
+													<Stack direction="row" justifyContent="space-between" mb={0.75}>
+														<Stack direction="row" spacing={0.5} alignItems="center">
+															<Box sx={{ width: 3, height: 3, borderRadius: "50%", bgcolor: BRAND_BLUE }} />
+															<Typography
+																sx={{
+																	fontSize: "0.62rem",
+																	fontWeight: 600,
+																	letterSpacing: "0.08em",
+																	textTransform: "uppercase",
+																	color: "text.secondary",
+																}}
+															>
+																Información completa
+															</Typography>
+														</Stack>
 														<Typography
 															sx={{
-																fontSize: "0.62rem",
-																fontWeight: 600,
-																letterSpacing: "0.08em",
-																textTransform: "uppercase",
-																color: "text.secondary",
+																fontSize: "0.82rem",
+																fontWeight: 700,
+																color: completeness === 100 ? LIVE_GREEN : BRAND_BLUE,
+																letterSpacing: "-0.005em",
+																fontVariantNumeric: "tabular-nums",
 															}}
 														>
-															Información completa
+															{completeness.toFixed(0)}%
 														</Typography>
 													</Stack>
-													<Typography
-														sx={{
-															fontSize: "0.82rem",
-															fontWeight: 700,
-															color: completeness === 100 ? LIVE_GREEN : BRAND_BLUE,
-															letterSpacing: "-0.005em",
-															fontVariantNumeric: "tabular-nums",
-														}}
-													>
-														{completeness.toFixed(0)}%
-													</Typography>
-												</Stack>
-												<Box
-													sx={{
-														width: "100%",
-														height: 6,
-														bgcolor: alpha(BRAND_BLUE, isDark ? 0.12 : 0.08),
-														borderRadius: 1,
-														overflow: "hidden",
-													}}
-												>
 													<Box
 														sx={{
-															width: `${completeness}%`,
-															height: "100%",
-															bgcolor: completeness === 100 ? LIVE_GREEN : BRAND_BLUE,
-															transition: "width 300ms ease",
+															width: "100%",
+															height: 6,
+															bgcolor: alpha(BRAND_BLUE, isDark ? 0.12 : 0.08),
+															borderRadius: 1,
+															overflow: "hidden",
 														}}
-													/>
+													>
+														<Box
+															sx={{
+																width: `${completeness}%`,
+																height: "100%",
+																bgcolor: completeness === 100 ? LIVE_GREEN : BRAND_BLUE,
+																transition: "width 300ms ease",
+															}}
+														/>
+													</Box>
 												</Box>
-											</Box>
+											)}
 										</Stack>
 									</Grid>
 									<Grid item xs={12} md={4}>
@@ -381,7 +387,7 @@ const FolderPreJudDataImproved = ({ folder, isLoader }: { folder: any; isLoader:
 														"&:hover": { bgcolor: alpha(BRAND_BLUE, 0.88), boxShadow: "none" },
 													}}
 												>
-													Editar mediación
+													{hasData ? "Editar mediación" : "Registrar mediación"}
 												</Button>
 											)}
 											{duration !== null && (
@@ -419,119 +425,165 @@ const FolderPreJudDataImproved = ({ folder, isLoader }: { folder: any; isLoader:
 							</Box>
 
 							{/* Main Information Grid */}
-							<Grid container spacing={2.5}>
-								{/* Mediador - Full Width for emphasis */}
-								<Grid item xs={12}>
-									<InfoCard
-										icon={<User />}
-										label="MEDIADOR ASIGNADO"
-										value={values.preFolder.memberPreFolder}
-										helper={values.preFolder.memberPreFolder ? "Profesional a cargo del proceso" : undefined}
-										isLoading={isLoader}
-										isEditing={isEditing}
-										editComponent={
-											<InputField
-												size="small"
-												fullWidth
-												placeholder="Nombre del mediador"
-												name="preFolder.memberPreFolder"
-												sx={customInputStyles}
-											/>
-										}
-									/>
-								</Grid>
-
-								{/* Key Information Row */}
-								<Grid item xs={12} md={4}>
-									<InfoCard
-										icon={<HashtagSquare />}
-										label="NÚMERO DE EXPEDIENTE"
-										value={values.preFolder.numberPreFolder}
-										isLoading={isLoader}
-										isEditing={isEditing}
-										editComponent={
-											<InputField
-												size="small"
-												fullWidth
-												placeholder="Ej: 12345/2024"
-												name="preFolder.numberPreFolder"
-												sx={customInputStyles}
-											/>
-										}
-									/>
-								</Grid>
-								<Grid item xs={12} md={4}>
-									<InfoCard
-										icon={<Calendar />}
-										label="FECHA DE INICIO"
-										value={values.preFolder.initialDatePreFolder}
-										helper={
-											values.preFolder.initialDatePreFolder
-												? dayjs(values.preFolder.initialDatePreFolder, "DD/MM/YYYY").format("dddd, D [de] MMMM [de] YYYY")
-												: undefined
-										}
-										isLoading={isLoader}
-										isEditing={isEditing}
-										editComponent={<DateInputField customInputStyles={customInputStyles} name="preFolder.initialDatePreFolder" />}
-									/>
-								</Grid>
-								<Grid item xs={12} md={4}>
-									<InfoCard
-										icon={<DollarCircle />}
-										label="MONTO ACORDADO"
-										value={
-											values.preFolder.amountPreFolder ? `$ ${Number(values.preFolder.amountPreFolder).toLocaleString("es-AR")}` : null
-										}
-										valueColor={values.preFolder.amountPreFolder ? theme.palette.success.main : undefined}
-										isLoading={isLoader}
-										isEditing={isEditing}
-										editComponent={
-											<NumberField
-												thousandSeparator={"."}
-												decimalSeparator={","}
-												allowNegative={false}
-												decimalScale={2}
-												fullWidth
-												placeholder="0,00"
-												InputProps={{ startAdornment: "$" }}
-												name="preFolder.amountPreFolder"
-												sx={customInputStyles}
-											/>
-										}
-									/>
-								</Grid>
-
-								{/* Fecha de finalización */}
-								{(values.preFolder.finalDatePreFolder || isEditing) && (
+							{(hasData || isEditing) && (
+								<Grid container spacing={2.5}>
+									{/* Mediador - Full Width for emphasis */}
 									<Grid item xs={12}>
-										<Box
-											sx={{
-												p: 2,
-												border: `1px solid ${alpha(LIVE_GREEN, isDark ? 0.22 : 0.16)}`,
-												borderRadius: 1.5,
-												bgcolor: values.preFolder.finalDatePreFolder ? alpha(LIVE_GREEN, isDark ? 0.06 : 0.03) : "transparent",
-											}}
-										>
-											<Stack direction="row" spacing={1.25} alignItems="center">
-												<Box
-													sx={{
-														width: 36,
-														height: 36,
-														borderRadius: 1,
-														display: "flex",
-														alignItems: "center",
-														justifyContent: "center",
-														bgcolor: alpha(LIVE_GREEN, isDark ? 0.18 : 0.1),
-														border: `1px solid ${alpha(LIVE_GREEN, isDark ? 0.32 : 0.22)}`,
-														color: LIVE_GREEN,
-														flexShrink: 0,
-													}}
-												>
-													<Calendar size={16} variant="Bulk" />
-												</Box>
-												<Box flex={1}>
-													<Stack direction="row" spacing={0.5} alignItems="center">
-														<Box sx={{ width: 3, height: 3, borderRadius: "50%", bgcolor: LIVE_GREEN }} />
+										<InfoCard
+											icon={<User />}
+											label="MEDIADOR ASIGNADO"
+											value={values.preFolder.memberPreFolder}
+											helper={values.preFolder.memberPreFolder ? "Profesional a cargo del proceso" : undefined}
+											isLoading={isLoader}
+											isEditing={isEditing}
+											editComponent={
+												<InputField
+													size="small"
+													fullWidth
+													placeholder="Nombre del mediador"
+													name="preFolder.memberPreFolder"
+													sx={customInputStyles}
+												/>
+											}
+										/>
+									</Grid>
+
+									{/* Key Information Row */}
+									<Grid item xs={12} md={4}>
+										<InfoCard
+											icon={<HashtagSquare />}
+											label="NÚMERO DE EXPEDIENTE"
+											value={values.preFolder.numberPreFolder}
+											isLoading={isLoader}
+											isEditing={isEditing}
+											editComponent={
+												<InputField
+													size="small"
+													fullWidth
+													placeholder="Ej: 12345/2024"
+													name="preFolder.numberPreFolder"
+													sx={customInputStyles}
+												/>
+											}
+										/>
+									</Grid>
+									<Grid item xs={12} md={4}>
+										<InfoCard
+											icon={<Calendar />}
+											label="FECHA DE INICIO"
+											value={values.preFolder.initialDatePreFolder}
+											helper={
+												values.preFolder.initialDatePreFolder
+													? dayjs(values.preFolder.initialDatePreFolder, "DD/MM/YYYY").format("dddd, D [de] MMMM [de] YYYY")
+													: undefined
+											}
+											isLoading={isLoader}
+											isEditing={isEditing}
+											editComponent={<DateInputField customInputStyles={customInputStyles} name="preFolder.initialDatePreFolder" />}
+										/>
+									</Grid>
+									<Grid item xs={12} md={4}>
+										<InfoCard
+											icon={<DollarCircle />}
+											label="MONTO ACORDADO"
+											value={
+												values.preFolder.amountPreFolder ? `$ ${Number(values.preFolder.amountPreFolder).toLocaleString("es-AR")}` : null
+											}
+											valueColor={values.preFolder.amountPreFolder ? theme.palette.success.main : undefined}
+											isLoading={isLoader}
+											isEditing={isEditing}
+											editComponent={
+												<NumberField
+													thousandSeparator={"."}
+													decimalSeparator={","}
+													allowNegative={false}
+													decimalScale={2}
+													fullWidth
+													placeholder="0,00"
+													InputProps={{ startAdornment: "$" }}
+													name="preFolder.amountPreFolder"
+													sx={customInputStyles}
+												/>
+											}
+										/>
+									</Grid>
+
+									{/* Fecha de finalización */}
+									{(values.preFolder.finalDatePreFolder || isEditing) && (
+										<Grid item xs={12}>
+											<Box
+												sx={{
+													p: 2,
+													border: `1px solid ${alpha(LIVE_GREEN, isDark ? 0.22 : 0.16)}`,
+													borderRadius: 1.5,
+													bgcolor: values.preFolder.finalDatePreFolder ? alpha(LIVE_GREEN, isDark ? 0.06 : 0.03) : "transparent",
+												}}
+											>
+												<Stack direction="row" spacing={1.25} alignItems="center">
+													<Box
+														sx={{
+															width: 36,
+															height: 36,
+															borderRadius: 1,
+															display: "flex",
+															alignItems: "center",
+															justifyContent: "center",
+															bgcolor: alpha(LIVE_GREEN, isDark ? 0.18 : 0.1),
+															border: `1px solid ${alpha(LIVE_GREEN, isDark ? 0.32 : 0.22)}`,
+															color: LIVE_GREEN,
+															flexShrink: 0,
+														}}
+													>
+														<Calendar size={16} variant="Bulk" />
+													</Box>
+													<Box flex={1}>
+														<Stack direction="row" spacing={0.5} alignItems="center">
+															<Box sx={{ width: 3, height: 3, borderRadius: "50%", bgcolor: LIVE_GREEN }} />
+															<Typography
+																sx={{
+																	fontSize: "0.6rem",
+																	fontWeight: 600,
+																	letterSpacing: "0.08em",
+																	textTransform: "uppercase",
+																	color: "text.secondary",
+																}}
+															>
+																Fecha de finalización
+															</Typography>
+														</Stack>
+														{isEditing ? (
+															<Box mt={1}>
+																<DateInputField customInputStyles={customInputStyles} name="preFolder.finalDatePreFolder" />
+															</Box>
+														) : (
+															<Typography
+																sx={{ fontSize: "1.05rem", fontWeight: 700, color: LIVE_GREEN, letterSpacing: "-0.015em", mt: 0.25 }}
+															>
+																{values.preFolder.finalDatePreFolder || "—"}
+															</Typography>
+														)}
+													</Box>
+												</Stack>
+											</Box>
+										</Grid>
+									)}
+
+									{/* Observaciones */}
+									{(values.preFolder.descriptionPreFolder || isEditing) && (
+										<Grid item xs={12}>
+											<Box
+												sx={{
+													p: 2,
+													border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.18 : 0.1)}`,
+													borderRadius: 1.5,
+													bgcolor: values.preFolder.descriptionPreFolder
+														? theme.palette.background.paper
+														: alpha(theme.palette.text.disabled, isDark ? 0.04 : 0.02),
+												}}
+											>
+												<Stack spacing={1}>
+													<Stack direction="row" spacing={0.625} alignItems="center">
+														<DocumentText size={12} variant="Bulk" color={BRAND_BLUE} />
 														<Typography
 															sx={{
 																fontSize: "0.6rem",
@@ -541,83 +593,39 @@ const FolderPreJudDataImproved = ({ folder, isLoader }: { folder: any; isLoader:
 																color: "text.secondary",
 															}}
 														>
-															Fecha de finalización
+															Observaciones del proceso
 														</Typography>
 													</Stack>
 													{isEditing ? (
-														<Box mt={1}>
-															<DateInputField customInputStyles={customInputStyles} name="preFolder.finalDatePreFolder" />
-														</Box>
+														<InputField
+															name="preFolder.descriptionPreFolder"
+															multiline
+															rows={3}
+															fullWidth
+															placeholder="Notas sobre el desarrollo de la mediación…"
+															sx={customInputStyles}
+														/>
 													) : (
 														<Typography
-															sx={{ fontSize: "1.05rem", fontWeight: 700, color: LIVE_GREEN, letterSpacing: "-0.015em", mt: 0.25 }}
+															sx={{
+																fontSize: "0.88rem",
+																color: "text.primary",
+																letterSpacing: "-0.005em",
+																lineHeight: 1.6,
+																whiteSpace: "pre-wrap",
+																pl: 2.5,
+																textWrap: "pretty" as any,
+															}}
 														>
-															{values.preFolder.finalDatePreFolder || "—"}
+															{values.preFolder.descriptionPreFolder}
 														</Typography>
 													)}
-												</Box>
-											</Stack>
-										</Box>
-									</Grid>
-								)}
-
-								{/* Observaciones */}
-								{(values.preFolder.descriptionPreFolder || isEditing) && (
-									<Grid item xs={12}>
-										<Box
-											sx={{
-												p: 2,
-												border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.18 : 0.1)}`,
-												borderRadius: 1.5,
-												bgcolor: values.preFolder.descriptionPreFolder
-													? theme.palette.background.paper
-													: alpha(theme.palette.text.disabled, isDark ? 0.04 : 0.02),
-											}}
-										>
-											<Stack spacing={1}>
-												<Stack direction="row" spacing={0.625} alignItems="center">
-													<DocumentText size={12} variant="Bulk" color={BRAND_BLUE} />
-													<Typography
-														sx={{
-															fontSize: "0.6rem",
-															fontWeight: 600,
-															letterSpacing: "0.08em",
-															textTransform: "uppercase",
-															color: "text.secondary",
-														}}
-													>
-														Observaciones del proceso
-													</Typography>
 												</Stack>
-												{isEditing ? (
-													<InputField
-														name="preFolder.descriptionPreFolder"
-														multiline
-														rows={3}
-														fullWidth
-														placeholder="Notas sobre el desarrollo de la mediación…"
-														sx={customInputStyles}
-													/>
-												) : (
-													<Typography
-														sx={{
-															fontSize: "0.88rem",
-															color: "text.primary",
-															letterSpacing: "-0.005em",
-															lineHeight: 1.6,
-															whiteSpace: "pre-wrap",
-															pl: 2.5,
-															textWrap: "pretty" as any,
-														}}
-													>
-														{values.preFolder.descriptionPreFolder}
-													</Typography>
-												)}
-											</Stack>
-										</Box>
-									</Grid>
-								)}
-							</Grid>
+											</Box>
+										</Grid>
+									)}
+								</Grid>
+							)}
 
 							{/* Actions — ghost cancel + sober brand submit */}
 							{isEditing && (

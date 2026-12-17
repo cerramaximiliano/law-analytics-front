@@ -20,10 +20,13 @@ export interface NoteAttachment {
 
 export interface DocumentacionItem extends NoteAttachment {
 	uploadedByName?: string;
-	noteId: string;
+	/** null cuando el documento no cuelga de una anotación (p. ej. un trámite de ANSES cargado a mano). */
+	noteId: string | null;
 	noteText: string;
 	noteDate: string;
 	tipoId?: string | null;
+	origen?: "anses";
+	tramiteId?: string;
 }
 
 /** Control previo en el navegador (el hub vuelve a validar). Devuelve el motivo o null. */

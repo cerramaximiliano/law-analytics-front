@@ -1,0 +1,333 @@
+import axios from "axios";
+
+// Mi ANSES en la carpeta: lo que leyó el worker con la Clave de la Seguridad Social del cliente
+// (expedientes administrativos, historia laboral, prestaciones). Solo lectura.
+
+const API = import.meta.env.VITE_BASE_URL;
+
+export interface AnsesArchivo {
+	nombre: string;
+	idPortal: string;
+	disponible: boolean;
+	bytes: number | null;
+}
+
+export interface AnsesExpediente {
+	numero: string | null;
+	solapa: "encurso" | "cerrados" | null;
+	tramite: string | null;
+	/** Código del tipo de trámite en ANSES. */
+	tipoTramite?: string | null;
+	/** Beneficio al que corresponde el trámite; null si no se pudo deducir y el estudio no lo asignó. */
+	nroBenef?: string | null;
+	beneficioOrigen?: "deducido" | "manual" | null;
+	estadoTexto: string | null;
+	oficina: string | null;
+	fechaAlta: string | null;
+	fechaEstado: string | null;
+	fechaResolucion: string | null;
+	favorable: boolean | null;
+	archivos: AnsesArchivo[];
+	/** Lo que dice Mi ANSES cuando no hay archivos para bajar (expediente en una oficina de archivo, etc.). */
+	documentosNota?: string | null;
+}
+
+/** Un beneficio (jubilación, pensión…) con sus trámites y el resumen de sus recibos. */
+export interface AnsesBeneficio {
+	nroBenef: string;
+	tipo: string | null;
+	titular: string | null;
+	cuilMasked: string | null;
+	apoderado: string | null;
+	/** Números de expediente de los trámites de este beneficio. */
+	expedientes: string[];
+	recibos: { cantidad: number; desde: string | null; hasta: string | null; completos: boolean };
+}
+
+/** Recibo de haberes de un período («aaaa-mm»). Los conceptos y el PDF se piden con getAnsesRecibo. */
+export interface AnsesRecibo {
+	nroBenef: string;
+	periodo: string;
+	haberes: number | null;
+	deducciones: number | null;
+	neto: number | null;
+	disponible: boolean;
+}
+
+export interface AnsesReciboDetalle {
+	conceptos: { codigo: string; subcodigo: string; descripcion: string; haber: number | null; deduccion: number | null }[];
+	haberes: number | null;
+	deducciones: number | null;
+	neto: number | null;
+	/** Enlace temporal al PDF; null si todavía no se descargó de Mi ANSES. */
+	url: string | null;
+}
+
+export interface AnsesCarpeta {
+	/** Lo que puede hacer quien mira: `administrar` = cambiar la clave y desvincular (titular o administrador del equipo). */
+	permisos?: { administrar: boolean };
+	estado: {
+		etiqueta: string;
+		cuilMasked: string;
+		enabled: boolean;
+		syncStatus: "idle" | "syncing" | "completed" | "error";
+		statusReason: string | null;
+		seguimientoAuto: boolean;
+		frecuenciaDias: 7 | 15;
+		lastSync: string | null;
+		/** Último intento de lectura (haya salido bien o no). */
+		lastSyncAttempt?: string | null;
+		/** Desvinculado conservando lo leído: sin clave ni seguimiento; `conservadoBytes` cuenta contra el plan. */
+		desvinculada?: boolean;
+		desvinculadaEl?: string | null;
+		conservadoBytes?: number | null;
+		/**
+		 * Próxima lectura. `cuando`: "ahora" (el worker la toma en minutos), "proxima_pasada" (pasada diaria) o una fecha.
+		 * `reintento`: la lectura anterior falló y se vuelve a intentar en esa fecha.
+		 */
+		proxima: { tipo?: "alta" | "reconsulta" | "seguimiento"; cuando?: string; motivo?: string; reintento?: boolean };
+	};
+	leidoEl: string | null;
+	expedientes: AnsesExpediente[];
+	historiaLaboral: {
+		periodos: { razonSocial: string | null; cuit: string | null; desde: string | null; hasta: string | null }[];
+		total: { anios: number; meses: number } | null;
+		leidaEl: string | null;
+	} | null;
+	prestaciones: { nroBenef: string | null; tipo: string | null }[];
+	beneficios?: AnsesBeneficio[];
+	recibos?: AnsesRecibo[];
+	novedades: { tipo: string; numero: string | null; antes: string | null; despues: string | null; detectadaEl: string | null }[];
+}
+
+/**
+ * Pack Previsional del dueño de la carpeta (adicional `previsional_pack`): habilita vincular Mi ANSES,
+ * con un cupo de clientes. `enVenta` dice si se ofrece a quien no lo tiene.
+ */
+export interface AnsesPack {
+	activo: boolean;
+	maxClientes: number;
+	usados: number;
+	disponibles: number;
+	clientesPorBloque: number;
+	enVenta: boolean;
+	/** Bloques contratados en la suscripción y otorgados por habilitación manual (solo en el estado de la cuenta). */
+	bloques?: { comprados: number; otorgados: number; total: number };
+}
+
+/** Pack Previsional de la cuenta (o del dueño del equipo): estado, cupo de clientes y si se ofrece a la venta. */
+export async function getPrevisionalPack(): Promise<AnsesPack> {
+	const r = await axios.get(`${API}/api/previsional/pack`, { withCredentials: true });
+	return r.data.data;
+}
+
+/** Estado del pack para comprarlo o cambiar bloques (hub: GET /api/subscriptions/previsional-pack). */
+export interface PackCompra {
+	key: string;
+	block: { clientesAnses: number };
+	maxBlocks: number;
+	price: { amount: number; currency: string; interval?: string } | null;
+	plan: string;
+	blocks: {
+		purchased: number;
+		scheduled: number | null;
+		scheduledAt: string | null;
+		granted: number;
+		counted: number;
+		minPurchased: number;
+	};
+	clientes: { usados: number; max: number; disponibles: number };
+	eligible: boolean;
+	eligibilityReason: "paid_plan_required" | "subscription_inactive" | "subscription_canceling" | "plan_change_scheduled" | null;
+	publicAvailable: boolean;
+	maintenanceMessage: string | null;
+	purchaseBypass: { reason: string } | null;
+	canIncrease: boolean;
+	canDecrease: boolean;
+	nextBillingDate: string | null;
+}
+
+export interface PackCambio {
+	success: boolean;
+	code?: string;
+	message?: string;
+	result?: "increased" | "reduction_scheduled" | "reduction_cancelled" | "unchanged";
+	blocks?: number;
+}
+
+export async function getPackCompra(): Promise<PackCompra> {
+	const r = await axios.get(`${API}/api/subscriptions/previsional-pack`, { withCredentials: true });
+	return r.data.addon;
+}
+
+/**
+ * Cambia los bloques comprados del pack. Subir cobra el proporcional en el momento; bajar rige al fin del período.
+ * Los rechazos del hub (tarjeta, cupo de clientes, venta cerrada) vuelven con `success: false` y su mensaje.
+ */
+export async function setPackBloques(blocks: number): Promise<PackCambio> {
+	try {
+		const r = await axios.put(`${API}/api/subscriptions/previsional-pack`, { blocks }, { withCredentials: true });
+		return r.data;
+	} catch (error: any) {
+		const data = error?.response?.data;
+		if (data && typeof data === "object" && (data.code || data.message)) return { ...data, success: false };
+		throw error;
+	}
+}
+
+/**
+ * ¿Hay una lectura en curso o por empezar en minutos? Mientras sea así la carpeta se vuelve a consultar sola
+ * (alta recién vinculada o lectura completa pedida).
+ */
+export function ansesEnEspera(data: AnsesCarpeta | null | undefined): boolean {
+	if (!data || !data.estado.enabled) return false;
+	return data.estado.syncStatus === "syncing" || data.estado.proxima?.cuando === "ahora";
+}
+
+export interface AnsesDeLaCarpeta {
+	/** null si la carpeta no tiene Mi ANSES vinculado. */
+	data: AnsesCarpeta | null;
+	pack: AnsesPack | null;
+}
+
+/** Lo leído de Mi ANSES para la carpeta y el pack del dueño. */
+export async function getAnsesCarpeta(folderId: string): Promise<AnsesDeLaCarpeta> {
+	const res = await axios.get(`${API}/api/previsional/anses/folder/${folderId}`);
+	return { data: res.data?.data || null, pack: res.data?.pack || null };
+}
+
+export interface AnsesAlta {
+	cuil: string;
+	clave: string;
+	etiqueta?: string;
+	frecuenciaDias: 7 | 15;
+	consentimiento: boolean;
+}
+
+/** Vincula Mi ANSES a la carpeta. Exige el Pack Previsional y cupo libre. */
+export async function vincularAnses(folderId: string, alta: AnsesAlta): Promise<AnsesCarpeta> {
+	const res = await axios.post(`${API}/api/previsional/anses/folder/${folderId}`, alta);
+	return res.data.data;
+}
+
+/** Pausa o reanuda el seguimiento, o cambia la frecuencia. */
+export async function actualizarAnses(folderId: string, cambios: { enabled?: boolean; frecuenciaDias?: 7 | 15 }): Promise<AnsesCarpeta> {
+	const res = await axios.patch(`${API}/api/previsional/anses/folder/${folderId}`, cambios);
+	return res.data.data;
+}
+
+/** Reemplaza la clave (por ejemplo, después de que ANSES la rechazó). */
+export async function actualizarClaveAnses(folderId: string, clave: string): Promise<AnsesCarpeta> {
+	const res = await axios.put(`${API}/api/previsional/anses/folder/${folderId}/clave`, { clave });
+	return res.data.data;
+}
+
+/** Pide una lectura completa (expedientes, archivos, historia laboral). Tiene un tope por carpeta. */
+export async function pedirLecturaAnses(folderId: string): Promise<AnsesCarpeta> {
+	const res = await axios.post(`${API}/api/previsional/anses/folder/${folderId}/reconsulta`);
+	return res.data.data;
+}
+
+/** Cuánto ocupa lo leído y si entra en el almacenamiento del plan (`limiteBytes` null = sin límite). */
+export interface AnsesDesvincularPrevia {
+	bytes: number;
+	archivos: number;
+	usadoBytes: number;
+	limiteBytes: number | null;
+	entra: boolean;
+}
+
+export async function getAnsesDesvincularPrevia(folderId: string): Promise<AnsesDesvincularPrevia> {
+	const res = await axios.get(`${API}/api/previsional/anses/folder/${folderId}/desvincular`);
+	return res.data.data;
+}
+
+/**
+ * Desvincula Mi ANSES: borra la clave y corta el seguimiento. Con `conservar` lo leído queda en la carpeta y cuenta
+ * contra el almacenamiento del plan (devuelve la carpeta en modo desvinculado); sin él se borra todo (devuelve null).
+ */
+export async function desvincularAnses(folderId: string, conservar: boolean): Promise<AnsesCarpeta | null> {
+	const res = await axios.post(`${API}/api/previsional/anses/folder/${folderId}/desvincular`, { conservar });
+	return res.data.data || null;
+}
+
+/** Enlace temporal (5 minutos) a un archivo digital del expediente. */
+export async function getAnsesArchivoUrl(folderId: string, idPortal: string): Promise<string> {
+	const res = await axios.get(`${API}/api/previsional/anses/folder/${folderId}/archivos/${encodeURIComponent(idPortal)}`);
+	return res.data.url;
+}
+
+/** Un recibo: conceptos, totales y enlace temporal (5 minutos) a su PDF. */
+export async function getAnsesRecibo(folderId: string, nroBenef: string, periodo: string): Promise<AnsesReciboDetalle> {
+	const res = await axios.get(`${API}/api/previsional/anses/folder/${folderId}/recibos/${encodeURIComponent(nroBenef)}/${periodo}`);
+	return { ...res.data.data, url: res.data.url || null };
+}
+
+// ── Trámites de ANSES cargados a mano (cualquier plan; conviven con lo leído de Mi ANSES) ──────────────────────
+
+export type AnsesSituacion = "en_curso" | "favorable" | "desfavorable" | "cerrado";
+
+export interface AnsesManualArchivo {
+	_id: string;
+	fileName: string;
+	contentType: string;
+	size: number;
+	uploadedAt?: string;
+}
+
+export interface AnsesManualTramite {
+	_id: string;
+	clase: "expediente" | "beneficio";
+	nroBenef: string;
+	notas: string;
+	archivos: AnsesManualArchivo[];
+	// Expediente
+	numero?: string;
+	tramite?: string;
+	estadoTexto?: string;
+	oficina?: string;
+	fechaAlta?: string | null;
+	fechaEstado?: string | null;
+	fechaResolucion?: string | null;
+	situacion?: AnsesSituacion;
+	// Beneficio
+	tipo?: string;
+	titular?: string;
+	apoderado?: string;
+}
+
+export interface AnsesManualDatos {
+	expedientes: AnsesManualTramite[];
+	beneficios: AnsesManualTramite[];
+}
+
+export type AnsesManualCampos = Partial<Omit<AnsesManualTramite, "_id" | "archivos">> & { clase: "expediente" | "beneficio" };
+
+const manualUrl = (folderId: string) => `${API}/api/previsional/anses/folder/${folderId}/manual`;
+
+export async function getAnsesManual(folderId: string): Promise<AnsesManualDatos> {
+	const res = await axios.get(manualUrl(folderId));
+	return res.data?.data || { expedientes: [], beneficios: [] };
+}
+
+export async function crearAnsesManual(folderId: string, campos: AnsesManualCampos): Promise<AnsesManualTramite> {
+	return (await axios.post(manualUrl(folderId), campos)).data.tramite;
+}
+
+export async function editarAnsesManual(folderId: string, tramiteId: string, campos: AnsesManualCampos): Promise<AnsesManualTramite> {
+	return (await axios.put(`${manualUrl(folderId)}/${tramiteId}`, campos)).data.tramite;
+}
+
+export async function borrarAnsesManual(folderId: string, tramiteId: string): Promise<void> {
+	await axios.delete(`${manualUrl(folderId)}/${tramiteId}`);
+}
+
+export async function subirArchivoAnsesManual(folderId: string, tramiteId: string, file: File): Promise<AnsesManualArchivo> {
+	const form = new FormData();
+	form.append("file", file);
+	return (await axios.post(`${manualUrl(folderId)}/${tramiteId}/archivos`, form)).data.archivo;
+}
+
+export async function borrarArchivoAnsesManual(folderId: string, tramiteId: string, archivoId: string): Promise<void> {
+	await axios.delete(`${manualUrl(folderId)}/${tramiteId}/archivos/${archivoId}`);
+}
