@@ -156,16 +156,18 @@ const isVisibleInCurrentEnv = (visibility: string | undefined, currentEnv: strin
 /**
  * Computa las filas del teaser tomando los valores del API plan.
  * Para resources: usa el `limit` numérico. Para features: usa el flag `enabled`.
- * Si una fila no encuentra su resource/feature en el API → devuelve `null` para
- * que el caller pueda hacer fallback al hardcodeo.
+ * Una fila cuyo resource/feature no viene en el API (el hub saca las ocultas con
+ * visibility "none" desde el panel) o no es visible en el entorno se saltea: lo que
+ * se ofrece lo decide la base. Solo si el plan no trae ninguna fila → `null`, para
+ * que el caller haga fallback al respaldo.
  */
-const computeRowsFromApiPlan = (apiPlan: ApiPlan, currentEnv: string): PlanRow[] | null => {
+export const computeRowsFromApiPlan = (apiPlan: ApiPlan, currentEnv: string): PlanRow[] | null => {
 	const rows: PlanRow[] = [];
 
 	for (const def of TEASER_ROWS) {
 		if (def.kind === "resource") {
 			const rl = apiPlan.resourceLimits.find((r) => r.name === def.resourceName);
-			if (!rl || !isVisibleInCurrentEnv(rl.visibility, currentEnv)) return null;
+			if (!rl || !isVisibleInCurrentEnv(rl.visibility, currentEnv)) continue;
 			rows.push({
 				label: def.format(rl.limit),
 				// limit negativo = ilimitado (habilitado); 0 = no incluido
@@ -173,7 +175,7 @@ const computeRowsFromApiPlan = (apiPlan: ApiPlan, currentEnv: string): PlanRow[]
 			});
 		} else {
 			const feat = apiPlan.features.find((f: PlanFeature) => f.name === def.featureName);
-			if (!feat || !isVisibleInCurrentEnv(feat.visibility, currentEnv)) return null;
+			if (!feat || !isVisibleInCurrentEnv(feat.visibility, currentEnv)) continue;
 			rows.push({
 				label: def.label,
 				enabled: Boolean(feat.enabled),
@@ -181,7 +183,7 @@ const computeRowsFromApiPlan = (apiPlan: ApiPlan, currentEnv: string): PlanRow[]
 		}
 	}
 
-	return rows;
+	return rows.length ? rows : null;
 };
 
 // Fallback estático para mostrar antes de que cargue el API (o si falla).
@@ -200,7 +202,7 @@ const PLAN_DEFAULTS: Plan[] = PLAN_META.map((meta) => {
 		...meta,
 		price: formatPriceShort(respaldo.pricingInfo.basePrice),
 		priceSuffix: isFree ? "Para siempre" : billingSuffixShort(respaldo.pricingInfo.billingPeriod),
-		// En el respaldo todo es visibility "all": el entorno no cambia el resultado.
+		// El respaldo copia la visibilidad de planconfigs (p. ej. el retroactivo, oculto): se filtra igual que la respuesta real.
 		rows: computeRowsFromApiPlan(respaldo, "production") ?? [],
 	};
 });

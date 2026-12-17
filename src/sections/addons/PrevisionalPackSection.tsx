@@ -23,7 +23,10 @@ export const PREVISIONAL_PACK_NAME = "Pack Previsional";
 
 export const isPrevisionalPackVisible = (pack: AnsesPack | null) => !!pack && (pack.activo || pack.enVenta);
 
+// Respaldo si el hub no manda el contenido del pack (se edita en el panel admin: Credenciales → Mi ANSES → Oferta del pack).
+const SUBTITULO_RESPALDO = "Mi ANSES de tus clientes y cálculos previsionales";
 const BENEFICIOS = [
+	"Cálculos de haber de caja, haber reajustado y retroactivo",
 	"Expedientes administrativos de ANSES con sus archivos digitales",
 	"Historia laboral y beneficios de cada cliente",
 	"Recibos de haberes mes a mes, con su PDF",
@@ -64,6 +67,8 @@ const PrevisionalPackSection = () => {
 	const publico = addons.find((a) => String(a.key) === "previsional_pack");
 	const precio = publico?.priceMonthly != null ? formatMonthlyPrice(publico.priceMonthly, publico.currency) : null;
 	const porBloque = pack.clientesPorBloque;
+	const SUBTITULO = publico?.subtitle || SUBTITULO_RESPALDO;
+	const incluye = publico?.incluye?.length ? publico.incluye : BENEFICIOS;
 	const b = pack.bloques;
 	const totalBloques = b?.total ?? Math.round(pack.maxClientes / (porBloque || 1));
 	const origen = !b
@@ -78,12 +83,7 @@ const PrevisionalPackSection = () => {
 
 	return (
 		<Box data-testid="previsional-pack-section" sx={{ minWidth: 0 }}>
-			<McpSectionShell
-				eyebrow="Add-on"
-				title={PREVISIONAL_PACK_NAME}
-				subtitle="Mi ANSES de tus clientes y cálculos previsionales"
-				icon={<SecurityUser size={18} variant="Bulk" />}
-			>
+			<McpSectionShell eyebrow="Add-on" title={PREVISIONAL_PACK_NAME} subtitle={SUBTITULO} icon={<SecurityUser size={18} variant="Bulk" />}>
 				{/* Misma estructura que el panel de Conectores de IA (McpAddonCard variant="panel"). */}
 				<Stack spacing={1.75} data-testid="previsional-pack">
 					<Stack direction="row" spacing={1.5} alignItems="center">
@@ -103,7 +103,7 @@ const PrevisionalPackSection = () => {
 							component="ul"
 							sx={{ m: 0, p: 0, listStyle: "none", display: "grid", gap: 0.75, columnGap: 2, gridTemplateColumns: "1fr" }}
 						>
-							{BENEFICIOS.map((t) => (
+							{incluye.map((t) => (
 								<Stack key={t} component="li" direction="row" spacing={0.75} alignItems="flex-start">
 									<TickCircle size={15} variant="Bulk" color={BRAND_BLUE} style={{ flexShrink: 0, marginTop: 2 }} />
 									<Typography variant="body2" color="text.secondary">

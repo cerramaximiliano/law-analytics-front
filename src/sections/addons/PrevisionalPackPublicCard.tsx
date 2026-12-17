@@ -19,7 +19,10 @@ const BRAND_BLUE = "#3A7BFF";
 export const PREVISIONAL_PACK_ANCHOR = "pack-previsional";
 const RUTA_SUSCRIPCION = "/apps/profiles/account/subscription";
 
+// Respaldo si el hub no manda el contenido del pack (se edita en el panel admin: Credenciales → Mi ANSES → Oferta del pack).
+const SUBTITULO_RESPALDO = "Mi ANSES de tus clientes y cálculos previsionales";
 const BENEFICIOS = [
+	"Cálculos de haber de caja, haber reajustado y retroactivo",
 	"Expedientes administrativos de ANSES con sus archivos digitales",
 	"Historia laboral y beneficios de cada cliente",
 	"Recibos de haberes mes a mes, con su PDF",
@@ -36,15 +39,12 @@ const PrevisionalPackPublicCard = () => {
 
 	const precio = formatMonthlyPrice(pack.priceMonthly, pack.currency);
 	const porBloque = (pack.block as { clientesAnses?: number } | undefined)?.clientesAnses;
+	const SUBTITULO = pack.subtitle || SUBTITULO_RESPALDO;
+	const incluye = pack.incluye?.length ? pack.incluye : BENEFICIOS;
 
 	return (
 		<Box id={PREVISIONAL_PACK_ANCHOR} data-testid="previsional-pack-publico" sx={{ scrollMarginTop: 96, minWidth: 0 }}>
-			<McpSectionShell
-				eyebrow="Add-on"
-				title="Pack Previsional"
-				subtitle="Mi ANSES de tus clientes y cálculos previsionales"
-				icon={<SecurityUser size={18} variant="Bulk" />}
-			>
+			<McpSectionShell eyebrow="Add-on" title="Pack Previsional" subtitle={SUBTITULO} icon={<SecurityUser size={18} variant="Bulk" />}>
 				<Stack spacing={1.75}>
 					<Stack direction="row" spacing={1.5} alignItems="center">
 						<Box sx={{ minWidth: 0, flex: 1 }}>
@@ -70,7 +70,7 @@ const PrevisionalPackPublicCard = () => {
 							gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
 						}}
 					>
-						{BENEFICIOS.map((t) => (
+						{incluye.map((t) => (
 							<Stack key={t} component="li" direction="row" spacing={0.75} alignItems="flex-start">
 								<TickCircle size={15} variant="Bulk" color={BRAND_BLUE} style={{ flexShrink: 0, marginTop: 2 }} />
 								<Typography variant="body2" color="text.secondary">
