@@ -515,7 +515,7 @@ const ManagementContent = () => {
 					<Box display="flex" alignItems="center">
 						<DocumentText size={20} style={{ marginRight: "8px", color: theme.palette.info.main }} />
 						<Typography>
-							<strong>Exportar CSV:</strong> Exporta la lista de carpetas como archivo CSV para su uso en otras aplicaciones
+							<strong>Exportar:</strong> Descarga la lista de carpetas en Excel, CSV o PDF, con los filtros y las columnas visibles
 						</Typography>
 					</Box>
 				</Stack>
@@ -665,7 +665,9 @@ const SeguimientoContent = () => (
 			</Punto>
 			<Punto titulo="Agregale un vencimiento">
 				El botón «Vence» calcula el plazo en días hábiles o corridos, o te deja elegir la fecha, y lo lleva a la agenda. También podés
-				agregarlo después desde el ícono de calendario de cualquier fila.
+				agregarlo después desde el ícono de calendario de cualquier fila. Si tildás «Con plazo de gracia», suma las primeras horas del día
+				hábil siguiente (las dos primeras en la justicia nacional) y la agenda muestra ese día y esa franja: sirve para saber hasta cuándo
+				puede presentar la otra parte.
 			</Punto>
 			<Punto titulo="Corregí después">
 				Con un clic en la letra de la anotación le cambiás la categoría (por ejemplo, un pendiente que ya se cumplió). Desde el menú de la
@@ -688,6 +690,21 @@ const SeguimientoContent = () => (
 			<Punto titulo="Quién las ve y quién las quita">
 				Por defecto una fijada la ve todo el que accede a la carpeta, la fija cualquiera que pueda editarla y la quitan el titular y los
 				administradores. Cada estudio puede cambiarlo; se explica en «Etiquetas y Categorías de Anotaciones».
+			</Punto>
+		</Bloque>
+
+		<Bloque titulo="Situación del expediente (PJN)">
+			<Punto titulo="Qué muestra">
+				La situación que informa el portal (a despacho, en letra, etc.), aunque no haya un movimiento nuevo. Así no hace falta anotarla a
+				mano en cada carpeta.
+			</Punto>
+			<Punto titulo="Dos opciones, apagadas por defecto">
+				«Mostrar la situación del expediente arriba»: un aviso con la situación actual y desde cuándo. «Mostrar los cambios de situación en
+				la lista»: cada pase a despacho o a letra como una fila, junto a los movimientos; los pases a despacho se destacan en ámbar.
+			</Punto>
+			<Punto titulo="Dónde se eligen">
+				En Mis Carpetas, menú de más opciones → «Etiquetas y categorías», al final («Tus preferencias»). Son de cada persona: valen para
+				todas sus carpetas y no cambian lo que ven los demás integrantes. Cualquier rol las puede elegir, también un lector.
 			</Punto>
 		</Bloque>
 
@@ -790,8 +807,8 @@ const EtiquetasTiposContent = () => (
 				En la solapa Seguimiento de la carpeta, con el botón «Cambiar» al lado de Etiquetas. Una carpeta puede tener varias.
 			</Punto>
 			<Punto titulo="Cómo se usan">
-				En Mis Carpetas, el filtro «Etiqueta» deja solo las carpetas que la tienen, y la columna «Etiquetas» las muestra. Ese listado se
-				puede exportar.
+				En Mis Carpetas, el filtro «Etiqueta» deja solo las carpetas que la tienen, y la columna «Etiquetas» las muestra. Podés tildar más
+				de una a la vez: aparecen las carpetas que tienen cualquiera de las elegidas. Ese listado se puede exportar.
 			</Punto>
 		</Bloque>
 
@@ -980,7 +997,7 @@ const PracticalTipsContent = () => {
 					</Box>
 					<Box display="flex" alignItems="center">
 						<DocumentText size={20} style={{ marginRight: "8px", color: theme.palette.success.main }} />
-						<Typography>Exporta regularmente tus carpetas a CSV como respaldo adicional o para compartir con colaboradores</Typography>
+						<Typography>Exporta regularmente tus carpetas a Excel como respaldo adicional o para compartir con colaboradores</Typography>
 					</Box>
 					<Box display="flex" alignItems="center">
 						<DocumentUpload size={20} style={{ marginRight: "8px", color: theme.palette.success.main }} />

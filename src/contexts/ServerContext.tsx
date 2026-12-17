@@ -451,6 +451,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 							limitInfo: responseData.limitInfo,
 							featureInfo: featureInfo,
 							upgradeRequired: responseData.upgradeRequired || true,
+							addon: responseData.addon,
 						});
 
 						// 1. Primero capturamos todos los diálogos abiertos en este momento
@@ -887,6 +888,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 						limitInfo={limitErrorData.limitInfo}
 						featureInfo={limitErrorData.featureInfo}
 						upgradeRequired={limitErrorData.upgradeRequired}
+						addon={limitErrorData.addon}
 					/>
 				</Suspense>
 			)}

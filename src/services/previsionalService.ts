@@ -10,6 +10,8 @@ dayjs.extend(customParseFormat);
 export interface CriterioMovilidad {
 	indiceMovilidad: string;
 	fechaDesde: string;
+	/** Porcentaje del criterio cuando lo lleva (aumento de marzo de 2018). */
+	porcentaje?: number;
 }
 
 /** Tipo descriptivo del pago a cuenta: no cambia la imputación, sólo cómo se muestra en el resultado y el PDF. */
@@ -46,6 +48,16 @@ export const PISOS_PERCIBIDO: { value: PisoPercibido; label: string }[] = [
 /** Cómo se carga cualquier haber del retroactivo: el motor lo lleva al mínimo y suma la bonificación por zona austral. */
 export const AYUDA_HABER_PURO =
 	"Haber puro (PBU + PC + PAP), sin el complemento al mínimo ni la bonificación por zona austral: el mínimo y la bonificación se calculan solos cada mes.";
+/**
+ * La ayuda del campo según la prestación: el retiro por invalidez y la pensión directa (art. 97) son un haber único, sin
+ * PBU, PC ni PAP; se cargan igual, sin el complemento al mínimo ni la zona austral.
+ */
+export const ayudaHaberPuro = (prestacion?: string) =>
+	prestacion === "retiro_invalidez" || prestacion === "pension_directa"
+		? `Haber ${prestacion === "retiro_invalidez" ? "del retiro" : "de la pensión"} (art. 97: ${
+				prestacion === "retiro_invalidez" ? "70 % del ingreso base" : "su porcentaje de la prestación de referencia"
+		  }), sin el complemento al mínimo ni la bonificación por zona austral: el mínimo y la bonificación se calculan solos cada mes.`
+		: AYUDA_HABER_PURO;
 /** Cuándo corresponde el piso del 82 % del SMVyM. */
 export const AYUDA_PISO_82 =
 	"Con 30 años de aportes sin moratoria corresponde además el mínimo del 82 % del SMVyM (ley 27.426): elegí esa opción. Con moratoria, no.";
@@ -71,8 +83,11 @@ export const TRATAMIENTOS_BONO: { value: TratamientoBono; label: string }[] = [
 	{ value: "integrado", label: "Sumados al haber, con SAC y obra social (como BlueCorp)" },
 ];
 
-/** Catálogo del paso «Movilidad» (patrones y criterios por período) que administra el panel. */
-export async function obtenerCatalogoMovilidad(): Promise<{ criterios: unknown[]; patrones: unknown[] }> {
+/**
+ * Catálogo del paso «Movilidad» del asistente (patrones y criterios por período) que administra el panel. No confundir con
+ * `obtenerCatalogoMovilidad`, que trae los fallos de BlueCorp y todos los criterios del motor para el haber reajustado.
+ */
+export async function obtenerCatalogoAsistente(): Promise<{ criterios: unknown[]; patrones: unknown[] }> {
 	const { data } = await axios.get("/api/previsional/catalogo-ui");
 	if (!data || data.success === false || !Array.isArray(data.criterios) || !Array.isArray(data.patrones))
 		throw new Error("Catálogo de movilidad no disponible");
@@ -115,6 +130,55 @@ export const INDICES_MOVILIDAD = [
 ];
 
 const NOMBRE_INDICE_MOVILIDAD: Record<string, string> = Object.fromEntries(INDICES_MOVILIDAD.map((i) => [i.value, i.label]));
+
+/** Tramo de un fallo de movilidad del catálogo: criterio del motor y mes en que termina (AAAA-MM; sin `hasta`, abierto). */
+export interface TramoFalloMovilidad {
+	indiceMovilidad: string;
+	hasta?: string;
+	porcentaje?: number;
+}
+
+/** Fallo de movilidad del catálogo (los de BlueCorp, comunes al retroactivo y al haber reajustado). */
+export interface FalloMovilidad {
+	id: string;
+	nombre: string;
+	tribunal: string | null;
+	soportado: boolean;
+	/** Es uno de los patrones del asistente del retroactivo (allí se muestra como tarjeta, no en el buscador). */
+	destacado?: boolean;
+	tramos: TramoFalloMovilidad[];
+}
+
+export interface CatalogoMovilidad {
+	criterios: { value: string; label: string }[];
+	fallos: FalloMovilidad[];
+}
+
+let catalogoMovilidadCache: Promise<CatalogoMovilidad> | null = null;
+
+/**
+ * Pautas de movilidad del hub (GET /api/previsional/movilidad/catalogo), las mismas para el retroactivo y el haber
+ * reajustado: solo los fallos y los índices que el panel de administración tiene habilitados. Se pide una vez por sesión.
+ */
+export function obtenerCatalogoMovilidad(): Promise<CatalogoMovilidad> {
+	if (!catalogoMovilidadCache)
+		catalogoMovilidadCache = Promise.resolve()
+			.then(() => axios.get("/api/previsional/movilidad/catalogo"))
+			.then(({ data }) => {
+				const c: CatalogoMovilidad = { criterios: data.criterios || [], fallos: data.fallos || [] };
+				// los criterios que la lista fija no nombra toman el nombre del motor (pantalla y PDF); `nombres` trae también
+				// los que el panel tiene apagados, por si un cálculo guardado usa alguno
+				for (const x of c.criterios) if (!NOMBRE_INDICE_MOVILIDAD[x.value]) NOMBRE_INDICE_MOVILIDAD[x.value] = x.label;
+				for (const [value, label] of Object.entries((data.nombres || {}) as Record<string, string>))
+					if (!NOMBRE_INDICE_MOVILIDAD[value]) NOMBRE_INDICE_MOVILIDAD[value] = label;
+				return c;
+			})
+			.catch((e) => {
+				catalogoMovilidadCache = null;
+				throw e;
+			});
+	return catalogoMovilidadCache;
+}
 
 /** Nombre de un índice de movilidad; si el código no se conoce, se devuelve tal cual. */
 export const nombreIndiceMovilidad = (codigo?: string): string => (codigo && NOMBRE_INDICE_MOVILIDAD[codigo]) || codigo || "-";
@@ -228,6 +292,8 @@ export interface RetroactivoInput {
 	noInferiorAlPercibido?: boolean;
 	hasta?: string;
 	consolidacion: string;
+	/** Pensión: porcentaje del haber cargado y cambios por bajas de copartícipes (`desde` AAAA-MM: primer mes con el porcentaje nuevo). */
+	coparticipes?: { porcentajeInicial: number; cambios: { desde: string; porcentaje: number }[] };
 	percibido: {
 		importe: number;
 		fecha: string;
@@ -246,7 +312,10 @@ export interface RetroactivoInput {
 		criterios: CriterioMovilidad[];
 		pension?: { fecha: string; porcentaje: number } | null;
 		piso?: PisoPercibido;
+		/** Saltos multiplicativos del haber en un mes (los arma el haber reajustado). */
+		pasos?: { periodo: string; factor: number }[];
 	};
+	confiscatoriedad?: { criterio: string; desde?: string; hasta?: string } | null;
 	zonaAustral?: boolean;
 	tope?: {
 		tipo: TipoTope;
@@ -393,6 +462,52 @@ function periodosExtra(values: any): { desde?: string; hasta?: string }[] {
 		.map((x: any) => ({ desde: aISO(x.desde) || undefined, hasta: aISO(x.hasta) || undefined }));
 }
 
+/** Cambios en los copartícipes de la pensión cargados en el wizard (solo los completos). */
+export function coparticipesDe(values: any): RetroactivoInput["coparticipes"] | undefined {
+	if (values.prestacion !== "pension_directa" && values.prestacion !== "pension_derivada") return undefined;
+	const cambios = (values.coparticipesCambios || [])
+		.map((x: any) => ({ desde: aISO(x?.desde).slice(0, 7), porcentaje: numero(x?.porcentaje) }))
+		.filter((x: any) => /^\d{4}-\d{2}$/.test(x.desde) && x.porcentaje > 0);
+	if (!cambios.length) return undefined;
+	return { porcentajeInicial: numero(values.coparticipesInicial), cambios };
+}
+
+/** Renglón «Cambios en los copartícipes» de la planilla: «100 %; 90 % desde 02/2014; 70 % desde 09/2018». */
+export function textoCoparticipes(c: RetroactivoInput["coparticipes"] | undefined | null): string | null {
+	if (!c || !Array.isArray(c.cambios) || !c.cambios.length) return null;
+	const pct = (n: number) => `${String(Number(n)).replace(".", ",")} %`;
+	const cambios = [...c.cambios].sort((a, b) => (a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0));
+	return [pct(c.porcentajeInicial), ...cambios.map((x) => `${pct(x.porcentaje)} desde ${x.desde.slice(5, 7)}/${x.desde.slice(0, 4)}`)].join(
+		"; ",
+	);
+}
+
+/**
+ * Errores de carga de los cambios en los copartícipes, por campo del formulario (vacío si está todo bien). Los renglones
+ * sin ningún dato no cuentan.
+ */
+export function erroresCoparticipes(values: any): Record<string, string> {
+	const e: Record<string, string> = {};
+	if (values.prestacion !== "pension_directa" && values.prestacion !== "pension_derivada") return e;
+	const cambios: any[] = values.coparticipesCambios || [];
+	const pctValido = (v: unknown) => numero(v) > 0 && numero(v) <= 100;
+	const meses = new Set<string>();
+	let alguno = false;
+	cambios.forEach((x, i) => {
+		const vacio = !x?.desde && (x?.porcentaje === "" || x?.porcentaje === null || x?.porcentaje === undefined);
+		if (vacio) return;
+		alguno = true;
+		const mes = aISO(x?.desde).slice(0, 7);
+		if (!/^\d{4}-\d{2}$/.test(mes)) e[`coparticipesCambios[${i}].desde`] = "Ingresá el primer mes con el porcentaje nuevo";
+		else if (meses.has(mes)) e[`coparticipesCambios[${i}].desde`] = "Ya hay un cambio cargado en ese mes";
+		else meses.add(mes);
+		if (!pctValido(x?.porcentaje)) e[`coparticipesCambios[${i}].porcentaje`] = "Ingresá un porcentaje entre 0 y 100";
+	});
+	if (alguno && !pctValido(values.coparticipesInicial))
+		e.coparticipesInicial = "Ingresá el porcentaje de los haberes cargados (entre 0 y 100)";
+	return e;
+}
+
 /** Arma el input del motor a partir de los valores del wizard. */
 export function armarInputRetroactivo(values: any): RetroactivoInput {
 	const fechaPercibido = aISO(values.haberPagadoAl);
@@ -422,10 +537,19 @@ export function armarInputRetroactivo(values: any): RetroactivoInput {
 			moneda: monedaMotor(values.monedaReclamado),
 			criterios: (values.criteriosMovilidad || [])
 				.filter((c: CriterioMovilidad) => c && c.indiceMovilidad && c.fechaDesde)
-				.map((c: CriterioMovilidad) => ({ indiceMovilidad: c.indiceMovilidad, fechaDesde: aISO(c.fechaDesde) })),
+				.map((c: CriterioMovilidad) => ({
+					indiceMovilidad: c.indiceMovilidad,
+					fechaDesde: aISO(c.fechaDesde),
+					...(c.porcentaje !== undefined && c.porcentaje !== null ? { porcentaje: Number(c.porcentaje) } : {}),
+				})),
 			pension: values.pensionFecha && pct > 0 ? { fecha: aISO(values.pensionFecha), porcentaje: pct } : null,
 			piso: pisoNormalizado(values.pisoReclamado),
+			// saltos del haber reajustado que vienen del cálculo encadenado (PAP al 1,5 % en 7/2007, zona austral en 10/2008)
+			...(Array.isArray(values.reclamadoPasos) && values.reclamadoPasos.length ? { pasos: values.reclamadoPasos } : {}),
 		},
+		// confiscatoriedad admitida (criterio del catálogo del haber reajustado)
+		...(values.confiscatoriedad ? { confiscatoriedad: { criterio: String(values.confiscatoriedad) } } : {}),
+		...(coparticipesDe(values) ? { coparticipes: coparticipesDe(values) } : {}),
 		zonaAustral: !!values.zonaAustral,
 		tope: {
 			tipo: values.tipoTope || "no",

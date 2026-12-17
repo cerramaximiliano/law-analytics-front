@@ -34,6 +34,8 @@ interface ResultadoCalculoProps {
 	onGuardado?: (modo: "actualizado" | "nuevo") => void;
 }
 
+export const AVISO_PLAN_GUARDAR = "Para guardar el cálculo necesitás un plan Estándar, Pro o Premium.";
+
 const money = (v: number | null | undefined) =>
 	v === null || v === undefined
 		? "—"
@@ -46,7 +48,11 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 	const navigate = useNavigate();
 	const user = useSelector((state: any) => state.auth.user);
 	const { getRequestHeaders } = useTeam();
-	const { subscription } = useSubscription();
+	const { subscription, hasFeatureLocal } = useSubscription();
+	// Guardar exige el mismo plan que calcular (feature calculoPrevisional): sin él, el aviso de plan en lugar de un error.
+	// Sin suscripción cargada no se bloquea acá: decide el hub (403 con upgradeRequired)
+	const sinAcceso = !!subscription && !hasFeatureLocal("calculoPrevisional");
+	const [planRequerido, setPlanRequerido] = useState<"modal" | null>(null);
 	const [verDetalle, setVerDetalle] = useState(false);
 	const [guardando, setGuardando] = useState<"nuevo" | "cambios" | null>(null);
 	const [guardado, setGuardado] = useState(false);
@@ -128,9 +134,17 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 		formulario: values,
 	});
 
+	// Cadena previsional (haber de caja → haber de reajuste → retroactivo): si el haber vino de un cálculo guardado,
+	// el retroactivo guarda de cuál; el hub valida que sea del mismo dueño y completa las etapas.
+	const origenId: string | null = values.cadenaOrigen?.calculatorId || null;
+	const cadena = origenId ? { cadenaPrevisional: { origenRef: origenId } } : {};
+	// Al editar se manda siempre: si el retroactivo se desvinculó del haber de caja, el vínculo guardado se suelta
+	const cadenaEdicion = { cadenaPrevisional: { origenRef: origenId } };
+
 	const guardar = async () => {
 		const userId = user?._id || user?.id;
 		if (!userId) return enqueueSnackbar("No se encontró el usuario", { variant: "error" });
+		if (sinAcceso) return setPlanRequerido("modal");
 		setGuardando("nuevo");
 		const res: any = await dispatch(
 			addCalculator(
@@ -145,6 +159,7 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 					interest: r.totales.intereses,
 					user: reclamante || user?.name || "Usuario",
 					...(values.folderId ? { folderId: values.folderId, folderName: values.folderName } : {}),
+					...cadena,
 					variables: armarVariables(),
 				} as any,
 				{ headers: getRequestHeaders() },
@@ -159,11 +174,14 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 		} else if (res?.status === 403 && res?.limitInfo) {
 			// Límite de cálculos del plan: el hub lo rechaza en el POST
 			setLimite({ message: res.error || "Alcanzaste el límite de cálculos de tu plan.", limitInfo: res.limitInfo });
+		} else if (res?.status === 403 && res?.upgradeRequired) {
+			// sin el plan: el aviso de plan ya lo abre el interceptor global de la sesión (ServerContext); acá no se suma otro
 		} else enqueueSnackbar(res?.error || "No se pudo guardar el cálculo", { variant: "error" });
 	};
 
 	const guardarCambios = async () => {
 		if (!enEdicion) return;
+		if (sinAcceso) return setPlanRequerido("modal");
 		setGuardando("cambios");
 		const res: any = await dispatch(
 			updateCalculator(enEdicion.id, {
@@ -173,6 +191,7 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 				user: reclamante || user?.name || "Usuario",
 				folderId: values.folderId || null,
 				folderName: values.folderId ? values.folderName || null : null,
+				...cadenaEdicion,
 				variables: armarVariables(),
 			} as any),
 		);
@@ -181,6 +200,8 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 			setGuardado(true);
 			enqueueSnackbar("Cálculo actualizado", { variant: "success" });
 			onGuardado?.("actualizado");
+		} else if (res?.status === 403 && res?.upgradeRequired) {
+			// sin el plan: el aviso de plan ya lo abre el interceptor global de la sesión (ServerContext); acá no se suma otro
 		} else enqueueSnackbar(res?.error || "No se pudieron guardar los cambios", { variant: "error" });
 	};
 
@@ -354,6 +375,17 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 				)}
 			</Stack>
 
+			<LimitErrorModal
+				open={planRequerido === "modal"}
+				onClose={() => setPlanRequerido(null)}
+				message={AVISO_PLAN_GUARDAR}
+				featureInfo={{
+					feature: "Retroactivo previsional",
+					plan: subscription?.plan || "free",
+					availableIn: ["standard", "pro", "premium"],
+				}}
+				upgradeRequired={true}
+			/>
 			<LimitErrorModal
 				open={!!limite}
 				onClose={() => setLimite(null)}

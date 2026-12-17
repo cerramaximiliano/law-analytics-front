@@ -1,6 +1,7 @@
 import React, { Component, ErrorInfo, ReactNode } from "react";
 import { Box, Button, Card, Typography, Stack } from "@mui/material";
 import { Warning2 } from "iconsax-react";
+import { reportClientError } from "utils/reportClientError";
 
 interface Props {
 	children: ReactNode;
@@ -32,6 +33,9 @@ class ErrorBoundary extends Component<Props, State> {
 		if (this.props.onError) {
 			this.props.onError(error, errorInfo);
 		}
+
+		// Aviso al hub: queda como incidente «Error de pantalla» en el panel admin.
+		reportClientError(error, errorInfo.componentStack);
 
 		// Enviar a servicio de monitoreo (ej: Sentry)
 		if (typeof window !== "undefined" && (window as any).Sentry) {

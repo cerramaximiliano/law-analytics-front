@@ -259,7 +259,7 @@ const ContactProfileModal: React.FC<ContactProfileModalProps> = ({ open, onClose
 				</Box>
 
 				{/* Additional info */}
-				{(contact.activity || contact.company || contact.nationality) && (
+				{(contact.activity || contact.company || contact.nationality || contact.birthDate || contact.notes) && (
 					<Box
 						sx={{
 							mt: 2,
@@ -317,6 +317,32 @@ const ContactProfileModal: React.FC<ContactProfileModalProps> = ({ open, onClose
 									</Typography>
 									<Typography sx={{ fontSize: "0.82rem", fontWeight: 500, color: "text.primary", letterSpacing: "-0.005em" }}>
 										{contact.nationality}
+									</Typography>
+								</Stack>
+							)}
+							{contact.birthDate && (
+								<Stack direction="row" spacing={1} alignItems="baseline">
+									<Typography
+										sx={{ fontSize: "0.7rem", fontWeight: 600, color: "text.secondary", letterSpacing: "-0.005em", minWidth: 90 }}
+									>
+										Nacimiento
+									</Typography>
+									<Typography sx={{ fontSize: "0.82rem", fontWeight: 500, color: "text.primary", letterSpacing: "-0.005em" }}>
+										{contact.birthDate}
+									</Typography>
+								</Stack>
+							)}
+							{contact.notes && (
+								<Stack direction="row" spacing={1} alignItems="baseline">
+									<Typography
+										sx={{ fontSize: "0.7rem", fontWeight: 600, color: "text.secondary", letterSpacing: "-0.005em", minWidth: 90 }}
+									>
+										Notas
+									</Typography>
+									<Typography
+										sx={{ fontSize: "0.82rem", fontWeight: 500, color: "text.primary", letterSpacing: "-0.005em", whiteSpace: "pre-wrap" }}
+									>
+										{contact.notes}
 									</Typography>
 								</Stack>
 							)}

@@ -4,6 +4,17 @@ import { Dispatch } from "redux";
 import { Contact, ContactState, Action } from "types/contact";
 import { incrementUserStat, updateUserStorage } from "./userStats";
 import { trackActivity, inferSource } from "utils/productAnalytics";
+
+/**
+ * Campos que trae el listado. Incluye todos los del formulario de edición: el formulario se llena con el contacto del
+ * listado, y lo que no venga se muestra vacío y, en «representado» y el representante legal, se guardaba vacío (16/12/2026).
+ */
+export const CAMPOS_LISTA = [
+	"_id,name,lastName,email,phone,phoneCodArea,phoneCelular,role,type,address,city,state,zipCode,company,status",
+	"nationality,document,cuit,activity,fiscal,birthDate,notes",
+	"representado,tipoRepresentacion,representanteLegal",
+	"folderIds,importSource,importInfo,intervinienteRef",
+].join(",");
 // action types
 const ADD_CONTACT = "ADD_CONTACT";
 const GET_CONTACTS_BY_USER = "GET_CONTACTS_BY_USER";
@@ -336,9 +347,7 @@ export const getContactsByUserId =
 			}
 
 			dispatch({ type: SET_CONTACT_LOADING });
-			// Campos optimizados para listas y vistas resumidas
-			const fields =
-				"_id,name,lastName,email,phone,role,type,address,city,state,zipCode,company,status,folderIds,importSource,intervinienteRef";
+			const fields = CAMPOS_LISTA;
 			const params: Record<string, string> = { fields };
 
 			// Si se solicita count de archivados por folder, agregarlo
@@ -379,9 +388,7 @@ export const getContactsByGroupId =
 			// el skeleton de la tabla principal detrás del modal.
 			dispatch({ type: archived ? SET_ARCHIVED_CONTACT_LOADING : SET_CONTACT_LOADING });
 
-			// Campos optimizados para listas y vistas resumidas
-			const fields =
-				"_id,name,lastName,email,phone,role,type,address,city,state,zipCode,company,status,folderIds,importSource,intervinienteRef";
+			const fields = CAMPOS_LISTA;
 
 			const params: Record<string, any> = {
 				archived,
@@ -663,9 +670,7 @@ export const getArchivedContactsByUserId =
 	async (dispatch: Dispatch) => {
 		try {
 			dispatch({ type: SET_ARCHIVED_CONTACT_LOADING });
-			// Campos optimizados para listas y vistas resumidas
-			const fields =
-				"_id,name,lastName,email,phone,role,type,address,city,state,zipCode,company,status,folderIds,importSource,intervinienteRef";
+			const fields = CAMPOS_LISTA;
 
 			const params: Record<string, any> = {
 				archived: true,

@@ -5,6 +5,7 @@ import data from "data/folder.json";
 import InputField from "components/UI/InputField";
 import SelectField from "components/UI/SelectField";
 import PatternField from "components/UI/PatternField";
+import DateInputField from "components/UI/DateInputField";
 
 const customInputStyles = {
 	"& .MuiInputBase-root": {
@@ -48,6 +49,13 @@ const ThirdStep = () => {
 										placeholder="Ingrese el número de documento"
 										format={"##.###.###"}
 									/>
+								</Stack>
+							</Grid>
+
+							<Grid item xs={12}>
+								<Stack spacing={1}>
+									<InputLabel htmlFor="birthDate">Fecha de nacimiento</InputLabel>
+									<DateInputField name="birthDate" customInputStyles={customInputStyles} />
 								</Stack>
 							</Grid>
 
@@ -101,6 +109,22 @@ const ThirdStep = () => {
 								data={data.condicionFiscal}
 								name="fiscal"
 								style={{ maxHeight: "39.91px" }}
+							/>
+						</Stack>
+					</Grid>
+
+					<Grid item xs={12}>
+						<Stack spacing={1}>
+							<InputLabel htmlFor="notes">Observaciones</InputLabel>
+							<InputField
+								fullWidth
+								multiline
+								minRows={2}
+								maxRows={6}
+								id="notes"
+								name="notes"
+								placeholder="Cónyuge, apoderado, cómo ubicarlo…"
+								inputProps={{ maxLength: 2000 }}
 							/>
 						</Stack>
 					</Grid>

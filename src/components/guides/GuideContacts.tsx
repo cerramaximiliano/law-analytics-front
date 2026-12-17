@@ -182,15 +182,20 @@ const ImportExportContent = () => {
 				<Stack spacing={1.5}>
 					<Box display="flex" alignItems="center">
 						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
-						<Typography>Desde la vista principal de contactos, selecciona los contactos a exportar</Typography>
+						<Typography>
+							Filtrá la lista con el buscador, «Origen» y «Filtros» (tipo, rol, provincia, ciudad, estado civil y más; podés elegir varios
+							valores en cada uno), o seleccioná los contactos que quieras
+						</Typography>
 					</Box>
 					<Box display="flex" alignItems="center">
 						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
-						<Typography>Haz clic en el botón "Exportar" en la barra de herramientas</Typography>
+						<Typography>Abrí el menú «Más opciones» (los tres puntos) y elegí «Exportar Excel» (o «Exportar CSV»)</Typography>
 					</Box>
 					<Box display="flex" alignItems="center">
 						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
-						<Typography>Elige el formato deseado: CSV, Excel o vCard (para agendas)</Typography>
+						<Typography>
+							Se descarga una planilla con lo que ves en la lista, en el orden elegido; si seleccionaste contactos, solo esos
+						</Typography>
 					</Box>
 				</Stack>
 			</Box>
@@ -202,15 +207,39 @@ const ImportExportContent = () => {
 				<Stack spacing={1.5}>
 					<Box display="flex" alignItems="center">
 						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
-						<Typography>Haz clic en "Importar contactos" en la barra de herramientas</Typography>
+						<Typography>Abrí el menú «Más opciones» (los tres puntos) y elegí «Importar contactos»</Typography>
 					</Box>
 					<Box display="flex" alignItems="center">
 						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
-						<Typography>Selecciona el archivo (CSV, Excel o vCard) con los datos a importar</Typography>
+						<Typography>
+							Subí un Excel (.xlsx) o un CSV con un contacto por fila, hasta 2.000 por archivo. Sirve la exportación de otro programa tal
+							como sale, incluido el listado de contactos de Lex Doctor (.xls), que se reconoce solo y trae también la fecha de nacimiento y
+							las observaciones; también podés descargar la planilla de ejemplo
+						</Typography>
 					</Box>
 					<Box display="flex" alignItems="center">
 						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
-						<Typography>Mapea los campos del archivo con los campos del sistema</Typography>
+						<Typography>Revisá qué columna va a cada dato: el sistema las propone por el título. Solo el nombre es obligatorio</Typography>
+					</Box>
+					<Box display="flex" alignItems="center">
+						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
+						<Typography>
+							Después podés separar el listado con el selector «Origen»: cargados a mano, del expediente (partes y letrados que la app trajo
+							de tus causas) o importados de un archivo
+						</Typography>
+					</Box>
+					<Box display="flex" alignItems="center">
+						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
+						<Typography>
+							Antes de importar ves un resumen: cuántos entran, cuáles ya existen (mismo CUIT/CUIL, DNI o nombre) y se omiten, y cuáles no
+							entran por el tope de contactos de tu plan
+						</Typography>
+					</Box>
+					<Box display="flex" alignItems="center">
+						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
+						<Typography>
+							Si el archivo no trae rol entran como «Cliente», y pueden entrar sin domicilio: se completan después desde cada contacto
+						</Typography>
 					</Box>
 				</Stack>
 			</Box>

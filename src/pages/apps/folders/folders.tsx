@@ -91,6 +91,13 @@ import ExportFoldersDialog from "sections/apps/folders/ExportFoldersDialog";
 import { EtiquetasCell } from "sections/apps/folders/EtiquetasExpediente";
 import EtiquetasYTiposDialog from "sections/apps/folders/EtiquetasYTiposDialog";
 import useEtiquetasExpediente, { nombresDeEtiquetas } from "hooks/useEtiquetasExpediente";
+import {
+	ETIQUETA_SIN,
+	etiquetasVigentesDelFiltro,
+	normalizarEtiquetaFilter,
+	pasaFiltroEtiquetas,
+	textoFiltroEtiquetas,
+} from "utils/etiquetaFilter";
 import { formatFolderName } from "utils/formatFolderName";
 import {
 	INVALID_FOLDER_NAME,
@@ -206,6 +213,9 @@ import {
 	type EstadoEscritos,
 	type FiltroActividadPropia,
 } from "services/actividadPropiaService";
+
+// Default estable del prop `etiquetaFilter` (una lista nueva por render invalidaría los memos).
+const SIN_FILTRO_ETIQUETAS: string[] = [];
 
 const HIDDEN_COLUMNS_STORAGE_KEY = "la.folders.hiddenColumns.v1";
 const NON_HIDEABLE_COLUMNS = new Set(["selection", "folderName"]);
@@ -481,9 +491,9 @@ interface ReactTableProps extends Props {
 	uniqueJuzgados?: { value: string; label: string; count: number }[];
 	ubicacionFilter?: string;
 	onUbicacionFilterChange?: (event: SelectChangeEvent<string>) => void;
-	/** Etiquetas del expediente (16/11/2026): las crea cada estudio; "all" | id | "__none". */
-	etiquetaFilter?: string;
-	onEtiquetaFilterChange?: (event: SelectChangeEvent<string>) => void;
+	/** Etiquetas del expediente (16/11/2026): las crea cada estudio. Lista de ids y/o "__none"; vacía = todas (14/12/2026). */
+	etiquetaFilter?: string[];
+	onEtiquetaFilterChange?: (event: SelectChangeEvent<string[]>) => void;
 	etiquetaOptions?: { value: string; label: string; count: number }[];
 	// Cambios de situación como novedad (como el PJN), preferencia del usuario (13/11/2026)
 	situacionComoNovedad?: boolean;
@@ -575,7 +585,7 @@ function ReactTable({
 	uniqueJuzgados = [],
 	ubicacionFilter = "all",
 	onUbicacionFilterChange,
-	etiquetaFilter = "all",
+	etiquetaFilter = SIN_FILTRO_ETIQUETAS,
 	onEtiquetaFilterChange,
 	etiquetaOptions = [],
 	situacionComoNovedad,
@@ -702,7 +712,7 @@ function ReactTable({
 		if (departamentoFilter !== "all") count++;
 		if (juzgadoFilter !== "all") count++;
 		if (ubicacionFilter !== "all") count++;
-		if (etiquetaFilter !== "all") count++;
+		if (etiquetaFilter.length) count++;
 		if (situacionFilter !== "all") count++;
 		if (seguimientoFilter !== "all") count++;
 		// Sin escritos PJN encendidos el filtro no se muestra ni filtra: tampoco cuenta.
@@ -867,10 +877,13 @@ function ReactTable({
 		return () => {
 			setIsColumnsReady(false);
 		};
+		// Depende del CONTENIDO de las columnas por defecto, no del array: `data` llega como array nuevo con cada
+		// cambio de filtro y, con la lista vacía, reiniciaba la tabla (esqueleto y remontaje) en cada pasada.
+		// Tipear el año en «Período…» con la lista vacía entraba en bucle y rompía la pantalla (15/12/2026).
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [
 		setHiddenColumns,
-		defaultHiddenColumns,
+		defaultHiddenColumns.join("|"),
 		matchDownSM,
 		disableRowSelection,
 		Array.isArray(storedHiddenColumns) ? storedHiddenColumns.join("|") : "",
@@ -2090,18 +2103,26 @@ function ReactTable({
 									{/* Filtro por etiqueta del expediente (las define cada estudio) */}
 									{onEtiquetaFilterChange && etiquetaOptions.length > 0 && (
 										<FormControl size="small" sx={{ minWidth: 170 }}>
+											{/* Se elige más de una: la carpeta aparece si tiene alguna de las elegidas (14/12/2026). */}
 											<Select
 												id="etiqueta-filter"
+												multiple
 												displayEmpty
 												value={etiquetaFilter}
 												onChange={onEtiquetaFilterChange}
+												renderValue={(elegidas) => (
+													<Typography variant="body2" noWrap>
+														{textoFiltroEtiquetas(elegidas, etiquetaOptions)}
+													</Typography>
+												)}
 												sx={filterSelectSx}
 											>
-												<MenuItem value="all">
-													<Typography variant="body2">Etiqueta: Todas</Typography>
+												<MenuItem value="all" disabled={!etiquetaFilter.length}>
+													<Typography variant="body2">Todas (quitar el filtro)</Typography>
 												</MenuItem>
 												{etiquetaOptions.map((e) => (
-													<MenuItem key={e.value} value={e.value}>
+													<MenuItem key={e.value} value={e.value} dense sx={{ py: 0.25 }}>
+														<Checkbox size="small" checked={etiquetaFilter.includes(e.value)} sx={{ p: 0.5, mr: 0.75 }} />
 														<Typography variant="body2">
 															{e.label} ({e.count})
 														</Typography>
@@ -2890,8 +2911,9 @@ const FoldersLayout = () => {
 	// Radicación (5/11/2026): juzgado de origen (clave fuero|número) y ubicación actual
 	const [juzgadoFilter, setJuzgadoFilter] = useState<string>(savedFilters.juzgadoFilter ?? "all");
 	const [ubicacionFilter, setUbicacionFilter] = useState<string>(savedFilters.ubicacionFilter ?? "all");
-	// Etiquetas del expediente (16/11/2026): "all" | id de etiqueta | "__none" (sin etiquetas).
-	const [etiquetaFilter, setEtiquetaFilter] = useState<string>(savedFilters.etiquetaFilter ?? "all");
+	// Etiquetas del expediente (16/11/2026): ids de etiqueta y/o "__none" (sin etiquetas); lista vacía = todas.
+	// Desde el 14/12/2026 se elige más de una; lo guardado con el formato viejo (un solo valor) se convierte.
+	const [etiquetaFilterElegido, setEtiquetaFilter] = useState<string[]>(() => normalizarEtiquetaFilter(savedFilters.etiquetaFilter));
 	const { etiquetas: etiquetasDelEstudio } = useEtiquetasExpediente();
 	// Situación procesal (6/11/2026): "all" | clave normalizada | "__none" (sin dato).
 	const [situacionFilter, setSituacionFilter] = useState<string>(savedFilters.situacionFilter ?? "all");
@@ -2991,7 +3013,7 @@ const FoldersLayout = () => {
 				departamentoFilter,
 				juzgadoFilter,
 				ubicacionFilter,
-				etiquetaFilter,
+				etiquetaFilter: etiquetaFilterElegido,
 				situacionFilter,
 				seguimientoFilter,
 				actividadPropiaFilter,
@@ -3010,7 +3032,7 @@ const FoldersLayout = () => {
 		departamentoFilter,
 		juzgadoFilter,
 		ubicacionFilter,
-		etiquetaFilter,
+		etiquetaFilterElegido,
 		situacionFilter,
 		seguimientoFilter,
 		responsableVista,
@@ -3211,6 +3233,11 @@ const FoldersLayout = () => {
 
 	// Etiquetas: solo cuentan las vigentes del catálogo del estudio.
 	const etiquetaIdsVigentes = useMemo(() => new Set(etiquetasDelEstudio.map((e) => String(e._id))), [etiquetasDelEstudio]);
+	// Lo que filtra de verdad: una etiqueta que el estudio borró deja de contar aunque hubiera quedado elegida.
+	const etiquetaFilter = useMemo(
+		() => etiquetasVigentesDelFiltro(etiquetaFilterElegido, etiquetaIdsVigentes),
+		[etiquetaFilterElegido, etiquetaIdsVigentes],
+	);
 	const etiquetaOptions = useMemo(() => {
 		if (!etiquetasDelEstudio.length) return [];
 		const conteo = new Map<string, number>();
@@ -3222,7 +3249,7 @@ const FoldersLayout = () => {
 		});
 		return [
 			...etiquetasDelEstudio.map((e) => ({ value: String(e._id), label: e.nombre, count: conteo.get(String(e._id)) || 0 })),
-			{ value: "__none", label: "Sin etiquetas", count: sin },
+			{ value: ETIQUETA_SIN, label: "Sin etiquetas", count: sin },
 		];
 	}, [verifiedFolders, etiquetasDelEstudio, etiquetaIdsVigentes]);
 
@@ -3441,9 +3468,9 @@ const FoldersLayout = () => {
 				return false;
 			}
 			// Etiquetas del expediente (16/11/2026)
-			if (etiquetaFilter !== "all") {
+			if (etiquetaFilter.length) {
 				const propias = (folder.estados || []).map(String).filter((id: string) => etiquetaIdsVigentes.has(id));
-				if (etiquetaFilter === "__none" ? propias.length > 0 : !propias.includes(etiquetaFilter)) return false;
+				if (!pasaFiltroEtiquetas(propias, etiquetaFilter)) return false;
 			}
 			// Situación procesal (6/11/2026)
 			if (situacionFilter !== "all") {
@@ -3531,11 +3558,10 @@ const FoldersLayout = () => {
 			departamentoFilter,
 			juzgadoFilter,
 			ubicacionFilter,
-			etiquetaFilter,
 			situacionFilter,
 			seguimientoFilter,
 		].some((v) => v !== "all");
-		if (!isTeamMode || responsableVista === "todas" || otrosFiltros) {
+		if (!isTeamMode || responsableVista === "todas" || otrosFiltros || etiquetaFilter.length > 0) {
 			return {
 				title: "No encontramos carpetas",
 				description: "Ninguna carpeta coincide con los filtros aplicados. Ajustalos o quitalos para ver más.",
@@ -4261,8 +4287,11 @@ const FoldersLayout = () => {
 	const handleUbicacionFilterChange = useCallback((event: SelectChangeEvent<string>) => {
 		setUbicacionFilter(event.target.value);
 	}, []);
-	const handleEtiquetaFilterChange = useCallback((event: SelectChangeEvent<string>) => {
-		setEtiquetaFilter(event.target.value);
+	const handleEtiquetaFilterChange = useCallback((event: SelectChangeEvent<string[]>) => {
+		const valor = event.target.value;
+		const elegidas = typeof valor === "string" ? valor.split(",") : valor;
+		// «Todas» quita el filtro; el resto se va sumando o sacando.
+		setEtiquetaFilter(elegidas.includes("all") ? [] : normalizarEtiquetaFilter(elegidas));
 	}, []);
 	const handleSituacionFilterChange = useCallback((event: SelectChangeEvent<string>) => {
 		setSituacionFilter(event.target.value);

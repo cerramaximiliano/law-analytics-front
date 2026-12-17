@@ -21,6 +21,7 @@ import {
 	Portal,
 	Box,
 	Collapse,
+	TextField,
 } from "@mui/material";
 
 // third-party
@@ -62,9 +63,24 @@ import LinkToCause from "sections/apps/customer/LinkToCause";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
 
 import { renderFilterTypes, GlobalFilter } from "utils/react-table";
+import { CATEGORIAS_ORIGEN, CategoriaOrigen, categoriaOrigen, contarPorOrigen, nombreParaLista } from "utils/contactImport";
 
 // assets
-import { Add, UserAdd, Edit2, Eye, Trash, Link1, Archive, Box1, InfoCircle, DocumentDownload, Profile2User, More } from "iconsax-react";
+import {
+	Add,
+	UserAdd,
+	Edit2,
+	Eye,
+	Trash,
+	Link1,
+	Archive,
+	Box1,
+	InfoCircle,
+	DocumentDownload,
+	DocumentUpload,
+	Profile2User,
+	More,
+} from "iconsax-react";
 import { Menu, MenuItem, ListItemIcon, ListItemText } from "@mui/material";
 
 // types
@@ -78,6 +94,11 @@ import {
 	unarchiveContacts,
 } from "store/reducers/contacts";
 import { useTeam } from "contexts/TeamContext";
+import ImportContactsDialog from "sections/apps/customer/ImportContactsDialog";
+import FiltrosPorCampo from "components/shared/FiltrosPorCampo";
+import { CampoFiltro, SeleccionFiltros, aplicarFiltros, sinGenero, tipoPersona } from "utils/filtrosPorCampo";
+import { exportarExcel, aFecha, ColumnaExcel } from "utils/exportarExcel";
+import { fetchUserStats } from "store/reducers/userStats";
 import { Contact } from "types/contact";
 import { GuideContacts } from "components/guides";
 import DowngradeGracePeriodAlert from "components/DowngradeGracePeriodAlert";
@@ -96,8 +117,28 @@ interface Props {
 	isLoading?: boolean;
 	handleOpenArchivedModal: () => void;
 	handleOpenGuide: () => void;
+	handleImport?: () => void;
 	expandedRowId?: string | null;
+	origen: CategoriaOrigen | "todos";
+	setOrigen: (o: CategoriaOrigen | "todos") => void;
+	conteoOrigen: Record<CategoriaOrigen, number>;
+	/** Botón de filtros por campo (lo arma la página, que es quien filtra). */
+	filtros?: React.ReactNode;
 }
+
+const lista = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : v ? [String(v)] : []);
+
+// Campos filtrables de contactos (los mismos por los que se puede ordenar, sin los que son únicos por contacto).
+const CAMPOS_FILTRO_CONTACTOS: CampoFiltro<Contact>[] = [
+	{ id: "type", label: "Tipo", valores: (c) => lista(c.type), equivalencia: tipoPersona },
+	{ id: "role", label: "Rol", valores: (c) => lista(c.role).flatMap((r) => r.split(",")), orden: "cantidad" },
+	{ id: "state", label: "Provincia", valores: (c) => lista(c.state) },
+	{ id: "city", label: "Ciudad", valores: (c) => lista(c.city) },
+	{ id: "status", label: "Estado civil", valores: (c) => lista(c.status), equivalencia: sinGenero },
+	{ id: "fiscal", label: "Condición fiscal", valores: (c) => lista(c.fiscal) },
+	{ id: "nationality", label: "Nacionalidad", valores: (c) => lista(c.nationality), equivalencia: sinGenero },
+	{ id: "activity", label: "Actividad", valores: (c) => lista(c.activity), orden: "cantidad" },
+];
 
 function ReactTable({
 	columns,
@@ -108,7 +149,12 @@ function ReactTable({
 	isLoading,
 	handleOpenArchivedModal,
 	handleOpenGuide,
+	handleImport,
 	expandedRowId: parentExpandedRowId,
+	origen,
+	setOrigen,
+	conteoOrigen,
+	filtros,
 }: Props) {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
@@ -194,6 +240,27 @@ function ReactTable({
 
 	const filterTypes = useMemo(() => renderFilterTypes, []);
 	const sortBy = { id: "name", desc: false };
+
+	// Filtro por origen: a mano, del expediente o importados de un archivo (16/12/2026).
+	const totalOrigen = conteoOrigen.manual + conteoOrigen.expediente + conteoOrigen.archivo;
+	const origenSelect = (
+		<TextField
+			select
+			size="small"
+			fullWidth
+			value={origen}
+			onChange={(e) => setOrigen(e.target.value as CategoriaOrigen | "todos")}
+			inputProps={{ "aria-label": "Filtrar por origen" }}
+			data-testid="contacts-origen-filter"
+		>
+			<MenuItem value="todos">Origen: todos ({totalOrigen})</MenuItem>
+			{CATEGORIAS_ORIGEN.map((c) => (
+				<MenuItem key={c.id} value={c.id} disabled={conteoOrigen[c.id] === 0 && origen !== c.id}>
+					{c.label} ({conteoOrigen[c.id]})
+				</MenuItem>
+			))}
+		</TextField>
+	);
 
 	const defaultHiddenColumns = useMemo(
 		() =>
@@ -290,12 +357,14 @@ function ReactTable({
 		{ label: "Provincia", key: "state" },
 		{ label: "Código Postal", key: "zipCode" },
 		{ label: "Nacionalidad", key: "nationality" },
+		{ label: "Fecha de nacimiento", key: "birthDate" },
 		{ label: "Documento", key: "document" },
 		{ label: "CUIT", key: "cuit" },
-		{ label: "Estado", key: "status" },
+		{ label: "Estado civil", key: "status" },
 		{ label: "Actividad", key: "activity" },
 		{ label: "Empresa", key: "company" },
-		{ label: "Fiscal", key: "fiscal" },
+		{ label: "Condición fiscal", key: "fiscal" },
+		{ label: "Observaciones", key: "notes" },
 	];
 
 	const csvData = useMemo(() => {
@@ -312,14 +381,32 @@ function ReactTable({
 			state: contact.state || "",
 			zipCode: contact.zipCode || "",
 			nationality: contact.nationality || "",
+			birthDate: contact.birthDate || "",
 			document: contact.document || "",
 			cuit: contact.cuit || "",
 			status: contact.status || "",
 			activity: contact.activity || "",
 			company: contact.company || "",
 			fiscal: contact.fiscal || "",
+			notes: contact.notes || "",
 		}));
 	}, [selectedFlatRows, data]);
+
+	// Excel (16/12/2026): lo que se ve en la lista —búsqueda, filtros y orden aplicados, todas las páginas— o lo
+	// seleccionado. Mismas columnas que el CSV, con la fecha de nacimiento como fecha.
+	const exportarContactosExcel = () => {
+		const fuente: Contact[] =
+			selectedFlatRows.length > 0 ? selectedFlatRows.map((d: Row<Contact>) => d.original) : rows.map((r: Row<Contact>) => r.original);
+		const texto = (k: keyof Contact) => (c: Contact) => {
+			const v: any = c[k];
+			return Array.isArray(v) ? v.join(", ") : v ?? "";
+		};
+		const columnasExcel: ColumnaExcel<Contact>[] = csvHeaders.map((h) => ({
+			titulo: h.label,
+			valor: h.key === "birthDate" ? (c: Contact) => aFecha(c.birthDate) : texto(h.key as keyof Contact),
+		}));
+		exportarExcel(fuente, columnasExcel, `contactos-${new Date().toISOString().slice(0, 10)}`, "Contactos");
+	};
 
 	if (!isColumnsReady || isLoading) {
 		return (
@@ -401,6 +488,11 @@ function ReactTable({
 							<GlobalFilter preGlobalFilteredRows={preGlobalFilteredRows} globalFilter={globalFilter} setGlobalFilter={setGlobalFilter} />
 						</Box>
 
+						<Stack direction="row" spacing={1} alignItems="center">
+							<Box sx={{ flex: 1, ...brandedInputSx }}>{origenSelect}</Box>
+							{filtros}
+						</Stack>
+
 						{/* Fila 2: Agregar contacto + overflow */}
 						<Stack direction="row" spacing={1} alignItems="center">
 							{handleAdd && (
@@ -475,6 +567,8 @@ function ReactTable({
 						<Box sx={{ minWidth: 200, ...brandedInputSx }}>
 							<SortingSelect sortBy={sortBy.id} setSortBy={setSortBy} allColumns={allColumns} />
 						</Box>
+						<Box sx={{ minWidth: 215, ...brandedInputSx }}>{origenSelect}</Box>
+						{filtros}
 
 						{/* Grupo 4: Búsqueda y utilidades — alineado a la derecha */}
 						<Stack direction="row" spacing={1} alignItems="center" sx={{ flex: 1, justifyContent: "flex-end" }}>
@@ -503,6 +597,18 @@ function ReactTable({
 					slotProps={{ paper: { sx: { minWidth: 200 } } }}
 				>
 					<MenuItem
+						data-testid="contactos-exportar-excel"
+						onClick={() => {
+							handleOverflowClose();
+							exportarContactosExcel();
+						}}
+					>
+						<ListItemIcon>
+							<DocumentDownload variant="Bulk" size={18} />
+						</ListItemIcon>
+						<ListItemText>Exportar Excel</ListItemText>
+					</MenuItem>
+					<MenuItem
 						onClick={() => {
 							handleOverflowClose();
 							csvLinkRef.current?.link?.click();
@@ -513,6 +619,20 @@ function ReactTable({
 						</ListItemIcon>
 						<ListItemText>Exportar CSV</ListItemText>
 					</MenuItem>
+					{handleImport && (
+						<MenuItem
+							data-testid="contactos-importar"
+							onClick={() => {
+								handleOverflowClose();
+								handleImport();
+							}}
+						>
+							<ListItemIcon>
+								<DocumentUpload variant="Bulk" size={18} />
+							</ListItemIcon>
+							<ListItemText>Importar contactos</ListItemText>
+						</MenuItem>
+					)}
 					<MenuItem
 						onClick={() => {
 							handleOverflowClose();
@@ -868,6 +988,20 @@ const CustomerListPage = () => {
 		setOpen((prev) => !prev);
 	}, []);
 
+	const [importOpen, setImportOpen] = useState(false);
+	const [origen, setOrigen] = useState<CategoriaOrigen | "todos">("todos");
+	const conteoOrigen = useMemo(() => contarPorOrigen(contacts || []), [contacts]);
+	const contactosPorOrigen = useMemo(
+		() => (origen === "todos" ? contacts || [] : (contacts || []).filter((c: Contact) => categoriaOrigen(c) === origen)),
+		[contacts, origen],
+	);
+	// Filtros por campo (16/12/2026): los campos por los que se puede ordenar, también como filtro de varios valores.
+	const [filtrosCampo, setFiltrosCampo] = useState<SeleccionFiltros>({});
+	const contactosFiltrados = useMemo(
+		() => aplicarFiltros(contactosPorOrigen, CAMPOS_FILTRO_CONTACTOS, filtrosCampo),
+		[contactosPorOrigen, filtrosCampo],
+	);
+
 	const handleRefreshData = useCallback(async () => {
 		if (!user?._id || loadingRef.current) return;
 
@@ -1085,13 +1219,15 @@ const CustomerListPage = () => {
 			},
 			{
 				Header: "Nombre",
-				accessor: "name",
+				id: "name",
+				// «Apellido, Nombre»: así ordenar y buscar por esta columna va por apellido.
+				accessor: (contacto: any) => nombreParaLista(contacto),
 				Cell: ({ row }: any) => {
 					const { original } = row;
 					return (
 						<Stack direction="row" spacing={1.5} alignItems="center">
 							<Stack spacing={0}>
-								<Typography variant="subtitle1">{`${original.name || ""} ${original.lastName || ""}`}</Typography>
+								<Typography variant="subtitle1">{nombreParaLista(original)}</Typography>
 								<Typography color="text.secondary">{original.email || ""}</Typography>
 							</Stack>
 						</Stack>
@@ -1123,7 +1259,7 @@ const CustomerListPage = () => {
 				accessor: "company",
 			},
 			{
-				Header: "Fiscal",
+				Header: "Condición fiscal",
 				accessor: "fiscal",
 			},
 			{
@@ -1133,6 +1269,7 @@ const CustomerListPage = () => {
 			{
 				Header: "Código Postal",
 				accessor: "zipCode",
+				disableSortBy: true,
 			},
 			{
 				Header: "Rol",
@@ -1146,6 +1283,7 @@ const CustomerListPage = () => {
 			{
 				Header: "Teléfono",
 				accessor: "phone",
+				disableSortBy: true,
 				Cell: ({ value }: any) => <PatternFormat displayType="text" format="+54 (###) ###-####" mask="_" defaultValue={value || ""} />,
 			},
 			{
@@ -1156,9 +1294,10 @@ const CustomerListPage = () => {
 			{
 				Header: "Domicilio",
 				accessor: "address",
+				disableSortBy: true,
 			},
 			{
-				Header: "Estado",
+				Header: "Estado civil",
 				accessor: "status",
 				Cell: ({ value }: any) => <Typography>{value || ""}</Typography>,
 			},
@@ -1468,16 +1607,39 @@ const CustomerListPage = () => {
 				<ScrollX>
 					<ReactTable
 						columns={columns}
-						data={contacts}
+						data={contactosFiltrados}
+						origen={origen}
+						setOrigen={setOrigen}
+						conteoOrigen={conteoOrigen}
+						filtros={
+							<FiltrosPorCampo
+								campos={CAMPOS_FILTRO_CONTACTOS}
+								filas={contactosPorOrigen}
+								seleccion={filtrosCampo}
+								onChange={setFiltrosCampo}
+								resultado={contactosFiltrados.length}
+								testId="contactos-filtros"
+							/>
+						}
 						handleAdd={canCreate ? handleAddContact : undefined}
 						handleArchiveSelected={canUpdate ? handleArchiveSelected : undefined}
 						handleOpenArchivedModal={handleOpenArchivedModal}
 						handleOpenGuide={handleOpenGuide}
+						handleImport={canCreate ? () => setImportOpen(true) : undefined}
 						renderRowSubComponent={renderRowSubComponent}
 						isLoading={isLoader}
 						expandedRowId={expandedRowId}
 					/>
 				</ScrollX>
+				<ImportContactsDialog
+					open={importOpen}
+					onClose={() => setImportOpen(false)}
+					onImported={() => {
+						handleRefreshData();
+						// La barra «N / límite» sale de las estadísticas: sin esto quedaba vieja hasta recargar.
+						dispatch(fetchUserStats() as any);
+					}}
+				/>
 				<AlertCustomerDelete title={customerDeleteId} open={open} handleClose={handleClose} id={customerId} onDelete={handleRefreshData} />
 				{add && (
 					<Dialog

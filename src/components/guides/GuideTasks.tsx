@@ -217,10 +217,18 @@ const ExportAndTipsContent = () => (
 				</Typography>
 				<Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
 					<DocumentDownload size={20} />
-					<Typography variant="body2">Haz clic en el ícono de descarga para exportar todas tus tareas visibles en formato CSV</Typography>
+					<Typography variant="body2">
+						En «Más opciones» (los tres puntos) elegí «Exportar Excel» o «Exportar CSV». Se exportan las tareas que ves, con la búsqueda,
+						los filtros y el orden aplicados.
+					</Typography>
 				</Box>
 				<Typography variant="body2">
-					El archivo CSV incluirá toda la información de las tareas: nombre, descripción, fecha de vencimiento, prioridad, estado y carpeta.
+					La planilla incluye nombre, vencimiento, estado, prioridad, carpeta, responsable (en equipo), descripción, subtareas y fecha de
+					creación.
+				</Typography>
+				<Typography variant="body2">
+					Con «Filtros» podés quedarte con las tareas de ciertos estados, prioridades, carpetas o vencimientos (vencidas, hoy, próximos 7 o
+					30 días); en cada uno podés elegir varios valores.
 				</Typography>
 			</Stack>
 		</Paper>

@@ -69,6 +69,9 @@ import { openSnackbar } from "store/reducers/snackbar";
 import { useTeam } from "contexts/TeamContext";
 import { TaskType, TaskVista } from "types/task";
 import dayjs from "utils/dayjs-config";
+import FiltrosPorCampo from "components/shared/FiltrosPorCampo";
+import { CampoFiltro, SeleccionFiltros, aplicarFiltros } from "utils/filtrosPorCampo";
+import { exportarExcel, aFecha, aDia } from "utils/exportarExcel";
 import { CSVLink } from "react-csv";
 import { getTeamAssignees } from "utils/teamAssignees";
 import { buildPrintHtml, buildTasksPrintDocument, printHtml } from "utils/teamReports";
@@ -104,6 +107,29 @@ const TaskPriorityPill = ({ priority }: { priority?: string }) => {
 			</Typography>
 		</Box>
 	);
+};
+
+const ESTADO_TAREA: Record<string, string> = {
+	pendiente: "Pendiente",
+	en_progreso: "En progreso",
+	revision: "Revisión",
+	completada: "Completada",
+	cancelada: "Cancelada",
+};
+const PRIORIDAD_TAREA: Record<string, string> = { alta: "Alta", media: "Media", baja: "Baja" };
+
+/** Tramo de vencimiento de una tarea, para filtrar sin elegir fechas exactas. */
+const tramoVencimiento = (t: Pick<TaskType, "dueDate">, hoy = dayjs()): string => {
+	if (!t.dueDate) return "Sin fecha";
+	const d = dayjs(t.dueDate);
+	if (!d.isValid()) return "Sin fecha";
+	const dia = d.startOf("day");
+	const h = hoy.startOf("day");
+	if (dia.isBefore(h)) return "Vencidas";
+	if (dia.isSame(h)) return "Hoy";
+	if (dia.diff(h, "day") <= 7) return "Próximos 7 días";
+	if (dia.diff(h, "day") <= 30) return "Próximos 30 días";
+	return "Más adelante";
 };
 
 const TaskStatusPill = ({ value }: { value?: string }) => {
@@ -159,6 +185,8 @@ interface Props {
 	onPageSizeChange: (pageSize: number) => void;
 	showAssignees?: boolean; // modo equipo: columna "Responsable" visible
 	vistaSelector?: React.ReactNode; // selector "Mis tareas / Todas / Sin asignar"
+	filtros?: React.ReactNode; // botón de filtros por campo (16/12/2026)
+	onExportExcel?: (tareas: TaskType[]) => void; // recibe lo visible: búsqueda, filtros y orden aplicados
 }
 
 function ReactTable({
@@ -178,6 +206,8 @@ function ReactTable({
 	onPageSizeChange,
 	showAssignees = false,
 	vistaSelector,
+	filtros,
+	onExportExcel,
 }: Props) {
 	const theme = useTheme();
 	const matchDownSM = useMediaQuery(theme.breakpoints.down("sm"));
@@ -388,6 +418,8 @@ function ReactTable({
 					{/* Vista por responsable (solo modo equipo) */}
 					{vistaSelector && <Box sx={{ width: { xs: "100%", sm: "auto" } }}>{vistaSelector}</Box>}
 
+					{filtros && <Box sx={{ width: { xs: "100%", sm: "auto" } }}>{filtros}</Box>}
+
 					{/* Spacer */}
 					<Box sx={{ flex: 1 }} />
 
@@ -440,6 +472,20 @@ function ReactTable({
 						},
 					}}
 				>
+					{onExportExcel && (
+						<MenuItem
+							data-testid="tareas-exportar-excel"
+							onClick={() => {
+								setMoreAnchor(null);
+								onExportExcel(rows.map((r: any) => r.original));
+							}}
+						>
+							<ListItemIcon sx={{ color: "text.secondary", minWidth: "32px !important" }}>
+								<DocumentDownload size={16} variant="Linear" />
+							</ListItemIcon>
+							<ListItemText primary="Exportar Excel" />
+						</MenuItem>
+					)}
 					<MenuItem onClick={handleCsvFromMenu}>
 						<ListItemIcon sx={{ color: "text.secondary", minWidth: "32px !important" }}>
 							<DocumentDownload size={16} variant="Linear" />
@@ -828,12 +874,12 @@ const Tasks = () => {
 			},
 			{
 				Header: "Carpeta",
-				accessor: "folderId",
+				// Ordena por el nombre de la carpeta, no por su id (16/12/2026: el orden parecía aleatorio).
+				id: "folderId",
+				accessor: (t: any) => (t.folderId ? folders?.find((f: any) => f._id === t.folderId)?.folderName || t.folderId : ""),
 				Cell: ({ value }: any) => {
 					return value ? (
-						<Typography sx={{ fontSize: "0.82rem", color: "text.primary", letterSpacing: "-0.005em" }}>
-							{folders?.find((f: any) => f._id === value)?.folderName || value}
-						</Typography>
+						<Typography sx={{ fontSize: "0.82rem", color: "text.primary", letterSpacing: "-0.005em" }}>{value}</Typography>
 					) : (
 						<Typography sx={{ fontSize: "0.82rem", color: "text.secondary" }}>—</Typography>
 					);
@@ -925,9 +971,75 @@ const Tasks = () => {
 		[theme, folders, expandedTaskId, handleViewTask, handleEditTask, canUpdate, canDelete, actionIconSx, actionIconDestructiveSx],
 	);
 
-	const filteredData = useMemo(() => {
-		return taskData.filter((task) => !task.archived);
-	}, [taskData]);
+	const tareasActivas = useMemo(() => taskData.filter((task) => !task.archived), [taskData]);
+
+	// Filtros por campo (16/12/2026): estado, prioridad, carpeta y vencimiento, con varios valores a la vez.
+	const camposFiltroTareas = useMemo<CampoFiltro<TaskType>[]>(() => {
+		const carpetas: Record<string, string> = {};
+		for (const f of folders || []) if (f?._id) carpetas[f._id] = f.folderName || "";
+		return [
+			{
+				id: "status",
+				label: "Estado",
+				valores: (t) => [ESTADO_TAREA[t.status || "pendiente"] || t.status || "Pendiente"],
+				orden: Object.values(ESTADO_TAREA),
+			},
+			{
+				id: "priority",
+				label: "Prioridad",
+				valores: (t) => (t.priority ? [PRIORIDAD_TAREA[t.priority] || t.priority] : []),
+				orden: ["Alta", "Media", "Baja"],
+			},
+			{
+				id: "vencimiento",
+				label: "Vencimiento",
+				valores: (t) => [tramoVencimiento(t)],
+				orden: ["Vencidas", "Hoy", "Próximos 7 días", "Próximos 30 días", "Más adelante", "Sin fecha"],
+			},
+			{
+				id: "folderId",
+				label: "Carpeta",
+				valores: (t) => (t.folderId ? [carpetas[t.folderId] || "Carpeta sin nombre"] : []),
+				orden: "cantidad",
+			},
+		];
+	}, [folders]);
+	const [filtrosCampo, setFiltrosCampo] = useState<SeleccionFiltros>({});
+	const filteredData = useMemo(
+		() => aplicarFiltros(tareasActivas, camposFiltroTareas, filtrosCampo),
+		[tareasActivas, camposFiltroTareas, filtrosCampo],
+	);
+
+	const handleExportExcel = useCallback(
+		(tareas: TaskType[]) => {
+			const carpetas: Record<string, string> = {};
+			for (const f of folders || []) if (f?._id) carpetas[f._id] = f.folderName || "";
+			const nombres: Record<string, string> = {};
+			for (const a of teamAssignees) nombres[a.id] = a.name;
+			exportarExcel(
+				tareas,
+				[
+					{ titulo: "Tarea", valor: (t) => t.name },
+					{ titulo: "Vencimiento", valor: (t) => aDia(t.dueDate) },
+					{ titulo: "Estado", valor: (t) => ESTADO_TAREA[t.status || "pendiente"] || t.status },
+					{ titulo: "Prioridad", valor: (t) => (t.priority ? PRIORIDAD_TAREA[t.priority] || t.priority : "") },
+					{ titulo: "Carpeta", valor: (t) => (t.folderId ? carpetas[t.folderId] || "" : "") },
+					...(isTeamMode
+						? [{ titulo: "Responsable", valor: (t: TaskType) => (t.assignedTo || []).map((id) => nombres[id] || "Integrante").join(", ") }]
+						: []),
+					{ titulo: "Descripción", valor: (t) => t.description || "" },
+					{
+						titulo: "Subtareas",
+						valor: (t) => (t.subtasks?.length ? `${t.subtasks.filter((x) => x.completed).length} de ${t.subtasks.length}` : ""),
+					},
+					{ titulo: "Creada", valor: (t) => aFecha(t.createdAt) },
+				],
+				`tareas-${dayjs().format("YYYY-MM-DD")}`,
+				"Tareas",
+			);
+		},
+		[folders, teamAssignees, isTeamMode],
+	);
 
 	const handlePrintTasks = useCallback(() => {
 		const folderNames: Record<string, string> = {};
@@ -1170,6 +1282,17 @@ const Tasks = () => {
 				<ReactTable
 					columns={columns}
 					data={filteredData}
+					filtros={
+						<FiltrosPorCampo
+							campos={camposFiltroTareas}
+							filas={tareasActivas}
+							seleccion={filtrosCampo}
+							onChange={setFiltrosCampo}
+							resultado={filteredData.length}
+							testId="tareas-filtros"
+						/>
+					}
+					onExportExcel={handleExportExcel}
 					handleAdd={canCreate ? handleAddTask : undefined}
 					handleOpenGuide={() => setOpenGuide(true)}
 					isLoading={isLoader}

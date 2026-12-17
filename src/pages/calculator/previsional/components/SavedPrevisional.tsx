@@ -55,9 +55,11 @@ import { InterestRate } from "store/reducers/interestRates";
 import TablaRetroactivo, { flagsDeFilas } from "components/calculator/TablaRetroactivo";
 import LiquidacionPorTramos from "components/calculator/LiquidacionPorTramos";
 import { sePuedeReabrir } from "sections/forms/wizard/calc-previsional/retroactivo/formModel/valoresDesdeGuardado";
+import { esHaberCajaGuardado } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
 import { descargarPdfRetroactivo, tieneDetalleParaPdf } from "utils/previsionalPdf";
 import { etiquetaVersion, fechaActualizadoAl, puedeMantenerActualizado, tienePercibidoManual } from "utils/previsionalKeepUpdated";
 import { AVISO_PERCIBIDO_MANUAL_SIN_ACTUALIZACION, descripcionRefuerzos, nombreIndiceMovilidad } from "services/previsionalService";
+import { esFaltaDePack } from "utils/previsionalPack";
 
 // assets
 import { ArrowDown2, ArrowUp2, DocumentDownload, Edit2, Eye, EyeSlash, Link21, Refresh, Trash } from "iconsax-react";
@@ -70,6 +72,8 @@ const CustomSortingSelect = SortingSelect as any;
 const PRESTACION_LABELS: Record<string, string> = {
 	jubilacion_ordinaria: "Jubilación Ordinaria",
 	pension_derivada: "Pensión derivada",
+	retiro_invalidez: "Retiro por invalidez",
+	pension_directa: "Pensión directa (art. 97)",
 };
 
 const OBRA_SOCIAL_LABELS: Record<string, string> = {
@@ -697,6 +701,14 @@ export default function SavedPrevisional() {
 						: "Actualización automática desactivada",
 					"success",
 				);
+			} else if (result?.status === 403 && result?.upgradeRequired) {
+				// activar la actualización recalcula el retroactivo: pide el mismo plan que calcularlo
+				avisar(
+					esFaltaDePack(result)
+						? "La actualización automática recalcula el cálculo: necesitás el Pack Previsional."
+						: "Para activar la actualización automática de un cálculo previsional necesitás un plan Estándar, Pro o Premium.",
+					"error",
+				);
 			} else {
 				avisar(result?.error || "No se pudo cambiar la actualización automática", "error");
 			}
@@ -706,6 +718,9 @@ export default function SavedPrevisional() {
 			setKeepUpdatedLoading(null);
 		}
 	}, []);
+
+	// Los haberes de caja guardados comparten classType con el retroactivo y tienen su propio listado
+	const retroactivos = useMemo(() => (selectedCalculators || []).filter((c: any) => !esHaberCajaGuardado(c)), [selectedCalculators]);
 
 	const columns: Column[] = useMemo(
 		() => [
@@ -800,6 +815,8 @@ export default function SavedPrevisional() {
 			{
 				Header: "Expediente",
 				accessor: "variables",
+				// «variables» es un objeto: ordenar por él no significa nada.
+				disableSortBy: true,
 				Cell: ({ row }: { row: Row<any> }) => (
 					<Typography noWrap sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
 						{variablesDe(row.original).expedienteAdmin || "-"}
@@ -923,7 +940,7 @@ export default function SavedPrevisional() {
 			<MainCard content={false}>
 				<ReactTable
 					columns={columns}
-					data={selectedCalculators}
+					data={retroactivos}
 					renderRowSubComponent={({ row }: { row: Row<any> }) => <ExpandedRow row={row} rates={rates} />}
 					isLoading={isLoader && !keepUpdatedLoading}
 					expandedRowId={expandedRowId}

@@ -215,6 +215,8 @@ const FIELD_LABELS: Record<string, string> = {
 	state: "Provincia",
 	zipCode: "Código postal",
 	nationality: "Nacionalidad",
+	birthDate: "Fecha de nacimiento",
+	notes: "Observaciones",
 	document: "Documento",
 	cuit: "CUIT/CUIL",
 	company: "Empresa",
