@@ -162,7 +162,7 @@ const InfoTabsVertical = ({
 				<Button size="small" variant="outlined" startIcon={<Add size={16} />} onClick={sumarManual}>
 					<Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
 						<img src={iconoAnses} alt="" style={{ width: 16, height: 16 }} />
-						ANSES a mano
+						ANSES carga manual
 					</Box>
 				</Button>
 			)}
@@ -229,13 +229,13 @@ const InfoTabsVertical = ({
 										<Button
 											size="small"
 											variant="outlined"
-											aria-label="Cargar ANSES a mano"
+											aria-label="ANSES carga manual"
 											startIcon={<Add size={16} />}
 											onClick={sumarManual}
 										>
 											<Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
 												<img src={iconoAnses} alt="" style={{ width: 16, height: 16 }} />
-												Cargar ANSES a mano
+												ANSES carga manual
 											</Box>
 										</Button>
 									)}

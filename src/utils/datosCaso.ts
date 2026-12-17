@@ -1,5 +1,5 @@
 // Datos del caso de una carpeta (17/12/2026, pedido de Estudio FS Abogados): tipo de proceso, referente, ley aplicable,
-// DNI y CUIL. Se cargan en Etapa previa → «ANSES a mano» y filtran el listado de Mis Carpetas.
+// DNI y CUIL. Se cargan en Etapa previa → «ANSES carga manual» y filtran el listado de Mis Carpetas.
 import { claveFiltro, type CampoFiltro } from "utils/filtrosPorCampo";
 
 export interface DatosCaso {

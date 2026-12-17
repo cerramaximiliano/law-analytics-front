@@ -221,7 +221,7 @@ const Details = () => {
 	}, [cargarAnsesManual]);
 	const ansesEsperando = ansesEnEspera(ansesData);
 	const conAnsesManual = ansesManual.expedientes.length + ansesManual.beneficios.length > 0;
-	// Con solo los datos del caso, «ANSES a mano» también se muestra en Etapa previa.
+	// Con solo los datos del caso, «ANSES carga manual» también se muestra en Etapa previa.
 	const conDatosManuales = conAnsesManual || Boolean(ansesManual.caso);
 	useEffect(() => {
 		if (!id || !ansesEsperando) return;

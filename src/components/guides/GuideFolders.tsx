@@ -637,7 +637,7 @@ const EtapaPreviaContent = () => (
 			administrativo. Por ahora el trámite administrativo disponible es el de <strong>ANSES</strong>.
 		</Typography>
 
-		<Bloque titulo="Trámites de ANSES cargados a mano">
+		<Bloque titulo="ANSES carga manual">
 			<Punto titulo="En cualquier plan">
 				Cargás el expediente o el beneficio con sus datos (número, tipo de trámite, estado, fechas) y le adjuntás documentos. Los documentos
 				cuentan contra el almacenamiento de tu plan.
