@@ -94,3 +94,69 @@ export const esCuentaPrevisional = (folders: (ConCaso & { folderFuero?: string |
 	folders.some(
 		(f) => Boolean(f.datosCaso) || FUERO_PREVISIONAL.test(String(f.folderFuero || "")) || MATERIA_PREVISIONAL.test(String(f.materia || "")),
 	);
+
+/** Materia previsional (reajuste, jubilación, pensión, ANSES…): con esto el alta manual ofrece el paso previsional. */
+export const esMateriaPrevisional = (materia?: string | null): boolean => MATERIA_PREVISIONAL.test(String(materia || ""));
+
+// ── Datos previsionales en el alta de una carpeta (17/12/2026) ────────────────────────────────────────────────
+// Lo que el paso «Etapa previa» de Nueva carpeta manda al hub en `previsional`. El hub lo guarda en los mismos
+// lugares que la carga posterior: datos del caso y «ANSES carga manual» (expediente y beneficio).
+
+export interface AltaPrevisional {
+	caso?: Partial<Record<"proceso" | "ley" | "referente" | "dni" | "cuil", string>>;
+	expediente?: Partial<Record<"numero" | "tramite" | "estadoTexto" | "fechaAlta", string>>;
+	beneficio?: Partial<Record<"nroBenef" | "tipo", string>>;
+}
+
+const soloConTexto = <T extends Record<string, string | undefined>>(o?: T): Partial<T> | null => {
+	if (!o) return null;
+	const out: Record<string, string> = {};
+	for (const [k, v] of Object.entries(o)) {
+		const t = String(v ?? "").trim();
+		if (t) out[k] = t;
+	}
+	return Object.keys(out).length ? (out as Partial<T>) : null;
+};
+
+/** El bloque a mandar, sin campos vacíos; null si no se cargó nada. */
+export const payloadAltaPrevisional = (p?: AltaPrevisional | null): AltaPrevisional | null => {
+	const caso = soloConTexto(p?.caso);
+	const expediente = soloConTexto(p?.expediente);
+	const beneficio = soloConTexto(p?.beneficio);
+	if (caso?.cuil) caso.cuil = caso.cuil.replace(/\D/g, "");
+	if (caso?.dni) caso.dni = caso.dni.replace(/\D/g, "");
+	if (!caso && !expediente && !beneficio) return null;
+	return { ...(caso && { caso }), ...(expediente && { expediente }), ...(beneficio && { beneficio }) };
+};
+
+/** Dígito verificador del CUIL (módulo 11), igual que el hub. */
+export const cuilValido = (cuil: string): boolean => {
+	const c = String(cuil || "").replace(/\D/g, "");
+	if (c.length !== 11) return false;
+	const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+	const suma = pesos.reduce((acc, p, i) => acc + p * Number(c[i]), 0);
+	let dv = 11 - (suma % 11);
+	if (dv === 11) dv = 0;
+	if (dv === 10) return false;
+	return dv === Number(c[10]);
+};
+
+/** Los mismos controles que hace el hub, para avisar en el paso y no perder el alta. Devuelve el campo y el texto. */
+export const errorAltaPrevisional = (p?: AltaPrevisional | null): { campo: string; mensaje: string } | null => {
+	const b = payloadAltaPrevisional(p);
+	if (!b) return null;
+	const cuil = b.caso?.cuil || "";
+	const dni = (b.caso?.dni || "").replace(/^0+/, "");
+	if (cuil && !cuilValido(cuil)) return { campo: "previsional.caso.cuil", mensaje: "El CUIL no es válido: revisá los 11 números" };
+	if (dni && (dni.length < 6 || dni.length > 8))
+		return { campo: "previsional.caso.dni", mensaje: "El DNI tiene que tener entre 6 y 8 números" };
+	if (cuil && dni && /^(20|23|24|27)/.test(cuil) && Number(cuil.slice(2, 10)) !== Number(dni))
+		return { campo: "previsional.caso.dni", mensaje: "El DNI no coincide con el del CUIL" };
+	if (b.expediente && !b.expediente.numero && !b.expediente.tramite) {
+		return { campo: "previsional.expediente.numero", mensaje: "Cargá al menos el número de expediente o el tipo de trámite" };
+	}
+	if (b.beneficio && !b.beneficio.nroBenef && !b.beneficio.tipo) {
+		return { campo: "previsional.beneficio.nroBenef", mensaje: "Cargá al menos el número de beneficio o el tipo" };
+	}
+	return null;
+};

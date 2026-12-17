@@ -646,6 +646,11 @@ const EtapaPreviaContent = () => (
 				Tipo de proceso, ley aplicable, referente, DNI y CUIL del cliente, en el mismo recuadro. La ley y el tipo de proceso se eligen de
 				una lista o se escriben. Sirven en cualquier carpeta, manual o del portal judicial.
 			</Punto>
+			<Punto titulo="Todo al crear la carpeta">
+				«Nueva carpeta» → «Carga manual» termina con el paso «Etapa previa», con las mismas opciones que esta sección: mediación,
+				seguimiento de Mi ANSES (con el Pack Previsional) y ANSES carga manual. Cada una abre sus campos, y en un equipo también se elige el
+				responsable. Todo es opcional y queda en esta misma sección.
+			</Punto>
 			<Punto titulo="Filtrar por esos datos">
 				Si trabajás causas previsionales, en Mis Carpetas → Filtros tenés «Tipo de proceso», «Ley aplicable» y «Referente». Podés elegir
 				varios valores en cada uno.
