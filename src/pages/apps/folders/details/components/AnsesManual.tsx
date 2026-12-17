@@ -510,7 +510,7 @@ export function AnsesManual({
 			<DatosCaso folderId={folderId} datos={data.caso} onCambio={onCambio} soloLectura={soloLectura} />
 			{vacio ? (
 				<Typography variant="body2" color="text.secondary" sx={{ p: 2, borderTop: `1px solid ${theme.palette.divider}` }}>
-					Todavía no hay datos cargados. Agregá un expediente o un beneficio; después podés subirle documentos.
+					Todavía no hay expedientes ni beneficios cargados. Agregá uno; después podés subirle documentos.
 				</Typography>
 			) : (
 				<>

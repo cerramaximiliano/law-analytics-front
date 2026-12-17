@@ -2164,7 +2164,7 @@ function ReactTable({
 														renderValue={(sel) => (
 															<Typography variant="body2" noWrap>
 																{!sel.length
-																	? campo.label
+																	? `${campo.label}: ${campo.id === "ley" ? "Todas" : "Todos"}`
 																	: sel.length === 1
 																	? `${campo.label}: ${campo.opciones.find((o) => o.valor === sel[0])?.label ?? sel[0]}`
 																	: `${campo.label}: ${sel.length}`}

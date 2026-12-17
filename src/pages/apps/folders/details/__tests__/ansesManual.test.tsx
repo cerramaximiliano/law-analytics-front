@@ -9,7 +9,9 @@ const editarAnsesManual = vi.fn();
 const borrarAnsesManual = vi.fn();
 const subirArchivoAnsesManual = vi.fn();
 const borrarArchivoAnsesManual = vi.fn();
+const guardarDatosCaso = vi.fn();
 vi.mock("api/anses", () => ({
+	guardarDatosCaso: (...a: unknown[]) => guardarDatosCaso(...a),
 	crearAnsesManual: (...a: unknown[]) => crearAnsesManual(...a),
 	editarAnsesManual: (...a: unknown[]) => editarAnsesManual(...a),
 	borrarAnsesManual: (...a: unknown[]) => borrarAnsesManual(...a),
@@ -69,9 +71,37 @@ describe("ANSES cargado a mano", () => {
 		expect(fechaCorta("06/05/2021")).toBe("");
 	});
 
+	it("datos del caso: se muestran, se editan y se guardan; con error del servidor lo dice", async () => {
+		const onCambio = vi.fn();
+		const data = { ...VACIO, caso: { proceso: "Reajuste de haberes", ley: "Ley 24.241 (SIPA)", cuil: "20123456786", dni: "12345678" } };
+		render(<AnsesManual folderId="f1" data={data} onCambio={onCambio} />);
+		expect(screen.getByTestId("datos-caso")).toHaveTextContent("Ley 24.241 (SIPA)");
+		expect(screen.getByTestId("datos-caso")).toHaveTextContent("20-12345678-6");
+
+		fireEvent.click(screen.getByTestId("datos-caso-editar"));
+		fireEvent.change(screen.getByLabelText("Referente"), { target: { value: "Dra. López" } });
+		guardarDatosCaso.mockRejectedValueOnce({ response: { data: { message: "El CUIL no es válido: revisá los 11 números" } } });
+		fireEvent.click(screen.getByTestId("datos-caso-guardar"));
+		expect(await screen.findByTestId("datos-caso-error")).toHaveTextContent("El CUIL no es válido");
+		expect(onCambio).not.toHaveBeenCalled();
+
+		guardarDatosCaso.mockResolvedValueOnce({});
+		fireEvent.click(screen.getByTestId("datos-caso-guardar"));
+		await waitFor(() => expect(onCambio).toHaveBeenCalled());
+		expect(guardarDatosCaso).toHaveBeenLastCalledWith(
+			"f1",
+			expect.objectContaining({ referente: "Dra. López", ley: "Ley 24.241 (SIPA)", cuil: "20-12345678-6" }),
+		);
+	});
+
+	it("datos del caso en solo lectura: sin datos no se muestra el recuadro", () => {
+		render(<AnsesManual folderId="f1" data={VACIO} onCambio={() => undefined} soloLectura />);
+		expect(screen.queryByTestId("datos-caso")).toBeNull();
+	});
+
 	it("vacío: invita a cargar; recién agregado abre el formulario de expediente", () => {
 		const { unmount } = render(<AnsesManual folderId="f1" data={VACIO} onCambio={() => undefined} />);
-		expect(screen.getByText(/Todavía no hay datos cargados/)).toBeInTheDocument();
+		expect(screen.getByText(/Todavía no hay expedientes ni beneficios cargados/)).toBeInTheDocument();
 		expect(screen.queryByRole("dialog")).toBeNull();
 		unmount();
 		render(<AnsesManual folderId="f1" data={VACIO} onCambio={() => undefined} abrirAlMontar />);
