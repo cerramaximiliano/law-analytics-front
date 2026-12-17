@@ -189,6 +189,8 @@ export const addCalculator =
 				error: errorMessage,
 				status: error instanceof AxiosError ? error.response?.status : undefined,
 				limitInfo: error instanceof AxiosError ? error.response?.data?.limitInfo : undefined,
+				// 403 por una función que el plan no tiene (p. ej. guardar un cálculo previsional): la UI muestra el aviso de plan
+				upgradeRequired: error instanceof AxiosError ? !!error.response?.data?.upgradeRequired : false,
 			};
 		}
 	};
@@ -207,7 +209,7 @@ export const getCalculatorsByUserId =
 			dispatch({ type: SET_LOADING });
 			// Campos optimizados para listas
 			const fields =
-				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate";
+				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate,cadenaPrevisional";
 			const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/api/calculators/user/${userId}`, {
 				params: { fields },
 			});
@@ -240,7 +242,7 @@ export const getCalculatorsByGroupId =
 			dispatch({ type: SET_LOADING });
 			// Campos optimizados para listas
 			const fields =
-				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate";
+				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate,cadenaPrevisional";
 			const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/api/calculators/group/${groupId}`, {
 				params: { fields },
 			});
@@ -329,7 +331,7 @@ export const getCalculatorsByFilter = (params: FilterParams) => async (dispatch:
 
 				// Descargar TODOS los calculadores del usuario
 				const fields =
-					"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate";
+					"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate,cadenaPrevisional";
 				const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/api/calculators/user/${userId}`, {
 					params: { fields },
 				});
@@ -391,7 +393,7 @@ export const getCalculatorsByFilter = (params: FilterParams) => async (dispatch:
 		dispatch({ type: SET_LOADING });
 
 		const fields =
-			"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate";
+			"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate,cadenaPrevisional";
 		const queryParams = new URLSearchParams({
 			...(folderId && { folderId }),
 			...(type && { type }),
@@ -431,7 +433,13 @@ export const updateCalculator =
 			const errorMessage =
 				error instanceof AxiosError ? error.response?.data?.message || "Error al actualizar el cálculo" : "Error al actualizar el cálculo";
 			dispatch({ type: SET_ERROR, payload: errorMessage });
-			return { success: false, error: errorMessage, status: error instanceof AxiosError ? error.response?.status : undefined };
+			return {
+				success: false,
+				error: errorMessage,
+				status: error instanceof AxiosError ? error.response?.status : undefined,
+				// 403 por una función que el plan no tiene (editar un cálculo previsional): la UI muestra el aviso de plan
+				upgradeRequired: error instanceof AxiosError ? !!error.response?.data?.upgradeRequired : false,
+			};
 		}
 	};
 
@@ -595,7 +603,7 @@ export const getArchivedCalculatorsByUserId =
 			dispatch({ type: SET_ARCHIVED_LOADING });
 			// Campos optimizados para listas
 			const fields =
-				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate";
+				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate,cadenaPrevisional";
 
 			const params: Record<string, any> = {
 				archived: true,
@@ -639,7 +647,7 @@ export const getArchivedCalculatorsByGroupId =
 			dispatch({ type: SET_ARCHIVED_LOADING });
 			// Campos optimizados para listas
 			const fields =
-				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate";
+				"_id,date,folderId,folderName,type,classType,subClassType,capital,interest,amount,variables,result,description,user,keepUpdated,originalData,lastUpdate,cadenaPrevisional";
 
 			const params: Record<string, any> = {
 				archived: true,

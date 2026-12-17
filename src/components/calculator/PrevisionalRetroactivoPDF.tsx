@@ -2,7 +2,7 @@ import React from "react";
 import { Document, Image, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import logoLawAnalytics from "assets/images/large_logo_transparent.png";
 import type { FilaRetroactivo, RetroactivoInput, RetroactivoResultado } from "services/previsionalService";
-import { importeHaber, origenPercibido, pisoNormalizado } from "services/previsionalService";
+import { importeHaber, origenPercibido, pisoNormalizado, textoCoparticipes } from "services/previsionalService";
 import { armarBloquesTramos, labelTipoPago, TramoBloque } from "utils/previsionalTramos";
 
 // Planilla del retroactivo previsional (diferencias de haberes mes a mes con intereses).
@@ -208,6 +208,7 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 	const reajustes = input.percibido?.reajustes || (input.percibido?.reajuste ? [input.percibido.reajuste] : []);
 	const tope = input.tope && input.tope.tipo && input.tope.tipo !== "no" ? input.tope : null;
 	const pension = input.reclamado?.pension;
+	const coparticipes = textoCoparticipes(input.coparticipes);
 	const bono = r.bono && (r.bono.percibido || r.bono.reclamado) ? r.bono : null;
 	const encabezado = [datos.expedienteAdmin && `Expediente ${datos.expedienteAdmin}`, datos.prestacion, datos.carpeta]
 		.filter(Boolean)
@@ -348,6 +349,7 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 					v={`${importeHaber(input.reclamado, money)} al ${fecha(input.reclamado.fecha)} (${PISOS[pisoNormalizado(input.reclamado.piso)]})`}
 				/>
 				{pension && <KV k="Pensión derivada" v={`${numero(pension.porcentaje)} % del haber desde el ${fecha(pension.fecha)}`} />}
+				{coparticipes && <KV k="Cambios en los copartícipes" v={coparticipes} />}
 				{input.zonaAustral && (
 					<KV k="Zona austral" v="Sí: bonificación sobre el haber llevado al mínimo (20 % hasta 9/2008, 40 % desde 10/2008)" />
 				)}

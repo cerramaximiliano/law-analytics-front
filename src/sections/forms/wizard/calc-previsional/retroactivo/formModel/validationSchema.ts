@@ -1,7 +1,7 @@
 import * as Yup from "yup";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
-import { mesesSinPercibido } from "services/previsionalService";
+import { erroresCoparticipes, mesesSinPercibido } from "services/previsionalService";
 
 dayjs.extend(customParseFormat);
 
@@ -118,6 +118,12 @@ const validationSchema = [
 				}
 				return true;
 			}),
+		// Cambios en los copartícipes de la pensión: cada error va a su campo
+		coparticipesCambios: Yup.array().test("coparticipes", "", function () {
+			const errores = Object.entries(erroresCoparticipes(this.parent));
+			if (!errores.length) return true;
+			return new Yup.ValidationError(errores.map(([path, message]) => this.createError({ path, message })));
+		}),
 	}),
 
 	// Step 4 — Aplicación de topes (sin cambios)

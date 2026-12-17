@@ -23,7 +23,9 @@ import { fechaCalculo } from "utils/calculatorDate";
 import previsionalFormModel from "./formModel/previsionalFormModel";
 import formInitialValues from "./formModel/formInitialValues";
 import validationSchema from "./formModel/validationSchema";
+import RevalidarAlCorregir from "./components/RevalidarAlCorregir";
 import { valoresDesdeCalculadora } from "./formModel/valoresDesdeGuardado";
+import { PrecargaRetroactivo } from "../haber-caja/formModel/valoresDesdeGuardado";
 
 import FirstForm from "./first";
 import SecondForm from "./second";
@@ -33,11 +35,13 @@ import FifthForm from "./fifth";
 import ResultadoCalculo, { CalculoEnEdicion } from "./components/ResultadoCalculo";
 import useSubscription from "hooks/useSubscription";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
+import { ADDON_PACK_PREVISIONAL, esFaltaDePack } from "utils/previsionalPack";
 
 // Feature paga (PlanConfig): el hub responde 403 con upgradeRequired si el plan no la tiene
 const FEATURE = "calculoPrevisional";
 
 const steps = ["Datos del expediente", "Haberes", "Movilidad", "Topes", "Intereses"];
+const mesLegible = (p?: string | null) => (p && /^\d{4}-\d{2}/.test(p) ? `${p.slice(5, 7)}/${p.slice(0, 4)}` : p || "-");
 const { formId, formField } = previsionalFormModel;
 
 // ==============================|| PREVISIONAL RETROACTIVO WIZARD ||============================== //
@@ -51,6 +55,11 @@ interface PrevisionalRetroactivoWizardProps {
 	onSalirEdicion?: () => void;
 	/** Ya se guardó (actualizado o como nuevo): la página limpia `?edit=` y vuelve a Guardados. */
 	onGuardado?: (modo: "actualizado" | "nuevo") => void;
+	/**
+	 * Cálculo encadenado: haber que viene de un haber de caja (más adelante, de un haber de reajuste). Precarga el haber
+	 * percibido y deja el origen en los valores (`cadenaOrigen`) para que el guardado quede vinculado.
+	 */
+	precarga?: PrecargaRetroactivo | null;
 }
 
 function _renderStepContent(step: number, formField: any, folder?: any, onFolderChange?: (folderId: string | null) => void) {
@@ -76,11 +85,14 @@ const PrevisionalRetroactivoWizard = ({
 	calculadoraEnEdicion,
 	onSalirEdicion,
 	onGuardado,
+	precarga,
 }: PrevisionalRetroactivoWizardProps) => {
 	const [activeStep, setActiveStep] = useState(0);
 	const [calculo, setCalculo] = useState<{ resultado: RetroactivoResultado; input: RetroactivoInput; values: any } | null>(null);
 	const [valoresPrevios, setValoresPrevios] = useState<any>(null);
 	const [mejorarPlan, setMejorarPlan] = useState(false);
+	// el 403 del hub pide el Pack Previsional (addon) en lugar de un plan
+	const [faltaPack, setFaltaPack] = useState(false);
 	const { subscription, hasFeatureLocal } = useSubscription();
 	// Sin suscripción cargada todavía no se bloquea: decide el hub
 	const sinAcceso = !!subscription && !hasFeatureLocal(FEATURE);
@@ -106,6 +118,12 @@ const PrevisionalRetroactivoWizard = ({
 					titular: calculadoraEnEdicion.user || calculadoraEnEdicion.variables?.datosExpediente?.reclamante || "",
 			  }
 			: null;
+
+	// Valores iniciales de un cálculo encadenado (no aplica al reabrir un guardado)
+	const valoresPrecarga = useMemo(
+		() => (precarga && !calculadoraEnEdicion ? { ...formInitialValues, ...precarga.valores, cadenaOrigen: precarga.origen } : null),
+		[precarga, calculadoraEnEdicion],
+	);
 
 	const isLastStep = activeStep === steps.length - 1;
 	const currentValidationSchema = validationSchema[activeStep];
@@ -140,6 +158,7 @@ const PrevisionalRetroactivoWizard = ({
 			setCalculo({ resultado, input, values });
 		} catch (error: any) {
 			if (error?.response?.status === 403 && error?.response?.data?.upgradeRequired) {
+				setFaltaPack(esFaltaDePack(error));
 				setMejorarPlan(true);
 				return;
 			}
@@ -204,6 +223,23 @@ const PrevisionalRetroactivoWizard = ({
 					Este cálculo es anterior y no se puede reabrir para editar. Podés cargar uno nuevo.
 				</Alert>
 			)}
+			{valoresPrecarga && precarga && (
+				<Alert severity="info" sx={{ mb: 3 }}>
+					{precarga.origen.serie
+						? `Los haberes percibidos vienen del haber de caja calculado: su serie mensual, de ${mesLegible(
+								precarga.origen.serie.desde,
+						  )} a ${mesLegible(
+								precarga.origen.serie.hasta,
+						  )}. En el paso 2 elegís desde y hasta cuándo se reclama y podés corregirlos o desvincularlos.`
+						: `El haber pagado por ANSES viene del haber de caja calculado (${mesLegible(precarga.origen.mes)}). Podés corregirlo.`}{" "}
+					{precarga.origen.etapa === "haberReajuste"
+						? "El haber reclamado y su movilidad vienen del haber reajustado; los podés revisar en los pasos 2 y 3, y el tope del haber máximo elegido ahí, en el paso 4. "
+						: ""}
+					{precarga.origen.calculatorId
+						? "Al guardar, este retroactivo queda vinculado a ese haber de caja."
+						: "El haber de caja no está guardado: este retroactivo no queda vinculado a él."}
+				</Alert>
+			)}
 			{sinAcceso && (
 				<Alert severity="info" sx={{ mb: 3 }}>
 					El cálculo de retroactivos previsionales está disponible en los planes Estándar, Pro y Premium. Podés cargar los datos; para
@@ -212,8 +248,12 @@ const PrevisionalRetroactivoWizard = ({
 			)}
 			<LimitErrorModal
 				open={mejorarPlan}
-				onClose={() => setMejorarPlan(false)}
-				message="Para calcular retroactivos previsionales necesitás un plan pago."
+				onClose={() => {
+					setMejorarPlan(false);
+					setFaltaPack(false);
+				}}
+				addon={faltaPack ? ADDON_PACK_PREVISIONAL : undefined}
+				message="Para calcular retroactivos previsionales necesitás un plan Estándar, Pro o Premium."
 				featureInfo={{
 					feature: "Retroactivo previsional",
 					plan: subscription?.plan || "free",
@@ -250,7 +290,7 @@ const PrevisionalRetroactivoWizard = ({
 			</Stack>
 
 			<Formik
-				initialValues={valoresPrevios || valoresEdicion || formInitialValues}
+				initialValues={valoresPrevios || valoresEdicion || valoresPrecarga || formInitialValues}
 				validationSchema={currentValidationSchema}
 				onSubmit={_handleSubmit}
 				validateOnChange={false}
@@ -258,6 +298,7 @@ const PrevisionalRetroactivoWizard = ({
 			>
 				{({ isSubmitting, values, setValues }) => (
 					<Form id={formId}>
+						<RevalidarAlCorregir />
 						{_renderStepContent(activeStep, formField, folder, onFolderChange)}
 
 						<Stack direction="row" justifyContent={activeStep !== 0 ? "space-between" : "flex-end"} alignItems="center">

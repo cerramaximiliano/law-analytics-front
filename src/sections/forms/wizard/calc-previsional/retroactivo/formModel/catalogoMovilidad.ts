@@ -2,7 +2,7 @@
 // deja vigente. Se pide una vez por sesión de la app; si el hub no responde queda la copia de fábrica y se reintenta la
 // próxima vez que se abre el paso.
 import { useEffect, useState } from "react";
-import { obtenerCatalogoMovilidad } from "services/previsionalService";
+import { obtenerCatalogoAsistente } from "services/previsionalService";
 import { usarCatalogoDeCriterios } from "./criteriosPorPeriodo";
 import { usarCatalogoDePatrones } from "./patronesMovilidad";
 
@@ -10,7 +10,7 @@ let pedido: Promise<boolean> | null = null;
 
 export function cargarCatalogoMovilidad(): Promise<boolean> {
 	if (!pedido)
-		pedido = obtenerCatalogoMovilidad()
+		pedido = obtenerCatalogoAsistente()
 			.then((c) => {
 				usarCatalogoDeCriterios(c.criterios);
 				usarCatalogoDePatrones(c.patrones);

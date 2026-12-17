@@ -16,8 +16,11 @@ import {
 	Checkbox,
 	FormControlLabel,
 	Divider,
+	Autocomplete,
+	TextField,
+	IconButton,
 } from "@mui/material";
-import { Setting2 } from "iconsax-react";
+import { Add, Setting2, Trash } from "iconsax-react";
 import { useFormikContext } from "formik";
 import DateInputField from "components/UI/DateInputField";
 import {
@@ -31,7 +34,9 @@ import {
 	seleccionDeTramos,
 } from "./formModel/criteriosPorPeriodo";
 import NumberField from "components/UI/NumberField";
-import { AYUDA_ZONA_AUSTRAL, nombreIndiceMovilidad } from "services/previsionalService";
+import { AYUDA_ZONA_AUSTRAL, nombreIndiceMovilidad, obtenerCatalogoMovilidad } from "services/previsionalService";
+import type { CatalogoMovilidad } from "services/previsionalService";
+import { falloDeCriterios, tramosACriterios } from "./formModel/fallosMovilidad";
 import { detectarPatron, PATRONES, patronesDelCatalogo, patronesOfrecidos } from "./formModel/patronesMovilidad";
 import { useCatalogoMovilidad } from "./formModel/catalogoMovilidad";
 
@@ -41,6 +46,7 @@ export { PATRONES };
 interface MovilidadCriterio {
 	indiceMovilidad: string;
 	fechaDesde: string;
+	porcentaje?: number;
 }
 
 interface ThirdFormProps {
@@ -101,6 +107,43 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 	};
 
 	const rootError = typeof errors[criteriosMovilidad.name] === "string" ? errors[criteriosMovilidad.name] : null;
+
+	// Catálogo de movilidad del hub: los fallos de BlueCorp y todos los criterios del motor (los mismos que usa el haber
+	// reajustado). Si no carga, la pantalla sigue con los patrones y los criterios por período.
+	const [catalogo, setCatalogo] = useState<CatalogoMovilidad | null>(null);
+	useEffect(() => {
+		let vivo = true;
+		obtenerCatalogoMovilidad()
+			.then((c) => vivo && setCatalogo(c))
+			.catch(() => undefined);
+		return () => {
+			vivo = false;
+		};
+	}, []);
+	// los patrones del asistente ya están arriba como tarjetas: acá van los demás fallos que el panel tiene habilitados
+	const fallosElegibles = (catalogo?.fallos || []).filter((f) => f.soportado && !f.destacado);
+	const falloActual = catalogo && fechaInicialTramos ? falloDeCriterios(catalogo.fallos, criterios, fechaInicialTramos) : null;
+	const [cadena, setCadena] = useState(false);
+
+	const handleFallo = (id: string | null) => {
+		const f = fallosElegibles.find((x) => x.id === id);
+		if (!f || !fechaInicialTramos) return;
+		setFieldValue(criteriosMovilidad.name, tramosACriterios(f.tramos, fechaInicialTramos));
+		setFieldValue("noInferiorAlPercibido", false);
+		setAvanzado(true);
+	};
+	const setTramo = (i: number, cambio: Partial<MovilidadCriterio>) =>
+		setFieldValue(
+			criteriosMovilidad.name,
+			criterios.map((c, j) => (j === i ? { ...c, ...cambio } : c)),
+		);
+	const agregarTramo = () =>
+		setFieldValue(criteriosMovilidad.name, [...criterios, { indiceMovilidad: "aumentos_generales_anses", fechaDesde: "" }]);
+	const quitarTramo = (i: number) =>
+		setFieldValue(
+			criteriosMovilidad.name,
+			criterios.filter((_, j) => j !== i),
+		);
 
 	return (
 		<>
@@ -169,7 +212,12 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 							{rootError as string}
 						</Alert>
 					)}
-					{heredado && (
+					{falloActual && (
+						<Alert severity="info" sx={{ mb: 2 }}>
+							Movilidad del fallo «{falloActual.nombre}»{falloActual.tribunal ? ` (${falloActual.tribunal})` : ""}, del catálogo.
+						</Alert>
+					)}
+					{heredado && !falloActual && !cadena && (
 						<Alert severity="warning" sx={{ mb: 2 }}>
 							Este cálculo trae tramos cargados con fechas a mano o con índices que ya no se ofrecen. Se conservan tal cual; si elegís un
 							patrón o tildás un criterio, se rearman con los períodos fijos.
@@ -245,6 +293,66 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 				</Box>
 			</Collapse>
 
+			{catalogo && (
+				<Box sx={{ mt: 2 }}>
+					<Typography variant="subtitle1" sx={{ mb: 0.5 }}>
+						Otros fallos de movilidad
+					</Typography>
+					<Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+						Los fallos del catálogo (los mismos que ofrece el haber reajustado) arman la cadena de índices completa desde el haber inicial.
+						Si la sentencia combina los índices de otra manera, armá la cadena tramo por tramo con los índices habilitados.
+					</Typography>
+					{fallosElegibles.length > 0 && (
+						<Autocomplete
+							size="small"
+							options={fallosElegibles}
+							getOptionLabel={(f) => (f.tribunal ? `${f.nombre} — ${f.tribunal}` : f.nombre)}
+							value={falloActual && fallosElegibles.includes(falloActual) ? falloActual : null}
+							onChange={(_, f) => handleFallo(f ? f.id : null)}
+							disabled={!fechaInicialTramos}
+							renderInput={(params) => <TextField {...params} placeholder="Buscar un fallo (Trosarelli, Gimenez, Alcaraz…)" />}
+							isOptionEqualToValue={(a, b) => a.id === b.id}
+							noOptionsText="Sin fallos con ese nombre"
+						/>
+					)}
+					<Button variant="text" size="small" startIcon={<Setting2 size={16} />} sx={{ mt: 1 }} onClick={() => setCadena(!cadena)}>
+						{cadena ? "Ocultar" : "Armar"} la cadena de índices tramo por tramo
+					</Button>
+					<Collapse in={cadena}>
+						<Stack spacing={1} sx={{ mt: 1 }}>
+							{criterios.map((c, i) => (
+								<Stack key={i} direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ sm: "center" }}>
+									<Box sx={{ width: { xs: "100%", sm: 160 } }}>
+										<DateInputField name={`${criteriosMovilidad.name}[${i}].fechaDesde`} />
+									</Box>
+									<Autocomplete
+										size="small"
+										sx={{ flex: 1 }}
+										options={catalogo.criterios}
+										getOptionLabel={(o) => o.label}
+										value={catalogo.criterios.find((o) => o.value === c.indiceMovilidad) || null}
+										onChange={(_, o) => o && setTramo(i, { indiceMovilidad: o.value })}
+										isOptionEqualToValue={(a, b) => a.value === b.value}
+										renderInput={(params) => <TextField {...params} placeholder="Índice desde esa fecha" />}
+									/>
+									<IconButton aria-label="Quitar el tramo" size="small" onClick={() => quitarTramo(i)} disabled={criterios.length <= 1}>
+										<Trash size={16} />
+									</IconButton>
+								</Stack>
+							))}
+							<Box>
+								<Button size="small" startIcon={<Add size={16} />} onClick={agregarTramo}>
+									Agregar un tramo
+								</Button>
+							</Box>
+							<Typography variant="caption" color="text.secondary">
+								Cada tramo rige desde su fecha hasta el día anterior al siguiente; el último sigue hasta el final del cálculo.
+							</Typography>
+						</Stack>
+					</Collapse>
+				</Box>
+			)}
+
 			<Divider sx={{ my: 3 }} />
 
 			<Typography variant="h6" gutterBottom>
@@ -287,6 +395,82 @@ export default function ThirdForm({ formField }: ThirdFormProps) {
 					</Grid>
 				</Grid>
 			)}
+			{(values.prestacion === "pension_directa" || values.prestacion === "pension_derivada") && <CambiosCoparticipes />}
 		</>
+	);
+}
+
+/** Bajas de copartícipes de la pensión (art. 98): porcentaje del haber cargado y porcentaje nuevo desde cada mes. */
+function CambiosCoparticipes() {
+	const { values, setFieldValue } = useFormikContext<any>();
+	const cambios: { desde: string; porcentaje: string | number }[] = values.coparticipesCambios || [];
+	return (
+		<Box sx={{ mt: 2.5 }}>
+			<Typography variant="subtitle1" gutterBottom>
+				Cambios en los copartícipes
+			</Typography>
+			<Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1.5 }}>
+				Si cargaste la pensión entera (cónyuge e hijos) y en el período algún hijo dejó de cobrar, indicá el porcentaje con que están
+				calculados los haberes cargados y el porcentaje nuevo desde cada cambio (por ejemplo, 90 % y 70 % desde 09/2018). El haber percibido
+				y el reclamado pasan al porcentaje nuevo desde ese mes. Si cargás los percibidos mes a mes, solo cambia el reclamado.
+			</Typography>
+			{cambios.length > 0 && (
+				<Grid container spacing={2.5} sx={{ mb: 1 }}>
+					<Grid item xs={12} md={5}>
+						<InputLabel>Porcentaje de los haberes cargados</InputLabel>
+						<NumberField
+							allowNegative={false}
+							decimalScale={2}
+							fullWidth
+							placeholder="90"
+							name="coparticipesInicial"
+							InputProps={{ endAdornment: "%" }}
+						/>
+					</Grid>
+				</Grid>
+			)}
+			{cambios.map((_, i) => (
+				<Grid container spacing={2.5} key={i} sx={{ mb: 1 }} alignItems="flex-end">
+					<Grid item xs={12} md={5}>
+						<InputLabel>Primer mes con el porcentaje nuevo</InputLabel>
+						<DateInputField name={`coparticipesCambios[${i}].desde`} />
+						<FormHelperText>Se toma el mes de la fecha.</FormHelperText>
+					</Grid>
+					<Grid item xs={12} md={5}>
+						<InputLabel>Porcentaje nuevo</InputLabel>
+						<NumberField
+							allowNegative={false}
+							decimalScale={2}
+							fullWidth
+							placeholder="70"
+							name={`coparticipesCambios[${i}].porcentaje`}
+							InputProps={{ endAdornment: "%" }}
+						/>
+						<FormHelperText>&nbsp;</FormHelperText>
+					</Grid>
+					<Grid item xs={12} md={2}>
+						<IconButton
+							aria-label="Quitar cambio"
+							onClick={() =>
+								setFieldValue(
+									"coparticipesCambios",
+									cambios.filter((__, j) => j !== i),
+								)
+							}
+						>
+							<Trash size={18} />
+						</IconButton>
+						<FormHelperText>&nbsp;</FormHelperText>
+					</Grid>
+				</Grid>
+			))}
+			<Button
+				size="small"
+				startIcon={<Add size={16} />}
+				onClick={() => setFieldValue("coparticipesCambios", [...cambios, { desde: "", porcentaje: "" }])}
+			>
+				Agregar un cambio de porcentaje
+			</Button>
+		</Box>
 	);
 }
