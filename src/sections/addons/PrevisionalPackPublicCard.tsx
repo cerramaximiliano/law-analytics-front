@@ -20,6 +20,7 @@ export const PREVISIONAL_PACK_ANCHOR = "pack-previsional";
 const RUTA_SUSCRIPCION = "/apps/profiles/account/subscription";
 
 const BENEFICIOS = [
+	"Cálculos de haber de caja, haber reajustado y retroactivo",
 	"Expedientes administrativos de ANSES con sus archivos digitales",
 	"Historia laboral y beneficios de cada cliente",
 	"Recibos de haberes mes a mes, con su PDF",

@@ -143,7 +143,8 @@ const funciones = (f: Funciones): PlanFeature[] => [
 		enabled: f.calculoPrevisional,
 		displayName: "Retroactivo previsional",
 		description: "Cálculo de retroactivos previsionales (reajustes de haberes)",
-		visibility: "all",
+		// Pasó al Pack Previsional (17/12/2026): sigue activo para las cuentas anteriores, pero no se ofrece en los planes.
+		visibility: "none",
 		order: 6,
 	},
 	{

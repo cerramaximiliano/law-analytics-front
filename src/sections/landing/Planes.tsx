@@ -79,7 +79,7 @@ const TEASER_ROWS: TeaserRowDef[] = [
 		format: (n) => (n < 0 ? "Búsqueda de jurisprudencia con IA ilimitada" : `${n} búsquedas de jurisprudencia/mes`),
 	},
 	{ kind: "feature", featureName: "booking", label: "Sistema de reservas online" },
-	{ kind: "feature", featureName: "calculoPrevisional", label: "Retroactivo previsional (reajustes)" },
+	// El retroactivo previsional pasó al Pack Previsional (17/12/2026): ya no es una fila de los planes.
 ];
 
 // Lo que no viene del API: nombre corto, CTA, orden en móvil. El precio y las

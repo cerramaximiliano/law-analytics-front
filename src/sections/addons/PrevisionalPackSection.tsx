@@ -24,6 +24,7 @@ export const PREVISIONAL_PACK_NAME = "Pack Previsional";
 export const isPrevisionalPackVisible = (pack: AnsesPack | null) => !!pack && (pack.activo || pack.enVenta);
 
 const BENEFICIOS = [
+	"Cálculos de haber de caja, haber reajustado y retroactivo",
 	"Expedientes administrativos de ANSES con sus archivos digitales",
 	"Historia laboral y beneficios de cada cliente",
 	"Recibos de haberes mes a mes, con su PDF",
