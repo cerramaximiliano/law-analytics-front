@@ -33,6 +33,7 @@ import { addCalculator, updateCalculator } from "store/reducers/calculator";
 import { useTeam } from "contexts/TeamContext";
 import useSubscription from "hooks/useSubscription";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
+import { ADDON_PACK_PREVISIONAL } from "utils/previsionalPack";
 import DialogoPartePension from "./DialogoPartePension";
 import HaberReajustadoPanel, { ReajusteGuardado } from "./HaberReajustadoPanel";
 import HaberCajaDetalle from "./HaberCajaDetalle";
@@ -141,7 +142,7 @@ export default function HaberCajaResultado({
 	const rangoInicial = guardado?.serie?.rango || regenerarSerie || {};
 	const [serieDesde, setSerieDesde] = useState(mesDeRango(rangoInicial.desde));
 	const [serieHasta, setSerieHasta] = useState(mesDeRango(rangoInicial.hasta));
-	const [planRequerido, setPlanRequerido] = useState<"modal" | null>(null);
+	const [planRequerido, setPlanRequerido] = useState<"modal" | "pack" | null>(null);
 	// Pensión directa con derechohabientes: la serie y el retroactivo van por parte (ANSES liquida un beneficio por cada uno)
 	const [parteSerie, setParteSerie] = useState<ClavePartePension | "">(guardado?.serie?.parte?.clave || "");
 	const [eligiendoParte, setEligiendoParte] = useState(false);
@@ -510,9 +511,10 @@ export default function HaberCajaResultado({
 				upgradeRequired={true}
 			/>
 			<LimitErrorModal
-				open={planRequerido === "modal"}
+				open={!!planRequerido}
 				onClose={() => setPlanRequerido(null)}
-				message={AVISO_PLAN_GUARDAR}
+				message={planRequerido === "pack" ? "" : AVISO_PLAN_GUARDAR}
+				addon={planRequerido === "pack" ? ADDON_PACK_PREVISIONAL : undefined}
 				featureInfo={{ feature: "Cálculo previsional", plan: subscription?.plan || "free", availableIn: ["standard", "pro", "premium"] }}
 				upgradeRequired={true}
 			/>
@@ -775,7 +777,7 @@ export default function HaberCajaResultado({
 					opcionesPrevias={opcionesReajuste || null}
 					onOpciones={onOpcionesReajuste}
 					sinAcceso={sinAcceso}
-					onSinAcceso={() => setPlanRequerido("modal")}
+					onSinAcceso={(addon) => setPlanRequerido(addon === ADDON_PACK_PREVISIONAL ? "pack" : "modal")}
 					yendoAlRetroactivo={yendoAlRetroactivo}
 					onIrAlRetroactivo={(resp, opciones) =>
 						irAlRetroactivo(null, {

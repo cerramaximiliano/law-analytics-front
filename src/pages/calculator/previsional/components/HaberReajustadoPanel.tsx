@@ -56,7 +56,8 @@ interface Props {
 	onIrAlRetroactivo: (respuesta: HaberReajustadoRespuesta, opciones: OpcionesReajuste) => void;
 	yendoAlRetroactivo?: boolean;
 	sinAcceso?: boolean;
-	onSinAcceso?: () => void;
+	/** Sin acceso al cálculo. `addon` = adicional que pidió el hub (p. ej. `previsional_pack`). */
+	onSinAcceso?: (addon?: string) => void;
 	/** Descarga la planilla del haber reajustado (el contenedor conoce al titular y la carpeta). */
 	onDescargarPdf?: (
 		respuesta: HaberReajustadoRespuesta,
@@ -211,7 +212,7 @@ export default function HaberReajustadoPanel({
 			setSerie(await serieMensualHaberReajustado(entrada, armarReajuste(oc)));
 		} catch (e: any) {
 			if (e?.response?.status === 403 && e?.response?.data?.upgradeRequired) {
-				if (onSinAcceso) onSinAcceso();
+				if (onSinAcceso) onSinAcceso(e?.response?.data?.addon);
 			} else setErrorSerie(e?.response?.data?.mensaje || e?.mensaje || e?.message || "No se pudo generar la movilidad mensual");
 			setSerie(null);
 		} finally {
@@ -293,7 +294,7 @@ export default function HaberReajustadoPanel({
 			setRespuesta(r);
 		} catch (e: any) {
 			if (e?.response?.status === 403 && e?.response?.data?.upgradeRequired) {
-				if (onSinAcceso) onSinAcceso();
+				if (onSinAcceso) onSinAcceso(e?.response?.data?.addon);
 			} else setError(e?.response?.data?.mensaje || e?.mensaje || e?.message || "No se pudo calcular el haber reajustado");
 			setRespuesta(null);
 		} finally {

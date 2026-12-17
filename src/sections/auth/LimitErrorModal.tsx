@@ -27,6 +27,7 @@ import PlanCard from "components/cards/PlanCard";
 import ApiService, { type ExtraFoldersStatus, Plan } from "store/reducers/ApiService";
 import { useTeam } from "contexts/TeamContext";
 import ExtraFoldersManager, { extraFoldersSubtitle, isExtraFoldersVisible } from "sections/addons/ExtraFoldersManager";
+import { ADDON_PACK_PREVISIONAL, MENSAJE_PACK, RUTA_PACK } from "utils/previsionalPack";
 
 // ============================== TOKENS ============================== //
 const BRAND_BLUE = "#3A7BFF";
@@ -51,6 +52,8 @@ interface LimitErrorModalProps {
 	limitInfo?: LimitInfo;
 	featureInfo?: FeatureInfo;
 	upgradeRequired?: boolean;
+	/** Adicional que pide el hub (`addon` del 403). Con `previsional_pack` se ofrece el pack en lugar de los planes. */
+	addon?: string;
 }
 
 // Traduce nombres internos de planes (free/standard/premium) a labels en español
@@ -77,7 +80,55 @@ export const isExtraFoldersLimit = (limitInfo: LimitInfo | undefined, message: s
 	return /carpeta|causa|expediente|almacenamiento|folders|storage/i.test(`${limitInfo.resourceType || ""} ${message || ""}`);
 };
 
-export const LimitErrorModal: React.FC<LimitErrorModalProps> = ({ open, onClose, message, limitInfo, featureInfo }) => {
+/** Aviso del Pack Previsional: el pack ya incluye el plan pago, así que no se ofrecen los planes sueltos. */
+const PackPrevisionalModal: React.FC<{ open: boolean; onClose: () => void; message: string }> = ({ open, onClose, message }) => {
+	const navigate = useNavigate();
+	const theme = useTheme();
+	const isDark = theme.palette.mode === "dark";
+	return (
+		<Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth sx={{ "& .MuiDialog-paper": { borderRadius: 2 } }}>
+			<DialogTitle sx={{ p: 3, borderBottom: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.18 : 0.1)}` }}>
+				<Stack direction="row" alignItems="center" spacing={1.25}>
+					<Crown size={22} variant="Bulk" color={BRAND_BLUE} />
+					<Typography sx={{ fontWeight: 600, fontSize: "1.2rem" }}>Pack Previsional</Typography>
+				</Stack>
+			</DialogTitle>
+			<DialogContent sx={{ p: 3 }}>
+				<Typography sx={{ mt: 2, mb: 1.5 }}>{message || MENSAJE_PACK}.</Typography>
+				<Typography variant="body2" color="text.secondary">
+					El pack suma al plan Estándar, Pro o Premium el haber de caja, el haber reajustado, el retroactivo y la vinculación con Mi ANSES
+					de tus clientes.
+				</Typography>
+			</DialogContent>
+			<Divider />
+			<DialogActions sx={{ p: 2.5 }}>
+				<Button onClick={onClose} sx={{ color: "text.secondary", textTransform: "none" }}>
+					Cerrar
+				</Button>
+				<Button
+					variant="contained"
+					endIcon={<ArrowRight size={16} />}
+					sx={{ textTransform: "none" }}
+					onClick={() => {
+						onClose();
+						navigate(RUTA_PACK);
+					}}
+				>
+					Ver el Pack Previsional
+				</Button>
+			</DialogActions>
+		</Dialog>
+	);
+};
+
+export const LimitErrorModal: React.FC<LimitErrorModalProps> = (props) =>
+	props.addon === ADDON_PACK_PREVISIONAL ? (
+		<PackPrevisionalModal open={props.open} onClose={props.onClose} message={props.message} />
+	) : (
+		<LimitErrorModalPlanes {...props} />
+	);
+
+const LimitErrorModalPlanes: React.FC<LimitErrorModalProps> = ({ open, onClose, message, limitInfo, featureInfo }) => {
 	const navigate = useNavigate();
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
@@ -271,12 +322,26 @@ export const LimitErrorModal: React.FC<LimitErrorModalProps> = ({ open, onClose,
 			);
 		}
 
-		if (error) return <Alert severity="error" sx={{ borderRadius: 1.5 }}>{error}</Alert>;
-		if (plans.length === 0) return <Alert severity="info" sx={{ borderRadius: 1.5 }}>No hay planes disponibles en este momento.</Alert>;
+		if (error)
+			return (
+				<Alert severity="error" sx={{ borderRadius: 1.5 }}>
+					{error}
+				</Alert>
+			);
+		if (plans.length === 0)
+			return (
+				<Alert severity="info" sx={{ borderRadius: 1.5 }}>
+					No hay planes disponibles en este momento.
+				</Alert>
+			);
 
 		const recommendedPlans = getRecommendedPlans();
 		if (recommendedPlans.length === 0)
-			return <Alert severity="info" sx={{ borderRadius: 1.5 }}>No hay planes disponibles para actualizar en este momento.</Alert>;
+			return (
+				<Alert severity="info" sx={{ borderRadius: 1.5 }}>
+					No hay planes disponibles para actualizar en este momento.
+				</Alert>
+			);
 
 		return (
 			<Grid container spacing={2.5} alignItems="stretch" justifyContent="center">
@@ -360,11 +425,7 @@ export const LimitErrorModal: React.FC<LimitErrorModalProps> = ({ open, onClose,
 
 			<DialogContent sx={{ p: 3 }}>
 				{getContentMessage()}
-				{showExtraFolders && extraFolders ? (
-					<ExtraFoldersManager status={extraFolders} onChanged={onClose} atLimit />
-				) : (
-					renderPlansList()
-				)}
+				{showExtraFolders && extraFolders ? <ExtraFoldersManager status={extraFolders} onChanged={onClose} atLimit /> : renderPlansList()}
 			</DialogContent>
 
 			<Divider />

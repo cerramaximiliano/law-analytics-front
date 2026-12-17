@@ -59,6 +59,7 @@ import { esHaberCajaGuardado } from "sections/forms/wizard/calc-previsional/habe
 import { descargarPdfRetroactivo, tieneDetalleParaPdf } from "utils/previsionalPdf";
 import { etiquetaVersion, fechaActualizadoAl, puedeMantenerActualizado, tienePercibidoManual } from "utils/previsionalKeepUpdated";
 import { AVISO_PERCIBIDO_MANUAL_SIN_ACTUALIZACION, descripcionRefuerzos, nombreIndiceMovilidad } from "services/previsionalService";
+import { esFaltaDePack } from "utils/previsionalPack";
 
 // assets
 import { ArrowDown2, ArrowUp2, DocumentDownload, Edit2, Eye, EyeSlash, Link21, Refresh, Trash } from "iconsax-react";
@@ -702,7 +703,12 @@ export default function SavedPrevisional() {
 				);
 			} else if (result?.status === 403 && result?.upgradeRequired) {
 				// activar la actualización recalcula el retroactivo: pide el mismo plan que calcularlo
-				avisar("Para activar la actualización automática de un cálculo previsional necesitás un plan Estándar, Pro o Premium.", "error");
+				avisar(
+					esFaltaDePack(result)
+						? "La actualización automática recalcula el cálculo: necesitás el Pack Previsional."
+						: "Para activar la actualización automática de un cálculo previsional necesitás un plan Estándar, Pro o Premium.",
+					"error",
+				);
 			} else {
 				avisar(result?.error || "No se pudo cambiar la actualización automática", "error");
 			}

@@ -97,6 +97,7 @@ import {
 import HaberCajaResultado, { HaberCajaEnEdicion } from "./HaberCajaResultado";
 import useSubscription from "hooks/useSubscription";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
+import { ADDON_PACK_PREVISIONAL, esFaltaDePack } from "utils/previsionalPack";
 import { fechaCalculo } from "utils/calculatorDate";
 
 // assets
@@ -1421,6 +1422,8 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 		serieALaVista.current = serie ? serie.rango || {} : null;
 	}, []);
 	const [mejorarPlan, setMejorarPlan] = useState(false);
+	// el 403 del hub pide el Pack Previsional (addon) en lugar de un plan
+	const [faltaPack, setFaltaPack] = useState(false);
 	const { subscription, hasFeatureLocal } = useSubscription();
 	// Sin suscripción cargada todavía no se bloquea: decide el hub
 	const sinAcceso = !!subscription && !hasFeatureLocal(FEATURE);
@@ -1465,6 +1468,7 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 			setCalculo((previo) => ({ respuesta, input, values, n: (previo?.n || 0) + 1 }));
 		} catch (error: any) {
 			if (error?.response?.status === 403 && error?.response?.data?.upgradeRequired) {
+				setFaltaPack(esFaltaDePack(error));
 				setMejorarPlan(true);
 				return;
 			}
@@ -1507,7 +1511,11 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 			)}
 			<LimitErrorModal
 				open={mejorarPlan}
-				onClose={() => setMejorarPlan(false)}
+				onClose={() => {
+					setMejorarPlan(false);
+					setFaltaPack(false);
+				}}
+				addon={faltaPack ? ADDON_PACK_PREVISIONAL : undefined}
 				message="Para calcular el haber de caja necesitás un plan Estándar, Pro o Premium."
 				featureInfo={{ feature: "Haber de caja", plan: subscription?.plan || "free", availableIn: ["standard", "pro", "premium"] }}
 				upgradeRequired={true}

@@ -35,6 +35,7 @@ import FifthForm from "./fifth";
 import ResultadoCalculo, { CalculoEnEdicion } from "./components/ResultadoCalculo";
 import useSubscription from "hooks/useSubscription";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
+import { ADDON_PACK_PREVISIONAL, esFaltaDePack } from "utils/previsionalPack";
 
 // Feature paga (PlanConfig): el hub responde 403 con upgradeRequired si el plan no la tiene
 const FEATURE = "calculoPrevisional";
@@ -90,6 +91,8 @@ const PrevisionalRetroactivoWizard = ({
 	const [calculo, setCalculo] = useState<{ resultado: RetroactivoResultado; input: RetroactivoInput; values: any } | null>(null);
 	const [valoresPrevios, setValoresPrevios] = useState<any>(null);
 	const [mejorarPlan, setMejorarPlan] = useState(false);
+	// el 403 del hub pide el Pack Previsional (addon) en lugar de un plan
+	const [faltaPack, setFaltaPack] = useState(false);
 	const { subscription, hasFeatureLocal } = useSubscription();
 	// Sin suscripción cargada todavía no se bloquea: decide el hub
 	const sinAcceso = !!subscription && !hasFeatureLocal(FEATURE);
@@ -155,6 +158,7 @@ const PrevisionalRetroactivoWizard = ({
 			setCalculo({ resultado, input, values });
 		} catch (error: any) {
 			if (error?.response?.status === 403 && error?.response?.data?.upgradeRequired) {
+				setFaltaPack(esFaltaDePack(error));
 				setMejorarPlan(true);
 				return;
 			}
@@ -244,7 +248,11 @@ const PrevisionalRetroactivoWizard = ({
 			)}
 			<LimitErrorModal
 				open={mejorarPlan}
-				onClose={() => setMejorarPlan(false)}
+				onClose={() => {
+					setMejorarPlan(false);
+					setFaltaPack(false);
+				}}
+				addon={faltaPack ? ADDON_PACK_PREVISIONAL : undefined}
 				message="Para calcular retroactivos previsionales necesitás un plan Estándar, Pro o Premium."
 				featureInfo={{
 					feature: "Retroactivo previsional",
