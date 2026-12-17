@@ -83,5 +83,14 @@ export const CAMPOS_FILTRO_CASO: CampoFiltro<any>[] = [
 	{ id: "referente", label: "Referente", valores: (f) => [f.datosCaso?.referente || ""] },
 ];
 
-/** Hay al menos una carpeta con este dato cargado: si no, el filtro no se muestra. */
-export const algunaConDato = (folders: ConCaso[], campo: keyof DatosCaso): boolean => folders.some((f) => Boolean(f.datosCaso?.[campo]));
+const FUERO_PREVISIONAL = /seguridad social|^css\b/i;
+const MATERIA_PREVISIONAL = /reajust|jubil|pensi[oó]n|previsional|movilidad|anses|retiro por invalidez|puam/i;
+
+/**
+ * La cuenta trabaja previsional: alguna carpeta es del fuero Seguridad Social, tiene materia previsional o ya tiene datos
+ * del caso. Solo entonces Mis Carpetas muestra los filtros de datos del caso (siempre, aunque todavía no den resultados).
+ */
+export const esCuentaPrevisional = (folders: (ConCaso & { folderFuero?: string | null; materia?: string | null })[]): boolean =>
+	folders.some(
+		(f) => Boolean(f.datosCaso) || FUERO_PREVISIONAL.test(String(f.folderFuero || "")) || MATERIA_PREVISIONAL.test(String(f.materia || "")),
+	);

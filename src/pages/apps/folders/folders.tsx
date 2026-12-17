@@ -58,7 +58,7 @@ import { getTeamAssignees, resolveAssignees } from "utils/teamAssignees";
 import { isResponsableVistaFija, responsableOptions, responsableQueryValue } from "utils/responsableVista";
 import { FOLDERS_LIST_PREFS_KEY, readListPrefs, writeListPrefs } from "utils/listPrefs";
 import { aplicarFiltros, cantidadFiltrosActivos, opcionesDe, type OpcionFiltro, type SeleccionFiltros } from "utils/filtrosPorCampo";
-import { CAMPOS_FILTRO_CASO, algunaConDato } from "utils/datosCaso";
+import { CAMPOS_FILTRO_CASO, esCuentaPrevisional } from "utils/datosCaso";
 import { updateUser } from "store/reducers/auth";
 import { openSnackbar } from "store/reducers/snackbar";
 import {
@@ -3314,14 +3314,12 @@ const FoldersLayout = () => {
 		];
 	}, [verifiedFolders, etiquetasDelEstudio, etiquetaIdsVigentes]);
 
-	// Datos del caso (17/12/2026): un selector por campo que alguna carpeta tenga cargado.
+	// Datos del caso (17/12/2026): los tres selectores, siempre, en cuentas que trabajan previsional; ocultos en las demás.
 	const casoOpciones = useMemo(
 		() =>
-			CAMPOS_FILTRO_CASO.filter((c) => algunaConDato(verifiedFolders, c.id as "proceso" | "ley" | "referente")).map((c) => ({
-				id: c.id,
-				label: c.label,
-				opciones: opcionesDe(c, verifiedFolders),
-			})),
+			esCuentaPrevisional(verifiedFolders)
+				? CAMPOS_FILTRO_CASO.map((c) => ({ id: c.id, label: c.label, opciones: opcionesDe(c, verifiedFolders) }))
+				: [],
 		[verifiedFolders],
 	);
 	const handleCasoFiltroChange = useCallback((campo: string, valores: string[]) => {

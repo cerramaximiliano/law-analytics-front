@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { claveFiltro, opcionesDe, aplicarFiltros } from "utils/filtrosPorCampo";
-import { CAMPOS_FILTRO_CASO, claveLey, formatoCuil } from "utils/datosCaso";
+import { CAMPOS_FILTRO_CASO, claveLey, esCuentaPrevisional, formatoCuil } from "utils/datosCaso";
 
 describe("datos del caso", () => {
 	it("la misma ley escrita distinto es una sola opción", () => {
@@ -37,5 +37,15 @@ describe("datos del caso", () => {
 		expect(aplicarFiltros(folders, CAMPOS_FILTRO_CASO, { ley: ["ley 24241"], proceso: ["reajuste de haberes"] }).map((f) => f._id)).toEqual(
 			["a"],
 		);
+	});
+
+	it("solo las cuentas que trabajan previsional ven los filtros", () => {
+		expect(esCuentaPrevisional([{ folderFuero: "Civil", materia: "Despido" }])).toBe(false);
+		expect(esCuentaPrevisional([{ folderFuero: "Civil", materia: "Despido" }, { folderFuero: "Seguridad Social" }])).toBe(true);
+		expect(esCuentaPrevisional([{ folderFuero: "CSS" }])).toBe(true);
+		expect(esCuentaPrevisional([{ materia: "Reajuste de haberes" }])).toBe(true);
+		expect(esCuentaPrevisional([{ materia: "Jubilación por invalidez" }])).toBe(true);
+		expect(esCuentaPrevisional([{ datosCaso: { ley: "Ley 20.744" } }])).toBe(true);
+		expect(esCuentaPrevisional([])).toBe(false);
 	});
 });

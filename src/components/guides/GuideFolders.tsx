@@ -647,8 +647,8 @@ const EtapaPreviaContent = () => (
 				una lista o se escriben. Sirven en cualquier carpeta, manual o del portal judicial.
 			</Punto>
 			<Punto titulo="Filtrar por esos datos">
-				En Mis Carpetas → Filtros aparecen «Tipo de proceso», «Ley aplicable» y «Referente» apenas alguna carpeta los tiene cargados. Podés
-				elegir varios valores en cada uno.
+				Si trabajás causas previsionales, en Mis Carpetas → Filtros tenés «Tipo de proceso», «Ley aplicable» y «Referente». Podés elegir
+				varios valores en cada uno.
 			</Punto>
 			<Punto titulo="Al unir la carpeta administrativa con la judicial">
 				La judicial toma los datos del caso que no tenía. Con el CUIL o el DNI cargados, el sistema también sugiere qué carpetas unir.
