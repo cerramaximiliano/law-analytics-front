@@ -57,6 +57,8 @@ import axios from "axios";
 import { getTeamAssignees, resolveAssignees } from "utils/teamAssignees";
 import { isResponsableVistaFija, responsableOptions, responsableQueryValue } from "utils/responsableVista";
 import { FOLDERS_LIST_PREFS_KEY, readListPrefs, writeListPrefs } from "utils/listPrefs";
+import { aplicarFiltros, cantidadFiltrosActivos, opcionesDe, type OpcionFiltro, type SeleccionFiltros } from "utils/filtrosPorCampo";
+import { CAMPOS_FILTRO_CASO, esCuentaPrevisional } from "utils/datosCaso";
 import { updateUser } from "store/reducers/auth";
 import { openSnackbar } from "store/reducers/snackbar";
 import {
@@ -214,6 +216,8 @@ import {
 	type FiltroActividadPropia,
 } from "services/actividadPropiaService";
 
+// Default estable del prop `casoFiltro`.
+const SIN_FILTRO_CASO: SeleccionFiltros = {};
 // Default estable del prop `etiquetaFilter` (una lista nueva por render invalidaría los memos).
 const SIN_FILTRO_ETIQUETAS: string[] = [];
 
@@ -495,6 +499,10 @@ interface ReactTableProps extends Props {
 	etiquetaFilter?: string[];
 	onEtiquetaFilterChange?: (event: SelectChangeEvent<string[]>) => void;
 	etiquetaOptions?: { value: string; label: string; count: number }[];
+	/** Datos del caso (17/12/2026): tipo de proceso, ley aplicable y referente; varios valores por campo. */
+	casoFiltro?: SeleccionFiltros;
+	onCasoFiltroChange?: (campo: string, valores: string[]) => void;
+	casoOpciones?: { id: string; label: string; opciones: OpcionFiltro[] }[];
 	// Cambios de situación como novedad (como el PJN), preferencia del usuario (13/11/2026)
 	situacionComoNovedad?: boolean;
 	onSituacionComoNovedadChange?: (value: boolean) => void;
@@ -588,6 +596,9 @@ function ReactTable({
 	etiquetaFilter = SIN_FILTRO_ETIQUETAS,
 	onEtiquetaFilterChange,
 	etiquetaOptions = [],
+	casoFiltro = SIN_FILTRO_CASO,
+	onCasoFiltroChange,
+	casoOpciones = [],
 	situacionComoNovedad,
 	onSituacionComoNovedadChange,
 	uniqueUbicaciones = [],
@@ -713,6 +724,7 @@ function ReactTable({
 		if (juzgadoFilter !== "all") count++;
 		if (ubicacionFilter !== "all") count++;
 		if (etiquetaFilter.length) count++;
+		count += cantidadFiltrosActivos(casoFiltro);
 		if (situacionFilter !== "all") count++;
 		if (seguimientoFilter !== "all") count++;
 		// Sin escritos PJN encendidos el filtro no se muestra ni filtra: tampoco cuenta.
@@ -731,6 +743,7 @@ function ReactTable({
 		juzgadoFilter,
 		ubicacionFilter,
 		etiquetaFilter,
+		casoFiltro,
 		situacionFilter,
 		seguimientoFilter,
 	]);
@@ -2131,6 +2144,49 @@ function ReactTable({
 											</Select>
 										</FormControl>
 									)}
+									{/* Datos del caso (17/12/2026): tipo de proceso, ley aplicable, referente. Solo los que alguna carpeta tiene. */}
+									{onCasoFiltroChange &&
+										casoOpciones.map((campo) => {
+											const elegidos = casoFiltro[campo.id] || [];
+											return (
+												<FormControl key={campo.id} size="small" sx={{ minWidth: 170 }}>
+													<Select
+														id={`caso-filter-${campo.id}`}
+														data-testid={`caso-filter-${campo.id}`}
+														multiple
+														displayEmpty
+														value={elegidos}
+														onChange={(e) => {
+															const v = e.target.value;
+															const lista = typeof v === "string" ? v.split(",") : v;
+															onCasoFiltroChange(campo.id, lista.includes("all") ? [] : lista);
+														}}
+														renderValue={(sel) => (
+															<Typography variant="body2" noWrap>
+																{!sel.length
+																	? `${campo.label}: ${campo.id === "ley" ? "Todas" : "Todos"}`
+																	: sel.length === 1
+																	? `${campo.label}: ${campo.opciones.find((o) => o.valor === sel[0])?.label ?? sel[0]}`
+																	: `${campo.label}: ${sel.length}`}
+															</Typography>
+														)}
+														sx={filterSelectSx}
+													>
+														<MenuItem value="all" disabled={!elegidos.length}>
+															<Typography variant="body2">Todos (quitar el filtro)</Typography>
+														</MenuItem>
+														{campo.opciones.map((o) => (
+															<MenuItem key={o.valor} value={o.valor} dense sx={{ py: 0.25 }}>
+																<Checkbox size="small" checked={elegidos.includes(o.valor)} sx={{ p: 0.5, mr: 0.75 }} />
+																<Typography variant="body2">
+																	{o.label} ({o.cantidad})
+																</Typography>
+															</MenuItem>
+														))}
+													</Select>
+												</FormControl>
+											);
+										})}
 								</Stack>
 							</Box>
 						</Collapse>
@@ -2914,6 +2970,9 @@ const FoldersLayout = () => {
 	// Etiquetas del expediente (16/11/2026): ids de etiqueta y/o "__none" (sin etiquetas); lista vacía = todas.
 	// Desde el 14/12/2026 se elige más de una; lo guardado con el formato viejo (un solo valor) se convierte.
 	const [etiquetaFilterElegido, setEtiquetaFilter] = useState<string[]>(() => normalizarEtiquetaFilter(savedFilters.etiquetaFilter));
+	const [casoFiltro, setCasoFiltro] = useState<SeleccionFiltros>(() =>
+		savedFilters.casoFiltro && typeof savedFilters.casoFiltro === "object" ? (savedFilters.casoFiltro as SeleccionFiltros) : {},
+	);
 	const { etiquetas: etiquetasDelEstudio } = useEtiquetasExpediente();
 	// Situación procesal (6/11/2026): "all" | clave normalizada | "__none" (sin dato).
 	const [situacionFilter, setSituacionFilter] = useState<string>(savedFilters.situacionFilter ?? "all");
@@ -3014,6 +3073,7 @@ const FoldersLayout = () => {
 				juzgadoFilter,
 				ubicacionFilter,
 				etiquetaFilter: etiquetaFilterElegido,
+				casoFiltro,
 				situacionFilter,
 				seguimientoFilter,
 				actividadPropiaFilter,
@@ -3033,6 +3093,7 @@ const FoldersLayout = () => {
 		juzgadoFilter,
 		ubicacionFilter,
 		etiquetaFilterElegido,
+		casoFiltro,
 		situacionFilter,
 		seguimientoFilter,
 		responsableVista,
@@ -3253,6 +3314,18 @@ const FoldersLayout = () => {
 		];
 	}, [verifiedFolders, etiquetasDelEstudio, etiquetaIdsVigentes]);
 
+	// Datos del caso (17/12/2026): los tres selectores, siempre, en cuentas que trabajan previsional; ocultos en las demás.
+	const casoOpciones = useMemo(
+		() =>
+			esCuentaPrevisional(verifiedFolders)
+				? CAMPOS_FILTRO_CASO.map((c) => ({ id: c.id, label: c.label, opciones: opcionesDe(c, verifiedFolders) }))
+				: [],
+		[verifiedFolders],
+	);
+	const handleCasoFiltroChange = useCallback((campo: string, valores: string[]) => {
+		setCasoFiltro((prev) => ({ ...prev, [campo]: valores }));
+	}, []);
+
 	const uniqueUbicaciones = useMemo(() => {
 		const map = new Map<string, number>();
 		verifiedFolders.forEach((folder: any) => {
@@ -3472,6 +3545,8 @@ const FoldersLayout = () => {
 				const propias = (folder.estados || []).map(String).filter((id: string) => etiquetaIdsVigentes.has(id));
 				if (!pasaFiltroEtiquetas(propias, etiquetaFilter)) return false;
 			}
+			// Datos del caso (17/12/2026)
+			if (cantidadFiltrosActivos(casoFiltro) && !aplicarFiltros([folder], CAMPOS_FILTRO_CASO, casoFiltro).length) return false;
 			// Situación procesal (6/11/2026)
 			if (situacionFilter !== "all") {
 				const k = situacionKey(folder.situacion);
@@ -3537,6 +3612,7 @@ const FoldersLayout = () => {
 		ubicacionFilter,
 		etiquetaFilter,
 		etiquetaIdsVigentes,
+		casoFiltro,
 		situacionFilter,
 		seguimientoFilter,
 		actividadPropiaFilter,
@@ -3561,7 +3637,13 @@ const FoldersLayout = () => {
 			situacionFilter,
 			seguimientoFilter,
 		].some((v) => v !== "all");
-		if (!isTeamMode || responsableVista === "todas" || otrosFiltros || etiquetaFilter.length > 0) {
+		if (
+			!isTeamMode ||
+			responsableVista === "todas" ||
+			otrosFiltros ||
+			etiquetaFilter.length > 0 ||
+			cantidadFiltrosActivos(casoFiltro) > 0
+		) {
 			return {
 				title: "No encontramos carpetas",
 				description: "Ninguna carpeta coincide con los filtros aplicados. Ajustalos o quitalos para ver más.",
@@ -3591,6 +3673,7 @@ const FoldersLayout = () => {
 		juzgadoFilter,
 		ubicacionFilter,
 		etiquetaFilter,
+		casoFiltro,
 		situacionFilter,
 		seguimientoFilter,
 		isTeamMode,
@@ -6075,6 +6158,9 @@ const FoldersLayout = () => {
 								etiquetaFilter={etiquetaFilter}
 								onEtiquetaFilterChange={handleEtiquetaFilterChange}
 								etiquetaOptions={etiquetaOptions}
+								casoFiltro={casoFiltro}
+								onCasoFiltroChange={handleCasoFiltroChange}
+								casoOpciones={casoOpciones}
 								situacionComoNovedad={situacionComoNovedad}
 								onSituacionComoNovedadChange={handleSituacionComoNovedadChange}
 								uniqueUbicaciones={uniqueUbicaciones}

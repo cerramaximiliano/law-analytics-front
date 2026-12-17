@@ -221,6 +221,8 @@ const Details = () => {
 	}, [cargarAnsesManual]);
 	const ansesEsperando = ansesEnEspera(ansesData);
 	const conAnsesManual = ansesManual.expedientes.length + ansesManual.beneficios.length > 0;
+	// Con solo los datos del caso, «ANSES carga manual» también se muestra en Etapa previa.
+	const conDatosManuales = conAnsesManual || Boolean(ansesManual.caso);
 	useEffect(() => {
 		if (!id || !ansesEsperando) return;
 		let vigente = true;
@@ -1544,11 +1546,11 @@ const Details = () => {
 								) : undefined
 							}
 							ansesManualComponent={
-								id && (!soloLectura || conAnsesManual) ? (
+								id && (!soloLectura || conDatosManuales) ? (
 									<AnsesManual folderId={id} data={ansesManual} onCambio={cargarAnsesManual} soloLectura={soloLectura} />
 								) : undefined
 							}
-							conAnsesManual={conAnsesManual}
+							conAnsesManual={conDatosManuales}
 							soloLectura={soloLectura}
 							ansesStatus={
 								ansesData

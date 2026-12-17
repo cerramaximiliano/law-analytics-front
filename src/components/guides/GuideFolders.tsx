@@ -637,10 +637,21 @@ const EtapaPreviaContent = () => (
 			administrativo. Por ahora el trámite administrativo disponible es el de <strong>ANSES</strong>.
 		</Typography>
 
-		<Bloque titulo="Trámites de ANSES cargados a mano">
+		<Bloque titulo="ANSES carga manual">
 			<Punto titulo="En cualquier plan">
 				Cargás el expediente o el beneficio con sus datos (número, tipo de trámite, estado, fechas) y le adjuntás documentos. Los documentos
 				cuentan contra el almacenamiento de tu plan.
+			</Punto>
+			<Punto titulo="Datos del caso">
+				Tipo de proceso, ley aplicable, referente, DNI y CUIL del cliente, en el mismo recuadro. La ley y el tipo de proceso se eligen de
+				una lista o se escriben. Sirven en cualquier carpeta, manual o del portal judicial.
+			</Punto>
+			<Punto titulo="Filtrar por esos datos">
+				Si trabajás causas previsionales, en Mis Carpetas → Filtros tenés «Tipo de proceso», «Ley aplicable» y «Referente». Podés elegir
+				varios valores en cada uno.
+			</Punto>
+			<Punto titulo="Al unir la carpeta administrativa con la judicial">
+				La judicial toma los datos del caso que no tenía. Con el CUIL o el DNI cargados, el sistema también sugiere qué carpetas unir.
 			</Punto>
 		</Bloque>
 

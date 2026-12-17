@@ -34,6 +34,7 @@ import { dispatch } from "store";
 import { openSnackbar } from "store/reducers/snackbar";
 import { BRAND_BLUE } from "themes/dashboardTokens";
 import { BTN_SECUNDARIO, IconoAnses, Pastilla } from "./MiAnses";
+import { DatosCaso } from "./DatosCaso";
 
 /**
  * Trámites de ANSES cargados a mano: expedientes y beneficios con los mismos datos que trae el seguimiento
@@ -506,9 +507,12 @@ export function AnsesManual({
 					</Button>
 				</Stack>
 			</Stack>
+			<DatosCaso folderId={folderId} datos={data.caso} onCambio={onCambio} soloLectura={soloLectura} />
 			{vacio ? (
 				<Typography variant="body2" color="text.secondary" sx={{ p: 2, borderTop: `1px solid ${theme.palette.divider}` }}>
-					Todavía no hay datos cargados. Agregá un expediente o un beneficio; después podés subirle documentos.
+					{soloLectura
+						? "Todavía no hay expedientes ni beneficios cargados."
+						: "Todavía no hay expedientes ni beneficios cargados. Agregá uno; después podés subirle documentos."}
 				</Typography>
 			) : (
 				<>

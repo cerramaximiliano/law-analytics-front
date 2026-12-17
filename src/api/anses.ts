@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { DatosCaso } from "utils/datosCaso";
 
 // Mi ANSES en la carpeta: lo que leyó el worker con la Clave de la Seguridad Social del cliente
 // (expedientes administrativos, historia laboral, prestaciones). Solo lectura.
@@ -299,6 +300,8 @@ export interface AnsesManualTramite {
 export interface AnsesManualDatos {
 	expedientes: AnsesManualTramite[];
 	beneficios: AnsesManualTramite[];
+	/** Datos del caso de la carpeta (tipo de proceso, referente, ley, DNI, CUIL). null si no hay nada cargado. */
+	caso?: DatosCaso | null;
 }
 
 export type AnsesManualCampos = Partial<Omit<AnsesManualTramite, "_id" | "archivos">> & { clase: "expediente" | "beneficio" };
@@ -308,6 +311,11 @@ const manualUrl = (folderId: string) => `${API}/api/previsional/anses/folder/${f
 export async function getAnsesManual(folderId: string): Promise<AnsesManualDatos> {
 	const res = await axios.get(manualUrl(folderId));
 	return res.data?.data || { expedientes: [], beneficios: [] };
+}
+
+/** Guarda los datos del caso; los campos vacíos se borran. Devuelve lo guardado (null si quedó vacío). */
+export async function guardarDatosCaso(folderId: string, datos: DatosCaso): Promise<DatosCaso | null> {
+	return (await axios.put(`${API}/api/previsional/anses/folder/${folderId}/caso`, datos)).data.caso ?? null;
 }
 
 export async function crearAnsesManual(folderId: string, campos: AnsesManualCampos): Promise<AnsesManualTramite> {
