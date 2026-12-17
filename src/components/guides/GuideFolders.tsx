@@ -646,6 +646,10 @@ const EtapaPreviaContent = () => (
 				Tipo de proceso, ley aplicable, referente, DNI y CUIL del cliente, en el mismo recuadro. La ley y el tipo de proceso se eligen de
 				una lista o se escriben. Sirven en cualquier carpeta, manual o del portal judicial.
 			</Punto>
+			<Punto titulo="Todo al crear la carpeta">
+				Si trabajás casos previsionales, «Nueva carpeta» → «Carga manual» suma un último paso, «Datos previsionales»: datos del caso,
+				beneficio, expediente administrativo y, en un equipo, el responsable. Todo es opcional y queda en esta misma sección.
+			</Punto>
 			<Punto titulo="Filtrar por esos datos">
 				Si trabajás causas previsionales, en Mis Carpetas → Filtros tenés «Tipo de proceso», «Ley aplicable» y «Referente». Podés elegir
 				varios valores en cada uno.

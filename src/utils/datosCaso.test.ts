@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { claveFiltro, opcionesDe, aplicarFiltros } from "utils/filtrosPorCampo";
-import { CAMPOS_FILTRO_CASO, claveLey, esCuentaPrevisional, formatoCuil } from "utils/datosCaso";
+import {
+	CAMPOS_FILTRO_CASO,
+	claveLey,
+	cuilValido,
+	errorAltaPrevisional,
+	esCuentaPrevisional,
+	esMateriaPrevisional,
+	formatoCuil,
+	payloadAltaPrevisional,
+} from "utils/datosCaso";
 
 describe("datos del caso", () => {
 	it("la misma ley escrita distinto es una sola opción", () => {
@@ -47,5 +56,39 @@ describe("datos del caso", () => {
 		expect(esCuentaPrevisional([{ materia: "Jubilación por invalidez" }])).toBe(true);
 		expect(esCuentaPrevisional([{ datosCaso: { ley: "Ley 20.744" } }])).toBe(true);
 		expect(esCuentaPrevisional([])).toBe(false);
+	});
+});
+
+describe("datos previsionales en el alta", () => {
+	it("manda solo lo cargado, con CUIL y DNI en números", () => {
+		expect(payloadAltaPrevisional(undefined)).toBeNull();
+		expect(payloadAltaPrevisional({ caso: { ley: "  " }, expediente: {}, beneficio: { nroBenef: "" } })).toBeNull();
+		expect(
+			payloadAltaPrevisional({
+				caso: { cuil: "20-12345678-6", dni: "12.345.678", ley: " Ley 24.241 (SIPA) " },
+				beneficio: { tipo: "Jubilación" },
+			}),
+		).toEqual({
+			caso: { cuil: "20123456786", dni: "12345678", ley: "Ley 24.241 (SIPA)" },
+			beneficio: { tipo: "Jubilación" },
+		});
+	});
+
+	it("avisa los mismos errores que el servidor, en el campo que corresponde", () => {
+		expect(cuilValido("20-12345678-6")).toBe(true);
+		expect(errorAltaPrevisional({ caso: { cuil: "20123456780" } })).toEqual({
+			campo: "previsional.caso.cuil",
+			mensaje: "El CUIL no es válido: revisá los 11 números",
+		});
+		expect(errorAltaPrevisional({ caso: { cuil: "20123456786", dni: "11111111" } })?.campo).toBe("previsional.caso.dni");
+		expect(errorAltaPrevisional({ caso: { cuil: "20123456786", dni: "12345678" } })).toBeNull();
+		expect(errorAltaPrevisional({ caso: { dni: "123" } })?.mensaje).toMatch(/entre 6 y 8/);
+		expect(errorAltaPrevisional({ expediente: { estadoTexto: "Iniciado" } })?.campo).toBe("previsional.expediente.numero");
+		expect(errorAltaPrevisional({ beneficio: { nroBenef: "15-0-1234567-0" }, expediente: { tramite: "Reajuste" } })).toBeNull();
+	});
+
+	it("la materia previsional habilita el paso aunque la cuenta no tenga carpetas previsionales", () => {
+		expect(esMateriaPrevisional("Reajustes varios")).toBe(true);
+		expect(esMateriaPrevisional("Despido")).toBe(false);
 	});
 });

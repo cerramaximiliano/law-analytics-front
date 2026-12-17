@@ -30,8 +30,10 @@ import AutomaticStep from "./step-components/automaticStep";
 import FirstStep from "./step-components/firstStep";
 import SecondStep from "./step-components/secondStep";
 import JudicialPowerSelection from "./step-components/judicialPowerSelection";
-import { dispatch } from "store";
-import { addFolder, updateFolderById } from "store/reducers/folder";
+import PrevisionalStep from "./step-components/previsionalStep";
+import { dispatch, useSelector } from "store";
+import { addFolder, updateFolderById, updateFolderResponsables } from "store/reducers/folder";
+import { errorAltaPrevisional, esCuentaPrevisional, esMateriaPrevisional, payloadAltaPrevisional } from "utils/datosCaso";
 import { fetchPjnSiteStatus } from "store/reducers/pjnSiteStatus";
 import mevCredentialsService from "api/mevCredentials";
 import { enqueueSnackbar } from "notistack";
@@ -99,7 +101,7 @@ const getInitialValues = (
 	return newFolder;
 };
 
-function getStepContent(step: number, values: any) {
+function getStepContent(step: number, values: any, conPrevisional = false) {
 	// Si estamos editando, saltamos el paso de selección de método
 	if (values._id) {
 		switch (step) {
@@ -125,7 +127,8 @@ function getStepContent(step: number, values: any) {
 			// Para ingreso manual, mostramos el segundo paso
 			return values.entryMethod === "automatic" ? <AutomaticStep /> : <SecondStep values={values} />;
 		case 3:
-			// Solo para ingreso manual, el paso 3 es los datos opcionales
+			// Manual con paso previsional (17/12/2026): datos del caso, expediente, beneficio y responsable.
+			if (values.entryMethod !== "automatic" && conPrevisional) return <PrevisionalStep />;
 			return <SecondStep values={values} />;
 		default:
 			throw new Error("Unknown step");
@@ -133,8 +136,9 @@ function getStepContent(step: number, values: any) {
 }
 
 const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, initialFormValues }: PropsAddFolder) => {
-	const { isTeamMode, activeTeam, getUserIdForResource, getTeamIdForResource, getRequestHeaders } = useTeam();
+	const { isTeamMode, activeTeam, getUserIdForResource, getTeamIdForResource, getRequestHeaders, canEditResponsables } = useTeam();
 	const isCreating = mode === "add";
+	const carpetasDeLaCuenta = useSelector((state: any) => state.folder?.folders || []);
 
 	// Estado para el modal de límite de recursos
 	const [limitErrorOpen, setLimitErrorOpen] = useState(false);
@@ -296,7 +300,13 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 	const [values, setValues] = useState<any>(initialValues);
 	const [isLoadingData, setIsLoadingData] = useState(!isCreating && !folder); // Loading solo cuando editamos y no hay datos
 	const stepsEditing = ["Datos requeridos", "Datos opcionales"];
-	const stepsCreatingManual = ["Método de ingreso", "Datos requeridos", "Datos opcionales"];
+	// Paso «Datos previsionales» en el alta manual (17/12/2026): solo en cuentas que trabajan previsional o si la
+	// materia elegida es previsional. Para el resto el asistente queda igual.
+	const conPrevisional =
+		isCreating && values.entryMethod !== "automatic" && (esCuentaPrevisional(carpetasDeLaCuenta) || esMateriaPrevisional(values.materia));
+	const stepsCreatingManual = conPrevisional
+		? ["Método de ingreso", "Datos requeridos", "Datos opcionales", "Datos previsionales"]
+		: ["Método de ingreso", "Datos requeridos", "Datos opcionales"];
 	const stepsCreatingAutomatic = ["Método de ingreso", "Selección poder judicial", "Importar datos", "Completar datos"];
 
 	// Determinamos los pasos según el modo y el método de entrada
@@ -305,6 +315,12 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 	const [activeStep, setActiveStep] = useState(0);
 	const createStartTrackedRef = useRef(false);
 	const isLastStep = activeStep === steps.length - 1;
+
+	// Paso previsional: los mismos controles que el hub, para avisar acá y no perder el alta.
+	const previsionalSchema = Yup.object().test("previsional", "", function (v: any) {
+		const e = errorAltaPrevisional(v?.previsional);
+		return e ? this.createError({ path: e.campo, message: e.mensaje }) : true;
+	});
 
 	// Para solucionar el problema de la referencia circular en la definición de FolderSchema
 	const getValidationSchema = (step: number) => {
@@ -350,6 +366,8 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 						return manualStepOneSchema;
 					case 2:
 						return finalStepSchema;
+					case 3:
+						return previsionalSchema;
 					default:
 						return Yup.object();
 				}
@@ -496,6 +514,10 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 					// (chip "Pendiente de verificación", gate que bloquea el detalle) para siempre.
 					// 3 casos reales con jurisdicción Misiones (barrido 2026-10-16). El hub también lo limpia.
 					for (const flag of ["pjn", "mev", "eje", "scba", "pjsalta", "pjcatamarca", "pjmendoza"]) folderDataToSend[flag] = false;
+					// Datos previsionales del alta (17/12/2026): sin campos vacíos; el responsable se guarda aparte, abajo.
+					const previsional = conPrevisional ? payloadAltaPrevisional(values.previsional) : null;
+					delete folderDataToSend.previsional;
+					if (previsional) folderDataToSend.previsional = previsional;
 					// Si es Poder Judicial de Buenos Aires (MEV), agregar campos específicos
 				} else if (values.judicialPower === "buenosaires") {
 					folderDataToSend = {
@@ -545,8 +567,24 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 					};
 				}
 
+				delete folderDataToSend.responsablesAlta;
+				if (values.entryMethod === "automatic") delete folderDataToSend.previsional;
 				results = await dispatch(addFolder(folderDataToSend, { headers: getRequestHeaders() }));
 				message = "agregar";
+				// Responsable elegido en el paso previsional: con el mismo endpoint (y los mismos permisos) que el detalle.
+				const elegidos: string[] = Array.isArray(values.responsablesAlta) ? values.responsablesAlta : [];
+				const nueva = results?.success ? (results as any).folder : null;
+				if (nueva?._id && conPrevisional && isTeamMode && canEditResponsables && elegidos.length) {
+					const r = await dispatch(updateFolderResponsables(String(nueva._id), elegidos, getRequestHeaders()));
+					if (!r?.success) {
+						enqueueSnackbar("La carpeta se creó, pero no se pudo asignar el responsable. Asignalo desde la carpeta.", {
+							variant: "warning",
+							anchorOrigin: { vertical: "bottom", horizontal: "right" },
+							TransitionComponent: Zoom,
+							autoHideDuration: 5000,
+						});
+					}
+				}
 			}
 			if (mode === "edit") {
 				results = await dispatch(updateFolderById(id, values));
@@ -593,6 +631,7 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 		}
 
 		actions.setSubmitting(false);
+		return Boolean(results && results.success);
 	}
 
 	async function _handleSubmit(formValues: any, actions: any) {
@@ -611,8 +650,9 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 
 		// Si estamos en el último paso, enviamos el formulario
 		if (isLastStep) {
-			await _submitForm(formValues, actions, mode);
-			onCancel();
+			const ok = await _submitForm(formValues, actions, mode);
+			// Con datos previsionales cargados, un error no cierra el diálogo: así no se pierde lo que se escribió.
+			if (ok || !(conPrevisional && payloadAltaPrevisional(formValues.previsional))) onCancel();
 		} else {
 			// Si es ingreso automático y acabamos de completar el formulario de importación (paso 2)
 			// podemos saltar el paso de "Completar datos" si todos los datos requeridos están completos
@@ -804,7 +844,7 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 											</Stack>
 
 											{/* Form Content */}
-											<Box sx={{ py: 1 }}>{getStepContent(activeStep, values)}</Box>
+											<Box sx={{ py: 1 }}>{getStepContent(activeStep, values, conPrevisional)}</Box>
 										</Box>
 									)}
 								</DialogContent>
