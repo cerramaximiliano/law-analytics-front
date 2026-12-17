@@ -738,8 +738,12 @@ const SeguimientoContent = () => (
 				la lista»: cada pase a despacho o a letra como una fila, junto a los movimientos; los pases a despacho se destacan en ámbar.
 			</Punto>
 			<Punto titulo="Dónde se eligen">
-				En Mis Carpetas, menú de más opciones → «Etiquetas y categorías», al final («Tus preferencias»). Son de cada persona: valen para
-				todas sus carpetas y no cambian lo que ven los demás integrantes. Cualquier rol las puede elegir, también un lector.
+				En Mis Carpetas, menú de más opciones → «Etiquetas y categorías», en «Situación del expediente en Seguimiento». Sin equipo, las
+				elegís vos para todas tus carpetas.
+			</Punto>
+			<Punto titulo="En un equipo: regla del equipo o de cada integrante">
+				Por defecto es una regla del equipo: el titular o un administrador elige las opciones y todos las ven igual en todas las carpetas.
+				Si prefieren que cada uno decida, eligen «Cada integrante elige» y cada persona las marca en «Tus preferencias», también un lector.
 			</Punto>
 		</Bloque>
 

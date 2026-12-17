@@ -45,12 +45,24 @@ interface Fijadas {
 }
 const FIJADAS_DEFAULT: Fijadas = { visibilidad: "todos", desfijan: "admins" };
 
+/**
+ * Situación del expediente en Seguimiento como regla de la cuenta (17/12/2026, pedido de Estudio FS Abogados):
+ * 'equipo' = todos ven lo mismo (por defecto); 'usuario' = cada integrante elige en sus preferencias.
+ */
+interface SituacionEquipo {
+	regla: "equipo" | "usuario";
+	aviso: boolean;
+	cambios: boolean;
+}
+const SITUACION_DEFAULT: SituacionEquipo = { regla: "equipo", aviso: false, cambios: false };
+
 interface Config {
 	tipos: TipoAnotacion[];
 	estados: Etiqueta[];
 	quienConfigura: "admins" | "editores";
 	/** Anotaciones fijadas: quién las ve fijadas y quién puede quitarlas. */
 	fijadas?: Fijadas;
+	situacion?: SituacionEquipo;
 	uso: { estados: Record<string, number>; tipos: Record<string, number> };
 	canConfig: boolean;
 	/** Falso en una cuenta sin equipo: el diálogo no separa lo del equipo de lo personal. */
@@ -176,6 +188,64 @@ interface PrefsSeguimiento {
 }
 const PREFS_DEFAULT: PrefsSeguimiento = { situacionAviso: false, situacionCambios: false };
 
+/** Las dos opciones de la situación: las usa la regla del equipo y las preferencias propias. */
+const OpcionesSituacion = ({
+	aviso,
+	cambios,
+	onChange,
+	disabled,
+	testId,
+}: {
+	aviso: boolean;
+	cambios: boolean;
+	onChange: (v: { aviso: boolean; cambios: boolean }) => void;
+	disabled?: boolean;
+	testId: string;
+}) => (
+	<Stack spacing={0.5} data-testid={testId}>
+		<FormControlLabel
+			disabled={disabled}
+			control={
+				<Checkbox
+					size="small"
+					checked={aviso}
+					onChange={(e) => onChange({ aviso: e.target.checked, cambios })}
+					inputProps={{ "aria-label": "Mostrar la situación del expediente arriba" }}
+				/>
+			}
+			label={
+				<Typography sx={{ fontSize: "0.85rem" }}>
+					Mostrar la situación del expediente arriba{" "}
+					<Box component="span" sx={{ color: "text.secondary", fontSize: "0.78rem" }}>
+						(a despacho, en letra, y desde cuándo)
+					</Box>
+				</Typography>
+			}
+		/>
+		<FormControlLabel
+			disabled={disabled}
+			control={
+				<Checkbox
+					size="small"
+					checked={cambios}
+					onChange={(e) => onChange({ aviso, cambios: e.target.checked })}
+					inputProps={{ "aria-label": "Mostrar los cambios de situación en la lista" }}
+				/>
+			}
+			label={
+				<Typography sx={{ fontSize: "0.85rem" }}>
+					Mostrar los cambios de situación en la lista{" "}
+					<Box component="span" sx={{ color: "text.secondary", fontSize: "0.78rem" }}>
+						(cada pase a despacho o a letra, junto a los movimientos)
+					</Box>
+				</Typography>
+			}
+		/>
+	</Stack>
+);
+
+const AYUDA_SITUACION = "Para las carpetas del PJN: la situación que informa el portal aunque no haya un movimiento nuevo.";
+
 interface Props {
 	open: boolean;
 	onClose: () => void;
@@ -191,6 +261,7 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 	const [tipos, setTipos] = useState<TipoAnotacion[]>([]);
 	const [quien, setQuien] = useState<"admins" | "editores">("admins");
 	const [fijadas, setFijadas] = useState<Fijadas>(FIJADAS_DEFAULT);
+	const [situacion, setSituacion] = useState<SituacionEquipo>(SITUACION_DEFAULT);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [prefs, setPrefs] = useState<PrefsSeguimiento>(PREFS_DEFAULT);
@@ -200,10 +271,12 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 		if (!open) return;
 		let vivo = true;
 		axios
-			.get(`${API}/api/seguimiento/preferencias`)
+			.get(`${API}/api/seguimiento/preferencias`, { headers: getRequestHeaders() })
 			.then((res) => {
 				if (!vivo) return;
-				const p = { ...PREFS_DEFAULT, ...(res.data?.preferencias || {}) };
+				// Las propias, aunque en el equipo mande la regla de la cuenta.
+				const pr = res.data?.preferencias || {};
+				const p = { ...PREFS_DEFAULT, ...(pr.personales || pr) };
 				setPrefs(p);
 				setPrefsGuardadas(p);
 			})
@@ -211,6 +284,7 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 		return () => {
 			vivo = false;
 		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [open]);
 
 	useEffect(() => {
@@ -227,6 +301,7 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 				setTipos((res.data.tipos || []).map((t: TipoAnotacion) => ({ ...t })));
 				setQuien(res.data.quienConfigura || "admins");
 				setFijadas({ ...FIJADAS_DEFAULT, ...(res.data.fijadas || {}) });
+				setSituacion({ ...SITUACION_DEFAULT, ...(res.data.situacion || {}) });
 			})
 			.catch((e) => !cancelled && setError(e?.response?.data?.message || "No se pudo cargar la configuración."));
 		return () => {
@@ -256,8 +331,10 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 				await axios.put(`${API}/api/seguimiento/config`, { quienConfigura: quien }, { headers });
 			if (cfg.canPermisos && cambio(fijadas, { ...FIJADAS_DEFAULT, ...(cfg.fijadas || {}) }))
 				await axios.put(`${API}/api/seguimiento/config`, { fijadas }, { headers });
+			if (cfg.canPermisos && cambio(situacion, { ...SITUACION_DEFAULT, ...(cfg.situacion || {}) }))
+				await axios.put(`${API}/api/seguimiento/config`, { situacion }, { headers });
 			// Las preferencias personales las guarda cualquiera, también un lector.
-			if (cambio(prefs, prefsGuardadas)) await axios.put(`${API}/api/seguimiento/preferencias`, prefs);
+			if (cambio(prefs, prefsGuardadas)) await axios.put(`${API}/api/seguimiento/preferencias`, prefs, { headers });
 			dispatch(
 				openSnackbar({ open: true, message: "Configuración guardada.", variant: "alert", alert: { color: "success" }, close: true }),
 			);
@@ -463,59 +540,66 @@ const EtiquetasYTiposDialog = ({ open, onClose, onSaved }: Props) => {
 								</Stack>
 							</Seccion>
 						)}
-						{cfg.enEquipo ? (
-							<Bloque
-								titulo="Tus preferencias"
-								quien="Solo para vos"
-								ayuda="Cada integrante elige las suyas. Valen para todas tus carpetas y no cambian lo que ven los demás."
-								separado
-							/>
-						) : (
-							<Box sx={{ mb: 2, borderTop: 1, borderColor: "divider" }} />
+						{cfg.enEquipo && (
+							<Seccion
+								titulo="Situación del expediente en Seguimiento"
+								ayuda={`${AYUDA_SITUACION} ${
+									situacion.regla === "equipo"
+										? "Todo el equipo la ve igual en todas las carpetas."
+										: "Cada integrante la elige en «Tus preferencias»."
+								}`}
+							>
+								{cfg.canPermisos ? (
+									<TextField
+										select
+										size="small"
+										label="Quién la define"
+										value={situacion.regla}
+										onChange={(e) => setSituacion((v) => ({ ...v, regla: e.target.value as SituacionEquipo["regla"] }))}
+										inputProps={{ "data-testid": "situacion-regla" }}
+										sx={{ minWidth: 300, mb: situacion.regla === "equipo" ? 1 : 0 }}
+									>
+										<MenuItem value="equipo">Igual para todo el equipo</MenuItem>
+										<MenuItem value="usuario">Cada integrante elige</MenuItem>
+									</TextField>
+								) : (
+									<Typography sx={{ fontSize: "0.85rem", mb: 0.5 }} data-testid="situacion-regla-texto">
+										{situacion.regla === "equipo" ? "La define el equipo para todos." : "Cada integrante la elige."}
+									</Typography>
+								)}
+								{situacion.regla === "equipo" && (
+									<OpcionesSituacion
+										aviso={situacion.aviso}
+										cambios={situacion.cambios}
+										disabled={!cfg.canPermisos}
+										onChange={(v) => setSituacion((x) => ({ ...x, ...v }))}
+										testId="situacion-equipo"
+									/>
+								)}
+							</Seccion>
 						)}
-						<Seccion
-							titulo="Situación del expediente en Seguimiento"
-							ayuda="Para las carpetas del PJN: la situación que informa el portal aunque no haya un movimiento nuevo."
-						>
-							<Stack spacing={0.5} data-testid="preferencias-seguimiento">
-								<FormControlLabel
-									control={
-										<Checkbox
-											size="small"
-											checked={prefs.situacionAviso}
-											onChange={(e) => setPrefs((p) => ({ ...p, situacionAviso: e.target.checked }))}
-											inputProps={{ "aria-label": "Mostrar la situación del expediente arriba" }}
-										/>
-									}
-									label={
-										<Typography sx={{ fontSize: "0.85rem" }}>
-											Mostrar la situación del expediente arriba{" "}
-											<Box component="span" sx={{ color: "text.secondary", fontSize: "0.78rem" }}>
-												(a despacho, en letra, y desde cuándo)
-											</Box>
-										</Typography>
-									}
-								/>
-								<FormControlLabel
-									control={
-										<Checkbox
-											size="small"
-											checked={prefs.situacionCambios}
-											onChange={(e) => setPrefs((p) => ({ ...p, situacionCambios: e.target.checked }))}
-											inputProps={{ "aria-label": "Mostrar los cambios de situación en la lista" }}
-										/>
-									}
-									label={
-										<Typography sx={{ fontSize: "0.85rem" }}>
-											Mostrar los cambios de situación en la lista{" "}
-											<Box component="span" sx={{ color: "text.secondary", fontSize: "0.78rem" }}>
-												(cada pase a despacho o a letra, junto a los movimientos)
-											</Box>
-										</Typography>
-									}
-								/>
-							</Stack>
-						</Seccion>
+						{(!cfg.enEquipo || situacion.regla === "usuario") && (
+							<>
+								{cfg.enEquipo ? (
+									<Bloque
+										titulo="Tus preferencias"
+										quien="Solo para vos"
+										ayuda="Cada integrante elige las suyas. Valen para todas tus carpetas y no cambian lo que ven los demás."
+										separado
+									/>
+								) : (
+									<Box sx={{ mb: 2, borderTop: 1, borderColor: "divider" }} />
+								)}
+								<Seccion titulo="Situación del expediente en Seguimiento" ayuda={AYUDA_SITUACION}>
+									<OpcionesSituacion
+										aviso={prefs.situacionAviso}
+										cambios={prefs.situacionCambios}
+										onChange={(v) => setPrefs({ situacionAviso: v.aviso, situacionCambios: v.cambios })}
+										testId="preferencias-seguimiento"
+									/>
+								</Seccion>
+							</>
+						)}
 					</>
 				)}
 			</DialogContent>
