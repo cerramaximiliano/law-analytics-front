@@ -1,18 +1,39 @@
-import React, { useMemo } from "react";
-import { Autocomplete, Box, Chip, DialogContent, Grid, InputLabel, Stack, TextField, Typography } from "@mui/material";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+	Autocomplete,
+	Box,
+	Button,
+	Checkbox,
+	Chip,
+	DialogContent,
+	FormControlLabel,
+	FormHelperText,
+	Grid,
+	InputLabel,
+	MenuItem,
+	Stack,
+	TextField,
+	Typography,
+} from "@mui/material";
+import { Add, TickCircle } from "iconsax-react";
 import { alpha, useTheme } from "@mui/material/styles";
 import { getIn, useFormikContext } from "formik";
 import { BRAND_BLUE } from "themes/dashboardTokens";
 import { LEYES_PREVISIONALES, PROCESOS_PREVISIONALES } from "utils/datosCaso";
 import { useTeam } from "contexts/TeamContext";
 import { getTeamAssignees, TeamAssignee } from "utils/teamAssignees";
+import { getPrevisionalPack, AnsesPack } from "api/anses";
+import { RUTA_PACK } from "utils/previsionalPack";
+import iconoAnses from "assets/images/logos/logo_anses_icono.svg";
 
 /**
- * Paso «Etapa previa» del alta manual de una carpeta (17/12/2026). Junta en una sola pantalla lo que antes se
- * cargaba después en la carpeta: datos del caso, expediente administrativo, beneficio y responsable. Todo es opcional.
- * Los valores viven en `previsional.*` y `responsablesAlta` del formulario; AddFolder los manda al crear la carpeta.
+ * Paso «Etapa previa» del alta manual de una carpeta (17/12/2026). Ofrece lo mismo que la sección «Etapa previa» de
+ * Información General: mediación y etapa administrativa (seguimiento de Mi ANSES o ANSES carga manual). Cada opción
+ * abre sus campos. Todo es opcional. Valores: `etapa` (qué se eligió), `preFolder` (mediación), `miAnsesAlta`,
+ * `previsional.*` (ANSES carga manual) y `responsablesAlta`; AddFolder los manda al crear la carpeta.
+ * `sugerirAnses`: la cuenta trabaja previsional → «ANSES carga manual» viene elegida.
  */
-const PrevisionalStep = () => {
+const PrevisionalStep = ({ sugerirAnses = false }: { sugerirAnses?: boolean }) => {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
 	const { values, setFieldValue, setFieldError, errors, touched } = useFormikContext<any>();
@@ -22,6 +43,25 @@ const PrevisionalStep = () => {
 		if (getIn(errors, campo)) setFieldError(campo, undefined);
 	};
 	const { isTeamMode, activeTeam, canEditResponsables } = useTeam();
+	const [pack, setPack] = useState<AnsesPack | null>(null);
+	useEffect(() => {
+		let vivo = true;
+		getPrevisionalPack()
+			.then((p) => vivo && setPack(p))
+			.catch(() => vivo && setPack(null));
+		return () => {
+			vivo = false;
+		};
+	}, []);
+	// La primera vez que se entra al paso: en una cuenta previsional, «ANSES carga manual» ya viene elegida.
+	useEffect(() => {
+		if (!values.etapa) setFieldValue("etapa", { mediacion: false, miAnses: false, manual: sugerirAnses }, false);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
+	const etapa = values.etapa || {};
+	const alternar = (k: "mediacion" | "miAnses" | "manual") => setFieldValue("etapa", { ...etapa, [k]: !etapa[k] }, false);
+	const ofreceMiAnses = !!pack && (pack.activo || pack.enVenta);
+	const miAnsesListo = !!pack && pack.activo && pack.disponibles > 0;
 	const miembros = useMemo<TeamAssignee[]>(
 		() => (isTeamMode && canEditResponsables ? getTeamAssignees(activeTeam, { includeInvitations: true }) : []),
 		[isTeamMode, canEditResponsables, activeTeam],
@@ -39,6 +79,27 @@ const PrevisionalStep = () => {
 		letterSpacing: "0.12em",
 		textTransform: "uppercase" as const,
 		color: "text.secondary",
+	};
+
+	const seccionSx = { p: 1.75, border: `1px solid ${theme.palette.divider}`, borderRadius: 1.5 };
+	const opcion = (k: "mediacion" | "miAnses" | "manual", label: string, anses = false) => {
+		const on = !!etapa[k];
+		return (
+			<Button
+				size="small"
+				variant={on ? "contained" : "outlined"}
+				startIcon={on ? <TickCircle size={16} /> : <Add size={16} />}
+				onClick={() => alternar(k)}
+				aria-pressed={on}
+				data-testid={`alta-etapa-${k}`}
+				sx={{ textTransform: "none", boxShadow: "none" }}
+			>
+				<Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
+					{anses && <img src={iconoAnses} alt="" style={{ width: 16, height: 16 }} />}
+					{label}
+				</Box>
+			</Button>
+		);
 	};
 
 	const valor = (campo: string): string => getIn(values, campo) ?? "";
@@ -111,64 +172,181 @@ const PrevisionalStep = () => {
 						</Typography>
 					</Box>
 					<Typography sx={{ fontSize: "1rem", fontWeight: 600, letterSpacing: "-0.015em", color: "text.primary" }}>
-						ANSES · carga manual
+						¿Qué hubo antes del juicio?
 					</Typography>
 					<Typography sx={{ fontSize: "0.82rem", color: "text.secondary", lineHeight: 1.5, textWrap: "pretty" }}>
-						Datos del caso, beneficio y expediente administrativo. Todo es opcional: queda en la carpeta, en Etapa previa → «ANSES carga
-						manual».
+						Sumá lo que el caso haya tenido antes del juicio. Todo es opcional: queda en la carpeta, en Información general → Etapa previa,
+						y lo podés completar después.
 					</Typography>
 				</Stack>
 
-				<Stack spacing={1.25}>
-					<Typography sx={grupoSx}>Datos del caso</Typography>
-					<Grid container spacing={1.5}>
-						<Grid item xs={12} sm={6}>
-							{sugerido("previsional.caso.proceso", "Tipo de proceso", PROCESOS_PREVISIONALES)}
-						</Grid>
-						<Grid item xs={12} sm={6}>
-							{sugerido("previsional.caso.ley", "Ley aplicable", LEYES_PREVISIONALES)}
-						</Grid>
-						<Grid item xs={12} sm={4}>
-							{texto("previsional.caso.referente", "Referente")}
-						</Grid>
-						<Grid item xs={12} sm={4}>
-							{texto("previsional.caso.dni", "DNI", { inputMode: "numeric", placeholder: "Solo números" })}
-						</Grid>
-						<Grid item xs={12} sm={4}>
-							{texto("previsional.caso.cuil", "CUIL", { inputMode: "numeric", placeholder: "20-12345678-6" })}
-						</Grid>
-					</Grid>
+				<Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems="stretch" data-testid="alta-etapa-opciones">
+					<Box sx={{ flex: 1, p: 1.75, border: `1px solid ${theme.palette.divider}`, borderRadius: 1.5 }}>
+						<Typography sx={grupoSx}>Mediación</Typography>
+						<Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 1.25 }}>
+							Mediación prejudicial o conciliación previa.
+						</Typography>
+						{opcion("mediacion", "Agregar mediación")}
+					</Box>
+					<Box sx={{ flex: 1, p: 1.75, border: `1px solid ${theme.palette.divider}`, borderRadius: 1.5 }}>
+						<Typography sx={grupoSx}>Etapa administrativa</Typography>
+						<Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 1.25 }}>
+							{ofreceMiAnses
+								? "Trámites ante organismos: con seguimiento automático o cargados a mano."
+								: "Trámites ante organismos, cargados a mano."}
+						</Typography>
+						<Stack direction="row" flexWrap="wrap" gap={1}>
+							{ofreceMiAnses && opcion("miAnses", "Seguimiento de Mi ANSES", true)}
+							{opcion("manual", "ANSES carga manual", true)}
+						</Stack>
+					</Box>
 				</Stack>
 
-				<Stack spacing={1.25}>
-					<Typography sx={grupoSx}>Beneficio</Typography>
-					<Grid container spacing={1.5}>
-						<Grid item xs={12} sm={6}>
-							{texto("previsional.beneficio.nroBenef", "Número de beneficio")}
+				{etapa.mediacion && (
+					<Stack spacing={1.25} sx={seccionSx} data-testid="alta-mediacion">
+						<Typography sx={grupoSx}>Mediación</Typography>
+						<Grid container spacing={1.5}>
+							<Grid item xs={12} sm={6}>
+								{texto("preFolder.memberPreFolder", "Mediador", { placeholder: "Nombre" })}
+							</Grid>
+							<Grid item xs={12} sm={6}>
+								{texto("preFolder.numberPreFolder", "Expediente", { placeholder: "Número" })}
+							</Grid>
+							<Grid item xs={12} sm={4}>
+								{texto("preFolder.initialDatePreFolder", "Inicio", { type: "date", InputLabelProps: { shrink: true } })}
+							</Grid>
+							<Grid item xs={12} sm={4}>
+								{texto("preFolder.finalDatePreFolder", "Cierre", { type: "date", InputLabelProps: { shrink: true } })}
+							</Grid>
+							<Grid item xs={12} sm={4}>
+								{texto("preFolder.amountPreFolder", "Monto de reclamo", { inputMode: "decimal", placeholder: "$" })}
+							</Grid>
+							<Grid item xs={12}>
+								{texto("preFolder.descriptionPreFolder", "Observaciones", { multiline: true, minRows: 2 })}
+							</Grid>
 						</Grid>
-						<Grid item xs={12} sm={6}>
-							{texto("previsional.beneficio.tipo", "Tipo", { placeholder: "Jubilación, pensión, PUAM…" })}
-						</Grid>
-					</Grid>
-				</Stack>
+					</Stack>
+				)}
 
-				<Stack spacing={1.25}>
-					<Typography sx={grupoSx}>Expediente administrativo</Typography>
-					<Grid container spacing={1.5}>
-						<Grid item xs={12} sm={6}>
-							{texto("previsional.expediente.numero", "Número de expediente")}
-						</Grid>
-						<Grid item xs={12} sm={6}>
-							{texto("previsional.expediente.tramite", "Tipo de trámite", { placeholder: "Reclamo administrativo, reajuste…" })}
-						</Grid>
-						<Grid item xs={12} sm={6}>
-							{texto("previsional.expediente.estadoTexto", "Estado")}
-						</Grid>
-						<Grid item xs={12} sm={6}>
-							{texto("previsional.expediente.fechaAlta", "Fecha de inicio", { type: "date", InputLabelProps: { shrink: true } })}
-						</Grid>
-					</Grid>
-				</Stack>
+				{etapa.miAnses && ofreceMiAnses && (
+					<Stack spacing={1.25} sx={seccionSx} data-testid="alta-mi-anses">
+						<Typography sx={grupoSx}>Mi ANSES · seguimiento automático</Typography>
+						{miAnsesListo ? (
+							<>
+								<Typography variant="body2" color="text.secondary">
+									Con el CUIL y la Clave de la Seguridad Social del cliente, la carpeta trae sola los expedientes, beneficios, historia
+									laboral y recibos. Te quedan {pack!.disponibles} de {pack!.maxClientes} clientes del Pack Previsional.
+								</Typography>
+								<Grid container spacing={1.5}>
+									<Grid item xs={12} sm={6}>
+										{texto("miAnsesAlta.cuil", "CUIL del cliente", { inputMode: "numeric", placeholder: "20-12345678-6" })}
+									</Grid>
+									<Grid item xs={12} sm={6}>
+										{texto("miAnsesAlta.clave", "Clave de la Seguridad Social", {
+											type: "password",
+											autoComplete: "new-password",
+											placeholder: "Se guarda cifrada",
+										})}
+									</Grid>
+									<Grid item xs={12} sm={6}>
+										{texto("miAnsesAlta.frecuenciaDias", "Revisar expedientes", {
+											select: true,
+											value: getIn(values, "miAnsesAlta.frecuenciaDias") || 7,
+											children: [
+												<MenuItem key={7} value={7}>
+													Cada 7 días
+												</MenuItem>,
+												<MenuItem key={15} value={15}>
+													Cada 15 días
+												</MenuItem>,
+											],
+										})}
+									</Grid>
+								</Grid>
+								<Box>
+									<FormControlLabel
+										control={
+											<Checkbox
+												checked={!!getIn(values, "miAnsesAlta.consentimiento")}
+												onChange={(e) => cambiar("miAnsesAlta.consentimiento", e.target.checked as any)}
+												inputProps={{ "data-testid": "alta-miAnsesAlta.consentimiento" } as any}
+											/>
+										}
+										label={<Typography variant="body2">El titular me autorizó a usar su clave para consultar Mi ANSES.</Typography>}
+									/>
+									{error("miAnsesAlta.consentimiento") && <FormHelperText error>{error("miAnsesAlta.consentimiento")}</FormHelperText>}
+								</Box>
+							</>
+						) : (
+							<Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ sm: "center" }} justifyContent="space-between">
+								<Typography variant="body2" color="text.secondary">
+									{pack?.activo
+										? `Ya vinculaste los ${pack.maxClientes} clientes de tu Pack Previsional. Sumá un bloque para vincular más.`
+										: "Seguí los expedientes, la historia laboral y las prestaciones de tu cliente. Es parte del Pack Previsional."}
+								</Typography>
+								<Button variant="outlined" size="small" href={RUTA_PACK} target="_blank" sx={{ textTransform: "none", flexShrink: 0 }}>
+									{pack?.activo ? "Sumar un bloque" : "Ver el Pack Previsional"}
+								</Button>
+							</Stack>
+						)}
+					</Stack>
+				)}
+
+				{etapa.manual && (
+					<Stack spacing={2.25} sx={seccionSx} data-testid="alta-anses-manual">
+						<Typography sx={grupoSx}>ANSES · carga manual</Typography>
+						<Stack spacing={1.25}>
+							<Typography sx={grupoSx}>Datos del caso</Typography>
+							<Grid container spacing={1.5}>
+								<Grid item xs={12} sm={6}>
+									{sugerido("previsional.caso.proceso", "Tipo de proceso", PROCESOS_PREVISIONALES)}
+								</Grid>
+								<Grid item xs={12} sm={6}>
+									{sugerido("previsional.caso.ley", "Ley aplicable", LEYES_PREVISIONALES)}
+								</Grid>
+								<Grid item xs={12} sm={4}>
+									{texto("previsional.caso.referente", "Referente")}
+								</Grid>
+								<Grid item xs={12} sm={4}>
+									{texto("previsional.caso.dni", "DNI", { inputMode: "numeric", placeholder: "Solo números" })}
+								</Grid>
+								<Grid item xs={12} sm={4}>
+									{texto("previsional.caso.cuil", "CUIL", { inputMode: "numeric", placeholder: "20-12345678-6" })}
+								</Grid>
+							</Grid>
+						</Stack>
+
+						<Stack spacing={1.25}>
+							<Typography sx={grupoSx}>Beneficio</Typography>
+							<Grid container spacing={1.5}>
+								<Grid item xs={12} sm={6}>
+									{texto("previsional.beneficio.nroBenef", "Número de beneficio")}
+								</Grid>
+								<Grid item xs={12} sm={6}>
+									{texto("previsional.beneficio.tipo", "Tipo", { placeholder: "Jubilación, pensión, PUAM…" })}
+								</Grid>
+							</Grid>
+						</Stack>
+
+						<Stack spacing={1.25}>
+							<Typography sx={grupoSx}>Expediente administrativo</Typography>
+							<Grid container spacing={1.5}>
+								<Grid item xs={12} sm={6}>
+									{texto("previsional.expediente.numero", "Número de expediente")}
+								</Grid>
+								<Grid item xs={12} sm={6}>
+									{texto("previsional.expediente.tramite", "Tipo de trámite", { placeholder: "Reclamo administrativo, reajuste…" })}
+								</Grid>
+								<Grid item xs={12} sm={6}>
+									{texto("previsional.expediente.estadoTexto", "Estado")}
+								</Grid>
+								<Grid item xs={12} sm={6}>
+									{texto("previsional.expediente.fechaAlta", "Fecha de inicio", { type: "date", InputLabelProps: { shrink: true } })}
+								</Grid>
+							</Grid>
+						</Stack>
+					</Stack>
+				)}
 
 				{miembros.length > 0 && (
 					<Stack spacing={1.25}>

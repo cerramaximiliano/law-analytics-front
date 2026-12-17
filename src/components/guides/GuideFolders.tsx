@@ -647,9 +647,9 @@ const EtapaPreviaContent = () => (
 				una lista o se escriben. Sirven en cualquier carpeta, manual o del portal judicial.
 			</Punto>
 			<Punto titulo="Todo al crear la carpeta">
-				Si trabajás casos previsionales, «Nueva carpeta» → «Carga manual» suma un último paso, «Etapa previa», con «ANSES · carga manual»:
-				datos del caso, beneficio, expediente administrativo y, en un equipo, el responsable. Todo es opcional y queda en esta misma
-				sección.
+				«Nueva carpeta» → «Carga manual» termina con el paso «Etapa previa», con las mismas opciones que esta sección: mediación,
+				seguimiento de Mi ANSES (con el Pack Previsional) y ANSES carga manual. Cada una abre sus campos, y en un equipo también se elige el
+				responsable. Todo es opcional y queda en esta misma sección.
 			</Punto>
 			<Punto titulo="Filtrar por esos datos">
 				Si trabajás causas previsionales, en Mis Carpetas → Filtros tenés «Tipo de proceso», «Ley aplicable» y «Referente». Podés elegir

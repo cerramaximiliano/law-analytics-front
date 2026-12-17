@@ -1,11 +1,14 @@
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Formik } from "formik";
 import PrevisionalStep from "../previsionalStep";
 
 let equipo: any = { isTeamMode: false, activeTeam: null, canEditResponsables: false };
 vi.mock("contexts/TeamContext", () => ({ useTeam: () => equipo }));
+let pack: any = null;
+vi.mock("api/anses", () => ({ getPrevisionalPack: () => (pack ? Promise.resolve(pack) : Promise.reject(new Error("sin pack"))) }));
+vi.mock("assets/images/logos/logo_anses_icono.svg", () => ({ default: "anses.svg" }));
 vi.mock("utils/teamAssignees", () => ({
 	getTeamAssignees: () => [
 		{ id: "m1", name: "Secretaria Uno", initials: "SU", isOwner: false },
@@ -13,17 +16,44 @@ vi.mock("utils/teamAssignees", () => ({
 	],
 }));
 
-const montar = (values: any = {}) =>
+const montar = (values: any = {}, sugerirAnses = false) =>
 	render(
 		<Formik initialValues={values} onSubmit={() => {}}>
-			<PrevisionalStep />
+			<PrevisionalStep sugerirAnses={sugerirAnses} />
 		</Formik>,
 	);
 
 describe("paso «Etapa previa» del alta", () => {
+	it("ofrece las opciones de Información General y nada abierto en una cuenta no previsional", async () => {
+		pack = null;
+		montar();
+		expect(screen.getByText("¿Qué hubo antes del juicio?")).toBeTruthy();
+		expect(screen.getByTestId("alta-etapa-mediacion")).toBeTruthy();
+		expect(screen.getByTestId("alta-etapa-manual")).toBeTruthy();
+		// Sin Pack Previsional a la venta ni activo, Mi ANSES no se ofrece.
+		expect(screen.queryByTestId("alta-etapa-miAnses")).toBeNull();
+		expect(screen.queryByTestId("alta-mediacion")).toBeNull();
+		expect(screen.queryByTestId("alta-anses-manual")).toBeNull();
+		fireEvent.click(screen.getByTestId("alta-etapa-mediacion"));
+		await waitFor(() => expect(screen.getByTestId("alta-mediacion")).toBeTruthy());
+		expect(screen.getByText("Mediador")).toBeTruthy();
+	});
+
+	it("con el pack activo, Mi ANSES pide CUIL, clave y autorización", async () => {
+		pack = { activo: true, enVenta: true, maxClientes: 10, usados: 2, disponibles: 8, clientesPorBloque: 10 };
+		montar();
+		const boton = await screen.findByTestId("alta-etapa-miAnses");
+		fireEvent.click(boton);
+		await waitFor(() => expect(screen.getByTestId("alta-mi-anses")).toBeTruthy());
+		expect(screen.getByText("CUIL del cliente")).toBeTruthy();
+		expect(screen.getByText("Clave de la Seguridad Social")).toBeTruthy();
+		expect(screen.getByText(/El titular me autorizó/)).toBeTruthy();
+	});
+
 	it("muestra datos del caso, beneficio y expediente en una sola pantalla", () => {
-		montar({ previsional: { caso: { cuil: "20123456786" } } });
-		expect(screen.getByText("ANSES · carga manual")).toBeTruthy();
+		pack = null;
+		montar({ etapa: { manual: true }, previsional: { caso: { cuil: "20123456786" } } });
+		expect(screen.getByTestId("alta-anses-manual")).toBeTruthy();
 		for (const t of [
 			"Tipo de proceso",
 			"Ley aplicable",

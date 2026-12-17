@@ -34,6 +34,8 @@ import PrevisionalStep from "./step-components/previsionalStep";
 import { dispatch, useSelector } from "store";
 import { addFolder, updateFolderById, updateFolderResponsables } from "store/reducers/folder";
 import { errorAltaPrevisional, esCuentaPrevisional, esMateriaPrevisional, payloadAltaPrevisional } from "utils/datosCaso";
+import { errorMiAnsesAlta, payloadMediacion, soloDigitos } from "utils/etapaPreviaAlta";
+import { vincularAnses } from "api/anses";
 import { fetchPjnSiteStatus } from "store/reducers/pjnSiteStatus";
 import mevCredentialsService from "api/mevCredentials";
 import { enqueueSnackbar } from "notistack";
@@ -101,7 +103,7 @@ const getInitialValues = (
 	return newFolder;
 };
 
-function getStepContent(step: number, values: any, conPrevisional = false) {
+function getStepContent(step: number, values: any, conPrevisional = false, sugerirAnses = false) {
 	// Si estamos editando, saltamos el paso de selección de método
 	if (values._id) {
 		switch (step) {
@@ -127,8 +129,8 @@ function getStepContent(step: number, values: any, conPrevisional = false) {
 			// Para ingreso manual, mostramos el segundo paso
 			return values.entryMethod === "automatic" ? <AutomaticStep /> : <SecondStep values={values} />;
 		case 3:
-			// Manual con paso previsional (17/12/2026): datos del caso, expediente, beneficio y responsable.
-			if (values.entryMethod !== "automatic" && conPrevisional) return <PrevisionalStep />;
+			// Manual con paso «Etapa previa» (17/12/2026): mediación, Mi ANSES, ANSES carga manual y responsable.
+			if (values.entryMethod !== "automatic" && conPrevisional) return <PrevisionalStep sugerirAnses={sugerirAnses} />;
 			return <SecondStep values={values} />;
 		default:
 			throw new Error("Unknown step");
@@ -300,10 +302,11 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 	const [values, setValues] = useState<any>(initialValues);
 	const [isLoadingData, setIsLoadingData] = useState(!isCreating && !folder); // Loading solo cuando editamos y no hay datos
 	const stepsEditing = ["Datos requeridos", "Datos opcionales"];
-	// Paso «Etapa previa» en el alta manual (17/12/2026): solo en cuentas que trabajan previsional o si la
-	// materia elegida es previsional. Para el resto el asistente queda igual.
-	const conPrevisional =
-		isCreating && values.entryMethod !== "automatic" && (esCuentaPrevisional(carpetasDeLaCuenta) || esMateriaPrevisional(values.materia));
+	// Paso «Etapa previa» en el alta manual (17/12/2026): las mismas opciones que la sección de Información General
+	// (mediación y etapa administrativa), así que va en todo alta manual. En una cuenta previsional, o con una materia
+	// previsional, «ANSES carga manual» viene elegida.
+	const conPrevisional = isCreating && values.entryMethod !== "automatic";
+	const sugerirAnses = esCuentaPrevisional(carpetasDeLaCuenta) || esMateriaPrevisional(values.materia);
 	const stepsCreatingManual = conPrevisional
 		? ["Método de ingreso", "Datos requeridos", "Datos opcionales", "Etapa previa"]
 		: ["Método de ingreso", "Datos requeridos", "Datos opcionales"];
@@ -318,7 +321,8 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 
 	// Paso previsional: los mismos controles que el hub, para avisar acá y no perder el alta.
 	const previsionalSchema = Yup.object().test("previsional", "", function (v: any) {
-		const e = errorAltaPrevisional(v?.previsional);
+		const e =
+			(v?.etapa?.manual ? errorAltaPrevisional(v?.previsional) : null) || (v?.etapa?.miAnses ? errorMiAnsesAlta(v?.miAnsesAlta) : null);
 		return e ? this.createError({ path: e.campo, message: e.mensaje }) : true;
 	});
 
@@ -515,9 +519,12 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 					// 3 casos reales con jurisdicción Misiones (barrido 2026-10-16). El hub también lo limpia.
 					for (const flag of ["pjn", "mev", "eje", "scba", "pjsalta", "pjcatamarca", "pjmendoza"]) folderDataToSend[flag] = false;
 					// Datos previsionales del alta (17/12/2026): sin campos vacíos; el responsable se guarda aparte, abajo.
-					const previsional = conPrevisional ? payloadAltaPrevisional(values.previsional) : null;
+					const previsional = conPrevisional && values.etapa?.manual ? payloadAltaPrevisional(values.previsional) : null;
+					const mediacion = conPrevisional && values.etapa?.mediacion ? payloadMediacion(values.preFolder) : null;
 					delete folderDataToSend.previsional;
+					delete folderDataToSend.preFolder;
 					if (previsional) folderDataToSend.previsional = previsional;
+					if (mediacion) folderDataToSend.preFolder = mediacion;
 					// Si es Poder Judicial de Buenos Aires (MEV), agregar campos específicos
 				} else if (values.judicialPower === "buenosaires") {
 					folderDataToSend = {
@@ -568,12 +575,39 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 				}
 
 				delete folderDataToSend.responsablesAlta;
+				// Ni la elección ni la clave de Mi ANSES viajan con la carpeta: la clave va después, a su propio endpoint.
+				delete folderDataToSend.etapa;
+				delete folderDataToSend.miAnsesAlta;
 				if (values.entryMethod === "automatic") delete folderDataToSend.previsional;
 				results = await dispatch(addFolder(folderDataToSend, { headers: getRequestHeaders() }));
 				message = "agregar";
 				// Responsable elegido en el paso previsional: con el mismo endpoint (y los mismos permisos) que el detalle.
 				const elegidos: string[] = Array.isArray(values.responsablesAlta) ? values.responsablesAlta : [];
 				const nueva = results?.success ? (results as any).folder : null;
+				// Mi ANSES elegido en «Etapa previa»: se vincula con el mismo endpoint que la carpeta (exige el Pack Previsional).
+				if (nueva?._id && conPrevisional && values.etapa?.miAnses && values.miAnsesAlta?.clave) {
+					try {
+						await vincularAnses(String(nueva._id), {
+							cuil: soloDigitos(values.miAnsesAlta.cuil),
+							clave: values.miAnsesAlta.clave,
+							etiqueta: values.folderName || undefined,
+							frecuenciaDias: Number(values.miAnsesAlta.frecuenciaDias) === 15 ? 15 : 7,
+							consentimiento: true,
+						});
+					} catch (e: any) {
+						enqueueSnackbar(
+							`La carpeta se creó, pero no se pudo vincular Mi ANSES${
+								e?.response?.data?.message ? `: ${e.response.data.message}` : ""
+							}. Vinculalo desde Etapa previa.`,
+							{
+								variant: "warning",
+								anchorOrigin: { vertical: "bottom", horizontal: "right" },
+								TransitionComponent: Zoom,
+								autoHideDuration: 6000,
+							},
+						);
+					}
+				}
 				if (nueva?._id && conPrevisional && isTeamMode && canEditResponsables && elegidos.length) {
 					const r = await dispatch(updateFolderResponsables(String(nueva._id), elegidos, getRequestHeaders()));
 					if (!r?.success) {
@@ -652,7 +686,12 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 		if (isLastStep) {
 			const ok = await _submitForm(formValues, actions, mode);
 			// Con datos previsionales cargados, un error no cierra el diálogo: así no se pierde lo que se escribió.
-			if (ok || !(conPrevisional && payloadAltaPrevisional(formValues.previsional))) onCancel();
+			const conDatosPrevios =
+				conPrevisional &&
+				((formValues.etapa?.manual && payloadAltaPrevisional(formValues.previsional)) ||
+					(formValues.etapa?.mediacion && payloadMediacion(formValues.preFolder)) ||
+					formValues.etapa?.miAnses);
+			if (ok || !conDatosPrevios) onCancel();
 		} else {
 			// Si es ingreso automático y acabamos de completar el formulario de importación (paso 2)
 			// podemos saltar el paso de "Completar datos" si todos los datos requeridos están completos
@@ -844,7 +883,7 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 											</Stack>
 
 											{/* Form Content */}
-											<Box sx={{ py: 1 }}>{getStepContent(activeStep, values, conPrevisional)}</Box>
+											<Box sx={{ py: 1 }}>{getStepContent(activeStep, values, conPrevisional, sugerirAnses)}</Box>
 										</Box>
 									)}
 								</DialogContent>
