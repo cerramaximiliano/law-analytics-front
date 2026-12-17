@@ -99,7 +99,7 @@ export const esCuentaPrevisional = (folders: (ConCaso & { folderFuero?: string |
 export const esMateriaPrevisional = (materia?: string | null): boolean => MATERIA_PREVISIONAL.test(String(materia || ""));
 
 // ── Datos previsionales en el alta de una carpeta (17/12/2026) ────────────────────────────────────────────────
-// Lo que el paso «Datos previsionales» de Nueva carpeta manda al hub en `previsional`. El hub lo guarda en los mismos
+// Lo que el paso «Etapa previa» de Nueva carpeta manda al hub en `previsional`. El hub lo guarda en los mismos
 // lugares que la carga posterior: datos del caso y «ANSES carga manual» (expediente y beneficio).
 
 export interface AltaPrevisional {

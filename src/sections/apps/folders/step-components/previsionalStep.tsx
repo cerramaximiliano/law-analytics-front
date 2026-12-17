@@ -8,7 +8,7 @@ import { useTeam } from "contexts/TeamContext";
 import { getTeamAssignees, TeamAssignee } from "utils/teamAssignees";
 
 /**
- * Paso «Datos previsionales» del alta manual de una carpeta (17/12/2026). Junta en una sola pantalla lo que antes se
+ * Paso «Etapa previa» del alta manual de una carpeta (17/12/2026). Junta en una sola pantalla lo que antes se
  * cargaba después en la carpeta: datos del caso, expediente administrativo, beneficio y responsable. Todo es opcional.
  * Los valores viven en `previsional.*` y `responsablesAlta` del formulario; AddFolder los manda al crear la carpeta.
  */
@@ -107,14 +107,15 @@ const PrevisionalStep = () => {
 								lineHeight: 1,
 							}}
 						>
-							Datos previsionales
+							Etapa previa
 						</Typography>
 					</Box>
 					<Typography sx={{ fontSize: "1rem", fontWeight: 600, letterSpacing: "-0.015em", color: "text.primary" }}>
-						Caso, expediente de ANSES y beneficio
+						ANSES · carga manual
 					</Typography>
 					<Typography sx={{ fontSize: "0.82rem", color: "text.secondary", lineHeight: 1.5, textWrap: "pretty" }}>
-						Todo es opcional. Lo que cargues acá queda en la carpeta, en Etapa previa → «ANSES carga manual».
+						Datos del caso, beneficio y expediente administrativo. Todo es opcional: queda en la carpeta, en Etapa previa → «ANSES carga
+						manual».
 					</Typography>
 				</Stack>
 

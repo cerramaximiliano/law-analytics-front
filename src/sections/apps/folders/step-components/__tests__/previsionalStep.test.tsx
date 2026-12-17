@@ -20,10 +20,10 @@ const montar = (values: any = {}) =>
 		</Formik>,
 	);
 
-describe("paso «Datos previsionales» del alta", () => {
+describe("paso «Etapa previa» del alta", () => {
 	it("muestra datos del caso, beneficio y expediente en una sola pantalla", () => {
 		montar({ previsional: { caso: { cuil: "20123456786" } } });
-		expect(screen.getByText("Caso, expediente de ANSES y beneficio")).toBeTruthy();
+		expect(screen.getByText("ANSES · carga manual")).toBeTruthy();
 		for (const t of [
 			"Tipo de proceso",
 			"Ley aplicable",

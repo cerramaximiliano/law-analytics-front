@@ -300,12 +300,12 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 	const [values, setValues] = useState<any>(initialValues);
 	const [isLoadingData, setIsLoadingData] = useState(!isCreating && !folder); // Loading solo cuando editamos y no hay datos
 	const stepsEditing = ["Datos requeridos", "Datos opcionales"];
-	// Paso «Datos previsionales» en el alta manual (17/12/2026): solo en cuentas que trabajan previsional o si la
+	// Paso «Etapa previa» en el alta manual (17/12/2026): solo en cuentas que trabajan previsional o si la
 	// materia elegida es previsional. Para el resto el asistente queda igual.
 	const conPrevisional =
 		isCreating && values.entryMethod !== "automatic" && (esCuentaPrevisional(carpetasDeLaCuenta) || esMateriaPrevisional(values.materia));
 	const stepsCreatingManual = conPrevisional
-		? ["Método de ingreso", "Datos requeridos", "Datos opcionales", "Datos previsionales"]
+		? ["Método de ingreso", "Datos requeridos", "Datos opcionales", "Etapa previa"]
 		: ["Método de ingreso", "Datos requeridos", "Datos opcionales"];
 	const stepsCreatingAutomatic = ["Método de ingreso", "Selección poder judicial", "Importar datos", "Completar datos"];
 
