@@ -51,6 +51,7 @@ import { dispatch } from "store";
 import { openSnackbar } from "store/reducers/snackbar";
 import { BRAND_BLUE } from "themes/dashboardTokens";
 import TabEmptyState from "./TabEmptyState";
+import { RUTA_PACK } from "utils/previsionalPack";
 
 const MOTIVOS: Record<string, string> = {
 	clave_rechazada: "ANSES rechazó la clave: hay que actualizarla",
@@ -1180,7 +1181,7 @@ export const IconoAnses = ({ lado = 40 }: { lado?: number }) => (
 const soloDigitos = (v: string) => v.replace(/\D/g, "");
 
 /** Dónde se contrata o se amplía el Pack Previsional. */
-export const RUTA_PACK = "/apps/profiles/account/subscription";
+export { RUTA_PACK };
 
 /** Deja solo números (hasta 11) y los muestra como XX-XXXXXXXX-X mientras se escribe. */
 export function formatearCuil(v: string): string {
