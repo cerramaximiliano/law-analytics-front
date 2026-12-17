@@ -15,7 +15,12 @@ import { getTeamAssignees, TeamAssignee } from "utils/teamAssignees";
 const PrevisionalStep = () => {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
-	const { values, setFieldValue, errors, touched } = useFormikContext<any>();
+	const { values, setFieldValue, setFieldError, errors, touched } = useFormikContext<any>();
+	// Al corregir un campo, su error se va enseguida (la validación completa corre al tocar «Crear»).
+	const cambiar = (campo: string, v: string) => {
+		setFieldValue(campo, v, false);
+		if (getIn(errors, campo)) setFieldError(campo, undefined);
+	};
 	const { isTeamMode, activeTeam, canEditResponsables } = useTeam();
 	const miembros = useMemo<TeamAssignee[]>(
 		() => (isTeamMode && canEditResponsables ? getTeamAssignees(activeTeam, { includeInvitations: true }) : []),
@@ -49,7 +54,7 @@ const PrevisionalStep = () => {
 				size="small"
 				fullWidth
 				value={valor(campo)}
-				onChange={(e) => setFieldValue(campo, e.target.value, false)}
+				onChange={(e) => cambiar(campo, e.target.value)}
 				error={Boolean(error(campo))}
 				helperText={error(campo)}
 				sx={fieldSx}
@@ -69,7 +74,7 @@ const PrevisionalStep = () => {
 				options={opciones}
 				value={valor(campo)}
 				inputValue={valor(campo)}
-				onInputChange={(_, v) => setFieldValue(campo, v, false)}
+				onInputChange={(_, v) => cambiar(campo, v)}
 				renderInput={(params) => <TextField {...params} id={campo} size="small" placeholder="Elegí de la lista o escribí" sx={fieldSx} />}
 			/>
 		</Stack>
