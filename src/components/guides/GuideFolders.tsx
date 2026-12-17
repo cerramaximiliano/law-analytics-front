@@ -630,6 +630,41 @@ const Bloque = ({ titulo, children }: { titulo: string; children: React.ReactNod
 	);
 };
 
+const EtapaPreviaContent = () => (
+	<Stack spacing={{ xs: 1.5, sm: 2, md: 3 }}>
+		<Typography paragraph>
+			En <strong>Información General → Etapa previa</strong> registrás lo que pasó antes del juicio: una mediación o un trámite
+			administrativo. Por ahora el trámite administrativo disponible es el de <strong>ANSES</strong>.
+		</Typography>
+
+		<Bloque titulo="Trámites de ANSES cargados a mano">
+			<Punto titulo="En cualquier plan">
+				Cargás el expediente o el beneficio con sus datos (número, tipo de trámite, estado, fechas) y le adjuntás documentos. Los documentos
+				cuentan contra el almacenamiento de tu plan.
+			</Punto>
+		</Bloque>
+
+		<Bloque titulo="Seguimiento automático de Mi ANSES (Pack Previsional)">
+			<Punto titulo="Vinculá la clave del cliente">
+				Con el CUIL y la Clave de la Seguridad Social del cliente, una por carpeta. La primera lectura llega a los pocos minutos; después se
+				revisa sola una vez por semana, y podés pedir una lectura completa cuando la necesites.
+			</Punto>
+			<Punto titulo="Qué trae">
+				Los expedientes administrativos con sus archivos, los beneficios, la historia laboral y los recibos de haberes. El resumen se ve en
+				Etapa previa y el detalle en la solapa de expedientes relacionados.
+			</Punto>
+			<Punto titulo="Avisos por correo">
+				Te avisamos cuando hay novedades en un expediente, cuando ANSES rechaza la clave y cuando el titular tiene que validar sus datos de
+				contacto en Mi ANSES.
+			</Punto>
+			<Punto titulo="Quién puede cambiar la clave">
+				En una cuenta de equipo, solo el titular y los administradores actualizan la clave o la desvinculan. Al desvincular elegís conservar
+				lo leído (pasa a contar contra el almacenamiento del plan) o borrarlo.
+			</Punto>
+		</Bloque>
+	</Stack>
+);
+
 const SeguimientoContent = () => (
 	<Stack spacing={{ xs: 1.5, sm: 2, md: 3 }}>
 		<Typography paragraph>
@@ -1033,6 +1068,7 @@ const GuideFolders: React.FC<GuideFoldersProps> = ({ open, onClose }) => {
 		{ title: "Gestión de Carpetas", content: <ManagementContent /> },
 		{ title: "Vista Detallada de Carpeta", content: <DetailedViewContent /> },
 		{ title: "Seguimiento del Expediente", content: <SeguimientoContent /> },
+		{ title: "Etapa Previa y Mi ANSES", content: <EtapaPreviaContent /> },
 		{ title: "Etiquetas y Categorías de Anotaciones", content: <EtiquetasTiposContent /> },
 		{ title: "Archivado y Organización", content: <ArchivingContent /> },
 		{ title: "Consejos Prácticos", content: <PracticalTipsContent /> },
