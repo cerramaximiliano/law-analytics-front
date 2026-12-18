@@ -334,6 +334,8 @@ export interface RetroactivoInput {
 	};
 	sac?: boolean;
 	obraSocialPct?: number;
+	/** "inssjp": 3 % hasta el haber mínimo y 6 % sobre el resto; sin ella, `obraSocialPct` plano (guardados anteriores). */
+	obraSocialRegla?: "inssjp";
 	tasa?: string;
 	pagos?: { fecha: string; importe: number; tipo?: TipoPago }[];
 	bono?: "no" | { percibido: boolean; reclamado: boolean; tratamiento: TratamientoBono; incluirSubsidios2019y2021?: boolean };
@@ -404,6 +406,8 @@ export interface RetroactivoResultado {
 	noInferiorAlPercibido?: boolean;
 	/** porcentaje de obra social que aplicó el motor (6 si la entrada no lo traía); los cálculos guardados antes no lo tienen */
 	obraSocialPct?: number;
+	/** "inssjp" si aplicó 3 % hasta el haber mínimo y 6 % sobre el resto */
+	obraSocialRegla?: "inssjp";
 	desde: string;
 	consolidacion: string;
 	tasa: { tipo: string; descripcion?: string; metodo: string };
@@ -576,6 +580,8 @@ export function armarInputRetroactivo(values: any): RetroactivoInput {
 		},
 		sac: values.sac !== false,
 		obraSocialPct: values.obraSocial === "inssjyp_pami" ? 6 : 0,
+		// INSSJyP como la ley 19.032 y BlueCorp: 3 % hasta el haber mínimo y 6 % sobre el resto
+		...(values.obraSocial === "inssjyp_pami" ? { obraSocialRegla: "inssjp" as const } : {}),
 		tasa: values.tasaInteresSentencia || "tasaPasivaBCRA",
 		pagos: (values.pagosACuenta || [])
 			.filter((p: PagoACuenta) => p && p.fecha && Number(p.importe) > 0)

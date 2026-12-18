@@ -58,7 +58,8 @@ const formInitialValues = {
 	[folderName.name]: "",
 	[expedienteAdmin.name]: "",
 	[prestacion.name]: "",
-	[obraSocial.name]: "",
+	// INSSJyP según la norma (3 % hasta el mínimo y 6 % sobre el resto), como el haber de caja y el reajustado
+	[obraSocial.name]: "inssjyp_pami",
 	[fechaAdquisicion.name]: "",
 	[fechaAlta.name]: "",
 	[haberPagadoAnses.name]: "",

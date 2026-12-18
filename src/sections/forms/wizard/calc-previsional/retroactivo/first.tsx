@@ -38,7 +38,7 @@ const esLocale = esES.components.MuiLocalizationProvider.defaultProps.localeText
 // cambia con la prestación: los mínimos y máximos son los generales; solo la pensión derivada abre sus campos (paso 3).
 const PRESTACIONES = Object.entries(PRESTACION_LABELS).map(([value, label]) => ({ value, label }));
 
-const OBRAS_SOCIALES = [{ value: "inssjyp_pami", label: "INSSJyP (PAMI)" }];
+const OBRAS_SOCIALES = [{ value: "inssjyp_pami", label: "INSSJyP (PAMI): 3 % hasta el haber mínimo y 6 % sobre el resto" }];
 
 const MONEDAS = MONEDAS_HABER;
 
