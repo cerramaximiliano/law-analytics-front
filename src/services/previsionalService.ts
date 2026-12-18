@@ -402,6 +402,8 @@ export interface RetroactivoResultado {
 	success: boolean;
 	capitalizarInteresImpago?: boolean;
 	noInferiorAlPercibido?: boolean;
+	/** porcentaje de obra social que aplicó el motor (6 si la entrada no lo traía); los cálculos guardados antes no lo tienen */
+	obraSocialPct?: number;
 	desde: string;
 	consolidacion: string;
 	tasa: { tipo: string; descripcion?: string; metodo: string };
