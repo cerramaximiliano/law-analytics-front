@@ -80,11 +80,7 @@ describe("Pack Previsional en la página pública de planes", () => {
 	it("sin contenido del hub usa la lista de respaldo, que nombra el retroactivo", () => {
 		addons = [pack()];
 		render(<PrevisionalPackPublicCard />);
-		expect(
-			screen.getByText(
-				"Cálculos de haber de caja, haber reajustado y retroactivo: 30 casos por mes y 10 cálculos guardados más por bloque",
-			),
-		).toBeInTheDocument();
+		expect(screen.getByText("Cálculos de haber de caja, haber reajustado y retroactivo")).toBeInTheDocument();
 	});
 
 	it("con sesión lleva a Suscripción", () => {

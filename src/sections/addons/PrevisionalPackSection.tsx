@@ -26,7 +26,7 @@ export const isPrevisionalPackVisible = (pack: AnsesPack | null) => !!pack && (p
 // Respaldo si el hub no manda el contenido del pack (se edita en el panel admin: Credenciales → Mi ANSES → Oferta del pack).
 const SUBTITULO_RESPALDO = "Mi ANSES de tus clientes y cálculos previsionales";
 const BENEFICIOS = [
-	"Cálculos de haber de caja, haber reajustado y retroactivo: 30 casos por mes y 10 cálculos guardados más por bloque",
+	"Cálculos de haber de caja, haber reajustado y retroactivo",
 	"Expedientes administrativos de ANSES con sus archivos digitales",
 	"Historia laboral y beneficios de cada cliente",
 	"Recibos de haberes mes a mes, con su PDF",
