@@ -26,7 +26,7 @@ export const isPrevisionalPackVisible = (pack: AnsesPack | null) => !!pack && (p
 // Respaldo si el hub no manda el contenido del pack (se edita en el panel admin: Credenciales → Mi ANSES → Oferta del pack).
 const SUBTITULO_RESPALDO = "Mi ANSES de tus clientes y cálculos previsionales";
 const BENEFICIOS = [
-	"Cálculos de haber de caja, haber reajustado y retroactivo",
+	"Cálculos de haber de caja, haber reajustado y retroactivo: 30 casos por mes y 10 cálculos guardados más por bloque",
 	"Expedientes administrativos de ANSES con sus archivos digitales",
 	"Historia laboral y beneficios de cada cliente",
 	"Recibos de haberes mes a mes, con su PDF",
@@ -172,6 +172,38 @@ const PrevisionalPackSection = () => {
 									</Typography>
 								)}
 							</Box>
+							{pack.calculos && (
+								<Box data-testid="pack-casos-mes">
+									<Stack direction="row" justifyContent="space-between" alignItems="baseline">
+										<Typography variant="caption" color="text.secondary">
+											Casos calculados este mes
+										</Typography>
+										<Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+											{pack.calculos.casos.usados} de {pack.calculos.casos.limite}
+										</Typography>
+									</Stack>
+									<LinearProgress
+										variant="determinate"
+										value={
+											pack.calculos.casos.limite
+												? Math.min(100, Math.round((pack.calculos.casos.usados / pack.calculos.casos.limite) * 100))
+												: 0
+										}
+										sx={{
+											mt: 0.5,
+											height: 6,
+											borderRadius: 3,
+											bgcolor: alpha(BRAND_BLUE, 0.12),
+											"& .MuiLinearProgress-bar": { bgcolor: BRAND_BLUE },
+										}}
+									/>
+									<Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+										Recalcular un caso que ya calculaste este mes no suma. Se renueva el{" "}
+										{new Date(pack.calculos.casos.renuevaEl).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" })}. Además, el
+										pack suma {pack.calculos.guardadosExtra} cálculos previsionales guardados al límite de tu plan.
+									</Typography>
+								</Box>
+							)}
 						</>
 					) : (
 						!gestionable && (
