@@ -94,6 +94,13 @@ const PrevisionalPackSection = () => {
 							<Typography variant="caption" color="text.secondary">
 								{porBloque} clientes por bloque · con la Clave de la Seguridad Social de cada cliente
 							</Typography>
+							{(pack.calculos || publico?.block) && (
+								<Typography variant="caption" color="text.secondary" component="div" data-testid="previsional-pack-calculos">
+									Cálculos: {pack.calculos?.casosPorBloque ?? (publico?.block as { casosPorMes?: number } | undefined)?.casosPorMes ?? 30}{" "}
+									casos por mes y {(publico?.block as { calculosGuardados?: number } | undefined)?.calculosGuardados ?? 10} guardados más
+									por bloque
+								</Typography>
+							)}
 						</Box>
 						{!pack.activo && precio && <Typography sx={{ fontWeight: 700, color: BRAND_BLUE, whiteSpace: "nowrap" }}>{precio}</Typography>}
 					</Stack>

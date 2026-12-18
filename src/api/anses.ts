@@ -136,7 +136,7 @@ export async function getPrevisionalPack(): Promise<AnsesPack> {
 /** Estado del pack para comprarlo o cambiar bloques (hub: GET /api/subscriptions/previsional-pack). */
 export interface PackCompra {
 	key: string;
-	block: { clientesAnses: number };
+	block: { clientesAnses: number; casosPorMes?: number; calculosGuardados?: number };
 	maxBlocks: number;
 	price: { amount: number; currency: string; interval?: string } | null;
 	plan: string;

@@ -22,7 +22,7 @@ const RUTA_SUSCRIPCION = "/apps/profiles/account/subscription";
 // Respaldo si el hub no manda el contenido del pack (se edita en el panel admin: Credenciales → Mi ANSES → Oferta del pack).
 const SUBTITULO_RESPALDO = "Mi ANSES de tus clientes y cálculos previsionales";
 const BENEFICIOS = [
-	"Cálculos de haber de caja, haber reajustado y retroactivo",
+	"Cálculos de haber de caja, haber reajustado y retroactivo: 30 casos por mes y 10 cálculos guardados más por bloque",
 	"Expedientes administrativos de ANSES con sus archivos digitales",
 	"Historia laboral y beneficios de cada cliente",
 	"Recibos de haberes mes a mes, con su PDF",
@@ -38,7 +38,8 @@ const PrevisionalPackPublicCard = () => {
 	if (!pack || pack.available !== true || pack.priceMonthly == null) return null;
 
 	const precio = formatMonthlyPrice(pack.priceMonthly, pack.currency);
-	const porBloque = (pack.block as { clientesAnses?: number } | undefined)?.clientesAnses;
+	const bloque = pack.block as { clientesAnses?: number; casosPorMes?: number; calculosGuardados?: number } | undefined;
+	const porBloque = bloque?.clientesAnses;
 	const SUBTITULO = pack.subtitle || SUBTITULO_RESPALDO;
 	const incluye = pack.incluye?.length ? pack.incluye : BENEFICIOS;
 
@@ -54,6 +55,11 @@ const PrevisionalPackPublicCard = () => {
 							<Typography variant="caption" color="text.secondary">
 								{porBloque ? `${porBloque} clientes por bloque · ` : ""}con la Clave de la Seguridad Social de cada cliente
 							</Typography>
+							{bloque?.casosPorMes ? (
+								<Typography variant="caption" color="text.secondary" component="div" data-testid="previsional-pack-publico-calculos">
+									Cálculos: {bloque.casosPorMes} casos por mes y {bloque.calculosGuardados ?? 10} guardados más por bloque
+								</Typography>
+							) : null}
 						</Box>
 						<Typography sx={{ fontWeight: 700, color: BRAND_BLUE, whiteSpace: "nowrap" }}>{precio}</Typography>
 					</Stack>

@@ -159,6 +159,11 @@ const PrevisionalPackManager = ({ compra, onChanged }: { compra: PackCompra; onC
 								<Typography sx={{ fontSize: "0.78rem", color: "text.secondary" }} data-testid="previsional-pack-cupo">
 									{clientes(cupo(elegido))} con Mi ANSES
 								</Typography>
+								{compra.block.casosPorMes ? (
+									<Typography sx={{ fontSize: "0.78rem", color: "text.secondary" }} data-testid="previsional-pack-casos">
+										{(elegido + compra.blocks.granted) * compra.block.casosPorMes} casos por mes
+									</Typography>
+								) : null}
 							</Box>
 							<IconButton aria-label="Sumar un bloque" onClick={() => setElegido(mas)} disabled={ocupado || elegido >= maximo}>
 								<Add size={18} />
