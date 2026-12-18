@@ -677,6 +677,10 @@ const EtapaPreviaContent = () => (
 				En una cuenta de equipo, solo el titular y los administradores actualizan la clave o la desvinculan. Al desvincular elegís conservar
 				lo leído (pasa a contar contra el almacenamiento del plan) o borrarlo.
 			</Punto>
+			<Punto titulo="Lugares del Pack Previsional">
+				Cada cliente que vinculás ocupa un lugar del pack al menos 30 días desde que lo vinculaste, aunque lo desvincules antes. Pasado ese
+				plazo, el lugar se libera solo. Volver a vincular al mismo cliente dentro de esos días no ocupa otro lugar.
+			</Punto>
 		</Bloque>
 	</Stack>
 );
