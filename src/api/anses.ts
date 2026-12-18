@@ -117,6 +117,12 @@ export interface AnsesPack {
 	/** Cuándo se libera el primero de esos lugares (ISO), o null. */
 	proximaLiberacion?: string | null;
 	diasMinimosPorLugar?: number;
+	/** Cupos sobre los cálculos (solo en el estado de la cuenta, con el pack activo): casos distintos por mes y guardados extra. */
+	calculos?: {
+		casos: { limite: number; usados: number; disponibles: number; renuevaEl: string };
+		guardadosExtra: number;
+		casosPorBloque: number;
+	} | null;
 	/** Bloques contratados en la suscripción y otorgados por habilitación manual (solo en el estado de la cuenta). */
 	bloques?: { comprados: number; otorgados: number; total: number };
 }
@@ -130,7 +136,7 @@ export async function getPrevisionalPack(): Promise<AnsesPack> {
 /** Estado del pack para comprarlo o cambiar bloques (hub: GET /api/subscriptions/previsional-pack). */
 export interface PackCompra {
 	key: string;
-	block: { clientesAnses: number };
+	block: { clientesAnses: number; casosPorMes?: number; calculosGuardados?: number };
 	maxBlocks: number;
 	price: { amount: number; currency: string; interval?: string } | null;
 	plan: string;

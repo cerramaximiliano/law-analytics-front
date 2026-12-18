@@ -94,6 +94,13 @@ const PrevisionalPackSection = () => {
 							<Typography variant="caption" color="text.secondary">
 								{porBloque} clientes por bloque · con la Clave de la Seguridad Social de cada cliente
 							</Typography>
+							{(pack.calculos || publico?.block) && (
+								<Typography variant="caption" color="text.secondary" component="div" data-testid="previsional-pack-calculos">
+									Cálculos: {pack.calculos?.casosPorBloque ?? (publico?.block as { casosPorMes?: number } | undefined)?.casosPorMes ?? 30}{" "}
+									casos por mes y {(publico?.block as { calculosGuardados?: number } | undefined)?.calculosGuardados ?? 10} guardados más
+									por bloque
+								</Typography>
+							)}
 						</Box>
 						{!pack.activo && precio && <Typography sx={{ fontWeight: 700, color: BRAND_BLUE, whiteSpace: "nowrap" }}>{precio}</Typography>}
 					</Stack>
@@ -172,6 +179,38 @@ const PrevisionalPackSection = () => {
 									</Typography>
 								)}
 							</Box>
+							{pack.calculos && (
+								<Box data-testid="pack-casos-mes">
+									<Stack direction="row" justifyContent="space-between" alignItems="baseline">
+										<Typography variant="caption" color="text.secondary">
+											Casos calculados este mes
+										</Typography>
+										<Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+											{pack.calculos.casos.usados} de {pack.calculos.casos.limite}
+										</Typography>
+									</Stack>
+									<LinearProgress
+										variant="determinate"
+										value={
+											pack.calculos.casos.limite
+												? Math.min(100, Math.round((pack.calculos.casos.usados / pack.calculos.casos.limite) * 100))
+												: 0
+										}
+										sx={{
+											mt: 0.5,
+											height: 6,
+											borderRadius: 3,
+											bgcolor: alpha(BRAND_BLUE, 0.12),
+											"& .MuiLinearProgress-bar": { bgcolor: BRAND_BLUE },
+										}}
+									/>
+									<Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+										Recalcular un caso que ya calculaste este mes no suma. Se renueva el{" "}
+										{new Date(pack.calculos.casos.renuevaEl).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" })}. Además, el
+										pack suma {pack.calculos.guardadosExtra} cálculos previsionales guardados al límite de tu plan.
+									</Typography>
+								</Box>
+							)}
 						</>
 					) : (
 						!gestionable && (

@@ -32,6 +32,20 @@ describe("Pack Previsional en la página pública de planes", () => {
 		addons = [];
 	});
 
+	it("muestra los casos por mes y los cálculos guardados de cada bloque que manda el hub", () => {
+		addons = [pack({ block: { clientesAnses: 10, casosPorMes: 30, calculosGuardados: 10 } })];
+		render(<PrevisionalPackPublicCard />);
+		expect(screen.getByTestId("previsional-pack-publico-calculos")).toHaveTextContent(
+			"Cálculos: 30 casos por mes y 10 guardados más por bloque",
+		);
+	});
+
+	it("si el hub todavía no manda los casos, no inventa la línea", () => {
+		addons = [pack()];
+		render(<PrevisionalPackPublicCard />);
+		expect(screen.queryByTestId("previsional-pack-publico-calculos")).toBeNull();
+	});
+
 	it("con la venta cerrada no se muestra", () => {
 		addons = [pack({ available: false })];
 		const { container } = render(<PrevisionalPackPublicCard />);

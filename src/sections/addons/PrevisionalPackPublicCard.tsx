@@ -38,7 +38,8 @@ const PrevisionalPackPublicCard = () => {
 	if (!pack || pack.available !== true || pack.priceMonthly == null) return null;
 
 	const precio = formatMonthlyPrice(pack.priceMonthly, pack.currency);
-	const porBloque = (pack.block as { clientesAnses?: number } | undefined)?.clientesAnses;
+	const bloque = pack.block as { clientesAnses?: number; casosPorMes?: number; calculosGuardados?: number } | undefined;
+	const porBloque = bloque?.clientesAnses;
 	const SUBTITULO = pack.subtitle || SUBTITULO_RESPALDO;
 	const incluye = pack.incluye?.length ? pack.incluye : BENEFICIOS;
 
@@ -54,6 +55,11 @@ const PrevisionalPackPublicCard = () => {
 							<Typography variant="caption" color="text.secondary">
 								{porBloque ? `${porBloque} clientes por bloque · ` : ""}con la Clave de la Seguridad Social de cada cliente
 							</Typography>
+							{bloque?.casosPorMes ? (
+								<Typography variant="caption" color="text.secondary" component="div" data-testid="previsional-pack-publico-calculos">
+									Cálculos: {bloque.casosPorMes} casos por mes y {bloque.calculosGuardados ?? 10} guardados más por bloque
+								</Typography>
+							) : null}
 						</Box>
 						<Typography sx={{ fontWeight: 700, color: BRAND_BLUE, whiteSpace: "nowrap" }}>{precio}</Typography>
 					</Stack>
