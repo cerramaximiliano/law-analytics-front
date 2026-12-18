@@ -295,6 +295,9 @@ export function precargaRetroactivoDesdeHaberCaja(
 			haberPagadoAl: fecha(`${mes}-01`, "DD/MM/YYYY"),
 			monedaHaberPagado: "ARS",
 			zonaAustral: !!values.zonaAustral,
+			// el haber de caja ya descuenta el INSSJyP según la norma (3 % hasta el mínimo y 6 % sobre el resto): el
+			// retroactivo que sale de él viene con el mismo descuento
+			obraSocial: "inssjyp_pami",
 			...(derivada
 				? { pensionFecha: fecha(values.pensionDerivadaFallecimiento, "DD/MM/YYYY"), pensionPorcentaje: derivada.porcentaje }
 				: {}),

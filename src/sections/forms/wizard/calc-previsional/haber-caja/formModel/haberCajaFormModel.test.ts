@@ -417,6 +417,7 @@ describe("haber de caja: guardados y encadenado con el retroactivo", () => {
 			haberPagadoAl: "01/02/2019",
 			monedaHaberPagado: "ARS",
 			zonaAustral: true,
+			obraSocial: "inssjyp_pami",
 		});
 	});
 
