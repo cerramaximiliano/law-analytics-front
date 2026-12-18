@@ -193,6 +193,8 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 	const bonoAparte = conBono && r.bono?.tratamiento !== "integrado";
 	const conVillanustre = filas.some((f) => f.limiteVillanustre);
 	const villanustre = r.villanustre || input.villanustre || null;
+	// lo que aplicó el motor; los cálculos guardados antes de que lo devolviera usan la entrada
+	const obraSocialPct = r.obraSocialPct ?? input.obraSocialPct;
 	const bloques = armarBloquesTramos(r);
 	const conPagos = bloques.tramos.length > 0;
 	const sumaCapital = filas.reduce((acc, f) => acc + (f.capital || 0), 0);
@@ -417,7 +419,7 @@ const PrevisionalRetroactivoPDF = ({ resultado: r, input, datos, validacion }: P
 					/>
 				)}
 				<KV k="SAC" v={input.sac === false ? "No se liquida" : "Se liquida sobre las diferencias"} />
-				<KV k="Obra social" v={input.obraSocialPct ? `Descuento INSSJyP (PAMI) del ${numero(input.obraSocialPct)} %` : "Sin descuento"} />
+				<KV k="Obra social" v={obraSocialPct ? `Descuento INSSJyP (PAMI) del ${numero(obraSocialPct)} %` : "Sin descuento"} />
 				{!bono && <KV k="Refuerzos previsionales" v="No considerados" />}
 				{bono && (
 					<KV
