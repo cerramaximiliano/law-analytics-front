@@ -81,6 +81,8 @@ const periodo = (v?: string | null) => {
 	const m = String(v || "").match(/^(\d{4})-(\d{2})/);
 	return m ? `${m[2]}/${m[1]}` : v || "—";
 };
+const fechaCorta = (v?: string | null) =>
+	v ? new Date(v).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
 const fechaHora = (v?: string | null) => (v ? new Date(v).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" }) : "—");
 const pesos = (n?: number | null) => (typeof n === "number" ? n.toLocaleString("es-AR", { style: "currency", currency: "ARS" }) : "—");
 // Beneficios de la respuesta; con un hub anterior solo llegan las prestaciones (sin trámites ni recibos).
@@ -727,9 +729,18 @@ function DesvincularDialog({
 			<DialogTitle>Desvincular Mi ANSES</DialogTitle>
 			<DialogContent>
 				<Typography variant="body2" sx={{ mb: 2 }}>
-					Se borra la Clave de la Seguridad Social y dejamos de leer Mi ANSES de este cliente. Queda libre un lugar de tu Pack Previsional.
-					Elegí qué hacer con lo ya leído.
+					Se borra la Clave de la Seguridad Social y dejamos de leer Mi ANSES de este cliente. Elegí qué hacer con lo ya leído.
 				</Typography>
+				{previa?.liberaEl ? (
+					<Alert severity="info" sx={{ mb: 2 }} data-testid="anses-desvincular-lugar">
+						Este cliente sigue ocupando un lugar de tu Pack Previsional hasta el {fechaCorta(previa.liberaEl)}: cada cliente ocupa su lugar
+						al menos 30 días desde que se vincula. Si lo volvés a vincular antes, no ocupa otro.
+					</Alert>
+				) : previa ? (
+					<Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+						Queda libre un lugar de tu Pack Previsional.
+					</Typography>
+				) : null}
 				{error && <Alert severity="error">{error}</Alert>}
 				{!previa && !error && <CircularProgress size={22} />}
 				{previa && (
@@ -1268,7 +1279,9 @@ export function AnsesVincular({
 							{!pack.activo
 								? "Seguí los expedientes, la historia laboral y las prestaciones de tu cliente. Es parte del Pack Previsional."
 								: sinCupo
-								? `Ya vinculaste los ${pack.maxClientes} clientes de tu Pack Previsional. Sumá un bloque para vincular más.`
+								? `Ya vinculaste los ${pack.maxClientes} clientes de tu Pack Previsional.${
+										pack.proximaLiberacion ? ` El próximo lugar se libera el ${fechaCorta(pack.proximaLiberacion)}.` : ""
+								  } Sumá un bloque para vincular más.`
 								: `Vinculá la Clave de la Seguridad Social de tu cliente para seguir sus expedientes. Te quedan ${pack.disponibles} de ${pack.maxClientes} clientes.`}
 						</Typography>
 					</Box>

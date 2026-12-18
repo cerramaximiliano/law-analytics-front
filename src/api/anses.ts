@@ -112,6 +112,11 @@ export interface AnsesPack {
 	disponibles: number;
 	clientesPorBloque: number;
 	enVenta: boolean;
+	/** Lugares que siguen ocupados por clientes ya desvinculados: cada uno ocupa su lugar al menos `diasMinimosPorLugar` días desde el alta. */
+	retenidos?: number;
+	/** Cuándo se libera el primero de esos lugares (ISO), o null. */
+	proximaLiberacion?: string | null;
+	diasMinimosPorLugar?: number;
 	/** Bloques contratados en la suscripción y otorgados por habilitación manual (solo en el estado de la cuenta). */
 	bloques?: { comprados: number; otorgados: number; total: number };
 }
@@ -236,6 +241,8 @@ export interface AnsesDesvincularPrevia {
 	usadoBytes: number;
 	limiteBytes: number | null;
 	entra: boolean;
+	/** Hasta cuándo este cliente sigue ocupando su lugar del pack aunque se desvincule (ISO), o null si ya no ocupa. */
+	liberaEl?: string | null;
 }
 
 export async function getAnsesDesvincularPrevia(folderId: string): Promise<AnsesDesvincularPrevia> {
