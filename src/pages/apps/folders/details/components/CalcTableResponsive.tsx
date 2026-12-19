@@ -53,6 +53,7 @@ import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
 import { destinoCalculo, esRetroactivoPrevisional, etiquetaCalculo, rutaEditarRetroactivo, RUTA_MIS_CALCULOS } from "utils/calculatorLinks";
 import { descargarPdfGuardado, tieneDetalleParaPdf } from "utils/previsionalGuardado";
 import { sePuedeReabrir } from "sections/forms/wizard/calc-previsional/retroactivo/formModel/valoresDesdeGuardado";
+import AlertCalculatorDelete from "sections/apps/calculator/AlertCalculatorDelete";
 
 const formatAmount = (amount: number | null | undefined): string => {
 	if (amount == null) return "No disponible";
@@ -449,6 +450,8 @@ const CalcTableResponsive = ({
 	const isTablet = useMediaQuery(theme.breakpoints.down("md"));
 	const [open, setOpen] = useState(false);
 	const [openItemModal, setOpenItemModal] = useState(false);
+	// Cálculo a eliminar: se confirma antes, como en «Mis cálculos»
+	const [aEliminar, setAEliminar] = useState<{ id: string; titulo: string } | null>(null);
 	const { selectedCalculators, isLoader } = useSelector((state) => state.calculator);
 
 	const { id } = useParams();
@@ -490,6 +493,13 @@ const CalcTableResponsive = ({
 	}, [firstClaimedData?.amount, folderData?.monto, latestOfferedAmount]);
 
 	const showEmptyState = !isLoader && sortedData.length === 0;
+
+	const pedirEliminar = (calcId: string) => {
+		const calc: any = sortedData.find((c: any) => c._id === calcId);
+		const nombre = etiquetaCalculo(calc) || calc?.type || "Cálculo";
+		const fecha = calc?.date ? fechaCalculo(calc.date) : null;
+		setAEliminar({ id: calcId, titulo: fecha ? `${nombre} del ${fecha}` : nombre });
+	};
 
 	const handleDelete = async (calcId: string) => {
 		try {
@@ -687,7 +697,7 @@ const CalcTableResponsive = ({
 											<MobileCalcCard
 												row={row}
 												index={index}
-												onDelete={handleDelete}
+												onDelete={pedirEliminar}
 												previousAmount={index < sortedData.length - 1 ? sortedData[index + 1].amount : undefined}
 												canDelete={canDelete}
 												canUpdate={canUpdate}
@@ -824,7 +834,7 @@ const CalcTableResponsive = ({
 																</Stack>
 															</TableCell>
 															<TableCell align="right">
-																<CalcRowActions row={row} onDelete={handleDelete} canDelete={canDelete} canUpdate={canUpdate} />
+																<CalcRowActions row={row} onDelete={pedirEliminar} canDelete={canDelete} canUpdate={canUpdate} />
 															</TableCell>
 														</TableRow>
 													);
@@ -866,6 +876,16 @@ const CalcTableResponsive = ({
 					</>
 				)}
 			</Box>
+			{/* sin `id`: el diálogo solo confirma; el borrado (con su aviso) lo hace handleDelete */}
+			<AlertCalculatorDelete
+				title={aEliminar?.titulo || ""}
+				open={!!aEliminar}
+				handleClose={(confirmado) => {
+					const pendiente = aEliminar;
+					setAEliminar(null);
+					if (confirmado && pendiente) handleDelete(pendiente.id);
+				}}
+			/>
 		</MainCard>
 	);
 };
