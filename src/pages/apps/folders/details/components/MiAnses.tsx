@@ -60,6 +60,7 @@ const MOTIVOS: Record<string, string> = {
 	bloqueo_antibot: "El portal de ANSES no permitió el ingreso; se reintenta",
 	captcha_rechazado: "ANSES no aceptó la verificación de seguridad; se reintenta solo",
 	portal: "El portal de ANSES no respondió; se reintenta",
+	interrumpida: "La lectura se cortó por un reinicio del servicio; se reintenta en unos minutos",
 	pausada: "Seguimiento en pausa",
 	seguimiento_apagado: "Seguimiento automático apagado",
 	sin_pack: "En pausa: la cuenta no tiene el Pack Previsional",
