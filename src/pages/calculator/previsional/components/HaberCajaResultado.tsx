@@ -412,7 +412,8 @@ export default function HaberCajaResultado({
 			);
 		}
 		setYendoAlRetroactivo(false);
-		const base = precargaRetroactivoDesdeHaberCaja(r, values, idVinculable, completa, parte || null);
+		// la carpeta vigente, no la del último cálculo: el retroactivo hereda la misma que se guarda
+		const base = precargaRetroactivoDesdeHaberCaja(r, { ...values, folderId, folderName }, idVinculable, completa, parte || null);
 		// con el haber reajustado, el reclamado del retroactivo ya va cargado (importe, movilidad, mínimo, refuerzos)
 		const precarga = reajustado ? precargaConReajustado(base, reajustado) : base;
 		navigate(RUTA_RETROACTIVO + (folderId ? `?folder=${folderId}` : ""), { state: { desdeHaberCaja: precarga } });
