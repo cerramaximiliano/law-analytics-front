@@ -152,4 +152,17 @@ describe("Pack Previsional en suscripción y planes", () => {
 		expect(m).toHaveTextContent("se suma a un plan Estándar, Pro o Premium");
 		expect(screen.queryByTestId("previsional-pack-aplicar")).toBeNull();
 	});
+
+	it("prueba gratis: no se puede contratar y ofrece escribir a soporte", async () => {
+		getPrevisionalPack.mockResolvedValue({ ...base, enVenta: true });
+		getPackCompra.mockResolvedValue(compra({ eligible: false, eligibilityReason: "trial", canIncrease: false }));
+		render(<PrevisionalPackSection />);
+		const aviso = await screen.findByTestId("pack-sin-acceso");
+		expect(aviso).toHaveTextContent("Durante la prueba gratis no se puede contratar el Pack Previsional");
+		expect(screen.getByRole("link", { name: "soporte@lawanalytics.app" })).toHaveAttribute(
+			"href",
+			expect.stringContaining("mailto:soporte@lawanalytics.app"),
+		);
+		expect(screen.queryByTestId("previsional-pack-aplicar")).toBeNull();
+	});
 });

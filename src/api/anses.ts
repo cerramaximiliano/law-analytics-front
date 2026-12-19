@@ -150,7 +150,7 @@ export interface PackCompra {
 	};
 	clientes: { usados: number; max: number; disponibles: number };
 	eligible: boolean;
-	eligibilityReason: "paid_plan_required" | "subscription_inactive" | "subscription_canceling" | "plan_change_scheduled" | null;
+	eligibilityReason: "trial" | "paid_plan_required" | "subscription_inactive" | "subscription_canceling" | "plan_change_scheduled" | null;
 	publicAvailable: boolean;
 	maintenanceMessage: string | null;
 	purchaseBypass: { reason: string } | null;

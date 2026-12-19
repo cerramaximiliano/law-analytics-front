@@ -18,6 +18,7 @@ import {
 	DialogContent,
 	DialogTitle,
 	IconButton,
+	Link,
 	Stack,
 	Typography,
 } from "@mui/material";
@@ -30,6 +31,7 @@ import { formatMonthlyPrice } from "utils/mcpBannerCopy";
 import dayjs from "utils/dayjs-config";
 
 const SIN_ACCESO: Record<NonNullable<PackCompra["eligibilityReason"]>, string> = {
+	trial: "Durante la prueba gratis no se puede contratar el Pack Previsional.",
 	paid_plan_required: "El Pack Previsional se suma a un plan Estándar, Pro o Premium.",
 	subscription_inactive: "Tu suscripción tiene un pago pendiente. Regularizá el medio de pago para sumar el pack.",
 	subscription_canceling: "Tu suscripción está programada para cancelarse: el pack termina con ella. Reactivala para sumar bloques.",
@@ -136,7 +138,21 @@ const PrevisionalPackManager = ({ compra, onChanged }: { compra: PackCompra; onC
 					</Alert>
 				)}
 
-				{compra.eligibilityReason && <Alert severity="info">{SIN_ACCESO[compra.eligibilityReason]}</Alert>}
+				{compra.eligibilityReason && (
+					<Alert severity="info" data-testid="pack-sin-acceso">
+						{SIN_ACCESO[compra.eligibilityReason]}
+						{compra.eligibilityReason === "trial" && (
+							<>
+								{" "}
+								Si te interesa, escribinos a{" "}
+								<Link href="mailto:soporte@lawanalytics.app?subject=Pack%20Previsional" underline="always">
+									soporte@lawanalytics.app
+								</Link>
+								.
+							</>
+						)}
+					</Alert>
+				)}
 				{!compra.eligibilityReason && compra.maintenanceMessage && <Alert severity="warning">{compra.maintenanceMessage}</Alert>}
 
 				{puedeEditar && (
