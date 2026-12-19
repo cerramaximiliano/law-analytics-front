@@ -107,6 +107,8 @@ export interface AnsesCarpeta {
  */
 export interface AnsesPack {
 	activo: boolean;
+	/** El pack es del dueño del equipo del que la cuenta es integrante (los cálculos lo comparten). */
+	deEquipo?: boolean;
 	maxClientes: number;
 	usados: number;
 	disponibles: number;

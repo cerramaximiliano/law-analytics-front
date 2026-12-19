@@ -322,7 +322,7 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 	// Paso previsional: los mismos controles que el hub, para avisar acá y no perder el alta.
 	const previsionalSchema = Yup.object().test("previsional", "", function (v: any) {
 		const e =
-			(v?.etapa?.manual ? errorAltaPrevisional(v?.previsional) : null) || (v?.etapa?.miAnses ? errorMiAnsesAlta(v?.miAnsesAlta) : null);
+			(v?.etapa?.manual ? errorAltaPrevisional(v?.previsional) : null) || (v?.etapa?.miAnses && v?.miAnsesAlta?.habilitado !== false ? errorMiAnsesAlta(v?.miAnsesAlta) : null);
 		return e ? this.createError({ path: e.campo, message: e.mensaje }) : true;
 	});
 
@@ -585,7 +585,7 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 				const elegidos: string[] = Array.isArray(values.responsablesAlta) ? values.responsablesAlta : [];
 				const nueva = results?.success ? (results as any).folder : null;
 				// Mi ANSES elegido en «Etapa previa»: se vincula con el mismo endpoint que la carpeta (exige el Pack Previsional).
-				if (nueva?._id && conPrevisional && values.etapa?.miAnses && values.miAnsesAlta?.clave) {
+				if (nueva?._id && conPrevisional && values.etapa?.miAnses && values.miAnsesAlta?.habilitado !== false && values.miAnsesAlta?.clave) {
 					try {
 						await vincularAnses(String(nueva._id), {
 							cuil: soloDigitos(values.miAnsesAlta.cuil),

@@ -50,6 +50,36 @@ describe("paso «Etapa previa» del alta", () => {
 		expect(screen.getByText(/El titular me autorizó/)).toBeTruthy();
 	});
 
+	it("sin lugar en el pack, Mi ANSES queda sin campos y marcado como no disponible para validar", async () => {
+		pack = { activo: true, enVenta: true, maxClientes: 10, usados: 10, disponibles: 0, clientesPorBloque: 10 };
+		let valores: any = null;
+		render(
+			<Formik initialValues={{ etapa: { miAnses: true } }} onSubmit={() => {}}>
+				{(f) => {
+					valores = f.values;
+					return <PrevisionalStep sugerirAnses={false} />;
+				}}
+			</Formik>,
+		);
+		await waitFor(() => expect(screen.getByText(/Ya vinculaste los 10 clientes/)).toBeTruthy());
+		expect(screen.queryByText("CUIL del cliente")).toBeNull();
+		expect(valores.miAnsesAlta.habilitado).toBe(false);
+	});
+
+	it("con lugar, Mi ANSES queda habilitado para validar", async () => {
+		pack = { activo: true, enVenta: true, maxClientes: 10, usados: 2, disponibles: 8, clientesPorBloque: 10 };
+		let valores: any = null;
+		render(
+			<Formik initialValues={{ etapa: { miAnses: true } }} onSubmit={() => {}}>
+				{(f) => {
+					valores = f.values;
+					return <PrevisionalStep sugerirAnses={false} />;
+				}}
+			</Formik>,
+		);
+		await waitFor(() => expect(valores.miAnsesAlta?.habilitado).toBe(true));
+	});
+
 	it("muestra datos del caso, beneficio y expediente en una sola pantalla", () => {
 		pack = null;
 		montar({ etapa: { manual: true }, previsional: { caso: { cuil: "20123456786" } } });
