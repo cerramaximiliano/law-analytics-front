@@ -117,11 +117,16 @@ export interface AnsesPack {
 	/** Cuándo se libera el primero de esos lugares (ISO), o null. */
 	proximaLiberacion?: string | null;
 	diasMinimosPorLugar?: number;
-	/** Cupos sobre los cálculos (solo en el estado de la cuenta, con el pack activo): casos distintos por mes y guardados extra. */
+	/**
+	 * Cupos sobre los cálculos (solo en el estado de la cuenta, con el pack activo): casos distintos por período y guardados
+	 * extra. El período es mensual y arranca el día en que se contrató el pack (`desde`); `casos.desde` es el inicio del actual.
+	 */
 	calculos?: {
-		casos: { limite: number; usados: number; disponibles: number; renuevaEl: string };
+		desde?: string | null;
+		casos: { limite: number; usados: number; disponibles: number; desde?: string; renuevaEl: string };
 		guardadosExtra: number;
 		casosPorBloque: number;
+		guardadosPorBloque?: number;
 	} | null;
 	/** Bloques contratados en la suscripción y otorgados por habilitación manual (solo en el estado de la cuenta). */
 	bloques?: { comprados: number; otorgados: number; total: number };
