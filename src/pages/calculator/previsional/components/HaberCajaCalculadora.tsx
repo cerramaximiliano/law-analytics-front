@@ -1394,10 +1394,22 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 
 // ==============================|| HABER DE CAJA: FORMULARIO Y RESULTADO ||============================== //
 
+type CarpetaVigente = { folderId?: string; folderName?: string };
+
+/** Informa afuera del formulario la carpeta elegida ahora: el resultado se dibuja fuera de Formik y la guarda vigente. */
+function ObservarCarpeta({ onChange }: { onChange: (c: CarpetaVigente) => void }) {
+	const { values } = useFormikContext<HaberCajaValues>();
+	useEffect(() => {
+		onChange({ folderId: values.folderId || "", folderName: values.folderName || "" });
+	}, [values.folderId, values.folderName, onChange]);
+	return null;
+}
+
 export default function HaberCajaCalculadora({ folder, onFolderChange, calculadoraEnEdicion, onSalirEdicion, onGuardado }: Props) {
 	const [catalogo, setCatalogo] = useState<CatalogoHaberCaja | null>(null);
 	const [errorCatalogo, setErrorCatalogo] = useState(false);
 	const [errorCalculo, setErrorCalculo] = useState<string | null>(null);
+	const [carpetaVigente, setCarpetaVigente] = useState<CarpetaVigente | null>(null);
 	const [calculo, setCalculo] = useState<{
 		respuesta: HaberCajaRespuesta;
 		input: HaberCajaInput;
@@ -1526,6 +1538,7 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 			<Formik initialValues={iniciales} validationSchema={esquema} onSubmit={calcular} validateOnChange={false} validateOnBlur={true}>
 				{({ isSubmitting, resetForm }) => (
 					<Form id={FORM_ID} noValidate>
+						<ObservarCarpeta onChange={setCarpetaVigente} />
 						<Formulario
 							catalogo={catalogo}
 							errorCatalogo={errorCatalogo}
@@ -1565,6 +1578,7 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 					sinAcceso={sinAcceso}
 					opcionesReajuste={calculo.n > 0 ? opcionesReajusteALaVista.current : null}
 					onOpcionesReajuste={alCambiarOpcionesReajuste}
+					carpeta={carpetaVigente}
 				/>
 			)}
 		</Stack>
