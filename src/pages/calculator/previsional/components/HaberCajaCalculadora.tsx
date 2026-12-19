@@ -423,8 +423,10 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 		folder || (values.folderId ? { _id: values.folderId, folderName: values.folderName || "Carpeta vinculada", materia: "" } : null);
 	const [metodo, setMetodo] = useState<"manual" | "causa">(carpetaInicial ? "causa" : "manual");
 	const [carpeta, setCarpeta] = useState<any>(carpetaInicial);
+	// Se compara con el valor del formulario y no con `carpeta`: si la carpeta llega por la URL al montar, `carpeta` ya
+	// arranca con ella y el formulario quedaba sin folderId (se veía elegida pero se guardaba sin carpeta).
 	useEffect(() => {
-		if (folder && folder._id !== carpeta?._id) {
+		if (folder && (folder._id !== carpeta?._id || folder._id !== values.folderId)) {
 			setCarpeta(folder);
 			setMetodo("causa");
 			setFieldValue("reclamante", `${CAUSA_VINCULADA}${folder._id}`, false);
@@ -1392,10 +1394,22 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 
 // ==============================|| HABER DE CAJA: FORMULARIO Y RESULTADO ||============================== //
 
+type TitularVigente = Pick<HaberCajaValues, "reclamante" | "folderId" | "folderName">;
+
+/** Informa afuera del formulario el titular y la carpeta de ahora: el resultado se dibuja fuera de Formik y guarda los vigentes. */
+function ObservarTitular({ onChange }: { onChange: (t: TitularVigente) => void }) {
+	const { values } = useFormikContext<HaberCajaValues>();
+	useEffect(() => {
+		onChange({ reclamante: values.reclamante || "", folderId: values.folderId || "", folderName: values.folderName || "" });
+	}, [values.reclamante, values.folderId, values.folderName, onChange]);
+	return null;
+}
+
 export default function HaberCajaCalculadora({ folder, onFolderChange, calculadoraEnEdicion, onSalirEdicion, onGuardado }: Props) {
 	const [catalogo, setCatalogo] = useState<CatalogoHaberCaja | null>(null);
 	const [errorCatalogo, setErrorCatalogo] = useState(false);
 	const [errorCalculo, setErrorCalculo] = useState<string | null>(null);
+	const [titularVigente, setTitularVigente] = useState<TitularVigente | null>(null);
 	const [calculo, setCalculo] = useState<{
 		respuesta: HaberCajaRespuesta;
 		input: HaberCajaInput;
@@ -1524,6 +1538,7 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 			<Formik initialValues={iniciales} validationSchema={esquema} onSubmit={calcular} validateOnChange={false} validateOnBlur={true}>
 				{({ isSubmitting, resetForm }) => (
 					<Form id={FORM_ID} noValidate>
+						<ObservarTitular onChange={setTitularVigente} />
 						<Formulario
 							catalogo={catalogo}
 							errorCatalogo={errorCatalogo}
@@ -1563,6 +1578,7 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 					sinAcceso={sinAcceso}
 					opcionesReajuste={calculo.n > 0 ? opcionesReajusteALaVista.current : null}
 					onOpcionesReajuste={alCambiarOpcionesReajuste}
+					titularVigente={titularVigente}
 				/>
 			)}
 		</Stack>

@@ -73,6 +73,7 @@ import { CalculatorType } from "types/calculator";
 import { renderFilterTypes, GlobalFilter } from "utils/react-table";
 import dayjs from "utils/dayjs-config";
 import { fechaCalculo } from "utils/calculatorDate";
+import { useSavedCalculatorFocus, useScrollToFocusedRow } from "hooks/useSavedCalculatorFocus";
 // Importamos el componente selector de guías
 import { GuideSelector } from "components/guides";
 // Importamos componentes para gestión de archivado
@@ -603,6 +604,7 @@ interface ReactTableProps {
 	scrollToCalculators: () => void;
 	canUpdate?: boolean;
 	canDelete?: boolean;
+	focusId?: string | null;
 }
 
 // Componente para los checkboxes de selección con estado indeterminado
@@ -645,6 +647,7 @@ function ReactTable({
 	scrollToCalculators,
 	canUpdate = true,
 	canDelete = true,
+	focusId,
 }: ReactTableProps) {
 	const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
 	const theme = useTheme();
@@ -776,6 +779,9 @@ function ReactTable({
 			]);
 		},
 	);
+
+	// `?saved=<id>` (desde la carpeta): va a la página del cálculo y lo despliega
+	useScrollToFocusedRow(focusId, rows, pageSize, gotoPage, (row) => setExpandedRowId(row.id));
 
 	useEffect(() => {
 		setHiddenColumns(defaultHiddenColumns);
@@ -1047,6 +1053,7 @@ function ReactTable({
 								<Fragment key={i}>
 									<TableRow
 										{...row.getRowProps()}
+										data-calc-id={row.original._id}
 										onClick={() => {
 											if (!row.isSelected) {
 												setExpandedRowId(expandedRowId === row.id ? null : row.id);
@@ -1228,6 +1235,10 @@ const AllCalculators = () => {
 
 	// Team context - para cargar recursos del equipo si hay uno activo
 	const { activeTeam, isTeamMode, canUpdate, canDelete, isInitialized: isTeamInitialized, getRequestHeaders } = useTeam();
+
+	// Abierto desde la carpeta (`?saved=<id>`): la tabla va a la página del cálculo y lo despliega
+	const idsCalculos = useMemo(() => (calculators || []).map((c: any) => String(c._id)), [calculators]);
+	const focusId = useSavedCalculatorFocus({ ids: idsCalculos, ready: !loading });
 
 	// Estados para confirmación y archivado
 	const [deleteId, setDeleteId] = useState<string>("");
@@ -1967,6 +1978,7 @@ const AllCalculators = () => {
 						scrollToCalculators={scrollToCalculators}
 						canUpdate={canUpdate}
 						canDelete={canDelete}
+						focusId={focusId}
 					/>
 				</ScrollX>
 			</MainCard>

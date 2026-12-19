@@ -566,8 +566,9 @@ const DetailedViewContent = () => {
 							<Box>
 								<Typography fontWeight="bold">Cálculos Vinculados</Typography>
 								<Typography variant="body2">
-									Muestra todos los cálculos (laborales, intereses, etc.) que has asociado a esta carpeta, permitiéndote acceder rápidamente
-									a ellos.
+									Muestra todos los cálculos (laborales, intereses, previsionales, etc.) que has asociado a esta carpeta. Hacé clic en una
+									fila para abrir el cálculo en su calculadora, o usá sus acciones para descargar el PDF, editarlo y recalcularlo o
+									eliminarlo. «Ver todos en Mis cálculos» te lleva al listado completo.
 								</Typography>
 							</Box>
 						</Box>

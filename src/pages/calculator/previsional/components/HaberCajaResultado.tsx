@@ -90,6 +90,8 @@ interface Props {
 	/** Opciones del reajustado del cálculo anterior, y aviso de sus cambios (sobreviven al recalcular). */
 	opcionesReajuste?: OpcionesReajuste | null;
 	onOpcionesReajuste?: (opciones: OpcionesReajuste) => void;
+	/** Titular y carpeta que muestra ahora el formulario. No son datos del cálculo: se guardan los vigentes aunque se hayan cambiado después de calcular. */
+	titularVigente?: Pick<HaberCajaValues, "reclamante" | "folderId" | "folderName"> | null;
 }
 
 const pesos = (n: number | null | undefined) =>
@@ -128,7 +130,12 @@ export default function HaberCajaResultado({
 	sinAcceso,
 	opcionesReajuste,
 	onOpcionesReajuste,
+	titularVigente,
 }: Props) {
+	// el titular y la carpeta salen del formulario de ahora; el resto, de los valores con que se calculó
+	const valores: HaberCajaValues = titularVigente ? { ...values, ...titularVigente } : values;
+	const folderId = valores.folderId || "";
+	const folderName = folderId ? valores.folderName || "" : "";
 	const navigate = useNavigate();
 	const user = useSelector((state: any) => state.auth.user);
 	const { getRequestHeaders } = useTeam();
@@ -152,7 +159,7 @@ export default function HaberCajaResultado({
 	const [yendoAlRetroactivo, setYendoAlRetroactivo] = useState(false);
 
 	const r = respuesta.resultado;
-	const titular = titularDe(values);
+	const titular = titularDe(valores);
 	const filas = r.remuneraciones?.filas || [];
 	const rentas = r.rentas?.filas || [];
 	const entradaDelMotor = respuesta.entrada || input;
@@ -260,7 +267,7 @@ export default function HaberCajaResultado({
 			fechaAlta: values.alta || null,
 		},
 		// sin las remuneraciones: son las de `input` y al reabrir se rearman desde ahí (no se guardan dos veces)
-		formulario: formularioParaGuardar(values),
+		formulario: formularioParaGuardar(valores),
 	});
 
 	/** Qué hacer con un guardado que el hub rechazó. Devuelve true si ya se avisó. */
@@ -299,7 +306,7 @@ export default function HaberCajaResultado({
 					// primer eslabón de la cadena haber de caja → haber de reajuste → retroactivo
 					cadenaPrevisional: {},
 					...comunes(),
-					...(values.folderId ? { folderId: values.folderId, folderName: values.folderName } : {}),
+					...(folderId ? { folderId, folderName } : {}),
 				} as any,
 				{ headers: getRequestHeaders() },
 			),
@@ -322,8 +329,8 @@ export default function HaberCajaResultado({
 		const res: any = await dispatch(
 			updateCalculator(enEdicion.id, {
 				...comunes(),
-				folderId: values.folderId || null,
-				folderName: values.folderId ? values.folderName || null : null,
+				folderId: folderId || null,
+				folderName: folderId ? folderName || null : null,
 			} as any),
 		);
 		setGuardando(null);
@@ -377,7 +384,7 @@ export default function HaberCajaResultado({
 			entrada: entradaDelMotor as any,
 			resultado: r as any,
 			serie,
-			datos: { titular: titular || null, carpeta: values.folderId ? values.folderName || null : null },
+			datos: { titular: titular || null, carpeta: folderId ? folderName || null : null },
 			// código de validación, como el retroactivo: el hub recalcula la entrada y lo emite si los importes coinciden
 			validar: { calculatorId: guardadoId || enEdicion?.id || null, prestacion: nombrePrestacion },
 		});
@@ -407,10 +414,11 @@ export default function HaberCajaResultado({
 			);
 		}
 		setYendoAlRetroactivo(false);
-		const base = precargaRetroactivoDesdeHaberCaja(r, values, idVinculable, completa, parte || null);
+		// el titular y la carpeta vigentes, no los del último cálculo: el retroactivo hereda los mismos que se guardan
+		const base = precargaRetroactivoDesdeHaberCaja(r, valores, idVinculable, completa, parte || null);
 		// con el haber reajustado, el reclamado del retroactivo ya va cargado (importe, movilidad, mínimo, refuerzos)
 		const precarga = reajustado ? precargaConReajustado(base, reajustado) : base;
-		navigate(RUTA_RETROACTIVO + (values.folderId ? `?folder=${values.folderId}` : ""), { state: { desdeHaberCaja: precarga } });
+		navigate(RUTA_RETROACTIVO + (folderId ? `?folder=${folderId}` : ""), { state: { desdeHaberCaja: precarga } });
 	};
 
 	// art. 97 con autónomos: las dos sumatorias de las últimas 60 mensualidades con aportes, como las imprime BlueCorp
@@ -768,7 +776,7 @@ export default function HaberCajaResultado({
 						await descargarPdfHaberCaja({
 							entrada: entradaDelMotor as any,
 							resultado: resp.reajustado as any,
-							datos: { titular: titular || null, carpeta: values.folderId ? values.folderName || null : null },
+							datos: { titular: titular || null, carpeta: folderId ? folderName || null : null },
 							reajuste: { parametros, caja: { W: r.W, PBU: r.PBU, PC: r.PC, PAP: r.PAP, haberPuro: r.haberPuro } },
 							serie: serieReajustado?.filas?.length ? (serieReajustado as any) : null,
 						});

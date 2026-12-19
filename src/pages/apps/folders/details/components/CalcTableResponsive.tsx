@@ -1,6 +1,7 @@
 import React from "react";
 import { useState, useMemo } from "react";
 import { useParams } from "react-router";
+import { useNavigate } from "react-router-dom";
 import dayjs from "utils/dayjs-config";
 import { fechaCalculo } from "utils/calculatorDate";
 import {
@@ -21,10 +22,24 @@ import {
 	useMediaQuery,
 	Collapse,
 	Button,
+	Tooltip,
+	CircularProgress,
 } from "@mui/material";
 import MainCard from "components/MainCard";
 import SimpleBar from "components/third-party/SimpleBar";
-import { Calculator, TrendUp, TrendDown, Trash, Add, ArrowDown2, ArrowUp2, Coin } from "iconsax-react";
+import {
+	Calculator,
+	TrendUp,
+	TrendDown,
+	Trash,
+	Add,
+	ArrowDown2,
+	ArrowUp2,
+	Coin,
+	ExportSquare,
+	DocumentDownload,
+	Edit2,
+} from "iconsax-react";
 import ModalCalcTable from "../modals/ModalCalcTable";
 import ModalCalcData from "../modals/ModalCalcData";
 import { dispatch, useSelector } from "store";
@@ -35,6 +50,9 @@ import { useTeam } from "contexts/TeamContext";
 
 import { CalculatorType } from "types/calculator";
 import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
+import { destinoCalculo, esRetroactivoPrevisional, etiquetaCalculo, rutaEditarRetroactivo, RUTA_MIS_CALCULOS } from "utils/calculatorLinks";
+import { descargarPdfGuardado, tieneDetalleParaPdf } from "utils/previsionalGuardado";
+import { sePuedeReabrir } from "sections/forms/wizard/calc-previsional/retroactivo/formModel/valoresDesdeGuardado";
 
 const formatAmount = (amount: number | null | undefined): string => {
 	if (amount == null) return "No disponible";
@@ -47,18 +65,116 @@ const cardVariants = {
 	exit: { opacity: 0, y: -16 },
 };
 
-// Pill mapping: type → brand accent
+// Pill mapping: type → brand accent (los mismos colores que «Mis cálculos»)
 const getTypeAccent = (type: string, errorMain: string): string => {
 	switch (type) {
-		case "Reclamado":
+		case "Calculado":
 			return BRAND_BLUE;
+		case "Reclamado":
+			return STALE_AMBER;
 		case "Ofertado":
 			return LIVE_GREEN;
-		case "Actualizado":
-			return STALE_AMBER;
 		default:
 			return errorMain;
 	}
+};
+
+// ── Acciones de una fila ─────────────────────────────────────────────────────
+// Abrir el cálculo en su calculadora (Guardados con el cálculo desplegado, o «Mis cálculos») y, para el retroactivo
+// previsional, también descargar el PDF y reabrirlo en el wizard. Los montos cargados a mano no tienen a dónde ir.
+
+const actionButtonSx = (accent: string, isDark: boolean) => ({
+	width: 28,
+	height: 28,
+	borderRadius: 0.75,
+	color: accent,
+	bgcolor: alpha(accent, isDark ? 0.08 : 0.04),
+	border: `1px solid ${alpha(accent, isDark ? 0.22 : 0.14)}`,
+	"&:hover": {
+		bgcolor: alpha(accent, isDark ? 0.18 : 0.1),
+	},
+});
+
+interface CalcRowActionsProps {
+	row: CalculatorType;
+	onDelete: (id: string) => void;
+	canDelete?: boolean;
+	canUpdate?: boolean;
+}
+
+const CalcRowActions: React.FC<CalcRowActionsProps> = ({ row, onDelete, canDelete = true, canUpdate = true }) => {
+	const theme = useTheme();
+	const isDark = theme.palette.mode === "dark";
+	const navigate = useNavigate();
+	const rates = useSelector((state: any) => state.interestRates?.rates || []);
+	const [generandoPdf, setGenerandoPdf] = useState(false);
+
+	const destino = destinoCalculo(row);
+	const retroactivo = esRetroactivoPrevisional(row);
+	const conPdf = retroactivo && tieneDetalleParaPdf((row as any).variables);
+	const reabrible = retroactivo && canUpdate && sePuedeReabrir(row);
+
+	const descargarPdf = async () => {
+		setGenerandoPdf(true);
+		try {
+			await descargarPdfGuardado(row, rates);
+		} catch {
+			enqueueSnackbar("No se pudo generar el PDF del cálculo", { variant: "error" });
+		} finally {
+			setGenerandoPdf(false);
+		}
+	};
+
+	return (
+		<Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center" onClick={(e) => e.stopPropagation()}>
+			{destino && (
+				<Tooltip title={destino.label}>
+					<IconButton size="small" aria-label={destino.label} onClick={() => navigate(destino.to)} sx={actionButtonSx(BRAND_BLUE, isDark)}>
+						<ExportSquare size={14} variant="Bulk" />
+					</IconButton>
+				</Tooltip>
+			)}
+			{conPdf && (
+				<Tooltip title="Descargar PDF">
+					<span>
+						<IconButton
+							size="small"
+							aria-label="Descargar PDF"
+							disabled={generandoPdf}
+							onClick={descargarPdf}
+							sx={actionButtonSx(BRAND_BLUE, isDark)}
+						>
+							{generandoPdf ? <CircularProgress size={12} /> : <DocumentDownload size={14} variant="Bulk" />}
+						</IconButton>
+					</span>
+				</Tooltip>
+			)}
+			{reabrible && (
+				<Tooltip title="Editar y recalcular">
+					<IconButton
+						size="small"
+						aria-label="Editar y recalcular"
+						onClick={() => navigate(rutaEditarRetroactivo(row))}
+						sx={actionButtonSx(BRAND_BLUE, isDark)}
+					>
+						<Edit2 size={14} variant="Bulk" />
+					</IconButton>
+				</Tooltip>
+			)}
+			{canDelete && (
+				<Tooltip title="Eliminar">
+					<IconButton
+						size="small"
+						aria-label="Eliminar"
+						onClick={() => onDelete(row._id)}
+						sx={actionButtonSx(theme.palette.error.main, isDark)}
+					>
+						<Trash size={14} variant="Bulk" />
+					</IconButton>
+				</Tooltip>
+			)}
+		</Stack>
+	);
 };
 
 // Stat card — brand
@@ -178,9 +294,10 @@ interface MobileCalcCardProps {
 	onDelete: (id: string) => void;
 	previousAmount?: number;
 	canDelete?: boolean;
+	canUpdate?: boolean;
 }
 
-const MobileCalcCard: React.FC<MobileCalcCardProps> = ({ row, onDelete, previousAmount, canDelete = true }) => {
+const MobileCalcCard: React.FC<MobileCalcCardProps> = ({ row, onDelete, previousAmount, canDelete = true, canUpdate = true }) => {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
 	const errorColor = theme.palette.error.main;
@@ -248,29 +365,12 @@ const MobileCalcCard: React.FC<MobileCalcCardProps> = ({ row, onDelete, previous
 							>
 								{formatAmount(row.amount)}
 							</Typography>
+							{etiquetaCalculo(row) && (
+								<Typography sx={{ fontSize: "0.7rem", color: "text.secondary", letterSpacing: "-0.005em" }}>
+									{etiquetaCalculo(row)}
+								</Typography>
+							)}
 						</Stack>
-						{canDelete && (
-							<IconButton
-								size="small"
-								onClick={(e) => {
-									e.stopPropagation();
-									onDelete(row._id);
-								}}
-								sx={{
-									width: 28,
-									height: 28,
-									borderRadius: 0.75,
-									color: errorColor,
-									bgcolor: alpha(errorColor, isDark ? 0.08 : 0.04),
-									border: `1px solid ${alpha(errorColor, isDark ? 0.22 : 0.14)}`,
-									"&:hover": {
-										bgcolor: alpha(errorColor, isDark ? 0.18 : 0.1),
-									},
-								}}
-							>
-								<Trash size={14} variant="Bulk" />
-							</IconButton>
-						)}
 					</Stack>
 
 					<Stack direction="row" justifyContent="space-between" alignItems="center">
@@ -325,6 +425,9 @@ const MobileCalcCard: React.FC<MobileCalcCardProps> = ({ row, onDelete, previous
 							{row.user || "—"}
 						</Typography>
 					</Stack>
+					<Box sx={{ mt: 1.25 }}>
+						<CalcRowActions row={row} onDelete={onDelete} canDelete={canDelete} canUpdate={canUpdate} />
+					</Box>
 				</Box>
 			</Collapse>
 		</Box>
@@ -349,7 +452,8 @@ const CalcTableResponsive = ({
 	const { selectedCalculators, isLoader } = useSelector((state) => state.calculator);
 
 	const { id } = useParams();
-	const { canDelete, canCreate } = useTeam();
+	const navigate = useNavigate();
+	const { canDelete, canCreate, canUpdate } = useTeam();
 
 	const sortedData = useMemo(
 		() => selectedCalculators.slice().sort((a: any, b: any) => dayjs(b.date).diff(dayjs(a.date))),
@@ -586,6 +690,7 @@ const CalcTableResponsive = ({
 												onDelete={handleDelete}
 												previousAmount={index < sortedData.length - 1 ? sortedData[index + 1].amount : undefined}
 												canDelete={canDelete}
+												canUpdate={canUpdate}
 											/>
 										</motion.div>
 									))}
@@ -622,16 +727,22 @@ const CalcTableResponsive = ({
 													<TableCell>Tipo</TableCell>
 													<TableCell>Parte</TableCell>
 													<TableCell align="right">Monto</TableCell>
-													<TableCell align="right" sx={{ width: 56 }}></TableCell>
+													<TableCell align="right" sx={{ width: 140 }}></TableCell>
 												</TableRow>
 											</TableHead>
 											<TableBody>
 												{sortedData.map((row: CalculatorType, index: number) => {
 													const prevAmount = index < sortedData.length - 1 ? sortedData[index + 1].amount : null;
+													// Clic en la fila: abre el cálculo en su calculadora (los montos cargados a mano no tienen destino)
+													const destino = destinoCalculo(row);
+													const etiqueta = etiquetaCalculo(row);
 													return (
 														<TableRow
 															key={row._id}
+															onClick={destino ? () => navigate(destino.to) : undefined}
+															title={destino?.label}
 															sx={{
+																cursor: destino ? "pointer" : "default",
 																"& td": {
 																	borderBottom: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.12 : 0.08)}`,
 																	py: 1.25,
@@ -663,7 +774,14 @@ const CalcTableResponsive = ({
 																</Stack>
 															</TableCell>
 															<TableCell>
-																<TypePill type={row.type || "N/D"} />
+																<Stack spacing={0.375} alignItems="flex-start">
+																	<TypePill type={row.type || "N/D"} />
+																	{etiqueta && (
+																		<Typography sx={{ fontSize: "0.68rem", color: "text.secondary", letterSpacing: "-0.005em" }}>
+																			{etiqueta}
+																		</Typography>
+																	)}
+																</Stack>
 															</TableCell>
 															<TableCell>
 																<Typography sx={{ fontSize: "0.78rem", color: "text.secondary", letterSpacing: "-0.005em" }}>
@@ -706,28 +824,7 @@ const CalcTableResponsive = ({
 																</Stack>
 															</TableCell>
 															<TableCell align="right">
-																{canDelete && (
-																	<IconButton
-																		size="small"
-																		onClick={(e) => {
-																			e.stopPropagation();
-																			handleDelete(row._id);
-																		}}
-																		sx={{
-																			width: 28,
-																			height: 28,
-																			borderRadius: 0.75,
-																			color: errorColor,
-																			bgcolor: alpha(errorColor, isDark ? 0.08 : 0.04),
-																			border: `1px solid ${alpha(errorColor, isDark ? 0.22 : 0.14)}`,
-																			"&:hover": {
-																				bgcolor: alpha(errorColor, isDark ? 0.18 : 0.1),
-																			},
-																		}}
-																	>
-																		<Trash size={14} variant="Bulk" />
-																	</IconButton>
-																)}
+																<CalcRowActions row={row} onDelete={handleDelete} canDelete={canDelete} canUpdate={canUpdate} />
 															</TableCell>
 														</TableRow>
 													);
@@ -738,6 +835,17 @@ const CalcTableResponsive = ({
 								</SimpleBar>
 							</Box>
 						)}
+
+						<Stack direction="row" justifyContent="flex-end" sx={{ mt: 1 }}>
+							<Button
+								size="small"
+								endIcon={<ExportSquare size={14} variant="Bulk" />}
+								onClick={() => navigate(RUTA_MIS_CALCULOS)}
+								sx={{ textTransform: "none", fontWeight: 600, color: BRAND_BLUE, letterSpacing: "-0.005em" }}
+							>
+								Ver todos en Mis cálculos
+							</Button>
+						</Stack>
 
 						{canCreate && (
 							<Stack direction={{ xs: "column", sm: "row" }} spacing={1.25} sx={{ mt: 2 }}>
