@@ -74,7 +74,9 @@ const PrevisionalPackSection = () => {
 	const incluye = publico?.incluye?.length ? publico.incluye : BENEFICIOS;
 	const b = pack.bloques;
 	const totalBloques = b?.total ?? Math.round(pack.maxClientes / (porBloque || 1));
-	const origen = !b
+	const origen = pack.deEquipo
+		? "Es el Pack Previsional del dueño de tu equipo: los cálculos y su cupo de casos son compartidos."
+		: !b
 		? null
 		: b.comprados && b.otorgados
 		? `${b.comprados} en tu suscripción y ${b.otorgados} otorgado${b.otorgados === 1 ? "" : "s"} por Law Analytics.`
@@ -231,7 +233,7 @@ const PrevisionalPackSection = () => {
 						)
 					)}
 
-					{gestionable && compra && <PrevisionalPackManager compra={compra} onChanged={cargar} />}
+					{gestionable && compra && !pack.deEquipo && <PrevisionalPackManager compra={compra} onChanged={cargar} />}
 				</Stack>
 			</McpSectionShell>
 		</Box>

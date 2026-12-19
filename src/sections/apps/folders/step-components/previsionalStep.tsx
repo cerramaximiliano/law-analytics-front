@@ -62,6 +62,12 @@ const PrevisionalStep = ({ sugerirAnses = false }: { sugerirAnses?: boolean }) =
 	const alternar = (k: "mediacion" | "miAnses" | "manual") => setFieldValue("etapa", { ...etapa, [k]: !etapa[k] }, false);
 	const ofreceMiAnses = !!pack && (pack.activo || pack.enVenta);
 	const miAnsesListo = !!pack && pack.activo && pack.disponibles > 0;
+	// Sin lugar en el pack (o sin pack) los campos de la clave no se muestran: el asistente no los valida ni los envía.
+	// Sin esto, elegir Mi ANSES dejaba el alta trabada en un error de un campo que no se ve.
+	useEffect(() => {
+		if (getIn(values, "miAnsesAlta.habilitado") !== miAnsesListo) setFieldValue("miAnsesAlta.habilitado", miAnsesListo, false);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [miAnsesListo]);
 	const miembros = useMemo<TeamAssignee[]>(
 		() => (isTeamMode && canEditResponsables ? getTeamAssignees(activeTeam, { includeInvitations: true }) : []),
 		[isTeamMode, canEditResponsables, activeTeam],

@@ -53,6 +53,24 @@ describe("Pack Previsional en suscripción y planes", () => {
 		expect(s).toHaveTextContent("Otorgado por Law Analytics, sin cargo.");
 	});
 
+	it("integrante de un equipo: usa el pack del dueño y no se le ofrece comprar bloques", async () => {
+		getPrevisionalPack.mockResolvedValue({
+			...base,
+			activo: true,
+			deEquipo: true,
+			maxClientes: 10,
+			usados: 3,
+			disponibles: 7,
+			bloques: { comprados: 1, otorgados: 0, total: 1 },
+		});
+		getPackCompra.mockResolvedValue({ canIncrease: true, canDecrease: false, eligibilityReason: null, blocks: { current: 0, scheduled: null } });
+		render(<PrevisionalPackSection />);
+		const s = await screen.findByTestId("previsional-pack");
+		expect(s).toHaveTextContent("Es el Pack Previsional del dueño de tu equipo");
+		expect(s).not.toHaveTextContent("Incluido en tu suscripción.");
+		expect(screen.queryByRole("button", { name: /Contratar|Sumar|bloque/i })).toBeNull();
+	});
+
 	it("casos del período contado desde la contratación y cupos que manda el hub", async () => {
 		getPrevisionalPack.mockResolvedValue({
 			...base,
