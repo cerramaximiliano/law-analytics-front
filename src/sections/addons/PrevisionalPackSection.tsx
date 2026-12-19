@@ -33,6 +33,9 @@ const BENEFICIOS = [
 	"Seguimiento automático y aviso por correo ante novedades",
 ];
 
+const diaMes = (v: string) =>
+	new Date(v).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
+
 const PrevisionalPackSection = () => {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
@@ -97,8 +100,11 @@ const PrevisionalPackSection = () => {
 							{(pack.calculos || publico?.block) && (
 								<Typography variant="caption" color="text.secondary" component="div" data-testid="previsional-pack-calculos">
 									Cálculos: {pack.calculos?.casosPorBloque ?? (publico?.block as { casosPorMes?: number } | undefined)?.casosPorMes ?? 30}{" "}
-									casos por mes y {(publico?.block as { calculosGuardados?: number } | undefined)?.calculosGuardados ?? 10} guardados más
-									por bloque
+									casos por mes y{" "}
+									{pack.calculos?.guardadosPorBloque ??
+										(publico?.block as { calculosGuardados?: number } | undefined)?.calculosGuardados ??
+										10}{" "}
+									guardados más por bloque
 								</Typography>
 							)}
 						</Box>
@@ -183,7 +189,7 @@ const PrevisionalPackSection = () => {
 								<Box data-testid="pack-casos-mes">
 									<Stack direction="row" justifyContent="space-between" alignItems="baseline">
 										<Typography variant="caption" color="text.secondary">
-											Casos calculados este mes
+											Casos calculados {pack.calculos.casos.desde ? `desde el ${diaMes(pack.calculos.casos.desde)}` : "este mes"}
 										</Typography>
 										<Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
 											{pack.calculos.casos.usados} de {pack.calculos.casos.limite}
@@ -205,9 +211,9 @@ const PrevisionalPackSection = () => {
 										}}
 									/>
 									<Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-										Recalcular un caso que ya calculaste este mes no suma. Se renueva el{" "}
-										{new Date(pack.calculos.casos.renuevaEl).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" })}. Además, el
-										pack suma {pack.calculos.guardadosExtra} cálculos previsionales guardados al límite de tu plan.
+										Tu mes de cálculos empieza el día en que contrataste el pack: se renueva el {diaMes(pack.calculos.casos.renuevaEl)}.
+										Recalcular un caso que ya calculaste en el período no suma. Además, el pack suma {pack.calculos.guardadosExtra} cálculos
+										previsionales guardados al límite de tu plan.
 									</Typography>
 								</Box>
 							)}

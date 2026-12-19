@@ -53,6 +53,30 @@ describe("Pack Previsional en suscripción y planes", () => {
 		expect(s).toHaveTextContent("Otorgado por Law Analytics, sin cargo.");
 	});
 
+	it("casos del período contado desde la contratación y cupos que manda el hub", async () => {
+		getPrevisionalPack.mockResolvedValue({
+			...base,
+			activo: true,
+			maxClientes: 10,
+			usados: 2,
+			disponibles: 8,
+			bloques: { comprados: 1, otorgados: 0, total: 1 },
+			calculos: {
+				desde: "2026-12-14T15:00:00Z",
+				casos: { limite: 10, usados: 4, disponibles: 6, desde: "2026-12-14T03:00:00Z", renuevaEl: "2027-01-14T03:00:00Z" },
+				guardadosExtra: 10,
+				casosPorBloque: 10,
+				guardadosPorBloque: 10,
+			},
+		});
+		render(<PrevisionalPackSection />);
+		const casos = await screen.findByTestId("pack-casos-mes");
+		expect(casos).toHaveTextContent("Casos calculados desde el 14/12");
+		expect(casos).toHaveTextContent("4 de 10");
+		expect(casos).toHaveTextContent(/se renueva el 14\/0?1\./);
+		expect(screen.getByTestId("previsional-pack-calculos")).toHaveTextContent("Cálculos: 10 casos por mes y 10 guardados más por bloque");
+	});
+
 	it("a la venta y sin pack: precio por bloque y cómo sumarlo", async () => {
 		getPrevisionalPack.mockResolvedValue({ ...base, enVenta: true });
 		render(<PrevisionalPackSection />);

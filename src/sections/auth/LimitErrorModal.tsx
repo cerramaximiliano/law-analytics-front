@@ -97,7 +97,7 @@ const PackPrevisionalModal: React.FC<{ open: boolean; onClose: () => void; messa
 				<Typography sx={{ mt: 2, mb: 1.5 }}>{message || MENSAJE_PACK}.</Typography>
 				<Typography variant="body2" color="text.secondary">
 					El pack suma al plan Estándar, Pro o Premium el haber de caja, el haber reajustado, el retroactivo y la vinculación con Mi ANSES
-					de tus clientes. Cada bloque incluye 10 clientes, 30 casos calculados por mes y 10 cálculos guardados más.
+					de tus clientes. Cada bloque incluye un cupo de clientes, de casos calculados por mes y de cálculos guardados más.
 				</Typography>
 			</DialogContent>
 			<Divider />
