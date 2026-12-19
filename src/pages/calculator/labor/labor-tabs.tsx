@@ -16,6 +16,7 @@ import { BRAND_BLUE } from "themes/dashboardTokens";
 import { Calculator, DocumentCloud, InfoCircle, DocumentText1 } from "iconsax-react";
 import SavedLabor from "./components/SavedLabor";
 import { useSearchParams } from "react-router-dom";
+import { pideCalculoGuardado } from "hooks/useSavedCalculatorFocus";
 import { useSelector } from "react-redux";
 import { dispatch } from "store";
 import { getFoldersByUserId } from "store/reducers/folder";
@@ -110,8 +111,9 @@ const PanelHeader = ({ eyebrow, title, subtitle }: PanelHeaderProps) => {
 export default function LaborTabs() {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
-	const [value, setValue] = useState(0);
 	const [searchParams, setSearchParams] = useSearchParams();
+	// `?saved=<id>` (desde la carpeta): arranca en «Guardados» con ese cálculo desplegado
+	const [value, setValue] = useState(() => (pideCalculoGuardado(searchParams) ? 3 : 0));
 	const { folders } = useSelector((state: any) => state.folder);
 	const { id } = useSelector((state: any) => state.auth?.user);
 	const [guideOpen, setGuideOpen] = useState(false);

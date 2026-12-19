@@ -9,6 +9,7 @@ import MainCard from "components/MainCard";
 import SavedPrevisional from "./components/SavedPrevisional";
 import PrevisionalRetroactivoWizard from "sections/forms/wizard/calc-previsional/retroactivo";
 import { Link as RouterLink, useLocation, useSearchParams } from "react-router-dom";
+import { pideCalculoGuardado } from "hooks/useSavedCalculatorFocus";
 import { PrecargaRetroactivo } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
 import { useSelector } from "react-redux";
 import { enqueueSnackbar } from "notistack";
@@ -53,8 +54,9 @@ function a11yProps(index: number) {
 // ==============================|| PREVISIONAL TABS ||============================== //
 
 export default function PrevisionalTabs() {
-	const [value, setValue] = useState(0);
 	const [searchParams, setSearchParams] = useSearchParams();
+	// `?saved=<id>` (desde la carpeta): arranca en «Guardados» con ese cálculo desplegado
+	const [value, setValue] = useState(() => (pideCalculoGuardado(searchParams) ? 1 : 0));
 	// Encadenado desde el haber de caja: el haber calculado llega en el `state` de la navegación y entra como haber percibido
 	const location = useLocation();
 	const precarga: PrecargaRetroactivo | null = (location.state as any)?.desdeHaberCaja || null;

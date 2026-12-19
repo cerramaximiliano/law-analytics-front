@@ -67,7 +67,10 @@ const calculatorsReducer = (state = initialState, action: any) => {
 			return {
 				...state,
 				selectedCalculators: action.payload,
-				selectedFolderId: action.folderId || state.selectedFolderId,
+				// La lista seleccionada es "de una carpeta" solo si se cargó para esa carpeta. Si no (p. ej. los Guardados de
+				// una calculadora), se olvida la carpeta: si no, al volver a ella el caché de getCalculatorsByFolderId
+				// devolvía la lista de la calculadora (o vacía, tras CLEAR_SELECTED_CALCULATORS).
+				selectedFolderId: action.folderId || undefined,
 				isLoader: false,
 			};
 		case SET_ARCHIVED_CALCULATORS:
@@ -127,6 +130,7 @@ const calculatorsReducer = (state = initialState, action: any) => {
 			return {
 				...state,
 				selectedCalculators: [],
+				selectedFolderId: undefined,
 			};
 		default:
 			return state;

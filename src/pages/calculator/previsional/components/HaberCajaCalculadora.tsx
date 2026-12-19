@@ -423,8 +423,10 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 		folder || (values.folderId ? { _id: values.folderId, folderName: values.folderName || "Carpeta vinculada", materia: "" } : null);
 	const [metodo, setMetodo] = useState<"manual" | "causa">(carpetaInicial ? "causa" : "manual");
 	const [carpeta, setCarpeta] = useState<any>(carpetaInicial);
+	// Se compara con el valor del formulario y no con `carpeta`: si la carpeta llega por la URL al montar, `carpeta` ya
+	// arranca con ella y el formulario quedaba sin folderId (se veía elegida pero se guardaba sin carpeta).
 	useEffect(() => {
-		if (folder && folder._id !== carpeta?._id) {
+		if (folder && (folder._id !== carpeta?._id || folder._id !== values.folderId)) {
 			setCarpeta(folder);
 			setMetodo("causa");
 			setFieldValue("reclamante", `${CAUSA_VINCULADA}${folder._id}`, false);

@@ -14,6 +14,7 @@ import InteresesWizard from "sections/forms/wizard/calc-intereses";
 import SavedIntereses from "./components/SavedIntereses";
 import { GuideIntereses } from "components/guides";
 import { useSearchParams } from "react-router-dom";
+import { pideCalculoGuardado } from "hooks/useSavedCalculatorFocus";
 import { useSelector } from "react-redux";
 import { dispatch } from "store";
 import { getFoldersByUserId } from "store/reducers/folder";
@@ -106,8 +107,9 @@ const PanelHeader = ({ eyebrow, title, subtitle }: PanelHeaderProps) => {
 export default function InteresesTabs() {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
-	const [value, setValue] = useState(0);
 	const [searchParams, setSearchParams] = useSearchParams();
+	// `?saved=<id>` (desde la carpeta): arranca en «Guardados» con ese cálculo desplegado
+	const [value, setValue] = useState(() => (pideCalculoGuardado(searchParams) ? 1 : 0));
 	const { folders } = useSelector((state: any) => state.folder);
 	const { id } = useSelector((state: any) => state.auth?.user);
 	const [guideOpen, setGuideOpen] = useState(false);
@@ -248,7 +250,14 @@ export default function InteresesTabs() {
 						gap: 1,
 					}}
 				>
-					<Tabs value={value} onChange={handleChange} variant="scrollable" scrollButtons={false} aria-label="Calculadora de intereses" sx={tabsSx}>
+					<Tabs
+						value={value}
+						onChange={handleChange}
+						variant="scrollable"
+						scrollButtons={false}
+						aria-label="Calculadora de intereses"
+						sx={tabsSx}
+					>
 						<Tab label="Cálculo de intereses" icon={<Calculator size={18} variant="Bulk" />} iconPosition="start" {...a11yProps(0)} />
 						<Tab label="Guardados" icon={<DocumentCloud size={18} variant="Bulk" />} iconPosition="start" {...a11yProps(1)} />
 					</Tabs>

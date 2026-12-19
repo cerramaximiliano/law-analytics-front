@@ -83,8 +83,8 @@ export const slug = (texto?: string | null) =>
 		.replace(/-+$/, "");
 
 /** Un guardado sirve para el PDF si trae el detalle mes a mes y el input del motor. */
-export const tieneDetalleParaPdf = (variables: any) =>
-	Array.isArray(variables?.resultado?.filas) && variables.resultado.filas.length > 0 && !!variables?.input?.percibido;
+// Vive en `previsionalGuardado` (módulo liviano, sin @react-pdf); se re-exporta por compatibilidad.
+export { tieneDetalleParaPdf } from "utils/previsionalGuardado";
 
 export const nombreArchivoRetroactivo = (titular: string | null | undefined, cierre: string | undefined) => {
 	const t = slug(titular);

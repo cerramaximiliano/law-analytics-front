@@ -56,7 +56,8 @@ import TablaRetroactivo, { flagsDeFilas } from "components/calculator/TablaRetro
 import LiquidacionPorTramos from "components/calculator/LiquidacionPorTramos";
 import { sePuedeReabrir } from "sections/forms/wizard/calc-previsional/retroactivo/formModel/valoresDesdeGuardado";
 import { esHaberCajaGuardado } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
-import { descargarPdfRetroactivo, tieneDetalleParaPdf } from "utils/previsionalPdf";
+import { descargarPdfGuardado, TASA_FALLBACK_LABELS, tieneDetalleParaPdf, variablesDe } from "utils/previsionalGuardado";
+import { useSavedCalculatorFocus, useScrollToFocusedRow } from "hooks/useSavedCalculatorFocus";
 import { etiquetaVersion, fechaActualizadoAl, puedeMantenerActualizado, tienePercibidoManual } from "utils/previsionalKeepUpdated";
 import { AVISO_PERCIBIDO_MANUAL_SIN_ACTUALIZACION, descripcionRefuerzos, nombreIndiceMovilidad } from "services/previsionalService";
 import { esFaltaDePack } from "utils/previsionalPack";
@@ -87,42 +88,11 @@ const TOPE_LABELS: Record<string, string> = {
 	actis_caporale_menor_15_sino_descuenta: '"Actis Caporale" — si es menor al 15%, sino descuenta el 15%',
 };
 
-// Las tasas vienen dinámicamente del store; este mapa es sólo fallback para
-// valores ya guardados antes de cargar el listado completo.
-const TASA_FALLBACK_LABELS: Record<string, string> = {
-	tasaPasivaBNA: "Tasa Pasiva BNA",
-	tasaPasivaBCRA: "Tasa Pasiva BCRA",
-	tasaActivaBNA: "Tasa Activa BNA",
-	tasaActivaTnaBNA: "Tasa Activa TNA BNA",
-	cer: "CER",
-	icl: "ICL BCRA",
-	tasaActivaCNAT2601: "Tasa Activa BNA - Acta 2601",
-	tasaActivaCNAT2658: "Tasa Activa BNA - Acta 2658",
-	tasaActivaCNAT2764: "Tasa Activa BNA - Acta 2764",
-	acta2601: "Acta 2601",
-	acta2630: "Acta 2630",
-};
-
 const formatPesos = (value: number | null | undefined) =>
 	value != null ? new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(value) : "-";
 
 const formatDate = (value: string | null | undefined) =>
 	!value ? "-" : /^\d{2}\/\d{2}\/\d{4}$/.test(value) ? value : dayjs(value).format("DD/MM/YYYY");
-
-// Los cálculos guardados desde el motor (12/10/2026) traen el formulario en `variables.formulario` y el resultado en
-// `variables.resultado`; los anteriores, los campos sueltos en `variables`.
-const variablesDe = (calc: any) => {
-	const raw = calc?.variables || {};
-	return {
-		...raw,
-		...(raw.formulario || {}),
-		reclamante: raw.datosExpediente?.reclamante ?? raw.formulario?.reclamante ?? raw.reclamante,
-		totales: raw.resultado?.totales || null,
-		resultado: raw.resultado || null,
-		// Versiones anteriores que arrastra el hub al actualizar un guardado (PUT /api/calculators/:id)
-		historial: Array.isArray(raw.historial) ? raw.historial : [],
-	};
-};
 
 // ── DetalleMesAMes ────────────────────────────────────────────────────────────
 
@@ -163,29 +133,6 @@ function DetalleMesAMes({ resultado }: { resultado: any }) {
 		</Box>
 	);
 }
-
-// PDF de un cálculo guardado: titular/expediente/prestación salen de `datosExpediente` (o del formulario, en guardados
-// sin ese bloque) y la tasa legible del store.
-const descargarPdfGuardado = (calc: any, rates: InterestRate[]) => {
-	const raw = calc?.variables || {};
-	const datos = raw.datosExpediente || {};
-	const form = raw.formulario || {};
-	const tasa = raw.input?.tasa || form.tasaInteresSentencia || raw.tasaInteresSentencia;
-	return descargarPdfRetroactivo({
-		resultado: raw.resultado,
-		input: raw.input,
-		calculatorId: calc?._id || null,
-		datos: {
-			titular: datos.reclamante || variablesDe(calc).reclamante || calc.user,
-			expedienteAdmin: datos.expedienteAdmin || form.expedienteAdmin || raw.expedienteAdmin,
-			prestacion: datos.prestacion || form.prestacion || raw.prestacion,
-			fechaAdquisicion: datos.fechaAdquisicion || form.fechaAdquisicion || null,
-			percibidoDesdeHaberCaja: !!form.cadenaOrigen?.serie && raw.input?.percibido?.modo === "manual",
-			carpeta: calc.folderName,
-			tasaLabel: rates.find((r) => r.value === tasa)?.label || TASA_FALLBACK_LABELS[tasa],
-		},
-	});
-};
 
 // ── ExpandedRow ───────────────────────────────────────────────────────────────
 
@@ -473,9 +420,10 @@ interface ReactTableProps {
 	isLoading: boolean;
 	expandedRowId: string | null;
 	onToggleExpanded: (id: string) => void;
+	focusId?: string | null;
 }
 
-function ReactTable({ columns, data, renderRowSubComponent, isLoading, expandedRowId, onToggleExpanded }: ReactTableProps) {
+function ReactTable({ columns, data, renderRowSubComponent, isLoading, expandedRowId, onToggleExpanded, focusId }: ReactTableProps) {
 	const theme = useTheme();
 	const matchDownSM = useMediaQuery(theme.breakpoints.down("sm"));
 	const filterTypes = useMemo(() => renderFilterTypes, []);
@@ -520,6 +468,8 @@ function ReactTable({ columns, data, renderRowSubComponent, isLoading, expandedR
 		setHiddenColumns(["_id", "folderId"]);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [matchDownSM]);
+
+	useScrollToFocusedRow(focusId, rows, pageSize, gotoPage);
 
 	if (isLoading) {
 		return (
@@ -574,6 +524,7 @@ function ReactTable({ columns, data, renderRowSubComponent, isLoading, expandedR
 										<Fragment key={row.original._id}>
 											<TableRow
 												{...row.getRowProps()}
+												data-calc-id={row.original._id}
 												sx={{
 													cursor: "pointer",
 													bgcolor: isExpanded ? alpha(theme.palette.primary.lighter, 0.35) : "inherit",
@@ -628,6 +579,8 @@ export default function SavedPrevisional() {
 	const [linkModalOpen, setLinkModalOpen] = useState(false);
 	const [linkCalculationId, setLinkCalculationId] = useState("");
 	const [keepUpdatedLoading, setKeepUpdatedLoading] = useState<string | null>(null);
+	// Fin de la carga propia del listado (para `?saved=`: hasta entonces el store puede tener los cálculos de la carpeta)
+	const [listadoCargado, setListadoCargado] = useState(false);
 
 	const isMountedRef = useRef(false);
 	const isFirstRenderRef = useRef(true);
@@ -638,13 +591,17 @@ export default function SavedPrevisional() {
 		const timeoutId = setTimeout(
 			() => {
 				if (userId && isMountedRef.current) {
-					dispatch(
-						getCalculatorsByFilter({
-							userId,
-							type: "Calculado",
-							classType: "previsional",
-						}),
-					);
+					Promise.resolve(
+						dispatch(
+							getCalculatorsByFilter({
+								userId,
+								type: "Calculado",
+								classType: "previsional",
+							}),
+						),
+					).finally(() => {
+						if (isMountedRef.current) setListadoCargado(true);
+					});
 				}
 			},
 			isFirstRenderRef.current ? 100 : 0,
@@ -721,6 +678,10 @@ export default function SavedPrevisional() {
 
 	// Los haberes de caja guardados comparten classType con el retroactivo y tienen su propio listado
 	const retroactivos = useMemo(() => (selectedCalculators || []).filter((c: any) => !esHaberCajaGuardado(c)), [selectedCalculators]);
+	const idsRetroactivos = useMemo(() => retroactivos.map((c: any) => String(c._id)), [retroactivos]);
+
+	// Abierto desde la carpeta (`?saved=<id>`): despliega ese cálculo
+	const focusId = useSavedCalculatorFocus({ ids: idsRetroactivos, ready: listadoCargado, onFocus: setExpandedRowId });
 
 	const columns: Column[] = useMemo(
 		() => [
@@ -945,6 +906,7 @@ export default function SavedPrevisional() {
 					isLoading={isLoader && !keepUpdatedLoading}
 					expandedRowId={expandedRowId}
 					onToggleExpanded={handleToggleExpanded}
+					focusId={focusId}
 				/>
 			</MainCard>
 

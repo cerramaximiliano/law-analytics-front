@@ -57,6 +57,7 @@ import { Add, Eye, Trash, DocumentDownload, Refresh, Copy, Sms, Printer, Link21,
 // types
 import { ThemeMode } from "types/config";
 import { getCalculatorsByFilter, clearSelectedCalculators, updateCalculator } from "store/reducers/calculator";
+import { useSavedCalculatorFocus, useScrollToFocusedRow } from "hooks/useSavedCalculatorFocus";
 import { openSnackbar } from "store/reducers/snackbar";
 import LinkCauseModal from "sections/forms/wizard/calc-laboral/components/linkCauseModal";
 import { useTeam } from "contexts/TeamContext";
@@ -103,6 +104,7 @@ interface Props {
 	renderRowSubComponent: FC<{ row: Row<CalculatorData> }>;
 	isLoading: boolean;
 	expandedRowId?: string | null;
+	focusId?: string | null;
 	onToggleExpanded?: (rowId: string) => void;
 }
 
@@ -621,7 +623,7 @@ const CalculationDetails: React.FC<CalculationDetailsProps> = ({
 	);
 };
 
-function ReactTable({ columns, data, renderRowSubComponent, handleAdd, isLoading, expandedRowId, onToggleExpanded }: Props) {
+function ReactTable({ columns, data, renderRowSubComponent, handleAdd, isLoading, expandedRowId, onToggleExpanded, focusId }: Props) {
 	const theme = useTheme();
 	const matchDownSM = useMediaQuery(theme.breakpoints.down("sm"));
 
@@ -664,6 +666,8 @@ function ReactTable({ columns, data, renderRowSubComponent, handleAdd, isLoading
 		usePagination,
 		useRowSelect,
 	);
+
+	useScrollToFocusedRow(focusId, rows, pageSize, gotoPage);
 
 	useEffect(() => {
 		if (matchDownSM) {
@@ -823,6 +827,7 @@ function ReactTable({ columns, data, renderRowSubComponent, handleAdd, isLoading
 												<Fragment key={i}>
 													<TableRow
 														{...row.getRowProps()}
+														data-calc-id={row.original._id}
 														onClick={() => {
 															row.toggleRowSelected();
 														}}
@@ -891,7 +896,10 @@ function ReactTable({ columns, data, renderRowSubComponent, handleAdd, isLoading
 													sx={{
 														position: "absolute",
 														inset: 0,
-														background: `radial-gradient(circle at 50% 40%, ${alpha(BRAND_BLUE, isDark ? 0.12 : 0.07)} 0%, transparent 60%)`,
+														background: `radial-gradient(circle at 50% 40%, ${alpha(
+															BRAND_BLUE,
+															isDark ? 0.12 : 0.07,
+														)} 0%, transparent 60%)`,
 														pointerEvents: "none",
 														zIndex: 0,
 													}}
@@ -994,6 +1002,11 @@ const SavedIntereses = () => {
 	const [keepUpdatedLoading, setKeepUpdatedLoading] = useState<string | null>(null);
 	const isMountedRef = useRef(false);
 	const isFirstRenderRef = useRef(true);
+	// Fin de la carga propia del listado (para `?saved=`: hasta entonces el store puede tener los cálculos de la carpeta)
+	const [listadoCargado, setListadoCargado] = useState(false);
+	const marcarCargado = () => {
+		if (isMountedRef.current) setListadoCargado(true);
+	};
 
 	// Estados para el menú de acciones
 	const [actionMenuAnchor, setActionMenuAnchor] = useState<null | HTMLElement>(null);
@@ -1021,21 +1034,25 @@ const SavedIntereses = () => {
 				if (isMountedRef.current) {
 					// getCalculatorsByFilter ya maneja la lógica de cache internamente
 					if (isTeamMode && activeTeam?._id) {
-						dispatch(
-							getCalculatorsByFilter({
-								groupId: activeTeam._id,
-								type: "Calculado",
-								classType: "intereses",
-							}),
-						);
+						Promise.resolve(
+							dispatch(
+								getCalculatorsByFilter({
+									groupId: activeTeam._id,
+									type: "Calculado",
+									classType: "intereses",
+								}),
+							),
+						).finally(marcarCargado);
 					} else if (userId) {
-						dispatch(
-							getCalculatorsByFilter({
-								userId,
-								type: "Calculado",
-								classType: "intereses",
-							}),
-						);
+						Promise.resolve(
+							dispatch(
+								getCalculatorsByFilter({
+									userId,
+									type: "Calculado",
+									classType: "intereses",
+								}),
+							),
+						).finally(marcarCargado);
 					}
 				}
 			},
@@ -1065,6 +1082,10 @@ const SavedIntereses = () => {
 	const handleToggleExpanded = useCallback((rowId: string) => {
 		setExpandedRowId((prev) => (prev === rowId ? null : rowId));
 	}, []);
+
+	// Abierto desde la carpeta (`?saved=<id>`): despliega ese cálculo
+	const idsListado = useMemo(() => (selectedCalculators || []).map((c: any) => String(c._id)), [selectedCalculators]);
+	const focusId = useSavedCalculatorFocus({ ids: idsListado, ready: listadoCargado, onFocus: setExpandedRowId });
 
 	// Handler para cambiar keepUpdated
 	const handleKeepUpdatedChange = useCallback(async (calculatorId: string, keepUpdated: boolean) => {
@@ -1694,6 +1715,7 @@ const SavedIntereses = () => {
 					isLoading={isLoader}
 					expandedRowId={expandedRowId}
 					onToggleExpanded={handleToggleExpanded}
+					focusId={focusId}
 				/>
 			</ScrollX>
 
