@@ -90,8 +90,8 @@ interface Props {
 	/** Opciones del reajustado del cálculo anterior, y aviso de sus cambios (sobreviven al recalcular). */
 	opcionesReajuste?: OpcionesReajuste | null;
 	onOpcionesReajuste?: (opciones: OpcionesReajuste) => void;
-	/** Carpeta elegida ahora en el formulario. No es un dato del cálculo: se guarda la vigente aunque se haya elegido después de calcular. */
-	carpeta?: { folderId?: string; folderName?: string } | null;
+	/** Titular y carpeta que muestra ahora el formulario. No son datos del cálculo: se guardan los vigentes aunque se hayan cambiado después de calcular. */
+	titularVigente?: Pick<HaberCajaValues, "reclamante" | "folderId" | "folderName"> | null;
 }
 
 const pesos = (n: number | null | undefined) =>
@@ -130,10 +130,12 @@ export default function HaberCajaResultado({
 	sinAcceso,
 	opcionesReajuste,
 	onOpcionesReajuste,
-	carpeta,
+	titularVigente,
 }: Props) {
-	const folderId = (carpeta ? carpeta.folderId : values.folderId) || "";
-	const folderName = folderId ? (carpeta ? carpeta.folderName : values.folderName) || "" : "";
+	// el titular y la carpeta salen del formulario de ahora; el resto, de los valores con que se calculó
+	const valores: HaberCajaValues = titularVigente ? { ...values, ...titularVigente } : values;
+	const folderId = valores.folderId || "";
+	const folderName = folderId ? valores.folderName || "" : "";
 	const navigate = useNavigate();
 	const user = useSelector((state: any) => state.auth.user);
 	const { getRequestHeaders } = useTeam();
@@ -157,7 +159,7 @@ export default function HaberCajaResultado({
 	const [yendoAlRetroactivo, setYendoAlRetroactivo] = useState(false);
 
 	const r = respuesta.resultado;
-	const titular = titularDe(values);
+	const titular = titularDe(valores);
 	const filas = r.remuneraciones?.filas || [];
 	const rentas = r.rentas?.filas || [];
 	const entradaDelMotor = respuesta.entrada || input;
@@ -265,7 +267,7 @@ export default function HaberCajaResultado({
 			fechaAlta: values.alta || null,
 		},
 		// sin las remuneraciones: son las de `input` y al reabrir se rearman desde ahí (no se guardan dos veces)
-		formulario: formularioParaGuardar(values),
+		formulario: formularioParaGuardar(valores),
 	});
 
 	/** Qué hacer con un guardado que el hub rechazó. Devuelve true si ya se avisó. */
@@ -412,8 +414,8 @@ export default function HaberCajaResultado({
 			);
 		}
 		setYendoAlRetroactivo(false);
-		// la carpeta vigente, no la del último cálculo: el retroactivo hereda la misma que se guarda
-		const base = precargaRetroactivoDesdeHaberCaja(r, { ...values, folderId, folderName }, idVinculable, completa, parte || null);
+		// el titular y la carpeta vigentes, no los del último cálculo: el retroactivo hereda los mismos que se guardan
+		const base = precargaRetroactivoDesdeHaberCaja(r, valores, idVinculable, completa, parte || null);
 		// con el haber reajustado, el reclamado del retroactivo ya va cargado (importe, movilidad, mínimo, refuerzos)
 		const precarga = reajustado ? precargaConReajustado(base, reajustado) : base;
 		navigate(RUTA_RETROACTIVO + (folderId ? `?folder=${folderId}` : ""), { state: { desdeHaberCaja: precarga } });
