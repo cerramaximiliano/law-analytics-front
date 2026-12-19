@@ -63,6 +63,7 @@ const MOTIVOS: Record<string, string> = {
 	pausada: "Seguimiento en pausa",
 	seguimiento_apagado: "Seguimiento automático apagado",
 	sin_pack: "En pausa: la cuenta no tiene el Pack Previsional",
+	excede_pack: "En pausa: hay más clientes vinculados que los que incluye el Pack Previsional",
 	carpeta_archivada: "En pausa: la carpeta está archivada. Se retoma al desarchivarla",
 	carpeta_en_papelera: "En pausa: la carpeta está en la papelera",
 	sin_carpeta: "En pausa: la carpeta ya no existe",
@@ -112,6 +113,7 @@ function estado(data: AnsesCarpeta): { label: string; color: "success" | "info" 
 	if (e.proxima?.cuando === "ahora")
 		return { label: e.proxima.tipo === "alta" ? "Primera lectura en cola" : "Lectura en cola", color: "info" };
 	if (e.statusReason === "sin_pack") return { label: "En pausa: sin Pack Previsional", color: "default" };
+	if (e.statusReason === "excede_pack") return { label: "En pausa: sin lugar en el Pack", color: "default" };
 	if (e.statusReason === "clave_rechazada" || e.statusReason === "segundo_factor")
 		return { label: MOTIVOS[e.statusReason], color: "error" };
 	if (e.statusReason === "validar_contacto") return { label: "Acción del titular pendiente", color: "warning" };
