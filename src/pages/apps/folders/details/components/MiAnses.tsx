@@ -378,6 +378,7 @@ export function AnsesExpedientes({ folderId, data }: { folderId: string; data: A
 							{e.archivos.length ? ` · ${e.archivos.length} archivo${e.archivos.length === 1 ? "" : "s"}` : ""}
 						</Typography>
 					</Box>
+					{e.cumplimientoSentencia && <Pastilla color="info" label="Cumplimiento de sentencia" />}
 					<Pastilla color={res.color} label={res.label} />
 				</Stack>
 				<Collapse in={abierto} unmountOnExit>
@@ -1089,6 +1090,18 @@ export function AnsesResumen({
 							</Box>
 						))}
 					</Box>
+
+					{data.expedientes.some((e) => e.cumplimientoSentencia) && (
+						<Typography variant="body2" color="text.secondary" data-testid="anses-cumplimiento">
+							Expediente de cumplimiento de sentencia:{" "}
+							<Box component="span" sx={{ color: "text.primary", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+								{data.expedientes
+									.filter((e) => e.cumplimientoSentencia)
+									.map((e) => e.numero || "sin número")
+									.join(", ")}
+							</Box>
+						</Typography>
+					)}
 
 					{beneficiosDe(data).length === 0 ? (
 						<Typography variant="body2" color="text.secondary">
