@@ -74,6 +74,16 @@ describe("haber reajustado: opciones → bloque `reajuste`", () => {
 		});
 	});
 
+	it("PBU sin el excedente de 30 años: viaja `excedente: false`; por defecto no viaja", () => {
+		const base = { ...OPCIONES_REAJUSTE_INICIALES, pbu: "marinati" as const, pbuIndice: "badaro" };
+		expect(armarReajuste({ ...base, pbuSinExcedente: true }).pbu).toMatchObject({ criterio: "marinati", excedente: false });
+		expect(armarReajuste(base).pbu).not.toHaveProperty("excedente");
+	});
+
+	it("por defecto la PBU reajustada lleva el excedente", () => {
+		expect(OPCIONES_REAJUSTE_INICIALES.pbuSinExcedente).toBe(false);
+	});
+
 	it("por defecto solo viaja la movilidad con el mínimo garantizado; cada opción suma lo suyo", () => {
 		// el tope de simultáneos viaja siempre: eliminado por defecto, como el haber reajustado de BlueCorp
 		expect(armarReajuste(OPCIONES_REAJUSTE_INICIALES)).toEqual({ topes: { simultaneos: false }, movilidad: { piso: "minimo" } });
@@ -426,10 +436,22 @@ describe("rentas de autónomos del art. 97", () => {
 
 	test("la casilla del art. 20 solo aparece cuando puede cambiar algo: adquisición anterior a 3/2009 o PBU reajustada", () => {
 		const etiqueta = /Tope del excedente de 45 años de aportes en la PBU/;
-		const { unmount } = render(<HaberReajustadoPanel entrada={{ prestacion: "jubilacion", fechas: { fad: "2005-06-10" } } as any} caja={caja} onIrAlRetroactivo={vi.fn()} />);
+		const { unmount } = render(
+			<HaberReajustadoPanel
+				entrada={{ prestacion: "jubilacion", fechas: { fad: "2005-06-10" } } as any}
+				caja={caja}
+				onIrAlRetroactivo={vi.fn()}
+			/>,
+		);
 		expect(screen.getByLabelText(etiqueta)).toBeInTheDocument();
 		unmount();
-		render(<HaberReajustadoPanel entrada={{ prestacion: "jubilacion", fechas: { fad: "2015-11-06" } } as any} caja={caja} onIrAlRetroactivo={vi.fn()} />);
+		render(
+			<HaberReajustadoPanel
+				entrada={{ prestacion: "jubilacion", fechas: { fad: "2015-11-06" } } as any}
+				caja={caja}
+				onIrAlRetroactivo={vi.fn()}
+			/>,
+		);
 		expect(screen.queryByLabelText(etiqueta)).toBeNull();
 	});
 });

@@ -603,6 +603,11 @@ export default function HaberReajustadoPanel({
 							))}
 						</TextField>
 						{casilla(
+							"pbuSinExcedente",
+							"Sin el excedente de 30 años en la PBU reajustada (art. 20 inc. b)",
+							"Por defecto la PBU reajustada lleva el 1 % por año sobre 30, como la de la caja. Marcalo si la sentencia no lo ordena.",
+						)}
+						{casilla(
 							"pbu364",
 							"Desde 3/2009, la PBU de la tabla (364,10)",
 							"Si no, la PBU reajustada sigue con la movilidad. El haber total es el mismo.",

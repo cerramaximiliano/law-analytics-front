@@ -19,7 +19,8 @@ export type PisoReajuste = "minimo" | "minimo82" | "sinGarantia";
 export interface ReajusteInput {
 	falloRemuneraciones?: string;
 	indiceRemuneraciones?: TramoIndice[];
-	pbu?: { tramos: TramoIndice[]; criterio: CriterioPbu };
+	/** `excedente: false`: la PBU reajustada sin el excedente de 30 años del art. 20 inc. b (por defecto lo lleva). */
+	pbu?: { tramos: TramoIndice[]; criterio: CriterioPbu; excedente?: false };
 	pbu364?: boolean;
 	/**
 	 * false = tope eliminado; "si15" = el tope corre solo si la quita no supera el 15 %; "descuenta15" = si la supera se
@@ -224,6 +225,11 @@ export interface OpcionesReajuste {
 	pbu: "no" | CriterioPbu;
 	pbuIndice: string;
 	pbu364: boolean;
+	/**
+	 * BlueCorp «Se calculó la PBU sin el porcentaje excedente de 30 años»: la PBU reajustada sin el 1 % por año sobre 30
+	 * (art. 20 inc. b). Por defecto lo lleva, como la PBU de la caja; algunos juzgados lo sacan si la sentencia no lo ordena.
+	 */
+	pbuSinExcedente?: boolean;
 	sinTopeArt9: boolean;
 	sinTopeArt14: boolean;
 	sinTopeArt24: boolean;
@@ -301,6 +307,7 @@ export const OPCIONES_REAJUSTE_INICIALES: OpcionesReajuste = {
 	pbu: "no",
 	pbuIndice: "isbic",
 	pbu364: false,
+	pbuSinExcedente: false,
 	sinTopeArt9: false,
 	sinTopeArt14: false,
 	sinTopeArt24: false,
@@ -382,6 +389,7 @@ export function opcionesArt97(o: OpcionesReajuste): OpcionesReajuste {
 		baseVolonte: "fad",
 		pbu: "no",
 		pbu364: false,
+		pbuSinExcedente: false,
 		sinTopeArt20: false,
 		sinTopeArt24: false,
 		sinTopeArt26: false,
@@ -440,7 +448,12 @@ export function armarReajuste(o: OpcionesReajuste): ReajusteInput {
 					},
 			  }
 			: {}),
-		...(o.pbu !== "no" ? { pbu: { tramos: indicePbu.tramos, criterio: o.pbu }, pbu364: o.pbu364 } : {}),
+		...(o.pbu !== "no"
+			? {
+					pbu: { tramos: indicePbu.tramos, criterio: o.pbu, ...(o.pbuSinExcedente ? { excedente: false as const } : {}) },
+					pbu364: o.pbu364,
+			  }
+			: {}),
 		topes,
 		...(o.deudaAportes ? { deudaAportes: deudaAportesDe(o) } : {}),
 		...(o.todasLasRemuneraciones ? { promedio: { ventana: "todas" as const } } : {}),
@@ -724,7 +737,12 @@ export function parametrosDelReajuste(
 		...lineasDeAutonomos(o, !!nombres.art97, !!nombres.tieneAutonomos, !!nombres.tieneMoratoria),
 		{
 			k: "Reajuste de la PBU",
-			v: o.pbu === "no" ? "No" : `${PBU[o.pbu]} · ${indicePbu.label}${o.pbu364 ? " · PBU de tabla desde 3/2009" : ""}`,
+			v:
+				o.pbu === "no"
+					? "No"
+					: `${PBU[o.pbu]} · ${indicePbu.label} · ${o.pbuSinExcedente ? "sin" : "con"} el excedente de 30 años (art. 20 inc. b)${
+							o.pbu364 ? " · PBU de tabla desde 3/2009" : ""
+					  }`,
 		},
 		...topes,
 		...(o.maximoImponibleBadaro
