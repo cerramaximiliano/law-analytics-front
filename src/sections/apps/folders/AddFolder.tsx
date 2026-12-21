@@ -322,7 +322,8 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 	// Paso previsional: los mismos controles que el hub, para avisar acá y no perder el alta.
 	const previsionalSchema = Yup.object().test("previsional", "", function (v: any) {
 		const e =
-			(v?.etapa?.manual ? errorAltaPrevisional(v?.previsional) : null) || (v?.etapa?.miAnses && v?.miAnsesAlta?.habilitado !== false ? errorMiAnsesAlta(v?.miAnsesAlta) : null);
+			(v?.etapa?.manual ? errorAltaPrevisional(v?.previsional) : null) ||
+			(v?.etapa?.miAnses && v?.miAnsesAlta?.habilitado !== false ? errorMiAnsesAlta(v?.miAnsesAlta) : null);
 		return e ? this.createError({ path: e.campo, message: e.mensaje }) : true;
 	});
 
@@ -579,13 +580,22 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 				delete folderDataToSend.etapa;
 				delete folderDataToSend.miAnsesAlta;
 				if (values.entryMethod === "automatic") delete folderDataToSend.previsional;
+				// Responsable elegido en «Etapa previa»: viaja con el alta (el hub valida rol e integrantes), así la carpeta
+				// nace asignada y la regla de reparto del equipo no avisa a otro antes (21/12/2026).
+				const elegidos: string[] = Array.isArray(values.responsablesAlta) ? values.responsablesAlta : [];
+				const mandaResponsables = conPrevisional && isTeamMode && canEditResponsables && elegidos.length > 0;
+				if (mandaResponsables) folderDataToSend.responsables = elegidos;
 				results = await dispatch(addFolder(folderDataToSend, { headers: getRequestHeaders() }));
 				message = "agregar";
-				// Responsable elegido en el paso previsional: con el mismo endpoint (y los mismos permisos) que el detalle.
-				const elegidos: string[] = Array.isArray(values.responsablesAlta) ? values.responsablesAlta : [];
 				const nueva = results?.success ? (results as any).folder : null;
 				// Mi ANSES elegido en «Etapa previa»: se vincula con el mismo endpoint que la carpeta (exige el Pack Previsional).
-				if (nueva?._id && conPrevisional && values.etapa?.miAnses && values.miAnsesAlta?.habilitado !== false && values.miAnsesAlta?.clave) {
+				if (
+					nueva?._id &&
+					conPrevisional &&
+					values.etapa?.miAnses &&
+					values.miAnsesAlta?.habilitado !== false &&
+					values.miAnsesAlta?.clave
+				) {
 					try {
 						await vincularAnses(String(nueva._id), {
 							cuil: soloDigitos(values.miAnsesAlta.cuil),
@@ -608,7 +618,10 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 						);
 					}
 				}
-				if (nueva?._id && conPrevisional && isTeamMode && canEditResponsables && elegidos.length) {
+				// Red de seguridad: si la carpeta no volvió con los elegidos, se asignan con el endpoint del detalle.
+				const quedaron = Array.isArray(nueva?.responsables) ? nueva.responsables.map(String) : [];
+				const yaAsignados = elegidos.length === quedaron.length && elegidos.every((id) => quedaron.includes(String(id)));
+				if (nueva?._id && mandaResponsables && !yaAsignados) {
 					const r = await dispatch(updateFolderResponsables(String(nueva._id), elegidos, getRequestHeaders()));
 					if (!r?.success) {
 						enqueueSnackbar("La carpeta se creó, pero no se pudo asignar el responsable. Asignalo desde la carpeta.", {
