@@ -95,7 +95,10 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 		};
 		expect(reajuste.parametros).toEqual([
 			{ k: "Actualización de las remuneraciones", v: "Como ANSES (sin reajustar)" },
-			{ k: "Reajuste de la PBU", v: "Sí · ISBIC (salario básico de la industria y la construcción)" },
+			{
+				k: "Reajuste de la PBU",
+				v: "Sí · ISBIC (salario básico de la industria y la construcción) · con el excedente de 30 años (art. 20 inc. b)",
+			},
 			{ k: "Tope de la remuneración sujeta a aportes (arts. 9 y 25)", v: "Se elimina siempre" },
 			{ k: "Tope de la remuneración actualizada (art. 14 Res. SSS 6/09)", v: "Se aplica" },
 			{ k: "Tope de las remuneraciones simultáneas (Dec. 679/95)", v: "Se elimina siempre" },
