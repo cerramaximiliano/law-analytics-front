@@ -1022,6 +1022,21 @@ export default function HaberReajustadoPanel({
 										return f ? (f.tribunal ? `${f.nombre} — ${f.tribunal}` : f.nombre) : null;
 									};
 									try {
+										// el tiraje de la movilidad del haber reajustado va siempre en el PDF: si no se generó, se trae ahora
+										let serieDelPdf = serie;
+										if (!serieDelPdf?.filas?.length) {
+											try {
+												serieDelPdf = await serieMensualHaberReajustado(entrada, armarReajuste(oc));
+												if (serieDelPdf?.filas?.length) setSerie(serieDelPdf);
+											} catch (e: any) {
+												setErrorSerie(
+													`El PDF sale sin la movilidad mensual: ${
+														e?.response?.data?.mensaje || e?.mensaje || e?.message || "no se pudo generar la serie"
+													}`,
+												);
+												serieDelPdf = null;
+											}
+										}
 										await onDescargarPdf(
 											respuesta,
 											parametrosDelReajuste(oc, {
@@ -1043,7 +1058,7 @@ export default function HaberReajustadoPanel({
 												falloMovilidad: nombre(fallosMovilidad, o.falloMovilidad),
 												confiscatoriedad: nombre(catalogo?.confiscatoriedad || [], o.confiscatoriedad),
 											}),
-											serie,
+											serieDelPdf,
 										);
 									} finally {
 										setDescargando(false);
@@ -1090,7 +1105,7 @@ export default function HaberReajustadoPanel({
 							</Typography>
 							<Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
 								El haber reajustado mes a mes, de {mesCorto(serie.desde)} a {mesCorto(serie.hasta)}: es el haber reclamado de cada mes en el
-								retroactivo. Sale como anexo en el PDF del reajustado.
+								retroactivo. Sale siempre como anexo en el PDF del reajustado.
 							</Typography>
 							{(serie.avisos || []).length > 0 && (
 								<Alert severity="info" sx={{ mb: 1 }}>

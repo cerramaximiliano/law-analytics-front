@@ -380,10 +380,24 @@ export default function HaberCajaResultado({
 
 	const descargarPdf = async () => {
 		setDescargando(true);
+		// el tiraje de la movilidad va siempre en el PDF: si no está a la vista se trae completo (con derechohabientes, el de la
+		// parte elegida; sin parte elegida no hay una sola serie y el PDF sale sin el anexo)
+		let serieDelPdf = serie;
+		if (!serieDelPdf?.filas?.length && (!reparto || parteSerie)) {
+			try {
+				serieDelPdf = await serieMensualHaberCaja(reparto && parteSerie ? { ...entradaDelMotor, parte: parteSerie } : entradaDelMotor, {});
+				if (serieDelPdf?.filas?.length) setSerie(serieDelPdf);
+			} catch (e: any) {
+				enqueueSnackbar(`El PDF sale sin la movilidad mensual: ${mensajeDeError(e, "no se pudo generar la serie")}`, {
+					variant: "warning",
+				});
+				serieDelPdf = null;
+			}
+		}
 		await descargarPdfHaberCaja({
 			entrada: entradaDelMotor as any,
 			resultado: r as any,
-			serie,
+			serie: serieDelPdf,
 			datos: { titular: titular || null, carpeta: folderId ? folderName || null : null },
 			// código de validación, como el retroactivo: el hub recalcula la entrada y lo emite si los importes coinciden
 			validar: { calculatorId: guardadoId || enEdicion?.id || null, prestacion: nombrePrestacion },
