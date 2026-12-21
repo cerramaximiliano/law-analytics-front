@@ -45,6 +45,7 @@ const initialFolderState: FolderState = {
 	error: undefined,
 	isInitialized: false,
 	lastFetchedUserId: undefined,
+	lastFetchedGroupId: undefined,
 	sortBy: "folderName",
 	sortDesc: false,
 };
@@ -90,12 +91,14 @@ const folder = (state = initialFolderState, action: any) => {
 				isLoader: false,
 				isInitialized: true,
 				lastFetchedUserId: action.userId,
+				lastFetchedGroupId: undefined,
 			};
 		case GET_FOLDERS_BY_GROUP:
 			return {
 				...state,
 				folders: action.payload,
 				isLoader: false,
+				lastFetchedGroupId: action.groupId,
 			};
 		case GET_ARCHIVED_FOLDERS:
 			return {
@@ -324,31 +327,46 @@ export const getFoldersByUserId =
 		}
 	};
 
-export const getFoldersByGroupId = (groupId: string) => async (dispatch: Dispatch) => {
-	try {
-		dispatch({ type: SET_FOLDER_LOADING });
-		// Campos optimizados para listas y vistas resumidas, incluyendo campos de verificación
-		const fields =
-			"_id,folderName,status,materia,orderStatus,initialDateFolder,finalDateFolder,folderJuris,folderFuero,description,customerName,pjn,mev,eje,scba,pjsalta,pjcatamarca,pjmendoza,mevCredentialStatus,causaCredentialCovered,causaAccessCutoffAt,source,listRemoved,listRemovedSource,pjnNotFound,causaIsPrivate,causaPrivateDetectedAt,causaVerified,causaIsValid,causaAssociationStatus,causaAssociationError,searchTerm,tooManyResults,searchTotalResults,causaUpdateEnabled,judFolder,lastMovementDate,lastMovementSeenAt,ultimaActividadLetrado,responsables,notificationPolicy,createdBy,seguimiento,estados,datosCaso";
-		const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/api/folders/group/${groupId}`, {
-			params: { fields },
-		});
-		if (response.data.success) {
-			dispatch({
-				type: GET_FOLDERS_BY_GROUP,
-				payload: response.data.folders,
+/**
+ * ¿El listado de este equipo ya está en el store? Entonces se muestra tal cual y la recarga va por detrás.
+ * Hasta el 21/12/2026 cada entrada a «Mis carpetas» en un equipo vaciaba la tabla y esperaba la respuesta
+ * completa (1 MB y 1 a 3 s con 440 carpetas): se notaba al volver de una carpeta o de otra pestaña.
+ */
+export const tieneListadoDeEquipo = (
+	folderState: { lastFetchedGroupId?: string; folders?: unknown[] } | undefined,
+	groupId?: string | null,
+) => !!groupId && folderState?.lastFetchedGroupId === groupId && (folderState?.folders?.length ?? 0) > 0;
+
+export const getFoldersByGroupId =
+	(groupId: string, opts: { conLoader?: boolean } = {}) =>
+	async (dispatch: Dispatch, getState?: () => any) => {
+		try {
+			// Con el listado ya en memoria no se enciende el loader: la tabla sigue visible mientras se actualiza.
+			// `conLoader` lo fuerza (botón «Actualizar»: quien lo toca espera ver que pasa algo).
+			if (opts.conLoader || !tieneListadoDeEquipo(getState?.()?.folder, groupId)) dispatch({ type: SET_FOLDER_LOADING });
+			// Campos optimizados para listas y vistas resumidas, incluyendo campos de verificación
+			const fields =
+				"_id,folderName,status,materia,orderStatus,initialDateFolder,finalDateFolder,folderJuris,folderFuero,description,customerName,pjn,mev,eje,scba,pjsalta,pjcatamarca,pjmendoza,mevCredentialStatus,causaCredentialCovered,causaAccessCutoffAt,source,listRemoved,listRemovedSource,pjnNotFound,causaIsPrivate,causaPrivateDetectedAt,causaVerified,causaIsValid,causaAssociationStatus,causaAssociationError,searchTerm,tooManyResults,searchTotalResults,causaUpdateEnabled,judFolder,lastMovementDate,lastMovementSeenAt,ultimaActividadLetrado,responsables,notificationPolicy,createdBy,seguimiento,estados,datosCaso";
+			const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/api/folders/group/${groupId}`, {
+				params: { fields },
 			});
-			return { success: true, folders: response.data.folders };
+			if (response.data.success) {
+				dispatch({
+					type: GET_FOLDERS_BY_GROUP,
+					payload: response.data.folders,
+					groupId,
+				});
+				return { success: true, folders: response.data.folders };
+			}
+			return { success: false, folders: [] };
+		} catch (error) {
+			dispatch({
+				type: SET_FOLDER_ERROR,
+				payload: axios.isAxiosError(error) ? error.response?.data?.message || "Error al obtener folders por grupo" : "Error desconocido",
+			});
+			return { success: false, folders: [] };
 		}
-		return { success: false, folders: [] };
-	} catch (error) {
-		dispatch({
-			type: SET_FOLDER_ERROR,
-			payload: axios.isAxiosError(error) ? error.response?.data?.message || "Error al obtener folders por grupo" : "Error desconocido",
-		});
-		return { success: false, folders: [] };
-	}
-};
+	};
 
 // ==============================|| EQUIPOS: RESPONSABLES Y AVISOS ||============================== //
 
@@ -781,73 +799,74 @@ export const updateFolderById = (folderId: string, updatedData: Partial<FolderDa
 
 export const archiveFolders =
 	// swapUnarchiveIds: carpetas archivadas que se desarchivan en el mismo intercambio; liberan su almacenamiento.
-	(userId: string, folderIds: string[], options?: { headers?: Record<string, string>; swapUnarchiveIds?: string[] }) =>
-	async (dispatch: Dispatch, getState: () => any) => {
-		try {
-			dispatch({ type: SET_FOLDER_LOADING });
-			const response = await axios.post(
-				`${import.meta.env.VITE_BASE_URL}/api/subscriptions/archive-items?userId=${userId}`,
-				{
-					resourceType: "folders",
-					itemIds: folderIds,
-					...(options?.swapUnarchiveIds?.length ? { swapUnarchiveIds: options.swapUnarchiveIds } : {}),
-				},
-				{ headers: options?.headers },
-			);
 
-			if (response.data.success) {
-				// Obtener los datos de los folders desde el state para determinar cuáles están vinculados
-				const state = getState();
-				const allFolders: FolderData[] = state.folder.folders || [];
-				const foldersToArchive = allFolders.filter((f) => folderIds.includes(f._id));
+		(userId: string, folderIds: string[], options?: { headers?: Record<string, string>; swapUnarchiveIds?: string[] }) =>
+		async (dispatch: Dispatch, getState: () => any) => {
+			try {
+				dispatch({ type: SET_FOLDER_LOADING });
+				const response = await axios.post(
+					`${import.meta.env.VITE_BASE_URL}/api/subscriptions/archive-items?userId=${userId}`,
+					{
+						resourceType: "folders",
+						itemIds: folderIds,
+						...(options?.swapUnarchiveIds?.length ? { swapUnarchiveIds: options.swapUnarchiveIds } : {}),
+					},
+					{ headers: options?.headers },
+				);
 
-				// Contar folders vinculados vs no vinculados
-				let linkedCount = 0;
-				let basicCount = 0;
-				foldersToArchive.forEach((folder) => {
-					if (isFolderLinkedToCausa(folder)) {
-						linkedCount++;
-					} else {
-						basicCount++;
+				if (response.data.success) {
+					// Obtener los datos de los folders desde el state para determinar cuáles están vinculados
+					const state = getState();
+					const allFolders: FolderData[] = state.folder.folders || [];
+					const foldersToArchive = allFolders.filter((f) => folderIds.includes(f._id));
+
+					// Contar folders vinculados vs no vinculados
+					let linkedCount = 0;
+					let basicCount = 0;
+					foldersToArchive.forEach((folder) => {
+						if (isFolderLinkedToCausa(folder)) {
+							linkedCount++;
+						} else {
+							basicCount++;
+						}
+					});
+
+					// Si no encontramos algunos folders en el state, asumirlos como básicos
+					const notFoundCount = folderIds.length - foldersToArchive.length;
+					basicCount += notFoundCount;
+
+					dispatch({
+						type: ARCHIVE_FOLDERS,
+						payload: folderIds,
+					});
+					// Decrementar contador de folders en userStats (archivadas no cuentan como activas)
+					dispatch(incrementUserStat("folders", -folderIds.length));
+					// Incrementar storage según el tipo de folder (vinculados pesan más)
+					if (linkedCount > 0) {
+						dispatch(updateUserStorage("folderLinked", linkedCount));
 					}
-				});
-
-				// Si no encontramos algunos folders en el state, asumirlos como básicos
-				const notFoundCount = folderIds.length - foldersToArchive.length;
-				basicCount += notFoundCount;
+					if (basicCount > 0) {
+						dispatch(updateUserStorage("folder", basicCount));
+					}
+					return { success: true, message: "Causas archivadas exitosamente" };
+				} else {
+					return { success: false, message: response.data.message || "No se pudieron archivar las causas." };
+				}
+			} catch (error) {
+				const errorMessage = axios.isAxiosError(error)
+					? error.response?.data?.message || "Error al archivar causas."
+					: "Error desconocido al archivar causas.";
+				// Sin almacenamiento para archivar (hub /archive-items, 24/11/2026): la pantalla ofrece «Ver planes».
+				const code = axios.isAxiosError(error) ? error.response?.data?.code : undefined;
+				const storageInfo = axios.isAxiosError(error) ? error.response?.data?.storageInfo : undefined;
 
 				dispatch({
-					type: ARCHIVE_FOLDERS,
-					payload: folderIds,
+					type: SET_FOLDER_ERROR,
+					payload: errorMessage,
 				});
-				// Decrementar contador de folders en userStats (archivadas no cuentan como activas)
-				dispatch(incrementUserStat("folders", -folderIds.length));
-				// Incrementar storage según el tipo de folder (vinculados pesan más)
-				if (linkedCount > 0) {
-					dispatch(updateUserStorage("folderLinked", linkedCount));
-				}
-				if (basicCount > 0) {
-					dispatch(updateUserStorage("folder", basicCount));
-				}
-				return { success: true, message: "Causas archivadas exitosamente" };
-			} else {
-				return { success: false, message: response.data.message || "No se pudieron archivar las causas." };
+				return { success: false, message: errorMessage, code, storageInfo };
 			}
-		} catch (error) {
-			const errorMessage = axios.isAxiosError(error)
-				? error.response?.data?.message || "Error al archivar causas."
-				: "Error desconocido al archivar causas.";
-			// Sin almacenamiento para archivar (hub /archive-items, 24/11/2026): la pantalla ofrece «Ver planes».
-			const code = axios.isAxiosError(error) ? error.response?.data?.code : undefined;
-			const storageInfo = axios.isAxiosError(error) ? error.response?.data?.storageInfo : undefined;
-
-			dispatch({
-				type: SET_FOLDER_ERROR,
-				payload: errorMessage,
-			});
-			return { success: false, message: errorMessage, code, storageInfo };
-		}
-	};
+		};
 
 /** Filtros del modal de archivadas (6/11/2026). */
 export interface ArchivedListExtra {

@@ -169,6 +169,7 @@ import { dispatch, useSelector } from "store";
 import {
 	getFoldersByUserId,
 	getFoldersByGroupId,
+	tieneListadoDeEquipo,
 	fetchGroupFolderIdsByResponsable,
 	archiveFolders,
 	getArchivedFoldersByUserId,
@@ -3014,6 +3015,7 @@ const FoldersLayout = () => {
 	const user = useSelector((state) => state.auth.user);
 	const situacionComoNovedad = (user as any)?.uiPreferences?.situacionComoNovedad === true;
 	const { folders, archivedFolders, archivedPagination, archivedFacets, isLoader, isArchivedLoader } = useSelector((state) => state.folder);
+	const listadoEnMemoria = useSelector((state) => state.folder.lastFetchedGroupId);
 	const subscription = useSelector((state) => state.auth.subscription);
 
 	// Team context - para cargar recursos del equipo si hay uno activo
@@ -4388,7 +4390,7 @@ const FoldersLayout = () => {
 
 	const handleRefreshFolders = useCallback(() => {
 		if (!user?._id || loadingRef.current) return;
-		if (isTeamMode && activeTeam?._id) dispatch(getFoldersByGroupId(activeTeam._id));
+		if (isTeamMode && activeTeam?._id) dispatch(getFoldersByGroupId(activeTeam._id, { conLoader: true }));
 		else dispatch(getFoldersByUserId(user._id, true));
 		dispatch(fetchUserStats() as any);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -5804,7 +5806,9 @@ const FoldersLayout = () => {
 	// Renderizar skeleton durante la carga inicial — mantiene la estructura
 	// visual del page final (header card + table card) para evitar el "salto"
 	// cuando carga.
-	if (isInitialLoad) {
+	// Al volver a la vista con el listado del equipo ya cargado no hay esqueleto: se ve la tabla y se refresca por detrás.
+	const yaHayListado = isTeamMode && tieneListadoDeEquipo({ lastFetchedGroupId: listadoEnMemoria, folders }, activeTeam?._id);
+	if (isInitialLoad && !yaHayListado) {
 		return (
 			<>
 				<SEO path="/apps/folders" />

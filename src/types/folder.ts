@@ -224,6 +224,8 @@ export type FolderState = {
 	error?: string;
 	isInitialized: boolean;
 	lastFetchedUserId?: string;
+	/** Equipo cuyo listado está en `folders`: al volver a «Mis carpetas» se muestra y se refresca sin spinner. */
+	lastFetchedGroupId?: string;
 	sortBy?: string;
 	sortDesc?: boolean;
 };
