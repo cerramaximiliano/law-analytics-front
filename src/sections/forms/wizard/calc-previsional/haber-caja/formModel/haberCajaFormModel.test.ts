@@ -404,7 +404,18 @@ describe("haber de caja: guardados y encadenado con el retroactivo", () => {
 			haber: 24795.5,
 			componentes: { PBU: 4500.25, PC: 5125.06, PAP: 15170.19 },
 			prestacion: "jubilacion",
+			caso: expect.objectContaining({ prestacion: expect.any(String), fechas: expect.objectContaining({ fad: expect.any(String) }) }),
 			serie: null,
+		});
+		// el caso del cupo del pack: la misma prestación y fechas que manda el haber de caja
+		const e = armarEntradaHaberCaja(completos({ zonaAustral: true }));
+		expect(p.origen.caso).toEqual({
+			prestacion: e.prestacion,
+			fechas: {
+				fad: e.fechas.fad,
+				...(e.fechas.solicitud ? { solicitud: e.fechas.solicitud } : {}),
+				...(e.fechas.cese ? { cese: e.fechas.cese } : {}),
+			},
 		});
 		expect(p.valores).toEqual({
 			reclamante: "Caso de prueba",

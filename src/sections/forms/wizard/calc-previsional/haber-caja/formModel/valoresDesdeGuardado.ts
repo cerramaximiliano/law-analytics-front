@@ -2,6 +2,7 @@
 import dayjs from "utils/dayjs-config";
 import { HaberCajaInput, HaberCajaResultado, PartePension, SerieMensualHaberCaja, TiempoAMD } from "services/haberCajaService";
 import {
+	armarEntradaHaberCaja,
 	CAUSA_VINCULADA,
 	HaberCajaValues,
 	nuevaFilaAutonomo,
@@ -198,6 +199,30 @@ export function calculoDesdeGuardado(calc: any, values: HaberCajaValues | null) 
 
 // ---- cadena previsional: haber de caja → (haber de reajuste) → retroactivo ----
 
+/** Prestación y fechas del haber de caja que identifican su caso en el cupo del pack (huella del hub). */
+export interface CasoOrigen {
+	prestacion: string;
+	fechas: { fad: string; solicitud?: string; cese?: string };
+}
+
+/** El caso del haber de caja a partir de su entrada; null si no se puede armar (no se manda y el hub lo resuelve). */
+export function casoDeHaberCaja(values: HaberCajaValues): CasoOrigen | null {
+	try {
+		const e = armarEntradaHaberCaja(values);
+		if (!e?.fechas?.fad) return null;
+		return {
+			prestacion: String(e.prestacion),
+			fechas: {
+				fad: e.fechas.fad,
+				...(e.fechas.solicitud ? { solicitud: e.fechas.solicitud } : {}),
+				...(e.fechas.cese ? { cese: e.fechas.cese } : {}),
+			},
+		};
+	} catch {
+		return null;
+	}
+}
+
 /** Origen del haber con que arranca un retroactivo; viaja en los valores del wizard (`cadenaOrigen`) y se guarda con él. */
 export interface OrigenCadena {
 	etapa: "haberCaja" | "haberReajuste";
@@ -215,6 +240,11 @@ export interface OrigenCadena {
 	 * Cuando exista el haber de reajuste, su serie ocupará el lugar de los reclamados con este mismo esquema.
 	 */
 	serie?: { desde: string; hasta: string } | null;
+	/**
+	 * Lo que identifica el caso del haber (prestación y fechas, como las manda el haber de caja): el hub cuenta el
+	 * retroactivo que sale de este haber como el mismo caso del cupo del Pack Previsional.
+	 */
+	caso?: CasoOrigen | null;
 	/**
 	 * Pensión directa: la parte que se llevó al retroactivo (ANSES liquida un beneficio por derechohabiente: un retroactivo
 	 * por parte). Sin esto, el haber al porcentaje de la pensión (70 %).
@@ -281,6 +311,7 @@ export function precargaRetroactivoDesdeHaberCaja(
 			haber,
 			componentes,
 			prestacion,
+			caso: casoDeHaberCaja(values),
 			serie: percibidos.length && serie ? { desde: serie.desde, hasta: serie.hasta } : null,
 			...(parte ? { parte: { clave: parte.clave, etiqueta: parte.etiqueta, porcentaje: parte.porcentaje } } : {}),
 		},

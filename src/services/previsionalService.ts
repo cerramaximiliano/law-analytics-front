@@ -286,6 +286,10 @@ export function origenPercibido(
 
 export interface RetroactivoInput {
 	desde: string;
+	/** Retroactivo que sale de un haber de caja o reajustado: el caso de ese haber (cupo de casos del Pack Previsional). */
+	casoOrigen?: { prestacion: string; fechas: { fad: string; solicitud?: string; cese?: string } };
+	/** El haber guardado de origen: el hub toma de él el caso si no viene `casoOrigen`. */
+	origenRef?: string;
 	/** Por defecto true: el interés impago tras un pago devenga intereses (art. 770 inc. c CCyC). */
 	capitalizarInteresImpago?: boolean;
 	/** Por defecto false: el haber reclamado de cada mes no baja del percibido de ese mes (mes con diferencia 0 en lugar de negativa). */
@@ -519,7 +523,10 @@ export function armarInputRetroactivo(values: any): RetroactivoInput {
 	const fechaPercibido = aISO(values.haberPagadoAl);
 	const pct = numero(values.pensionPorcentaje);
 	const topePct = numero(values.topePorcentaje);
+	const origen = values.cadenaOrigen && !values.cadenaOrigen.origenBorrado ? values.cadenaOrigen : null;
 	return {
+		...(origen?.caso ? { casoOrigen: origen.caso } : {}),
+		...(origen?.calculatorId ? { origenRef: String(origen.calculatorId) } : {}),
 		desde: aISO(values.fechaDesdeReclamado),
 		hasta: aISO(values.fechaHastaReclamado) || undefined,
 		consolidacion: aISO(values.fechaCierre || values.fechaHastaReclamado),
