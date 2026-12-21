@@ -171,6 +171,78 @@ export interface HaberCajaResultado {
 	mensualidades?: MensualidadesArt97 | null;
 	reglas?: { id: string; nombre: string; norma: string; valor: unknown; apartaDeNorma?: boolean }[];
 	avisos?: string[];
+	/** Haber reajustado: el detalle del reajuste de los autónomos y el análisis de la PBU, tal como los devuelve el motor. */
+	reajuste?: ReajusteMotorPdf | null;
+}
+
+/** `reajuste` de la respuesta del haber reajustado (law-analytics-server/services/haberReajustadoService.js). */
+export interface ReajusteMotorPdf {
+	autonomos?: {
+		volonte?: {
+			filas?: {
+				periodo: string;
+				categoria: string;
+				monto: number;
+				minimo: number;
+				minimoDeCaja?: string | null;
+				relacion: number;
+				cantidad: number;
+				incluida: boolean;
+			}[];
+			meses?: number;
+			sumaRelacion?: number;
+			sumaCantidad?: number;
+			coeficiente?: number;
+			haberMinimo?: number;
+			R?: number;
+		} | null;
+		posteriores?: {
+			metodo?: string;
+			meses?: number;
+			R?: number;
+			suma?: number;
+			filas?: {
+				periodo: string;
+				categoria: string;
+				monto: number;
+				coeficiente: number;
+				actualizado: number;
+				rentaCaja: number;
+				computado: number;
+			}[];
+			tramos?: { desde: string; hasta: string; categoria: string; meses: number; renta: number }[];
+			actisCaporale?: boolean;
+			topeadas?: number;
+		} | null;
+		moratoria?: {
+			metodo?: string;
+			filas?: { periodo: string; categoria: string; valor: number; origen: string }[];
+			tramos?: { desde: string; hasta: string; categoria: string; meses: number; renta: number }[];
+		} | null;
+		ponderado?: { meses: number; R: number; suma: number; tramos: { nombre: string; meses: number; R: number; producto: number }[] } | null;
+		R?: number;
+	} | null;
+	pbu?: {
+		analisis?: {
+			criterio?: string;
+			leyenda?: string;
+			umbralPct?: number;
+			pbuSinReajustar?: number;
+			pbuReajustada?: number;
+			diferencia?: number;
+			proporcion?: number | null;
+			supera?: boolean | null;
+			resultado?: string;
+			pbuAplicada?: number;
+			baseComparacion?: { concepto: string; pbu: number; pc: number; pap: number; suplemento?: number; total: number } | null;
+			lineas?: { etiqueta: string; valor: number; tipo: "pesos" | "porcentaje" | "coeficiente" }[];
+			textoCriterio?: string | null;
+			textoComparacion?: string | null;
+			texto?: string | null;
+			conclusion?: string | null;
+			imprimeBlueCorp?: boolean;
+		} | null;
+	} | null;
 }
 
 /** Lo impreso en la constancia (o en otro programa) para comparar. */
@@ -214,6 +286,12 @@ export interface ReajustePdf {
 
 /** Rótulo del parámetro del reajuste que nombra el índice de las remuneraciones (`parametrosDelReajuste`). */
 export const INDICE_REAJUSTE = "Actualización de las remuneraciones";
+
+const TRAMO_AUTONOMOS: Record<string, string> = {
+	volonte: "Aportes de la ley 18.037 (Volonté)",
+	posteriores: "Aportes posteriores a junio de 1994",
+	moratoria: "Meses de moratoria",
+};
 
 const money = (n: number | null | undefined) =>
 	n === null || n === undefined || Number.isNaN(n)
@@ -321,6 +399,15 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 	const sinServicios = !!pension;
 	const derivada = r.pensionDerivada || null;
 	const filasSerie = serie?.filas || [];
+	// planilla del haber reajustado: detalle del reajuste de los autónomos y análisis de la PBU (página propia)
+	const autReaj = reajuste ? r.reajuste?.autonomos || null : null;
+	const volonte = (autReaj?.volonte?.filas || []).length ? autReaj!.volonte! : null;
+	const posteriores =
+		(autReaj?.posteriores?.filas || []).length || (autReaj?.posteriores?.tramos || []).length ? autReaj!.posteriores! : null;
+	const moratoria = (autReaj?.moratoria?.filas || []).length || (autReaj?.moratoria?.tramos || []).length ? autReaj!.moratoria! : null;
+	const ponderado = autReaj?.ponderado && autReaj.ponderado.tramos?.length ? autReaj.ponderado : null;
+	const analisisPbu = reajuste ? r.reajuste?.pbu?.analisis || null : null;
+	const hayAnexoReajuste = !!(volonte || posteriores || moratoria || analisisPbu);
 	const serieConUnico = filasSerie.some((x) => x.haberBase);
 	const f = entrada.fechas || ({} as HaberCajaEntrada["fechas"]);
 	const serv = entrada.servicios || {};
@@ -778,6 +865,188 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 									</Text>
 								</View>
 							))}
+						</>
+					)}
+					<Pie />
+				</Page>
+			)}
+
+			{hayAnexoReajuste && (
+				<Page size="A4" style={s.pageTabla}>
+					{analisisPbu && (
+						<View wrap={false}>
+							<Text style={s.seccionTabla}>Análisis del reajuste de la PBU</Text>
+							<Text style={s.notaTabla}>
+								{analisisPbu.textoCriterio ||
+									(analisisPbu.imprimeBlueCorp === false
+										? "El criterio elegido no reajusta la PBU: la demostración se muestra igual, para ver cuánto pesa su reajuste en el haber."
+										: "La PBU se reajusta siempre, sin comparar contra el 15 %.")}
+							</Text>
+							<Text style={[s.seccionTabla, { fontSize: 8.5 }]}>Reajuste del MOPRE para la PBU</Text>
+							{(analisisPbu.lineas || []).map((l) => (
+								<View style={s.fila} key={l.etiqueta}>
+									<Text style={[s.celdaAncha, { flex: 3 }]}>{l.etiqueta}</Text>
+									<Text style={s.derecha}>
+										{l.tipo === "porcentaje"
+											? `${importe(l.valor * 100, 1)} %`
+											: l.tipo === "coeficiente"
+											? importe(l.valor, 5)
+											: importe(l.valor)}
+									</Text>
+								</View>
+							))}
+							{analisisPbu.textoComparacion ? <Text style={[s.nota, { marginTop: 6 }]}>{analisisPbu.textoComparacion}</Text> : null}
+							{analisisPbu.texto ? <Text style={[s.nota, { marginTop: 4 }]}>{analisisPbu.texto}</Text> : null}
+							<Text style={[s.nota, { marginTop: 4, fontFamily: "Helvetica-Bold" }]}>
+								PBU del haber reajustado: {importe(analisisPbu.pbuAplicada)}
+								{analisisPbu.resultado ? ` (${analisisPbu.resultado})` : ""}
+							</Text>
+						</View>
+					)}
+
+					{(volonte || posteriores || moratoria) && (
+						<>
+							<Text style={[s.seccionTabla, { marginTop: analisisPbu ? 14 : 4 }]}>Detalle de aportes autónomos reajustados</Text>
+							{ponderado && (
+								<View wrap={false}>
+									<Text style={s.notaTabla}>
+										R es el promedio ponderado por meses de cada tramo: R = {importe(ponderado.suma)} / {ponderado.meses} ={" "}
+										{importe(ponderado.R)}.
+									</Text>
+									<View style={s.cab}>
+										<Text style={[s.celda, { flex: 2 }]}>Tramo</Text>
+										<Text style={s.centro}>Meses</Text>
+										<Text style={s.derecha}>Promedio</Text>
+										<Text style={s.derecha}>Producto</Text>
+									</View>
+									{ponderado.tramos.map((t) => (
+										<View style={s.fila} key={t.nombre}>
+											<Text style={[s.celda, { flex: 2 }]}>{TRAMO_AUTONOMOS[t.nombre] || t.nombre}</Text>
+											<Text style={s.centro}>{t.meses}</Text>
+											<Text style={s.derecha}>{importe(t.R)}</Text>
+											<Text style={s.derecha}>{importe(t.producto)}</Text>
+										</View>
+									))}
+									<View style={s.totalFila}>
+										<Text style={[s.celda, { flex: 2 }]}>R</Text>
+										<Text style={s.centro}>{ponderado.meses}</Text>
+										<Text style={s.derecha}>{importe(ponderado.R)}</Text>
+										<Text style={s.derecha}>{importe(ponderado.suma)}</Text>
+									</View>
+								</View>
+							)}
+
+							{volonte && (
+								<>
+									<Text style={[s.seccionTabla, { marginTop: 10, fontSize: 8.5 }]}>Aportes en relación con el haber mínimo (Volonté)</Text>
+									<Text style={s.notaTabla}>
+										Cada aporte se mide en cantidad de haberes mínimos de su mes. Coeficiente {importe(volonte.coeficiente, 4)} (
+										{importe(volonte.sumaCantidad)} / {volonte.meses} meses) por el haber mínimo de {importe(volonte.haberMinimo)} = R{" "}
+										{importe(volonte.R)}. Los meses marcados «no» quedan fuera del cómputo.
+									</Text>
+									<View style={s.cab} fixed>
+										<Text style={s.celda}>Período</Text>
+										<Text style={s.centro}>Cat.</Text>
+										<Text style={s.derecha}>Monto</Text>
+										<Text style={s.derecha}>Mínimo</Text>
+										<Text style={s.derecha}>Relación</Text>
+										<Text style={s.derecha}>Cantidad</Text>
+										<Text style={s.centro}>Computa</Text>
+									</View>
+									{(volonte.filas || []).map((x) => (
+										<View style={[s.fila, x.incluida ? {} : { color: "#9ca3af" }]} key={x.periodo} wrap={false}>
+											<Text style={s.celda}>{mes(x.periodo)}</Text>
+											<Text style={s.centro}>{x.categoria}</Text>
+											<Text style={s.derecha}>{importe(x.monto)}</Text>
+											<Text style={s.derecha}>{importe(x.minimo)}</Text>
+											<Text style={s.derecha}>{importe(x.relacion, 4)}</Text>
+											<Text style={s.derecha}>{importe(x.cantidad, 4)}</Text>
+											<Text style={s.centro}>{x.incluida ? "sí" : "no"}</Text>
+										</View>
+									))}
+								</>
+							)}
+
+							{posteriores && (posteriores.filas || []).length > 0 && (
+								<>
+									<Text style={[s.seccionTabla, { marginTop: 10, fontSize: 8.5 }]}>Aportes posteriores a junio de 1994 actualizados</Text>
+									<Text style={s.notaTabla}>
+										Monto del aporte por el coeficiente del índice.
+										{posteriores.actisCaporale
+											? " Actis Caporale: si el actualizado supera la renta de la categoría en la caja por menos del 15 %, se computa la renta de la caja (en rojo)."
+											: ""}
+										{posteriores.topeadas ? ` ${posteriores.topeadas} meses topeados.` : ""} Promedio {importe(posteriores.R)} (
+										{importe(posteriores.suma)} / {posteriores.meses}).
+									</Text>
+									<View style={s.cab} fixed>
+										<Text style={s.celda}>Período</Text>
+										<Text style={s.centro}>Cat.</Text>
+										<Text style={s.derecha}>Monto</Text>
+										<Text style={s.derecha}>Coeficiente</Text>
+										<Text style={s.derecha}>Actualizado</Text>
+										<Text style={s.derecha}>Renta caja</Text>
+										<Text style={s.derecha}>Computado</Text>
+									</View>
+									{(posteriores.filas || []).map((x) => (
+										<View style={s.fila} key={x.periodo} wrap={false}>
+											<Text style={s.celda}>{mes(x.periodo)}</Text>
+											<Text style={s.centro}>{x.categoria}</Text>
+											<Text style={s.derecha}>{importe(x.monto)}</Text>
+											<Text style={s.derecha}>{importe(x.coeficiente, 4)}</Text>
+											<Text style={s.derecha}>{importe(x.actualizado)}</Text>
+											<Text style={s.derecha}>{importe(x.rentaCaja)}</Text>
+											<Text style={[s.derecha, x.computado < x.actualizado ? s.mal : {}]}>{importe(x.computado)}</Text>
+										</View>
+									))}
+								</>
+							)}
+
+							{[
+								["Aportes posteriores a junio de 1994 con la renta de ANSES", posteriores?.tramos],
+								["Meses de moratoria (no se actualizan)", moratoria?.tramos],
+							].map(([titulo, tramos]) =>
+								(tramos as any[] | undefined)?.length ? (
+									<View key={titulo as string} wrap={false}>
+										<Text style={[s.seccionTabla, { marginTop: 10, fontSize: 8.5 }]}>{titulo as string}</Text>
+										<View style={s.cab}>
+											<Text style={s.celda}>Desde</Text>
+											<Text style={s.celda}>Hasta</Text>
+											<Text style={s.centro}>Cat.</Text>
+											<Text style={s.centro}>Meses</Text>
+											<Text style={s.derecha}>Renta</Text>
+										</View>
+										{(tramos as NonNullable<NonNullable<ReajusteMotorPdf["autonomos"]>["moratoria"]>["tramos"])!.map((t) => (
+											<View style={s.fila} key={t.desde}>
+												<Text style={s.celda}>{mes(t.desde)}</Text>
+												<Text style={s.celda}>{mes(t.hasta)}</Text>
+												<Text style={s.centro}>{t.categoria}</Text>
+												<Text style={s.centro}>{t.meses}</Text>
+												<Text style={s.derecha}>{importe(t.renta)}</Text>
+											</View>
+										))}
+									</View>
+								) : null,
+							)}
+
+							{moratoria && (moratoria.filas || []).length > 0 && (
+								<>
+									<Text style={[s.seccionTabla, { marginTop: 10, fontSize: 8.5 }]}>Meses de moratoria (no se actualizan)</Text>
+									<View style={s.cab} fixed>
+										<Text style={s.celda}>Período</Text>
+										<Text style={s.centro}>Cat.</Text>
+										<Text style={s.derecha}>Valor</Text>
+										<Text style={s.celda}>Origen</Text>
+									</View>
+									{(moratoria.filas || []).map((x) => (
+										<View style={s.fila} key={x.periodo} wrap={false}>
+											<Text style={s.celda}>{mes(x.periodo)}</Text>
+											<Text style={s.centro}>{x.categoria}</Text>
+											<Text style={s.derecha}>{importe(x.valor)}</Text>
+											<Text style={s.celda}>{x.origen === "junio1994" ? "renta de junio de 1994" : "renta histórica"}</Text>
+										</View>
+									))}
+								</>
+							)}
 						</>
 					)}
 					<Pie />

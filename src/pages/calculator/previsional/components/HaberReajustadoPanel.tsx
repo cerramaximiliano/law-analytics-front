@@ -28,6 +28,7 @@ import {
 import { ArrowRight, Calculator, Chart21, DocumentDownload } from "iconsax-react";
 import type { HaberCajaInput, HaberCajaResultado, SerieMensualHaberCaja } from "services/haberCajaService";
 import { obtenerCatalogoMovilidad } from "services/previsionalService";
+import { AnalisisPbuDetalle, AutonomosReajustadosDetalle } from "./HaberReajustadoDetalle";
 import type { FalloMovilidad } from "services/previsionalService";
 import {
 	armarReajuste,
@@ -985,12 +986,14 @@ export default function HaberReajustadoPanel({
 							))}
 						</TableBody>
 					</Table>
-					{hr.reajuste?.pbu && !hr.reajuste.pbu.aplicada && (
+					{hr.reajuste?.pbu && !hr.reajuste.pbu.aplicada && !hr.reajuste.pbu.analisis && (
 						<Alert severity="info" sx={{ mt: 1.5 }}>
 							La PBU no se reajustó: con el criterio elegido la diferencia no alcanza ({pesos(hr.reajuste.pbu.reajustada)} reajustada contra{" "}
 							{pesos(hr.reajuste.pbu.sinReajustar)}).
 						</Alert>
 					)}
+					{hr.reajuste?.pbu?.analisis && <AnalisisPbuDetalle analisis={hr.reajuste.pbu.analisis} />}
+					{hr.reajuste?.autonomos && <AutonomosReajustadosDetalle autonomos={hr.reajuste.autonomos} />}
 					{hr.reajuste?.deudaAportes && (
 						<Alert severity="info" sx={{ mt: 1.5 }}>
 							Deuda de aportes por remuneraciones superiores al tope del art. 9: {pesos(hr.reajuste.deudaAportes.total)} (11 % de la
