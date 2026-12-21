@@ -428,7 +428,9 @@ const ResponsablesContent = () => (
 				<>
 					<strong>Regla para las causas nuevas</strong>: al repartir <strong>por radicación</strong> o <strong>por fuero</strong>, marcá
 					«Guardar como regla para las causas nuevas». Cada carpeta que entra después sin responsable (sincronización de Mis Causas o alta a
-					mano) recibe el suyo con esa tabla, o «las demás». Nunca cambia una carpeta que ya tiene responsable
+					mano) recibe el suyo con esa tabla, o «las demás». Una carpeta cargada a mano va al responsable de la tabla; quien la cargó sigue
+					como responsable solo si la tabla también se la asigna, o mientras la tabla no tenga a quién dársela. Si al crearla se elige un
+					responsable, manda esa elección. Nunca cambia una carpeta con responsables puestos a mano
 				</>,
 				<>
 					<strong>Responsables por ubicación actual</strong>: «lo que está en Cámara lo sigue X, lo que está en la Corte lo sigue Y». Cuando
