@@ -28,7 +28,7 @@ import {
 import { ArrowRight, Calculator, Chart21, DocumentDownload } from "iconsax-react";
 import type { HaberCajaInput, HaberCajaResultado, SerieMensualHaberCaja } from "services/haberCajaService";
 import { obtenerCatalogoMovilidad } from "services/previsionalService";
-import { AnalisisPbuDetalle, AutonomosReajustadosDetalle } from "./HaberReajustadoDetalle";
+import { AnalisisPbuDetalle, AutonomosReajustadosDetalle, ConfiscatoriedadesDetalle } from "./HaberReajustadoDetalle";
 import type { FalloMovilidad } from "services/previsionalService";
 import {
 	armarReajuste,
@@ -992,6 +992,7 @@ export default function HaberReajustadoPanel({
 							{pesos(hr.reajuste.pbu.sinReajustar)}).
 						</Alert>
 					)}
+					{hr.reajuste && <ConfiscatoriedadesDetalle reajuste={hr.reajuste as any} />}
 					{hr.reajuste?.pbu?.analisis && <AnalisisPbuDetalle analisis={hr.reajuste.pbu.analisis} />}
 					{hr.reajuste?.autonomos && <AutonomosReajustadosDetalle autonomos={hr.reajuste.autonomos} />}
 					{hr.reajuste?.deudaAportes && (

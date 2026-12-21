@@ -1,8 +1,9 @@
 import React from "react";
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { AnalisisPbuDetalle, AutonomosReajustadosDetalle } from "./HaberReajustadoDetalle";
-import { analisisMarinati, autonomos } from "./HaberReajustadoDetalle.fixtures";
+import { AnalisisPbuDetalle, AutonomosReajustadosDetalle, ConfiscatoriedadesDetalle } from "./HaberReajustadoDetalle";
+import { analisisMarinati, autonomos, confiscatoriedades } from "./HaberReajustadoDetalle.fixtures";
+import { parrafosConfiscatoriedades } from "utils/confiscatoriedades";
 
 describe("HaberReajustadoDetalle", () => {
 	it("muestra el cuadro del MOPRE, el porcentaje y el resultado del análisis de la PBU", () => {
@@ -37,6 +38,25 @@ describe("HaberReajustadoDetalle", () => {
 
 	it("sin aportes autónomos no muestra nada", () => {
 		const { container } = render(<AutonomosReajustadosDetalle autonomos={{ R: 0 } as any} />);
+		expect(container).toBeEmptyDOMElement();
+	});
+
+	it("análisis de confiscatoriedades: PBU, haber inicial, haber a la fecha y máximo, en ese orden", () => {
+		const rj = { confiscatoriedades, pbu: { analisis: analisisMarinati } };
+		const p = parrafosConfiscatoriedades(rj);
+		expect(p).toHaveLength(5);
+		expect(p[0]).toMatch(/^La PBU reajustada/);
+		expect(p[2]).toMatch(/^El haber inicial recalculado/);
+		expect(p[3]).toMatch(/^El haber recalculado a Diciembre de 2026/);
+		expect(p[4]).toMatch(/haber mensual máximo/);
+		render(<ConfiscatoriedadesDetalle reajuste={rj} />);
+		expect(screen.getByText("Análisis de confiscatoriedades")).toBeInTheDocument();
+		expect(screen.getByText(/confiscatoriedad por la quita de 53,8%/)).toBeInTheDocument();
+	});
+
+	it("sin confiscatoriedades del motor no muestra el bloque", () => {
+		expect(parrafosConfiscatoriedades({ pbu: { analisis: analisisMarinati } })).toEqual([]);
+		const { container } = render(<ConfiscatoriedadesDetalle reajuste={{}} />);
 		expect(container).toBeEmptyDOMElement();
 	});
 });

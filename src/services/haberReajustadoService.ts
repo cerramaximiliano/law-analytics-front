@@ -115,6 +115,8 @@ export interface HaberReajustadoResultado extends HaberCajaResultado {
 		} | null;
 		/** Detalle del reajuste de los autónomos: Volonté por período, posteriores a 6/1994, moratoria y el promedio ponderado. */
 		autonomos?: AutonomosReajustados | null;
+		/** «Análisis de confiscatoriedades»: haber inicial y a la fecha contra la caja, y el aviso del haber máximo. */
+		confiscatoriedades?: ReajusteMotorPdf["confiscatoriedades"];
 		betancur?: { aplicado: boolean; factor?: number; objetivo?: number };
 	};
 }
