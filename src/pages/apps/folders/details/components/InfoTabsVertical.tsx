@@ -5,6 +5,8 @@ import MainCard from "components/MainCard";
 import iconoAnses from "assets/images/logos/logo_anses_icono.svg";
 import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
 
+const SIN_AGREGAR = { mediacion: false, anses: false, manual: false };
+
 interface InfoTabsVerticalProps {
 	folderData: any;
 	basicDataComponent: ReactNode;
@@ -68,6 +70,8 @@ const InfoTabsVertical = ({
 
 	const handleChange = (_event: SyntheticEvent, newValue: number) => {
 		setValue(newValue);
+		// Salir de una sección descarta lo agregado en «Etapa previa» sin guardar: al volver no se reabre el formulario.
+		if (newValue !== value) setAgregado(SIN_AGREGAR);
 		if (isMobile) {
 			setMobileOpen(false);
 		}
@@ -121,11 +125,8 @@ const InfoTabsVertical = ({
 	// Tab configuration — all brand-aligned, no rainbow
 	// «Etapa previa»: se muestra solo lo que la carpeta tiene (mediación, Mi ANSES); el resto se suma con un botón.
 	// Hoy los trámites administrativos son solo Mi ANSES; otro organismo es un botón más acá.
-	const [agregado, setAgregado] = useState<{ mediacion: boolean; anses: boolean; manual: boolean }>({
-		mediacion: false,
-		anses: false,
-		manual: false,
-	});
+	// Cerrar un formulario recién agregado sin guardar, o irse a otra sección, vuelve al estado inicial (las dos tarjetas).
+	const [agregado, setAgregado] = useState<{ mediacion: boolean; anses: boolean; manual: boolean }>(SIN_AGREGAR);
 	const conMediacion = hasMediationData();
 	const conAnses = !!ansesStatus;
 	const verMediacion = conMediacion || agregado.mediacion;
@@ -251,11 +252,17 @@ const InfoTabsVertical = ({
 					: mediationDataComponent)}
 			{verAnses &&
 				(agregado.anses && !conAnses && isValidElement(ansesComponent)
-					? cloneElement(ansesComponent as ReactElement<any>, { abrirAlMontar: true })
+					? cloneElement(ansesComponent as ReactElement<any>, {
+							abrirAlMontar: true,
+							alCerrarSinGuardar: () => setAgregado((a) => ({ ...a, anses: false })),
+					  })
 					: ansesComponent)}
 			{verManual &&
 				(agregado.manual && !conAnsesManual && isValidElement(ansesManualComponent)
-					? cloneElement(ansesManualComponent as ReactElement<any>, { abrirAlMontar: true })
+					? cloneElement(ansesManualComponent as ReactElement<any>, {
+							abrirAlMontar: true,
+							alCerrarSinGuardar: () => setAgregado((a) => ({ ...a, manual: false })),
+					  })
 					: ansesManualComponent)}
 			{(verMediacion || verAnses || verManual) && hayParaSumar && sumar}
 		</Stack>

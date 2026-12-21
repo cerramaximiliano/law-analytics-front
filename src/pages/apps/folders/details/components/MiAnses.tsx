@@ -1226,11 +1226,14 @@ export function AnsesVincular({
 	pack,
 	onVinculado,
 	abrirAlMontar,
+	alCerrarSinGuardar,
 }: {
 	folderId: string;
 	pack: AnsesPack | null;
 	/** Recién agregado desde «Etapa previa»: abre el formulario sin otro clic (si el pack lo permite). */
 	abrirAlMontar?: boolean;
+	/** Cerrar el formulario sin vincular: «Etapa previa» deshace el agregado. */
+	alCerrarSinGuardar?: () => void;
 	onVinculado: (d: AnsesCarpeta) => void;
 }) {
 	const { borde } = useBorde();
@@ -1245,6 +1248,10 @@ export function AnsesVincular({
 	if (!pack || (!pack.activo && !pack.enVenta)) return null;
 
 	const sinCupo = pack.activo && pack.disponibles < 1;
+	const cerrar = () => {
+		setAbierto(false);
+		alCerrarSinGuardar?.();
+	};
 	const cuilConError = soloDigitos(cuil).length === 11 && !cuilValido(cuil);
 	const listo = cuilValido(cuil) && clave.trim() !== "" && consentimiento;
 
@@ -1307,7 +1314,7 @@ export function AnsesVincular({
 				)}
 			</Stack>
 
-			<Dialog open={abierto} onClose={() => !guardando && setAbierto(false)} maxWidth="xs" fullWidth>
+			<Dialog open={abierto} onClose={() => !guardando && cerrar()} maxWidth="xs" fullWidth>
 				<DialogTitle>Vincular Mi ANSES a esta carpeta</DialogTitle>
 				<DialogContent>
 					<Stack spacing={2} sx={{ mt: 1 }}>
@@ -1347,7 +1354,7 @@ export function AnsesVincular({
 					</Stack>
 				</DialogContent>
 				<DialogActions>
-					<Button onClick={() => setAbierto(false)} disabled={guardando} color="inherit">
+					<Button onClick={cerrar} disabled={guardando} color="inherit">
 						Cancelar
 					</Button>
 					<Button variant="contained" onClick={guardar} disabled={!listo || guardando}>

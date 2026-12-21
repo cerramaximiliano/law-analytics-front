@@ -180,3 +180,12 @@ describe("ANSES cargado a mano", () => {
 		expect(borrarAnsesManual).toHaveBeenCalledWith("f1", "e1");
 	});
 });
+
+describe("AnsesManual: cerrar sin guardar", () => {
+	it("Cancelar en el formulario abierto desde Etapa previa avisa para deshacer el agregado", () => {
+		const alCerrarSinGuardar = vi.fn();
+		render(<AnsesManual folderId="f1" data={VACIO} onCambio={vi.fn()} abrirAlMontar alCerrarSinGuardar={alCerrarSinGuardar} />);
+		fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+		expect(alCerrarSinGuardar).toHaveBeenCalledTimes(1);
+	});
+});

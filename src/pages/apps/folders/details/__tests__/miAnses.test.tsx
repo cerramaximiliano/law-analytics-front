@@ -595,3 +595,13 @@ describe("Campo CUIL", () => {
 		expect(formatearCuil("abc")).toBe("");
 	});
 });
+
+describe("AnsesVincular: cerrar sin vincular", () => {
+	test("Cancelar avisa a Etapa previa para deshacer el agregado", () => {
+		const alCerrarSinGuardar = vi.fn();
+		const pack = { activo: true, enVenta: true, disponibles: 3 } as unknown as AnsesPack;
+		render(<AnsesVincular folderId="f1" pack={pack} abrirAlMontar alCerrarSinGuardar={alCerrarSinGuardar} onVinculado={vi.fn()} />);
+		fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+		expect(alCerrarSinGuardar).toHaveBeenCalledTimes(1);
+	});
+});
