@@ -414,6 +414,7 @@ export function AnsesManual({
 	data,
 	onCambio,
 	abrirAlMontar,
+	alCerrarSinGuardar,
 	soloLectura,
 }: {
 	/** Quien mira no puede editar la carpeta (rol de solo lectura): sin agregar, editar, subir ni eliminar. */
@@ -424,6 +425,8 @@ export function AnsesManual({
 	onCambio: () => void;
 	/** Recién agregado desde «Etapa previa»: abre el formulario de expediente. */
 	abrirAlMontar?: boolean;
+	/** Cerrar el formulario sin guardar: «Etapa previa» deshace el agregado. */
+	alCerrarSinGuardar?: () => void;
 }) {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
@@ -526,7 +529,10 @@ export function AnsesManual({
 					clase={form.clase}
 					tramite={form.tramite}
 					beneficios={data.beneficios}
-					onCerrar={() => setForm(null)}
+					onCerrar={() => {
+						setForm(null);
+						alCerrarSinGuardar?.();
+					}}
 					onGuardado={() => {
 						setForm(null);
 						onCambio();
