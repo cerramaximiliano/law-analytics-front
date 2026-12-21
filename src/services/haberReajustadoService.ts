@@ -1,5 +1,6 @@
 // Cliente del haber reajustado del hub (POST /api/previsional/haber-reajustado/calcular,
 // law-analytics-server/controllers/haberReajustadoController.js): el haber de caja con los parámetros de la sentencia.
+import type { ReajusteMotorPdf } from "components/calculator/HaberCajaPDF";
 import axios from "utils/axios";
 import type { HaberCajaInput, HaberCajaResultado, RangoSerie, SerieMensualHaberCaja } from "services/haberCajaService";
 import type { RetroactivoInput } from "services/previsionalService";
@@ -96,11 +97,24 @@ export type AutonomosPosteriores = "rentas" | "volonte" | "isbic" | "isbicSolo" 
 /** Haber mínimo que multiplica la relación de Volonté: el de la adquisición o el de junio de 1994 por un índice. */
 export type BaseVolonte = "fad" | "isbic" | "isbicAumentos" | "badaro" | "ripte";
 
+export type AutonomosReajustados = NonNullable<ReajusteMotorPdf["autonomos"]>;
+export type AnalisisPbu = NonNullable<NonNullable<ReajusteMotorPdf["pbu"]>["analisis"]>;
+
 export interface HaberReajustadoResultado extends HaberCajaResultado {
 	reajuste?: {
 		topesEstado?: TopeEstado[] | null;
 		deudaAportes?: DeudaAportes | null;
-		pbu?: { criterio: string; sinReajustar: number; reajustada: number; mopreReajustado: number; aplicada: boolean } | null;
+		pbu?: {
+			criterio: string;
+			sinReajustar: number;
+			reajustada: number;
+			mopreReajustado: number;
+			aplicada: boolean;
+			/** Demostración del 15 % como la imprime BlueCorp (cuadro «Reajuste del MOPRE para la PBU» y párrafos). */
+			analisis?: AnalisisPbu | null;
+		} | null;
+		/** Detalle del reajuste de los autónomos: Volonté por período, posteriores a 6/1994, moratoria y el promedio ponderado. */
+		autonomos?: AutonomosReajustados | null;
 		betancur?: { aplicado: boolean; factor?: number; objetivo?: number };
 	};
 }

@@ -6,6 +6,7 @@ import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pdf } from "@react-pdf/renderer";
 import HaberCajaPDF from "components/calculator/HaberCajaPDF";
+import { analisisMarinati, autonomos } from "pages/calculator/previsional/components/HaberReajustadoDetalle.fixtures";
 import { descargarPdfHaberCaja, nombreArchivoHaberCaja } from "./haberCajaPdf";
 import { enqueueSnackbar } from "notistack";
 import { OPCIONES_REAJUSTE_INICIALES, parametrosDelReajuste } from "services/haberReajustadoService";
@@ -114,6 +115,21 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 		expect(con).toContain("Haber reajustado - Caso de prueba");
 		expect(sin).toContain("Haber de caja - Caso de prueba");
 		expect(con.length).toBeGreaterThan(sin.length);
+	});
+
+	it("haber reajustado: suma la página del análisis de la PBU y del detalle de los autónomos reajustados", async () => {
+		const reajuste = { parametros: [{ k: "PBU", v: "Marinati" }], caja: { W: 1, PBU: 1, PC: 1, PAP: 1, haberPuro: 3 } };
+		const sin = await renderToBuffer(<HaberCajaPDF entrada={entrada} resultado={resultado} datos={datos} reajuste={reajuste} />);
+		const con = await renderToBuffer(
+			<HaberCajaPDF
+				entrada={entrada}
+				resultado={{ ...resultado, reajuste: { autonomos, pbu: { analisis: analisisMarinati } } }}
+				datos={datos}
+				reajuste={reajuste}
+			/>,
+		);
+		expect(esPdf(con)).toBe(true);
+		expect((con.match(/\/Type \/Page\b/g) || []).length).toBe((sin.match(/\/Type \/Page\b/g) || []).length + 1);
 	});
 
 	it("parámetros del reajuste: cada tope con su estado, como la carátula de BlueCorp", () => {

@@ -28,6 +28,7 @@ import {
 import { ArrowRight, Calculator, Chart21, DocumentDownload } from "iconsax-react";
 import type { HaberCajaInput, HaberCajaResultado, SerieMensualHaberCaja } from "services/haberCajaService";
 import { obtenerCatalogoMovilidad } from "services/previsionalService";
+import { AnalisisPbuDetalle, AutonomosReajustadosDetalle } from "./HaberReajustadoDetalle";
 import type { FalloMovilidad } from "services/previsionalService";
 import {
 	armarReajuste,
@@ -985,12 +986,14 @@ export default function HaberReajustadoPanel({
 							))}
 						</TableBody>
 					</Table>
-					{hr.reajuste?.pbu && !hr.reajuste.pbu.aplicada && (
+					{hr.reajuste?.pbu && !hr.reajuste.pbu.aplicada && !hr.reajuste.pbu.analisis && (
 						<Alert severity="info" sx={{ mt: 1.5 }}>
 							La PBU no se reajustó: con el criterio elegido la diferencia no alcanza ({pesos(hr.reajuste.pbu.reajustada)} reajustada contra{" "}
 							{pesos(hr.reajuste.pbu.sinReajustar)}).
 						</Alert>
 					)}
+					{hr.reajuste?.pbu?.analisis && <AnalisisPbuDetalle analisis={hr.reajuste.pbu.analisis} />}
+					{hr.reajuste?.autonomos && <AutonomosReajustadosDetalle autonomos={hr.reajuste.autonomos} />}
 					{hr.reajuste?.deudaAportes && (
 						<Alert severity="info" sx={{ mt: 1.5 }}>
 							Deuda de aportes por remuneraciones superiores al tope del art. 9: {pesos(hr.reajuste.deudaAportes.total)} (11 % de la
@@ -1022,6 +1025,21 @@ export default function HaberReajustadoPanel({
 										return f ? (f.tribunal ? `${f.nombre} — ${f.tribunal}` : f.nombre) : null;
 									};
 									try {
+										// el tiraje de la movilidad del haber reajustado va siempre en el PDF: si no se generó, se trae ahora
+										let serieDelPdf = serie;
+										if (!serieDelPdf?.filas?.length) {
+											try {
+												serieDelPdf = await serieMensualHaberReajustado(entrada, armarReajuste(oc));
+												if (serieDelPdf?.filas?.length) setSerie(serieDelPdf);
+											} catch (e: any) {
+												setErrorSerie(
+													`El PDF sale sin la movilidad mensual: ${
+														e?.response?.data?.mensaje || e?.mensaje || e?.message || "no se pudo generar la serie"
+													}`,
+												);
+												serieDelPdf = null;
+											}
+										}
 										await onDescargarPdf(
 											respuesta,
 											parametrosDelReajuste(oc, {
@@ -1043,7 +1061,7 @@ export default function HaberReajustadoPanel({
 												falloMovilidad: nombre(fallosMovilidad, o.falloMovilidad),
 												confiscatoriedad: nombre(catalogo?.confiscatoriedad || [], o.confiscatoriedad),
 											}),
-											serie,
+											serieDelPdf,
 										);
 									} finally {
 										setDescargando(false);
@@ -1090,7 +1108,7 @@ export default function HaberReajustadoPanel({
 							</Typography>
 							<Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
 								El haber reajustado mes a mes, de {mesCorto(serie.desde)} a {mesCorto(serie.hasta)}: es el haber reclamado de cada mes en el
-								retroactivo. Sale como anexo en el PDF del reajustado.
+								retroactivo. Sale siempre como anexo en el PDF del reajustado.
 							</Typography>
 							{(serie.avisos || []).length > 0 && (
 								<Alert severity="info" sx={{ mb: 1 }}>
