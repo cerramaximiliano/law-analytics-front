@@ -3,6 +3,7 @@ import { Document, Image, Page, Text, View, StyleSheet } from "@react-pdf/render
 import logoLawAnalytics from "assets/images/large_logo_transparent.png";
 import type { ValidacionPdf } from "components/calculator/PrevisionalRetroactivoPDF";
 import { MensualidadesArt97, ventanaFechaAFecha } from "utils/haberCajaVentana";
+import { parrafosConfiscatoriedades } from "utils/confiscatoriedades";
 import { MARCA_REGLA_DISTINTA, NOTA_REGLAS, aritmeticaComponentes, valorDeRegla } from "utils/haberCajaAritmetica";
 
 // Planilla del haber de caja (haber inicial de la Ley 24.241 reconstruido desde la constancia de primeros pagos de ANSES).
@@ -175,6 +176,16 @@ export interface HaberCajaResultado {
 	reajuste?: ReajusteMotorPdf | null;
 }
 
+export interface ComparacionConfiscatoriedad {
+	reajustado?: number;
+	caja?: number;
+	quita?: number;
+	mayorPct?: number;
+	proporcion?: number;
+	hayQuita?: boolean;
+	texto?: string | null;
+}
+
 /** `reajuste` de la respuesta del haber reajustado (law-analytics-server/services/haberReajustadoService.js). */
 export interface ReajusteMotorPdf {
 	autonomos?: {
@@ -221,6 +232,12 @@ export interface ReajusteMotorPdf {
 		} | null;
 		ponderado?: { meses: number; R: number; suma: number; tramos: { nombre: string; meses: number; R: number; producto: number }[] } | null;
 		R?: number;
+	} | null;
+	/** «Análisis de confiscatoriedades» de BlueCorp: haber inicial y haber a la fecha contra los de la caja, y el haber máximo. */
+	confiscatoriedades?: {
+		haberInicial?: ComparacionConfiscatoriedad | null;
+		haberALaFecha?: (ComparacionConfiscatoriedad & { mes?: string }) | null;
+		haberMaximo?: { meses?: number; texto?: string | null } | null;
 	} | null;
 	pbu?: {
 		analisis?: {
@@ -407,6 +424,7 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 	const moratoria = (autReaj?.moratoria?.filas || []).length || (autReaj?.moratoria?.tramos || []).length ? autReaj!.moratoria! : null;
 	const ponderado = autReaj?.ponderado && autReaj.ponderado.tramos?.length ? autReaj.ponderado : null;
 	const analisisPbu = reajuste ? r.reajuste?.pbu?.analisis || null : null;
+	const confiscatoriedades = reajuste ? parrafosConfiscatoriedades(r.reajuste) : [];
 	const hayAnexoReajuste = !!(volonte || posteriores || moratoria || analisisPbu);
 	const serieConUnico = filasSerie.some((x) => x.haberBase);
 	const f = entrada.fechas || ({} as HaberCajaEntrada["fechas"]);
@@ -545,6 +563,16 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 								<Text style={s.derecha}>{variacion(b, a)}</Text>
 							</View>
 						))}
+						{confiscatoriedades.length > 0 && (
+							<>
+								<Text style={s.seccion}>Análisis de confiscatoriedades</Text>
+								{confiscatoriedades.map((t, i) => (
+									<Text key={i} style={[s.nota, { marginBottom: 4 }]}>
+										{t}
+									</Text>
+								))}
+							</>
+						)}
 					</>
 				) : null}
 

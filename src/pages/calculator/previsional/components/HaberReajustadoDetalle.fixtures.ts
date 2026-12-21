@@ -54,3 +54,20 @@ export const autonomos: any = {
 		],
 	},
 };
+
+// Análisis de confiscatoriedades (Ringlestain V04 con el motor 2be4486), con un aviso de haber máximo agregado para la prueba
+export const confiscatoriedades: any = {
+	haberInicial: {
+		texto:
+			"El haber inicial recalculado (21.956,94), reajustando las rentas de autonomos, es un 32,8 % mayor que el calculado con los algoritmos de la caja (16.527,71) , representa una quita de 5.429,23 pesos y una confiscatoriedad por la quita de 24,7%.",
+	},
+	haberALaFecha: {
+		mes: "2026-12",
+		texto:
+			"El haber recalculado a Diciembre de 2026 (1.229.999,04), reajustando el haber inicial y la movilidad, con los parámetros indicados precedentemente, es un 116,6 % mayor que el calculado con los algoritmos de la caja (567.852,06) , representa una quita de 662.146,98 pesos y una confiscatoriedad por la quita de 53,8%.",
+	},
+	haberMaximo: {
+		meses: 1,
+		texto: "Tenga presente que en el período de Febrero de 2024 el haber reajustado supera el haber mensual máximo.",
+	},
+};

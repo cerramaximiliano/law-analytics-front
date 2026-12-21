@@ -18,6 +18,8 @@ import {
 } from "@mui/material";
 import { ArrowDown2 } from "iconsax-react";
 import type { AnalisisPbu, AutonomosReajustados } from "services/haberReajustadoService";
+import type { ReajusteMotorPdf } from "components/calculator/HaberCajaPDF";
+import { parrafosConfiscatoriedades } from "utils/confiscatoriedades";
 
 const num = (n: number | null | undefined, dec = 2) =>
 	typeof n === "number" && isFinite(n) ? n.toLocaleString("es-AR", { minimumFractionDigits: dec, maximumFractionDigits: dec }) : "-";
@@ -223,5 +225,21 @@ export const AutonomosReajustadosDetalle = ({ autonomos }: { autonomos: Autonomo
 				</Box>
 			)}
 		</Seccion>
+	);
+};
+
+/** «Análisis de confiscatoriedades», como la hoja de resultados de BlueCorp: va abierto, debajo de la tabla del reajuste. */
+export const ConfiscatoriedadesDetalle = ({ reajuste }: { reajuste: ReajusteMotorPdf }) => {
+	const parrafos = parrafosConfiscatoriedades(reajuste);
+	if (!parrafos.length) return null;
+	return (
+		<Box sx={{ mt: 2 }} data-testid="confiscatoriedades">
+			<Typography variant="subtitle2">Análisis de confiscatoriedades</Typography>
+			{parrafos.map((t, i) => (
+				<Typography key={i} variant="body2" sx={{ mt: 0.75 }} color={/haber mensual máximo/.test(t) ? "warning.main" : undefined}>
+					{t}
+				</Typography>
+			))}
+		</Box>
 	);
 };
