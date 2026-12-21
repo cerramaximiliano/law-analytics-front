@@ -650,7 +650,8 @@ const EtapaPreviaContent = () => (
 			<Punto titulo="Todo al crear la carpeta">
 				«Nueva carpeta» → «Carga manual» termina con el paso «Etapa previa», con las mismas opciones que esta sección: mediación,
 				seguimiento de Mi ANSES (con el Pack Previsional) y ANSES carga manual. Cada una abre sus campos, y en un equipo también se elige el
-				responsable. Todo es opcional y queda en esta misma sección.
+				responsable. Si no se elige, queda quien la crea; con una regla de reparto para las causas nuevas (Equipos), va al responsable de
+				esa regla. Todo es opcional y queda en esta misma sección.
 			</Punto>
 			<Punto titulo="Filtrar por esos datos">
 				Si trabajás causas previsionales, en Mis Carpetas → Filtros tenés «Tipo de proceso», «Ley aplicable» y «Referente». Podés elegir
