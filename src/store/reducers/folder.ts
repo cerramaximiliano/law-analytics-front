@@ -305,7 +305,7 @@ export const getFoldersByUserId =
 			dispatch({ type: SET_FOLDER_LOADING });
 			// Campos optimizados para listas y vistas resumidas, incluyendo campos de verificación y timestamps
 			const fields =
-				"_id,folderName,status,materia,orderStatus,initialDateFolder,finalDateFolder,folderJuris,folderFuero,description,customerName,pjn,mev,eje,scba,pjsalta,pjcatamarca,pjmendoza,mevCredentialStatus,causaCredentialCovered,causaAccessCutoffAt,source,previousSyncSource,listRemoved,listRemovedSource,pjnNotFound,causaIsPrivate,causaPrivateDetectedAt,causaVerified,causaIsValid,causaAssociationStatus,causaAssociationError,searchTerm,tooManyResults,searchTotalResults,causaUpdateEnabled,judFolder,createdAt,updatedAt,lastMovementDate,lastMovementSeenAt,ultimaActividadLetrado,seguimiento,estados,datosCaso";
+				"_id,folderName,status,materia,orderStatus,initialDateFolder,finalDateFolder,folderJuris,folderFuero,description,customerName,pjn,mev,eje,scba,pjsalta,pjcatamarca,pjmendoza,mevCredentialStatus,causaCredentialCovered,causaAccessCutoffAt,source,previousSyncSource,listRemoved,listRemovedSource,pjnNotFound,causaIsPrivate,causaPrivateDetectedAt,causaVerified,causaIsValid,causaAssociationStatus,causaAssociationError,searchTerm,tooManyResults,searchTotalResults,causaUpdateEnabled,judFolder,createdAt,updatedAt,lastMovementDate,lastMovementSeenAt," + ACTIVIDAD_PROPIA_EN_LISTADO + ",seguimiento,estados,datosCaso";
 			const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/api/folders/user/${userId}`, {
 				params: { fields },
 			});
@@ -332,6 +332,17 @@ export const getFoldersByUserId =
  * Hasta el 21/12/2026 cada entrada a «Mis carpetas» en un equipo vaciaba la tabla y esperaba la respuesta
  * completa (1 MB y 1 a 3 s con 440 carpetas): se notaba al volver de una carpeta o de otra pestaña.
  */
+/**
+ * Del resumen de escritos propios (`ultimaActividadLetrado`) el listado lee solo estos subcampos: la columna
+ * «Último escrito PJN» y su filtro. El desglose por tipo y los identificadores eran dos tercios del campo
+ * (unos 215 KB en un estudio de 440 carpetas) y solo los usa el detalle, que pide la carpeta completa.
+ * `judFolder` se sigue pidiendo entero a propósito: «Editar carpeta» reenvía la fila al servidor y este
+ * reemplaza `judFolder` completo, así que un `judFolder` recortado borraría datos al guardar.
+ */
+export const ACTIVIDAD_PROPIA_EN_LISTADO = ["fecha", "tipo", "titulo", "estado", "pendientes", "ultimoSinConfirmar"]
+	.map((k) => `ultimaActividadLetrado.${k}`)
+	.join(",");
+
 export const tieneListadoDeEquipo = (
 	folderState: { lastFetchedGroupId?: string; folders?: unknown[] } | undefined,
 	groupId?: string | null,
@@ -346,7 +357,7 @@ export const getFoldersByGroupId =
 			if (opts.conLoader || !tieneListadoDeEquipo(getState?.()?.folder, groupId)) dispatch({ type: SET_FOLDER_LOADING });
 			// Campos optimizados para listas y vistas resumidas, incluyendo campos de verificación
 			const fields =
-				"_id,folderName,status,materia,orderStatus,initialDateFolder,finalDateFolder,folderJuris,folderFuero,description,customerName,pjn,mev,eje,scba,pjsalta,pjcatamarca,pjmendoza,mevCredentialStatus,causaCredentialCovered,causaAccessCutoffAt,source,listRemoved,listRemovedSource,pjnNotFound,causaIsPrivate,causaPrivateDetectedAt,causaVerified,causaIsValid,causaAssociationStatus,causaAssociationError,searchTerm,tooManyResults,searchTotalResults,causaUpdateEnabled,judFolder,lastMovementDate,lastMovementSeenAt,ultimaActividadLetrado,responsables,notificationPolicy,createdBy,seguimiento,estados,datosCaso";
+				"_id,folderName,status,materia,orderStatus,initialDateFolder,finalDateFolder,folderJuris,folderFuero,description,customerName,pjn,mev,eje,scba,pjsalta,pjcatamarca,pjmendoza,mevCredentialStatus,causaCredentialCovered,causaAccessCutoffAt,source,listRemoved,listRemovedSource,pjnNotFound,causaIsPrivate,causaPrivateDetectedAt,causaVerified,causaIsValid,causaAssociationStatus,causaAssociationError,searchTerm,tooManyResults,searchTotalResults,causaUpdateEnabled,judFolder,lastMovementDate,lastMovementSeenAt," + ACTIVIDAD_PROPIA_EN_LISTADO + ",responsables,notificationPolicy,createdBy,seguimiento,estados,datosCaso";
 			const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/api/folders/group/${groupId}`, {
 				params: { fields },
 			});
