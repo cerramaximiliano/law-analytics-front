@@ -63,6 +63,10 @@ const CreationEditingContent = () => {
 				<Stack spacing={1.5}>
 					<Box display="flex" alignItems="center">
 						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
+						<Typography>Para ver el detalle de un contacto, hacé clic en su nombre en la lista (o en el botón "Ver")</Typography>
+					</Box>
+					<Box display="flex" alignItems="center">
+						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
 						<Typography>Localiza el contacto en la lista y haz clic en el ícono de edición</Typography>
 					</Box>
 					<Box display="flex" alignItems="center">
