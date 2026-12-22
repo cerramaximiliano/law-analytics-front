@@ -97,7 +97,7 @@ import {
 import HaberCajaResultado, { HaberCajaEnEdicion } from "./HaberCajaResultado";
 import useSubscription from "hooks/useSubscription";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
-import { ADDON_PACK_PREVISIONAL, esFaltaDePack } from "utils/previsionalPack";
+import { ADDON_PACK_PREVISIONAL, MENSAJE_PACK, esFaltaDePack } from "utils/previsionalPack";
 import { fechaCalculo } from "utils/calculatorDate";
 
 // assets
@@ -1530,7 +1530,7 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 					setFaltaPack(false);
 				}}
 				addon={faltaPack ? ADDON_PACK_PREVISIONAL : undefined}
-				message="Para calcular el haber de caja necesitás un plan Estándar, Pro o Premium."
+				message={faltaPack ? MENSAJE_PACK : "Para calcular el haber de caja necesitás un plan Estándar, Pro o Premium."}
 				featureInfo={{ feature: "Haber de caja", plan: subscription?.plan || "free", availableIn: ["standard", "pro", "premium"] }}
 				upgradeRequired={true}
 			/>
