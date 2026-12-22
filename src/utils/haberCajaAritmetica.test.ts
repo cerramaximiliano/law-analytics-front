@@ -54,6 +54,12 @@ describe("aritmeticaComponentes", () => {
 		expect(pc.cierra).toBe(true);
 	});
 
+	it("con el tope del art. 26 eliminado (haber reajustado) dice que lo supera y no se aplica", () => {
+		const [, pc] = aritmeticaComponentes({ ...base, topePC: 500, topeAplicado: false });
+		expect(pc.pasos.join(" | ")).toContain("Supera el tope del art. 26 (500,00): no se aplica (tope eliminado)");
+		expect(pc.pasos.join(" | ")).not.toContain("No supera");
+	});
+
 	it("aplica el tope del art. 26 y la movilidad hasta el mes de la valuación", () => {
 		const r = { ...base, topePC: 500, topeAplicado: true, factorMovilidad: 1.1, mesValuacion: "2005-09", PC: 550, PAP: 187 };
 		const [pbu, pc, pap] = aritmeticaComponentes(r);
