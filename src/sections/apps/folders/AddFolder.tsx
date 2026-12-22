@@ -33,7 +33,13 @@ import JudicialPowerSelection from "./step-components/judicialPowerSelection";
 import PrevisionalStep from "./step-components/previsionalStep";
 import { dispatch, useSelector } from "store";
 import { addFolder, updateFolderById, updateFolderResponsables } from "store/reducers/folder";
-import { errorAltaPrevisional, esCuentaPrevisional, esMateriaPrevisional, payloadAltaPrevisional } from "utils/datosCaso";
+import {
+	completarBasicosDeCarpeta,
+	errorAltaPrevisional,
+	esCuentaPrevisional,
+	esMateriaPrevisional,
+	payloadAltaPrevisional,
+} from "utils/datosCaso";
 import { errorMiAnsesAlta, payloadMediacion, soloDigitos } from "utils/etapaPreviaAlta";
 import { vincularAnses } from "api/anses";
 import { fetchPjnSiteStatus } from "store/reducers/pjnSiteStatus";
@@ -273,9 +279,10 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 
 	const manualStepOneSchema = Yup.object().shape({
 		folderName: Yup.string().max(255).required("La carátula es requerida"),
-		materia: Yup.string().max(255).required("La materia es requerida"),
-		orderStatus: Yup.string().required("La parte es requerida"),
-		status: Yup.string().required("El estado es requerido"),
+		// Solo la carátula es obligatoria (22/12/2026): lo vacío se completa al guardar, ver completarBasicosDeCarpeta.
+		materia: Yup.string().max(255).nullable(),
+		orderStatus: Yup.string().nullable(),
+		status: Yup.string().nullable(),
 		description: Yup.string().max(500),
 	});
 
@@ -301,15 +308,15 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 	const [initialValues, setInitialValues] = useState(getInitialValues(folder, !folder ? initialFormValues : undefined));
 	const [values, setValues] = useState<any>(initialValues);
 	const [isLoadingData, setIsLoadingData] = useState(!isCreating && !folder); // Loading solo cuando editamos y no hay datos
-	const stepsEditing = ["Datos requeridos", "Datos opcionales"];
+	const stepsEditing = ["Datos básicos", "Datos opcionales"];
 	// Paso «Etapa previa» en el alta manual (17/12/2026): las mismas opciones que la sección de Información General
 	// (mediación y etapa administrativa), así que va en todo alta manual. En una cuenta previsional, o con una materia
 	// previsional, «ANSES carga manual» viene elegida.
 	const conPrevisional = isCreating && values.entryMethod !== "automatic";
 	const sugerirAnses = esCuentaPrevisional(carpetasDeLaCuenta) || esMateriaPrevisional(values.materia);
 	const stepsCreatingManual = conPrevisional
-		? ["Método de ingreso", "Datos requeridos", "Datos opcionales", "Etapa previa"]
-		: ["Método de ingreso", "Datos requeridos", "Datos opcionales"];
+		? ["Método de ingreso", "Datos básicos", "Datos opcionales", "Etapa previa"]
+		: ["Método de ingreso", "Datos básicos", "Datos opcionales"];
 	const stepsCreatingAutomatic = ["Método de ingreso", "Selección poder judicial", "Importar datos", "Completar datos"];
 
 	// Determinamos los pasos según el modo y el método de entrada
@@ -494,7 +501,9 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 		setActiveStep((prevStep) => prevStep - 1);
 	};
 
-	async function _submitForm(values: any, actions: any, mode: string | undefined) {
+	async function _submitForm(valoresDelFormulario: any, actions: any, mode: string | undefined) {
+		// Estado, parte y materia vacíos se guardan con su valor por defecto (el hub los exige).
+		const values = completarBasicosDeCarpeta(valoresDelFormulario);
 		// En modo equipo, usar el userId del owner del grupo
 		const userId = getUserIdForResource();
 		const groupId = getTeamIdForResource();

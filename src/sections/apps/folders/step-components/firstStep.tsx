@@ -72,14 +72,14 @@ const FirstStep = () => {
 								lineHeight: 1,
 							}}
 						>
-							Datos requeridos
+							Datos básicos
 						</Typography>
 					</Box>
 					<Typography sx={{ fontSize: "1rem", fontWeight: 600, letterSpacing: "-0.015em", color: "text.primary" }}>
 						Información de la carpeta
 					</Typography>
 					<Typography sx={{ fontSize: "0.82rem", color: "text.secondary", lineHeight: 1.5, textWrap: "pretty" }}>
-						Cargá la carátula y el estado básico. Después podés completar más detalles.
+						Solo la carátula es obligatoria. El resto lo podés completar ahora o más adelante.
 					</Typography>
 				</Stack>
 
@@ -104,7 +104,7 @@ const FirstStep = () => {
 							<InputLabel htmlFor="customer-orderStatus" sx={labelSx}>
 								Parte
 							</InputLabel>
-							<SelectField required label="Seleccioná una parte" data={data.parte} name="orderStatus" style={{ maxHeight: "39.91px" }} />
+							<SelectField label="Seleccioná una parte" data={data.parte} name="orderStatus" style={{ maxHeight: "39.91px" }} />
 						</Stack>
 					</Grid>
 
@@ -131,7 +131,15 @@ const FirstStep = () => {
 							<InputLabel htmlFor="description" sx={labelSx}>
 								Descripción
 							</InputLabel>
-							<InputField fullWidth sx={textareaSx} id="description" multiline rows={2} placeholder="Notas, contexto o referencias internas." name="description" />
+							<InputField
+								fullWidth
+								sx={textareaSx}
+								id="description"
+								multiline
+								rows={2}
+								placeholder="Notas, contexto o referencias internas."
+								name="description"
+							/>
 						</Stack>
 					</Grid>
 				</Grid>
