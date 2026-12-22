@@ -79,8 +79,8 @@ const CreationContent = () => {
 				</Stack>
 			</Paper>
 			<Typography paragraph>
-				Al crear una nueva carpeta, asegúrate de incluir toda la información relevante como jurisdicción, materia, parte representada y
-				fechas importantes para facilitar su seguimiento posterior.
+				Para crear una carpeta manual solo hace falta la carátula. La parte, el estado y la materia son opcionales: si los dejás vacíos, la
+				carpeta se guarda con estado «Nueva» y parte y materia «Sin definir», y los podés completar después desde la carpeta.
 			</Typography>
 		</Stack>
 	);

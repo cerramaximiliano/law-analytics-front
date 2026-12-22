@@ -160,3 +160,16 @@ export const errorAltaPrevisional = (p?: AltaPrevisional | null): { campo: strin
 	}
 	return null;
 };
+
+// ── Datos básicos del alta manual (22/12/2026) ────────────────────────────────────────────────────────────────
+// En «Nueva carpeta» solo la carátula es obligatoria. Lo que queda vacío se guarda con los mismos valores que
+// usan las carpetas sincronizadas: estado «Nueva», parte y materia «Sin definir».
+export const BASICOS_POR_DEFECTO = { status: "Nueva", orderStatus: "Sin definir", materia: "Sin definir" } as const;
+
+export const completarBasicosDeCarpeta = <T extends Record<string, any>>(values: T): T => {
+	const out: Record<string, any> = { ...values };
+	for (const [campo, valor] of Object.entries(BASICOS_POR_DEFECTO)) {
+		if (typeof out[campo] !== "string" || !out[campo].trim()) out[campo] = valor;
+	}
+	return out as T;
+};

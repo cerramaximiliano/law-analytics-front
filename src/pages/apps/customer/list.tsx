@@ -81,7 +81,7 @@ import {
 	Profile2User,
 	More,
 } from "iconsax-react";
-import { Menu, MenuItem, ListItemIcon, ListItemText } from "@mui/material";
+import { Link, Menu, MenuItem, ListItemIcon, ListItemText } from "@mui/material";
 
 // types
 import { dispatch, useSelector } from "store";
@@ -1227,7 +1227,18 @@ const CustomerListPage = () => {
 					return (
 						<Stack direction="row" spacing={1.5} alignItems="center">
 							<Stack spacing={0}>
-								<Typography variant="subtitle1">{nombreParaLista(original)}</Typography>
+								<Link
+									component="button"
+									type="button"
+									variant="subtitle1"
+									underline="hover"
+									color="text.primary"
+									title="Ver el contacto"
+									sx={{ textAlign: "left", "&:hover": { color: "primary.main" } }}
+									onClick={(e: MouseEvent<HTMLButtonElement>) => handleRowAction(e, () => handleToggleExpanded(row.id))}
+								>
+									{nombreParaLista(original)}
+								</Link>
 								<Typography color="text.secondary">{original.email || ""}</Typography>
 							</Stack>
 						</Stack>
