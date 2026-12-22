@@ -81,6 +81,7 @@ const VALID_CODE_IDS = [
 	"TD",
 	"TL",
 	"UP",
+	"XU",
 ];
 
 interface Props {

@@ -387,6 +387,7 @@ const ModalNotifications: React.FC<ModalNotificationsProps> = ({
 													"TC",
 													"TL",
 													"UP",
+													"XU",
 													"EE",
 													"CX",
 													"RR",

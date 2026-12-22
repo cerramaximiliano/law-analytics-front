@@ -164,6 +164,7 @@ const VALID_CODE_IDS = [
 	"TD",
 	"TL",
 	"UP",
+	"XU",
 ];
 
 const GROUP_LABELS: Record<string, string> = {
