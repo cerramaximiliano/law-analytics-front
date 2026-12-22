@@ -95,7 +95,8 @@ export function aritmeticaComponentes(r: HaberCajaResultado): AritmeticaComponen
 		if (r.topeAplicado) {
 			pasosPC.push(`Supera el tope del art. 26 (${nro(r.topePC)}): se toma el tope`);
 			basePC = r.topePC;
-		} else pasosPC.push(`No supera el tope del art. 26 (${nro(r.topePC)})`);
+		} else if (basePC > r.topePC + 0.005) pasosPC.push(`Supera el tope del art. 26 (${nro(r.topePC)}): no se aplica (tope eliminado)`);
+		else pasosPC.push(`No supera el tope del art. 26 (${nro(r.topePC)})`);
 	}
 	pasosPC.push(...f.pasos);
 	const cierraPC = cerca(basePC * f.factor, r.PC);

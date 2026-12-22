@@ -16,7 +16,7 @@ import { MARCA_REGLA_DISTINTA, NOTA_REGLAS, aritmeticaComponentes, valorDeRegla 
 // Entrada y salida son las de `calcularHaberCaja` (law-analytics-server/services/haberCajaService.js).
 
 type AMD = { a?: number; m?: number; d?: number };
-type Tramo = { antes?: AMD; despues?: AMD };
+type Tramo = { antes?: AMD | number; despues?: AMD | number };
 
 export interface HaberCajaEntrada {
 	prestacion?: string;
@@ -320,7 +320,11 @@ const importe = (n: number | null | undefined, dec = 2) =>
 		: new Intl.NumberFormat("es-AR", { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(n);
 const fecha = (f?: string | null) => (f && /^\d{4}-\d{2}-\d{2}/.test(f) ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : f || "-");
 const mes = (p?: string | null) => (p && /^\d{4}-\d{2}/.test(p) ? `${p.slice(5, 7)}/${p.slice(0, 4)}` : p || "-");
-const amd = (t?: AMD) => (t && (t.a || t.m || t.d) ? `${t.a || 0} a ${t.m || 0} m ${t.d || 0} d` : "-");
+// el motor acepta los servicios en { a, m, d } o en meses (número): los dos se imprimen como años, meses y días
+const amd = (t?: AMD | number) => {
+	if (typeof t === "number") return t > 0 ? `${Math.floor(Math.round(t) / 12)} a ${Math.round(t) % 12} m 0 d` : "-";
+	return t && (t.a || t.m || t.d) ? `${t.a || 0} a ${t.m || 0} m ${t.d || 0} d` : "-";
+};
 const mesesEntre = (desde: string, hasta: string) =>
 	(Number(hasta.slice(0, 4)) - Number(desde.slice(0, 4))) * 12 + Number(hasta.slice(5, 7)) - Number(desde.slice(5, 7)) + 1;
 const difPct = (motor: number, impreso?: number) =>
