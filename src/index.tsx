@@ -38,6 +38,7 @@ import axios from "axios";
 import { installGsiDeferral } from "utils/gsiDeferral";
 import { installApiMetrics, installGlobalErrorHandlers, reportFrontendError, reportVital } from "utils/productAnalytics";
 import { preloadCriticalRoutes } from "./utils/lazyRetry";
+import { precargarListadoDeEquipo } from "store/reducers/folder";
 
 const container = document.getElementById("root");
 const root = createRoot(container!);
@@ -48,6 +49,9 @@ const root = createRoot(container!);
 installGsiDeferral();
 installApiMetrics(axios);
 installGlobalErrorHandlers();
+
+// «Mis carpetas» con equipo activo: el listado se pide ya, en paralelo con la sesión (ver folderPrecarga.ts).
+precargarListadoDeEquipo();
 
 // Precargar rutas críticas en segundo plano
 preloadCriticalRoutes();
