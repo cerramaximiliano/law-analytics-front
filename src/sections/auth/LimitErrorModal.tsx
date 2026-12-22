@@ -14,6 +14,7 @@ import {
 	DialogTitle,
 	Divider,
 	Grid,
+	Link,
 	Stack,
 	Typography,
 } from "@mui/material";
@@ -28,6 +29,7 @@ import ApiService, { type ExtraFoldersStatus, Plan } from "store/reducers/ApiSer
 import { useTeam } from "contexts/TeamContext";
 import ExtraFoldersManager, { extraFoldersSubtitle, isExtraFoldersVisible } from "sections/addons/ExtraFoldersManager";
 import { ADDON_PACK_PREVISIONAL, MENSAJE_PACK, RUTA_PACK } from "utils/previsionalPack";
+import { getPackCompra, getPrevisionalPack } from "api/anses";
 
 // ============================== TOKENS ============================== //
 const BRAND_BLUE = "#3A7BFF";
@@ -85,6 +87,23 @@ const PackPrevisionalModal: React.FC<{ open: boolean; onClose: () => void; messa
 	const navigate = useNavigate();
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
+	// ¿Se puede contratar? Con la venta abierta, o con la venta cerrada para administradores y cuentas de prueba.
+	// Si no, el aviso dice que estará disponible pronto y ofrece escribir a soporte (no lleva a una página sin el pack).
+	// null = consultando; ante un error se muestra el botón, como antes.
+	const [contratable, setContratable] = useState<boolean | null>(null);
+	useEffect(() => {
+		if (!open) return;
+		let vivo = true;
+		setContratable(null);
+		Promise.all([getPrevisionalPack().catch(() => undefined), getPackCompra().catch(() => undefined)]).then(([p, c]) => {
+			if (!vivo) return;
+			if (p === undefined && c === undefined) setContratable(true);
+			else setContratable(!!p?.enVenta || !!c?.purchaseBypass);
+		});
+		return () => {
+			vivo = false;
+		};
+	}, [open]);
 	return (
 		<Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth sx={{ "& .MuiDialog-paper": { borderRadius: 2 } }}>
 			<DialogTitle sx={{ p: 3, borderBottom: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.18 : 0.1)}` }}>
@@ -99,23 +118,34 @@ const PackPrevisionalModal: React.FC<{ open: boolean; onClose: () => void; messa
 					El pack suma al plan Estándar, Pro o Premium el haber de caja, el haber reajustado, el retroactivo y la vinculación con Mi ANSES
 					de tus clientes. Cada bloque incluye un cupo de clientes, de casos calculados por mes y de cálculos guardados más.
 				</Typography>
+				{contratable === false && (
+					<Alert severity="info" sx={{ mt: 2 }}>
+						El Pack Previsional estará disponible pronto. Si te interesa, escribinos a{" "}
+						<Link href="mailto:soporte@lawanalytics.app?subject=Pack%20Previsional" underline="always">
+							soporte@lawanalytics.app
+						</Link>
+						.
+					</Alert>
+				)}
 			</DialogContent>
 			<Divider />
 			<DialogActions sx={{ p: 2.5 }}>
 				<Button onClick={onClose} sx={{ color: "text.secondary", textTransform: "none" }}>
 					Cerrar
 				</Button>
-				<Button
-					variant="contained"
-					endIcon={<ArrowRight size={16} />}
-					sx={{ textTransform: "none" }}
-					onClick={() => {
-						onClose();
-						navigate(RUTA_PACK);
-					}}
-				>
-					Ver el Pack Previsional
-				</Button>
+				{contratable === true && (
+					<Button
+						variant="contained"
+						endIcon={<ArrowRight size={16} />}
+						sx={{ textTransform: "none" }}
+						onClick={() => {
+							onClose();
+							navigate(RUTA_PACK);
+						}}
+					>
+						Ver el Pack Previsional
+					</Button>
+				)}
 			</DialogActions>
 		</Dialog>
 	);

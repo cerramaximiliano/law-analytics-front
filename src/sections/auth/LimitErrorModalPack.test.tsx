@@ -15,6 +15,9 @@ vi.mock("store/reducers/ApiService", () => ({
 }));
 vi.mock("store/reducers/auth", () => ({ fetchCurrentSubscription: vi.fn(() => ({ type: "refresh" })) }));
 vi.mock("store/reducers/snackbar", () => ({ openSnackbar: vi.fn((p) => ({ type: "snackbar", payload: p })) }));
+const mockPack = vi.fn();
+const mockCompra = vi.fn();
+vi.mock("api/anses", () => ({ getPrevisionalPack: (...a: any[]) => mockPack(...a), getPackCompra: (...a: any[]) => mockCompra(...a) }));
 vi.mock("components/cards/PlanCard", () => ({ default: ({ plan }: any) => <div data-testid="plan-card">{plan.planId}</div> }));
 
 // eslint-disable-next-line import/first
@@ -25,10 +28,23 @@ import { esFaltaDePack, RUTA_PACK } from "utils/previsionalPack";
 beforeEach(() => {
 	vi.clearAllMocks();
 	mockPlans.mockResolvedValue({ success: true, data: [{ planId: "standard" }] });
+	mockPack.mockResolvedValue({ activo: false, enVenta: true });
+	mockCompra.mockResolvedValue({ purchaseBypass: null });
 });
 
+const aviso = () =>
+	render(
+		<LimitErrorModal
+			open
+			onClose={vi.fn()}
+			message="Esta función es parte del Pack Previsional"
+			addon="previsional_pack"
+			upgradeRequired
+		/>,
+	);
+
 describe("aviso del Pack Previsional", () => {
-	it("ofrece el pack y lleva a la suscripción, sin listar planes", () => {
+	it("ofrece el pack y lleva a la suscripción, sin listar planes", async () => {
 		const onClose = vi.fn();
 		render(
 			<LimitErrorModal
@@ -42,9 +58,34 @@ describe("aviso del Pack Previsional", () => {
 		expect(screen.getByText("Pack Previsional")).toBeTruthy();
 		expect(screen.queryByTestId("plan-card")).toBeNull();
 		expect(mockPlans).not.toHaveBeenCalled();
-		fireEvent.click(screen.getByText("Ver el Pack Previsional"));
+		fireEvent.click(await screen.findByText("Ver el Pack Previsional"));
 		expect(onClose).toHaveBeenCalled();
 		expect(navigate).toHaveBeenCalledWith(RUTA_PACK);
+	});
+
+	it("con la venta cerrada: estará disponible pronto, con el contacto de soporte y sin el botón", async () => {
+		mockPack.mockResolvedValue({ activo: false, enVenta: false });
+		aviso();
+		expect(await screen.findByText(/estará disponible pronto/)).toBeTruthy();
+		expect(screen.getByText("soporte@lawanalytics.app").closest("a")?.getAttribute("href")).toBe(
+			"mailto:soporte@lawanalytics.app?subject=Pack%20Previsional",
+		);
+		expect(screen.queryByText("Ver el Pack Previsional")).toBeNull();
+	});
+
+	it("con la venta cerrada, un administrador o una cuenta de prueba sí puede contratarlo", async () => {
+		mockPack.mockResolvedValue({ activo: false, enVenta: false });
+		mockCompra.mockResolvedValue({ purchaseBypass: { reason: "admin" } });
+		aviso();
+		expect(await screen.findByText("Ver el Pack Previsional")).toBeTruthy();
+		expect(screen.queryByText(/estará disponible pronto/)).toBeNull();
+	});
+
+	it("si no se puede consultar el estado, muestra el botón como antes", async () => {
+		mockPack.mockRejectedValue(new Error("red"));
+		mockCompra.mockRejectedValue(new Error("red"));
+		aviso();
+		expect(await screen.findByText("Ver el Pack Previsional")).toBeTruthy();
 	});
 
 	it("sin addon sigue mostrando los planes", async () => {
