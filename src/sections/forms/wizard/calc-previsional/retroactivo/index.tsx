@@ -35,7 +35,7 @@ import FifthForm from "./fifth";
 import ResultadoCalculo, { CalculoEnEdicion } from "./components/ResultadoCalculo";
 import useSubscription from "hooks/useSubscription";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
-import { ADDON_PACK_PREVISIONAL, esFaltaDePack } from "utils/previsionalPack";
+import { ADDON_PACK_PREVISIONAL, MENSAJE_PACK, esFaltaDePack } from "utils/previsionalPack";
 
 // Feature paga (PlanConfig): el hub responde 403 con upgradeRequired si el plan no la tiene
 const FEATURE = "calculoPrevisional";
@@ -253,7 +253,7 @@ const PrevisionalRetroactivoWizard = ({
 					setFaltaPack(false);
 				}}
 				addon={faltaPack ? ADDON_PACK_PREVISIONAL : undefined}
-				message="Para calcular retroactivos previsionales necesitás un plan Estándar, Pro o Premium."
+				message={faltaPack ? MENSAJE_PACK : "Para calcular retroactivos previsionales necesitás un plan Estándar, Pro o Premium."}
 				featureInfo={{
 					feature: "Retroactivo previsional",
 					plan: subscription?.plan || "free",
