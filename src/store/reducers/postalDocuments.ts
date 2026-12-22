@@ -3,6 +3,7 @@ import axios from "axios";
 import { AxiosError } from "axios";
 import { PdfTemplate, PostalDocumentType } from "types/postal-document";
 import { activeTeamIdOf, teamHeadersOf } from "./teamScope";
+import { TemplateFieldProblem } from "utils/templateFieldProblems";
 
 const BASE_URL = `${import.meta.env.VITE_BASE_URL || ""}/api/postal-documents`;
 
@@ -108,13 +109,27 @@ export const getPdfTemplate = (slug: string) => async (_dispatch: Dispatch) => {
 	}
 };
 
+// Problemas de los valores cargados frente al modelo (no genera ni guarda nada).
+// Si la consulta falla devuelve null: el formulario no marca nada y el hub valida al generar.
+export const validateTemplateFormData = async (slug: string, formData: Record<string, string>): Promise<TemplateFieldProblem[] | null> => {
+	try {
+		const res = await axios.post(`${BASE_URL}/templates/${slug}/validate`, { formData });
+		return Array.isArray(res.data?.problems) ? res.data.problems : [];
+	} catch {
+		return null;
+	}
+};
+
 // Vista previa (PDF) de un escrito .docx vinculado a un formulario (entrada de `generates`).
 export const previewGeneratedEscrito = (slug: string, genSlug: string) => async (_dispatch: Dispatch) => {
 	try {
 		const res = await axios.get(`${BASE_URL}/templates/${slug}/generates/${genSlug}/preview`);
 		return { success: true, url: res.data.url as string, name: res.data.name as string };
 	} catch (error: unknown) {
-		const msg = error instanceof AxiosError ? error.response?.data?.message || "Error al obtener la vista previa" : "Error al obtener la vista previa";
+		const msg =
+			error instanceof AxiosError
+				? error.response?.data?.message || "Error al obtener la vista previa"
+				: "Error al obtener la vista previa";
 		return { success: false, error: msg };
 	}
 };
@@ -129,7 +144,8 @@ export const parseDocxTemplate = (file: File) => async (_dispatch: Dispatch) => 
 		const res = await axios.post(`${BASE_URL}/templates/parse-docx`, form, { headers: { "Content-Type": "multipart/form-data" } });
 		return { success: true, placeholders: (res.data.placeholders || []) as string[], s3Key: res.data.s3Key as string };
 	} catch (error: unknown) {
-		const msg = error instanceof AxiosError ? error.response?.data?.message || "Error al procesar el documento" : "Error al procesar el documento";
+		const msg =
+			error instanceof AxiosError ? error.response?.data?.message || "Error al procesar el documento" : "Error al procesar el documento";
 		return { success: false, error: msg };
 	}
 };
@@ -162,7 +178,8 @@ export const deleteUserTemplate = (id: string) => async (_dispatch: Dispatch) =>
 		await axios.delete(`${BASE_URL}/templates/${id}`);
 		return { success: true };
 	} catch (error: unknown) {
-		const msg = error instanceof AxiosError ? error.response?.data?.message || "Error al eliminar el modelo" : "Error al eliminar el modelo";
+		const msg =
+			error instanceof AxiosError ? error.response?.data?.message || "Error al eliminar el modelo" : "Error al eliminar el modelo";
 		return { success: false, error: msg };
 	}
 };
@@ -184,7 +201,8 @@ export const updateUserTemplate = (id: string, payload: Partial<UserTemplatePayl
 		const res = await axios.patch(`${BASE_URL}/templates/${id}`, payload);
 		return { success: true, template: res.data.template as PdfTemplate };
 	} catch (error: unknown) {
-		const msg = error instanceof AxiosError ? error.response?.data?.message || "Error al actualizar el modelo" : "Error al actualizar el modelo";
+		const msg =
+			error instanceof AxiosError ? error.response?.data?.message || "Error al actualizar el modelo" : "Error al actualizar el modelo";
 		return { success: false, error: msg };
 	}
 };
@@ -211,6 +229,10 @@ export const createPostalDocument =
 				if (error.response?.status === 403 && data?.limitInfo) {
 					return { success: false, error: msg, limitInfo: data.limitInfo };
 				}
+				// 400 de validación: campos que no entran en el formulario o con formato inválido.
+				if (error.response?.status === 400 && Array.isArray(data?.problems)) {
+					return { success: false, error: msg, problems: data.problems as TemplateFieldProblem[] };
+				}
 				return { success: false, error: msg };
 			}
 			return { success: false, error: "Error al generar el documento" };
@@ -233,7 +255,8 @@ export const saveDraft =
 			const res = await axios.post(`${BASE_URL}/draft`, data, { headers: teamHeadersOf(activeTeamIdOf(getState)) });
 			return { success: true, document: res.data.document };
 		} catch (error: unknown) {
-			const msg = error instanceof AxiosError ? error.response?.data?.message || "Error al guardar el borrador" : "Error al guardar el borrador";
+			const msg =
+				error instanceof AxiosError ? error.response?.data?.message || "Error al guardar el borrador" : "Error al guardar el borrador";
 			return { success: false, error: msg };
 		}
 	};
@@ -244,7 +267,8 @@ export const generateDemanda = (id: string) => async (_dispatch: Dispatch) => {
 		const res = await axios.post(`${BASE_URL}/${id}/generate-demanda`);
 		return { success: true, url: res.data?.data?.url as string, missing: (res.data?.data?.missing || []) as string[] };
 	} catch (error: unknown) {
-		const msg = error instanceof AxiosError ? error.response?.data?.message || "Error al generar la demanda" : "Error al generar la demanda";
+		const msg =
+			error instanceof AxiosError ? error.response?.data?.message || "Error al generar la demanda" : "Error al generar la demanda";
 		return { success: false, error: msg };
 	}
 };
@@ -255,7 +279,8 @@ export const generatePlanilla = (id: string) => async (_dispatch: Dispatch) => {
 		const res = await axios.post(`${BASE_URL}/${id}/generate-planilla`);
 		return { success: true, url: res.data?.data?.url as string };
 	} catch (error: unknown) {
-		const msg = error instanceof AxiosError ? error.response?.data?.message || "Error al generar la planilla" : "Error al generar la planilla";
+		const msg =
+			error instanceof AxiosError ? error.response?.data?.message || "Error al generar la planilla" : "Error al generar la planilla";
 		return { success: false, error: msg };
 	}
 };
@@ -278,7 +303,8 @@ export const generateDocument = (id: string, contextFiles?: File[]) => async (_d
 			count: (res.data?.data?.count as number) || 1,
 		};
 	} catch (error: unknown) {
-		const msg = error instanceof AxiosError ? error.response?.data?.message || "Error al generar el documento" : "Error al generar el documento";
+		const msg =
+			error instanceof AxiosError ? error.response?.data?.message || "Error al generar el documento" : "Error al generar el documento";
 		return { success: false, error: msg };
 	}
 };
@@ -315,7 +341,10 @@ export const previewPostalDocument = (id: string) => async (_dispatch: Dispatch)
 		const res = await axios.get(`${BASE_URL}/${id}/preview`);
 		return { success: true, url: res.data.url as string, downloadUrl: res.data.downloadUrl as string, isDocx: Boolean(res.data.isDocx) };
 	} catch (error: unknown) {
-		const msg = error instanceof AxiosError ? error.response?.data?.message || "Error al obtener la vista previa" : "Error al obtener la vista previa";
+		const msg =
+			error instanceof AxiosError
+				? error.response?.data?.message || "Error al obtener la vista previa"
+				: "Error al obtener la vista previa";
 		return { success: false, error: msg };
 	}
 };

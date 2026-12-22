@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
 	Autocomplete,
 	Box,
@@ -48,7 +48,9 @@ import {
 	generateDocument,
 	saveDraft,
 	deletePostalDocument,
+	validateTemplateFormData,
 } from "store/reducers/postalDocuments";
+import { problemsByField, problemsSummary, templateHasLimits } from "utils/templateFieldProblems";
 import { getContactsByUserId, addContact, updateContact } from "store/reducers/contacts";
 import { createPostalTracking, fetchAllTrackings } from "store/reducers/postalTracking";
 import { getFoldersByUserId } from "store/reducers/folder";
@@ -1290,7 +1292,31 @@ export default function CreatePostalDocumentModal({
 	const hasSecondStep = selectedTemplate?.fillMethod === "docx-merge" || (selectedTemplate?.generates?.length ?? 0) > 0;
 	// Obligatorios para GENERAR (el borrador solo necesita título).
 	const missingRequired = getMissingRequired(selectedTemplate, formValues);
-	const canGenerate = title.trim().length > 0 && missingRequired.length === 0;
+
+	// Campos que no entran en el espacio del formulario o con formato inválido. Los calcula el hub
+	// con las medidas del PDF; se consulta un momento después de dejar de escribir.
+	const [fieldProblems, setFieldProblems] = useState<Record<string, string>>({});
+	const templateSlug = selectedTemplate?.slug;
+	const templateLimited = useMemo(() => templateHasLimits(selectedTemplate?.fields), [selectedTemplate]);
+	useEffect(() => {
+		if (!templateSlug || !templateLimited) {
+			setFieldProblems({});
+			return undefined;
+		}
+		let vigente = true;
+		const timer = setTimeout(async () => {
+			const problems = await validateTemplateFormData(templateSlug, formValues);
+			if (vigente && problems) setFieldProblems(problemsByField(problems));
+		}, 450);
+		return () => {
+			vigente = false;
+			clearTimeout(timer);
+		};
+	}, [templateSlug, templateLimited, formValues]);
+	const fieldLabel = (name: string) => selectedTemplate?.fields.find((f) => f.name === name)?.label || name;
+	const problemsNotice = problemsSummary(fieldProblems, fieldLabel);
+
+	const canGenerate = title.trim().length > 0 && missingRequired.length === 0 && !problemsNotice;
 	const [description, setDescription] = useState("");
 	const [generating, setGenerating] = useState(false);
 	// Borrador en curso: si está seteado, "Guardar borrador" actualiza ese doc y al generar se finaliza.
@@ -1651,6 +1677,8 @@ export default function CreatePostalDocumentModal({
 			// 403 de límite de plan: el interceptor global de ServerContext ya muestra su
 			// LimitErrorModal — abrir otro acá duplicaba el modal (había que cerrarlo dos veces).
 		} else {
+			// El hub rechazó algún campo: se marca en el formulario además del aviso.
+			if ((result as any).problems) setFieldProblems(problemsByField((result as any).problems));
 			showSnackbar(result.error || "Error al generar", "error");
 		}
 	};
@@ -1839,11 +1867,14 @@ export default function CreatePostalDocumentModal({
 					required={field.required}
 					placeholder={field.placeholder}
 					multiline
-					rows={6}
+					rows={field.maxLines ? 2 : 6}
 					size="small"
 					fullWidth
 					value={formValues[field.name] || ""}
 					onChange={(e) => handleFieldChange(field.name, e.target.value)}
+					error={!!fieldProblems[field.name]}
+					helperText={fieldProblems[field.name]}
+					inputProps={field.maxLength ? { maxLength: field.maxLength } : undefined}
 					sx={inputSx}
 				/>
 			);
@@ -1898,6 +1929,9 @@ export default function CreatePostalDocumentModal({
 				fullWidth
 				value={formValues[field.name] || ""}
 				onChange={(e) => handleFieldChange(field.name, e.target.value)}
+				error={!!fieldProblems[field.name]}
+				helperText={fieldProblems[field.name]}
+				inputProps={field.maxLength ? { maxLength: field.maxLength } : undefined}
 				sx={inputSx}
 			/>
 		);
@@ -3216,6 +3250,8 @@ export default function CreatePostalDocumentModal({
 										? "Poné un título"
 										: missingRequired.length > 0
 										? `Faltan campos obligatorios: ${missingRequired.join(", ")}`
+										: problemsNotice
+										? problemsNotice
 										: ""
 								}
 								arrow

@@ -15,6 +15,12 @@ export interface PdfTemplateField {
 	y?: number;
 	maxWidth?: number;
 	minY?: number;
+	// Límites del valor (los valida el hub; el formulario los muestra)
+	maxLines?: number;
+	maxLength?: number;
+	pattern?: string;
+	patternMessage?: string;
+	noOverflow?: boolean;
 	overflowPage?: boolean;
 	fontSize?: number;
 	// Flow section
