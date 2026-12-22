@@ -1,6 +1,7 @@
 // reducers/folder.ts
 
 import axios from "axios";
+import { iniciarPrecargaListado, tomarPrecargaListado } from "./folderPrecarga";
 import { Dispatch } from "redux";
 import { FolderData, FolderNotificationPolicy, FolderState, PendingCausa } from "types/folder";
 import { DistributeRequest, DistributeResult, DistributeScope, RadicacionSummary, ResponsablesMigracion } from "types/folderDistribute";
@@ -343,6 +344,29 @@ export const ACTIVIDAD_PROPIA_EN_LISTADO = ["fecha", "tipo", "titulo", "estado",
 	.map((k) => `ultimaActividadLetrado.${k}`)
 	.join(",");
 
+/** Campos del listado de equipo: los que usan la tabla, sus filtros y las vistas resumidas. */
+export const CAMPOS_LISTADO_EQUIPO =
+	"_id,folderName,status,materia,orderStatus,initialDateFolder,finalDateFolder,folderJuris,folderFuero,description,customerName,pjn,mev,eje,scba,pjsalta,pjcatamarca,pjmendoza,mevCredentialStatus,causaCredentialCovered,causaAccessCutoffAt,source,listRemoved,listRemovedSource,pjnNotFound,causaIsPrivate,causaPrivateDetectedAt,causaVerified,causaIsValid,causaAssociationStatus,causaAssociationError,searchTerm,tooManyResults,searchTotalResults,causaUpdateEnabled,judFolder,lastMovementDate,lastMovementSeenAt," + ACTIVIDAD_PROPIA_EN_LISTADO + ",responsables,notificationPolicy,createdBy,seguimiento,estados,datosCaso";
+
+export const RUTA_LISTADO_CARPETAS = "/apps/folders/list";
+
+/**
+ * Al arrancar la app en «Mis carpetas» con un equipo activo guardado, pide el listado sin esperar la sesión ni
+ * los equipos. Se llama una vez desde index.tsx.
+ */
+export const precargarListadoDeEquipo = (pathname: string = window.location.pathname): boolean => {
+	try {
+		if (pathname.replace(/\/+$/, "") !== RUTA_LISTADO_CARPETAS) return false;
+		const groupId = localStorage.getItem("activeTeamId");
+		if (!groupId || !/^[0-9a-f]{24}$/i.test(groupId)) return false;
+		const url = `${import.meta.env.VITE_BASE_URL}/api/folders/group/${groupId}?fields=${encodeURIComponent(CAMPOS_LISTADO_EQUIPO)}`;
+		iniciarPrecargaListado(groupId, url);
+		return true;
+	} catch {
+		return false;
+	}
+};
+
 export const tieneListadoDeEquipo = (
 	folderState: { lastFetchedGroupId?: string; folders?: unknown[] } | undefined,
 	groupId?: string | null,
@@ -355,19 +379,18 @@ export const getFoldersByGroupId =
 			// Con el listado ya en memoria no se enciende el loader: la tabla sigue visible mientras se actualiza.
 			// `conLoader` lo fuerza (botón «Actualizar»: quien lo toca espera ver que pasa algo).
 			if (opts.conLoader || !tieneListadoDeEquipo(getState?.()?.folder, groupId)) dispatch({ type: SET_FOLDER_LOADING });
-			// Campos optimizados para listas y vistas resumidas, incluyendo campos de verificación
-			const fields =
-				"_id,folderName,status,materia,orderStatus,initialDateFolder,finalDateFolder,folderJuris,folderFuero,description,customerName,pjn,mev,eje,scba,pjsalta,pjcatamarca,pjmendoza,mevCredentialStatus,causaCredentialCovered,causaAccessCutoffAt,source,listRemoved,listRemovedSource,pjnNotFound,causaIsPrivate,causaPrivateDetectedAt,causaVerified,causaIsValid,causaAssociationStatus,causaAssociationError,searchTerm,tooManyResults,searchTotalResults,causaUpdateEnabled,judFolder,lastMovementDate,lastMovementSeenAt," + ACTIVIDAD_PROPIA_EN_LISTADO + ",responsables,notificationPolicy,createdBy,seguimiento,estados,datosCaso";
-			const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/api/folders/group/${groupId}`, {
-				params: { fields },
-			});
-			if (response.data.success) {
+			// Si la app ya lo pidió al arrancar (ver folderPrecarga.ts), se usa esa respuesta.
+			const precarga = tomarPrecargaListado(groupId);
+			const data =
+				(precarga && (await precarga)) ||
+				(await axios.get(`${import.meta.env.VITE_BASE_URL}/api/folders/group/${groupId}`, { params: { fields: CAMPOS_LISTADO_EQUIPO } })).data;
+			if (data.success) {
 				dispatch({
 					type: GET_FOLDERS_BY_GROUP,
-					payload: response.data.folders,
+					payload: data.folders,
 					groupId,
 				});
-				return { success: true, folders: response.data.folders };
+				return { success: true, folders: data.folders };
 			}
 			return { success: false, folders: [] };
 		} catch (error) {
