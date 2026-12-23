@@ -52,8 +52,8 @@ const CreationEditingContent = () => {
 					<Box display="flex" alignItems="center">
 						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
 						<Typography>
-							Solo el nombre (o la razón social) es obligatorio: el resto se puede completar después. En el último paso podés vincularlo a una o
-							más carpetas
+							Solo el nombre (o la razón social) es obligatorio: el resto se puede completar después. En el último paso podés vincularlo a
+							una o más carpetas
 						</Typography>
 					</Box>
 					<Box display="flex" alignItems="center">
@@ -65,8 +65,8 @@ const CreationEditingContent = () => {
 					<Box display="flex" alignItems="center">
 						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
 						<Typography>
-							El teléfono se escribe con código de área (011 o 11 da lo mismo). El celular va en sus dos campos y se muestra aparte al ver el
-							contacto
+							El teléfono se escribe con código de área (011 o 11 da lo mismo). El celular va en sus dos campos y se muestra aparte al ver
+							el contacto
 						</Typography>
 					</Box>
 				</Stack>
