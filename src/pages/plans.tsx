@@ -4,7 +4,7 @@ import { useDispatch } from "react-redux";
 
 // material-ui
 import { useTheme, alpha } from "@mui/material/styles";
-import { Box, Container, Grid, Typography } from "@mui/material";
+import { Box, Container, Grid, Stack, Typography } from "@mui/material";
 
 // third-party
 import { motion } from "framer-motion";
@@ -20,7 +20,8 @@ import { usePublicIntegrations } from "hooks/usePublicIntegrations";
 import useMcpAddon from "hooks/useMcpAddon";
 import { cleanPlanDisplayName, getCurrentEnvironment } from "utils/planPricingUtils";
 import { pushGTMEvent } from "utils/gtm";
-import { MCP_ADDON_ANCHOR, MCP_ADDON_NAME, isMcpAddonVisible } from "utils/mcpAddonState";
+import { MCP_ADDON_ANCHOR, MCP_ADDON_NAME, MCP_ADDON_REQUIRED_PLANS, isMcpAddonVisible } from "utils/mcpAddonState";
+import { planNamesList } from "utils/planNames";
 import { openSnackbar } from "store/reducers/snackbar";
 import PlanCheckoutAddonOption from "sections/mcp/PlanCheckoutAddonOption";
 import usePlanCheckoutAddon, { type PlanCheckoutAddonOptions } from "hooks/usePlanCheckoutAddon";
@@ -30,6 +31,8 @@ import PlanCheckoutBlocksOption from "sections/addons/PlanCheckoutBlocksOption";
 import PrevisionalPackPublicCard from "sections/addons/PrevisionalPackPublicCard";
 import usePlanCheckoutBlocks from "hooks/usePlanCheckoutBlocks";
 import useAuth from "hooks/useAuth";
+import ExtraFoldersStripCard from "sections/plans/ExtraFoldersStripCard";
+import PlansComparison from "sections/plans/PlansComparison";
 import PackOfferCard from "sections/plans/PackOfferCard";
 import { discountDurationLabel, findPackOffer, packBlocks, packWantsConnector } from "utils/planCheckoutPack";
 import {
@@ -46,10 +49,14 @@ import { trackActivity } from "utils/productAnalytics";
 // Compartidos con PlanCard. Mantener en sync con sections/landing/Planes.tsx.
 const BRAND_BLUE = "#3A7BFF";
 
+// Cupos que muestra cada tarjeta; el resto está en la tabla comparativa.
+const SUMMARY_RESOURCES = ["folders", "teamMembers", "aiQueriesPerMonth", "jurisprudenciaSearchPerMonth"];
+
 // ============================== HELPERS ============================== //
 
 // El plan recomendado es el estándar — mismo criterio que la landing.
-const isHighlightedPlan = (planId: string): boolean => planId === "standard";
+const HIGHLIGHTED_PLAN_ID = "standard";
+const isHighlightedPlan = (planId: string): boolean => planId === HIGHLIGHTED_PLAN_ID;
 
 // Texto del CTA por plan — consistente con la landing.
 const ctaLabelFor = (plan: Plan, loadingPlanId: string | null): string => {
@@ -226,7 +233,7 @@ const Plans = () => {
 		dispatch(
 			openSnackbar({
 				open: true,
-				message: `Elegí un plan Estándar, Pro o Premium para sumar ${MCP_ADDON_NAME}.`,
+				message: `Elegí un plan ${planNamesList(addon?.requiredPlans ?? MCP_ADDON_REQUIRED_PLANS, plans)} para sumar ${MCP_ADDON_NAME}.`,
 				variant: "alert",
 				alert: { color: "info" },
 				close: true,
@@ -268,7 +275,7 @@ const Plans = () => {
 		<Box
 			component="section"
 			sx={{
-				pt: { xs: 10, md: 14 },
+				pt: { xs: 10, md: 10.5 },
 				pb: { xs: 6, md: 10 },
 				position: "relative",
 				overflow: "hidden",
@@ -302,7 +309,7 @@ const Plans = () => {
 				<CustomBreadcrumbs items={breadcrumbItems} />
 
 				{/* Hero — typography editorial coherente con landing */}
-				<Box sx={{ textAlign: "center", mt: { xs: 2, md: 3 }, mb: { xs: 5, md: 7 } }}>
+				<Box sx={{ textAlign: "center", mt: { xs: 2, md: 0 }, mb: { xs: 4, md: 3.5 } }}>
 					<motion.div
 						initial={{ opacity: 0, y: 30 }}
 						animate={{ opacity: 1, y: 0 }}
@@ -311,12 +318,12 @@ const Plans = () => {
 						<Typography
 							variant="h1"
 							sx={{
-								fontSize: { xs: "2rem", sm: "2.5rem", md: "3rem" },
+								fontSize: { xs: "2rem", sm: "2.5rem", md: "2rem" },
 								fontWeight: 600,
 								lineHeight: 1.08,
 								letterSpacing: "-0.025em",
 								textWrap: "balance",
-								mb: 2,
+								mb: { xs: 2, md: 0.5 },
 								color: isDark ? theme.palette.grey[50] : theme.palette.grey[900],
 							}}
 						>
@@ -332,7 +339,7 @@ const Plans = () => {
 							sx={{
 								maxWidth: 640,
 								mx: "auto",
-								fontSize: { xs: "1rem", md: "1.125rem" },
+								fontSize: "1rem",
 								fontWeight: 400,
 								lineHeight: 1.5,
 								letterSpacing: "-0.005em",
@@ -396,11 +403,12 @@ const Plans = () => {
 						const { pricing, addonPlanPrice, offerBlocksHere, blocksHere, comboPlanName, comboPlanPrice, percentOff } = comboFor(plan);
 						if (offerAddonHere) {
 							return (
-								<Grid item xs={12} sm={6} md={4} key={plan.planId}>
+								<Grid item xs={12} sm={6} lg={3} key={plan.planId}>
 									<PlanCard
 										plan={plan}
 										highlighted={highlighted}
 										animationIdx={idx}
+										summaryResources={SUMMARY_RESOURCES}
 										dataTestId={`plans-card-${plan.planId}`}
 										beforeCta={
 											<>
@@ -451,11 +459,13 @@ const Plans = () => {
 							);
 						}
 						return (
-							<Grid item xs={12} sm={6} md={4} key={plan.planId}>
+							<Grid item xs={12} sm={6} lg={3} key={plan.planId}>
 								<PlanCard
 									plan={plan}
 									highlighted={highlighted}
 									animationIdx={idx}
+									summaryResources={SUMMARY_RESOURCES}
+									ctaBelowPrice={!addonCheckout.offer}
 									cta={{
 										label: ctaLabelFor(plan, loadingPlanId),
 										component: RouterLink,
@@ -476,17 +486,38 @@ const Plans = () => {
 					})}
 				</Grid>
 
-				{/* Add-on "Conectores de IA" — una tarjeta para ambos asistentes (el add-on
-				    mcp_access cubre Claude.ai y ChatGPT). NO va a /register salvo para anónimos
-				    (source=mcp_addon). Tracking: mcp_plans_cta_click con user_state (la-ads). */}
-				{showMcpAddon && (
-					<Box id={MCP_ADDON_ANCHOR} sx={{ mt: { xs: 5, md: 7 }, scrollMarginTop: 96 }}>
-						<McpAddonCard variant="plans" location="plans_page" onUpgradeClick={handleMcpUpgrade} />
+				{/* Adicionales en una franja. «Conectores de IA»: una tarjeta para ambos asistentes (mcp_access cubre
+				    Claude.ai y ChatGPT); NO va a /register salvo para anónimos (source=mcp_addon). Tracking:
+				    mcp_plans_cta_click con user_state (la-ads). «Pack Previsional» y «Causas adicionales» aparecen
+				    solo con su venta abierta y precio en Stripe; sin ninguno se oculta la franja entera. */}
+				<Box sx={{ mt: 3, "&:not(:has([data-addons] > *))": { display: "none" } }}>
+					<Stack direction="row" alignItems="baseline" sx={{ flexWrap: "wrap", columnGap: 1.25, mb: 1.25 }}>
+						<Typography component="h2" sx={{ fontSize: "1.1rem", fontWeight: 600, letterSpacing: "-0.01em" }}>
+							Sumale a tu plan
+						</Typography>
+						<Typography sx={{ fontSize: "0.85rem", color: "text.secondary" }}>Adicionales opcionales para los planes pagos</Typography>
+					</Stack>
+					<Box
+						data-addons
+						sx={{
+							display: "grid",
+							gap: 2.5,
+							gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 290px), 1fr))",
+							alignItems: "stretch",
+						}}
+					>
+						{showMcpAddon && (
+							<Box id={MCP_ADDON_ANCHOR} sx={{ minWidth: 0, scrollMarginTop: 96 }}>
+								<McpAddonCard variant="strip" location="plans_page" plans={plans} onUpgradeClick={handleMcpUpgrade} />
+							</Box>
+						)}
+						<PrevisionalPackPublicCard plans={plans} />
+						<ExtraFoldersStripCard plans={plans} />
 					</Box>
-				)}
-				{/* Add-on «Pack Previsional»: aparece solo con su venta abierta (interruptor del panel admin) y precio en Stripe. */}
-				<Box sx={{ mt: { xs: 3, md: 4 }, "&:empty": { display: "none" } }}>
-					<PrevisionalPackPublicCard />
+				</Box>
+
+				<Box sx={{ mt: { xs: 5, md: 7 } }}>
+					<PlansComparison plans={plans} highlightedPlanId={HIGHLIGHTED_PLAN_ID} />
 				</Box>
 				{addonCheckout.dialogs}
 			</Container>

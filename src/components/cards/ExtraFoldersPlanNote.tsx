@@ -27,7 +27,7 @@ import { formatMonthlyPrice } from "utils/mcpBannerCopy";
 export const EXTRA_FOLDERS_PLAN_ID = "premium";
 
 /** «+250 causas, +250 contactos, +100 MB y +2 integrantes»; omite lo que el bloque no traiga. */
-const loQueSumaElBloque = (block: { folders: number; storage: number; teamMembers?: number; contacts?: number }) => {
+export const loQueSumaElBloque = (block: { folders: number; storage: number; teamMembers?: number; contacts?: number }) => {
 	const partes = [
 		`+${block.folders} causas`,
 		...(block.contacts ? [`+${block.contacts} contactos`] : []),
