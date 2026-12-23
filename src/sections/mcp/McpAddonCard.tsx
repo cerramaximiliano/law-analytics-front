@@ -369,9 +369,10 @@ const McpAddonCard = ({ variant, location, onUpgradeClick, onBetaRequest }: Prop
 		return (
 			<>
 				<Stack spacing={1.75}>
-					<Stack direction="row" spacing={1.5} alignItems="center">
+					{/* En pantallas angostas el precio baja a un renglón propio: el título no se parte palabra por palabra. */}
+					<Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap sx={{ rowGap: 0.5 }}>
 						<AiLogosPair size={18} />
-						<Box sx={{ minWidth: 0, flex: 1 }}>
+						<Box sx={{ minWidth: 150, flex: 1 }}>
 							{/* El nombre del add-on ya está en el encabezado de la sección que lo contiene. */}
 							<Typography variant="body2" sx={{ fontWeight: 600 }}>
 								Claude.ai y ChatGPT con tus datos
