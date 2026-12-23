@@ -48,6 +48,7 @@ import dayjs from "utils/dayjs-config";
 // assets
 import { Clock, TickCircle, InfoCircle, Calendar1, SecurityUser, Call, Sms, SearchNormal1, ArrowLeft } from "iconsax-react";
 import logo from "assets/images/large_logo_transparent.png";
+import { bookingHostName, matchesBookingSearch } from "utils/bookingSearch";
 
 // types
 interface TimeSlot {
@@ -124,9 +125,10 @@ interface PublicAvailability {
 	_id: string;
 	userId: string;
 	title: string;
-	description: string;
+	description?: string;
 	publicUrl: string;
-	host: HostInfo;
+	host?: HostInfo;
+	hostName?: string;
 }
 
 interface AvailableSlot {
@@ -242,7 +244,7 @@ const BookingPage = () => {
 			try {
 				const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/api/booking/public/availability/list`);
 				if (response.status === 200) {
-					setPublicAvailabilities(response.data);
+					setPublicAvailabilities(Array.isArray(response.data) ? response.data : []);
 				}
 			} catch (err) {
 			} finally {
@@ -749,14 +751,7 @@ const BookingPage = () => {
 	};
 
 	// Filtrar los profesionales según la búsqueda
-	const filteredAvailabilities = publicAvailabilities.filter((availability) => {
-		const hostName = availability.host?.name?.toLowerCase() || "";
-		const title = availability.title.toLowerCase();
-		const description = availability.description.toLowerCase();
-		const searchLower = searchQuery.toLowerCase();
-
-		return hostName.includes(searchLower) || title.includes(searchLower) || description.includes(searchLower);
-	});
+	const filteredAvailabilities = publicAvailabilities.filter((availability) => matchesBookingSearch(availability, searchQuery));
 
 	// Calcular resultados para la página actual
 	const indexOfLastItem = currentPage * itemsPerPage;
@@ -1603,7 +1598,7 @@ const BookingPage = () => {
 															<SecurityUser size={24} />
 														</Avatar>
 														<Box>
-															<Typography variant="subtitle1">{availability.host?.name || "Profesional"}</Typography>
+															<Typography variant="subtitle1">{bookingHostName(availability) || "Profesional"}</Typography>
 															{availability.host?.title && (
 																<Typography variant="body2" color="textSecondary">
 																	{availability.host?.title}
