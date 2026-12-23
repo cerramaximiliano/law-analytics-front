@@ -502,31 +502,34 @@ const Planes = () => {
 															{formatAmount(plan.discount.originalPrice, plan.currency)}
 														</Typography>
 													)}
-													<Typography
-														variant="h2"
-														sx={{
-															fontWeight: 600,
-															fontSize: { xs: "2.5rem", md: "3rem" },
-															lineHeight: 1,
-															letterSpacing: "-0.03em",
-															fontVariantNumeric: "tabular-nums",
-															color: isDark ? theme.palette.grey[50] : theme.palette.grey[900],
-														}}
-													>
-														<PrecioConMoneda texto={plan.discount ? formatAmount(plan.discount.finalPrice, plan.currency) : plan.price} />
-													</Typography>
-													{plan.id !== "free" && (
+													{/* Juntos: si el precio tachado no entra al lado, baja el par y no "/mes" solo. */}
+													<Box sx={{ display: "flex", alignItems: "baseline", gap: 0.75, whiteSpace: "nowrap" }}>
 														<Typography
+															variant="h2"
 															sx={{
-																fontSize: "0.95rem",
-																fontWeight: 500,
-																color: theme.palette.text.secondary,
+																fontWeight: 600,
+																fontSize: { xs: "2.5rem", md: "3rem" },
+																lineHeight: 1,
+																letterSpacing: "-0.03em",
 																fontVariantNumeric: "tabular-nums",
+																color: isDark ? theme.palette.grey[50] : theme.palette.grey[900],
 															}}
 														>
-															{plan.priceSuffix}
+															<PrecioConMoneda texto={plan.discount ? formatAmount(plan.discount.finalPrice, plan.currency) : plan.price} />
 														</Typography>
-													)}
+														{plan.id !== "free" && (
+															<Typography
+																sx={{
+																	fontSize: "0.95rem",
+																	fontWeight: 500,
+																	color: theme.palette.text.secondary,
+																	fontVariantNumeric: "tabular-nums",
+																}}
+															>
+																{plan.priceSuffix}
+															</Typography>
+														)}
+													</Box>
 												</Box>
 												{/* Caption reservada — para plan free muestra "Para siempre".
 												Para planes pagos con descuento, muestra badge + duración + vencimiento.
