@@ -7,15 +7,16 @@
  */
 
 import { useNavigate } from "react-router-dom";
-import { Box, Button, Stack, Typography } from "@mui/material";
-import { SecurityUser, TickCircle } from "iconsax-react";
+import { Box, Button, Typography } from "@mui/material";
+import { SecurityUser } from "iconsax-react";
 
 import useAuth from "hooks/useAuth";
 import { usePublicAddons } from "hooks/usePublicAddons";
-import McpSectionShell from "sections/mcp/McpSectionShell";
+import AddonStripCard from "sections/plans/AddonStripCard";
+import type { Plan } from "store/reducers/ApiService";
 import { formatMonthlyPrice } from "utils/mcpBannerCopy";
+import { planNamesList } from "utils/planNames";
 
-const BRAND_BLUE = "#3A7BFF";
 export const PREVISIONAL_PACK_ANCHOR = "pack-previsional";
 const RUTA_SUSCRIPCION = "/apps/profiles/account/subscription";
 
@@ -29,7 +30,7 @@ const BENEFICIOS = [
 	"Seguimiento automático y aviso por correo ante novedades",
 ];
 
-const PrevisionalPackPublicCard = () => {
+const PrevisionalPackPublicCard = ({ plans }: { plans?: Plan[] }) => {
 	const navigate = useNavigate();
 	const { isLoggedIn } = useAuth();
 	const { addons } = usePublicAddons();
@@ -44,64 +45,47 @@ const PrevisionalPackPublicCard = () => {
 	const incluye = pack.incluye?.length ? pack.incluye : BENEFICIOS;
 
 	return (
-		<Box id={PREVISIONAL_PACK_ANCHOR} data-testid="previsional-pack-publico" sx={{ scrollMarginTop: 96, minWidth: 0 }}>
-			<McpSectionShell eyebrow="Add-on" title="Pack Previsional" subtitle={SUBTITULO} icon={<SecurityUser size={18} variant="Bulk" />}>
-				<Stack spacing={1.75}>
-					<Stack direction="row" spacing={1.5} alignItems="center">
-						<Box sx={{ minWidth: 0, flex: 1 }}>
-							<Typography variant="body2" sx={{ fontWeight: 600 }}>
-								Mi ANSES en cada carpeta
-							</Typography>
-							<Typography variant="caption" color="text.secondary">
-								{porBloque ? `${porBloque} clientes por bloque · ` : ""}con la Clave de la Seguridad Social de cada cliente
-							</Typography>
-							{bloque?.casosPorMes ? (
-								<Typography variant="caption" color="text.secondary" component="div" data-testid="previsional-pack-publico-calculos">
-									Cálculos: {bloque.casosPorMes} casos por mes y {bloque.calculosGuardados ?? 10} guardados más por bloque
-								</Typography>
-							) : null}
-						</Box>
-						<Typography sx={{ fontWeight: 700, color: BRAND_BLUE, whiteSpace: "nowrap" }}>{precio}</Typography>
-					</Stack>
-
-					<Box
-						component="ul"
-						sx={{
-							m: 0,
-							p: 0,
-							listStyle: "none",
-							display: "grid",
-							gap: 0.75,
-							columnGap: 2,
-							gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
-						}}
+		<Box id={PREVISIONAL_PACK_ANCHOR} data-testid="previsional-pack-publico" sx={{ scrollMarginTop: 96, minWidth: 0, height: "100%" }}>
+			<AddonStripCard
+				icon={<SecurityUser size={20} variant="Bulk" />}
+				title={pack.displayName || "Pack Previsional"}
+				price={precio}
+				description={SUBTITULO}
+				actions={
+					<Button
+						size="small"
+						variant="contained"
+						disableElevation
+						data-testid="previsional-pack-publico-cta"
+						onClick={() =>
+							navigate(
+								isLoggedIn
+									? RUTA_SUSCRIPCION
+									: `/register?source=previsional_pack&plan=${encodeURIComponent(pack.requiredPlans[0] || "standard")}`,
+							)
+						}
+						sx={{ textTransform: "none", fontWeight: 600, whiteSpace: "nowrap" }}
 					>
-						{incluye.map((t) => (
-							<Stack key={t} component="li" direction="row" spacing={0.75} alignItems="flex-start">
-								<TickCircle size={15} variant="Bulk" color={BRAND_BLUE} style={{ flexShrink: 0, marginTop: 2 }} />
-								<Typography variant="body2" color="text.secondary">
-									{t}
-								</Typography>
-							</Stack>
-						))}
-					</Box>
-
-					<Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ xs: "stretch", sm: "center" }}>
-						<Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
-							Se suma a los planes Estándar, Pro o Premium. Podés agregar o quitar bloques cuando quieras.
+						{isLoggedIn ? "Ver el pack en mi suscripción" : "Crear cuenta"}
+					</Button>
+				}
+				details={incluye}
+				detailsExtra={
+					<>
+						<Typography variant="caption" color="text.secondary" component="div">
+							{porBloque ? `${porBloque} clientes por bloque · ` : ""}con la Clave de la Seguridad Social de cada cliente
 						</Typography>
-						<Button
-							variant="contained"
-							disableElevation
-							data-testid="previsional-pack-publico-cta"
-							onClick={() => navigate(isLoggedIn ? RUTA_SUSCRIPCION : "/register?source=previsional_pack&plan=standard")}
-							sx={{ textTransform: "none", fontWeight: 600, whiteSpace: "nowrap" }}
-						>
-							{isLoggedIn ? "Ver el pack en mi suscripción" : "Crear cuenta"}
-						</Button>
-					</Stack>
-				</Stack>
-			</McpSectionShell>
+						{bloque?.casosPorMes ? (
+							<Typography variant="caption" color="text.secondary" component="div" data-testid="previsional-pack-publico-calculos">
+								Cálculos: {bloque.casosPorMes} casos por mes y {bloque.calculosGuardados ?? 10} guardados más por bloque
+							</Typography>
+						) : null}
+						<Typography variant="caption" color="text.secondary" component="div">
+							Se suma al plan {planNamesList(pack.requiredPlans, plans)}. Podés agregar o quitar bloques cuando quieras.
+						</Typography>
+					</>
+				}
+			/>
 		</Box>
 	);
 };

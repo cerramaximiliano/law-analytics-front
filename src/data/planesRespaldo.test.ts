@@ -28,6 +28,7 @@ describe("respaldo estático de planes", () => {
 		const ids = ["free", "standard", "pro", "premium"];
 		expect(ids.map((id) => cupo(id, "folders"))).toEqual([5, 50, 200, 500]);
 		expect(ids.map((id) => cupo(id, "aiQueriesPerMonth"))).toEqual([5, 50, 200, 500]);
+		expect(ids.map((id) => cupo(id, "teamMembers"))).toEqual([0, 5, 8, 10]);
 		// -1 = ilimitado en planconfigs
 		expect(ids.map((id) => cupo(id, "jurisprudenciaSearchPerMonth"))).toEqual([5, -1, -1, -1]);
 	});
