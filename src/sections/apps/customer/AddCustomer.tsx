@@ -24,6 +24,7 @@ import TypeStep from "./step-components/typeStep";
 import FirstStep from "./step-components/firstStep";
 import SecondStep from "./step-components/secondStep";
 import ThirdStep from "./step-components/thirdStep";
+import { CONTACT_DEFAULT_TYPE, contactFolderIds, contactLastNameOrDefault, contactRoleOrDefault } from "utils/contactDefaults";
 import { dispatch, useSelector } from "store";
 import { addContact, updateContact } from "store/reducers/contacts";
 import { enqueueSnackbar } from "notistack";
@@ -60,7 +61,8 @@ const getInitialValues = (customer: FormikValues | null) => {
 		name: "",
 		lastName: "",
 		role: "",
-		type: "",
+		type: CONTACT_DEFAULT_TYPE,
+		folderIds: [] as string[],
 		representado: false,
 		tipoRepresentacion: "",
 		representanteLegal: { nombre: "", dni: "" },
@@ -94,7 +96,7 @@ const getInitialValues = (customer: FormikValues | null) => {
 	return merged;
 };
 
-function getStepContent(step: number, _values: any, isImportedFromPjn: boolean = false) {
+function getStepContent(step: number, _values: any, isImportedFromPjn: boolean = false, showFolderLink: boolean = false) {
 	switch (step) {
 		case 0:
 			return <TypeStep isImportedFromPjn={isImportedFromPjn} />;
@@ -103,7 +105,7 @@ function getStepContent(step: number, _values: any, isImportedFromPjn: boolean =
 		case 2:
 			return <SecondStep />;
 		case 3:
-			return <ThirdStep />;
+			return <ThirdStep showFolderLink={showFolderLink} />;
 		default:
 			return false;
 	}
@@ -163,12 +165,8 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 	const CustomerSchema = [
 		Yup.object().shape({
 			type: Yup.string().required("El tipo es requerido"),
-			role: Yup.mixed()
-				.required("La categoría es requerida")
-				.test("is-valid-role", "La categoría es requerida", (value) => {
-					if (Array.isArray(value)) return value.length > 0;
-					return typeof value === "string" && value.trim().length > 0;
-				}),
+			// Carga libre: la categoría es opcional (sin elegir se guarda «Sin categoría»).
+			role: Yup.mixed(),
 		}),
 		Yup.object().shape({
 			name: Yup.string().when("type", {
@@ -176,11 +174,7 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 				then: (s) => s.required("El nombre es requerido"),
 				otherwise: (s) => s,
 			}),
-			lastName: Yup.string().when("type", {
-				is: (type: string) => !type?.toLowerCase().includes("jurídica"),
-				then: (s) => s.required("El apellido es requerido"),
-				otherwise: (s) => s,
-			}),
+			lastName: Yup.string(),
 			company: Yup.string().when("type", {
 				is: (type: string) => type?.toLowerCase().includes("jurídica"),
 				then: (s) => s.required("La razón social es requerida"),
@@ -188,8 +182,8 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 			}),
 		}),
 		Yup.object().shape({
-			state: Yup.string().required("La provincia/estado es requerida"),
-			city: Yup.string().required("La ciudad es requerida"),
+			state: Yup.string(),
+			city: Yup.string(),
 			zipCode: Yup.string(),
 			email: Yup.string().email("Correo electrónico inválido"),
 			phoneCodArea: Yup.string()
@@ -317,7 +311,7 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 			const cleanedPhone = values.phone ? cleanArgentinePhoneNumber(values.phone) : "";
 			const cleanedCodArea = values.phoneCodArea ? values.phoneCodArea.replace(/\D/g, "").replace(/^0+/, "") : "";
 			const cleanedCelular = values.phoneCelular ? values.phoneCelular.replace(/\D/g, "").replace(/^15/, "") : "";
-			const normalizedRole = Array.isArray(values.role) ? values.role : values.role?.trim() || "";
+			const normalizedRole = contactRoleOrDefault(values.role);
 			const isJuridica = values.type?.toLowerCase().includes("jurídica");
 			const razonSocial = values.company?.trim() || "";
 
@@ -327,7 +321,7 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 				phoneCodArea: cleanedCodArea,
 				phoneCelular: cleanedCelular,
 				name: isJuridica ? razonSocial : values.name?.trim() || "",
-				lastName: isJuridica ? "-" : values.lastName?.trim() || "",
+				lastName: contactLastNameOrDefault(values.lastName, isJuridica),
 				company: razonSocial || values.company?.trim() || "",
 				role: normalizedRole,
 				type: values.type?.trim() || "",
@@ -370,10 +364,14 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 			if (mode === "add") {
 				const newContactData = { ...cleanedValues, userId, ...(groupId && { groupId }) };
 				delete newContactData._id;
-				if (folderId) newContactData.folderIds = [folderId];
+				const linkedFolderIds = contactFolderIds(folderId, values.folderIds);
+				if (linkedFolderIds.length) newContactData.folderIds = linkedFolderIds;
+				else delete newContactData.folderIds;
 				results = await dispatch(addContact(newContactData));
 				message = "agregar";
 			} else if (mode === "edit") {
+				// Las carpetas de un contacto existente se manejan desde «Vincular a carpeta», no desde este formulario.
+				if (!customer?.folderIds) delete (cleanedValues as any).folderIds;
 				const id = values._id;
 				results = await dispatch(updateContact(id, cleanedValues));
 				message = "editar";
@@ -616,7 +614,7 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 										</Stack>
 
 										{/* Form Content */}
-										<Box sx={{ py: 1 }}>{getStepContent(activeStep, values, isImportedFromPjn)}</Box>
+										<Box sx={{ py: 1 }}>{getStepContent(activeStep, values, isImportedFromPjn, mode === "add" && !folderId)}</Box>
 									</Box>
 								</DialogContent>
 

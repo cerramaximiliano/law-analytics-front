@@ -6,6 +6,7 @@ import InputField from "components/UI/InputField";
 import SelectField from "components/UI/SelectField";
 import PatternField from "components/UI/PatternField";
 import DateInputField from "components/UI/DateInputField";
+import FolderLinkField from "./FolderLinkField";
 
 const customInputStyles = {
 	"& .MuiInputBase-root": {
@@ -20,7 +21,7 @@ const customInputStyles = {
 	},
 };
 
-const ThirdStep = () => {
+const ThirdStep = ({ showFolderLink = false }: { showFolderLink?: boolean }) => {
 	const { values } = useFormikContext<{ type: string }>();
 	const isJuridica = values.type?.toLowerCase().includes("jurídica");
 
@@ -128,6 +129,12 @@ const ThirdStep = () => {
 							/>
 						</Stack>
 					</Grid>
+
+					{showFolderLink && (
+						<Grid item xs={12}>
+							<FolderLinkField />
+						</Grid>
+					)}
 				</Grid>
 			</Grid>
 		</Grid>

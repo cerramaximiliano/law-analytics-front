@@ -57,9 +57,7 @@ const TypeStep = ({ isImportedFromPjn = false }: TypeStepProps) => {
 
 					<Grid item xs={12}>
 						<Stack spacing={1}>
-							<InputLabel htmlFor="role" required>
-								Categoría
-							</InputLabel>
+							<InputLabel htmlFor="role">Categoría</InputLabel>
 							{isImportedFromPjn ? (
 								<>
 									<TextField
@@ -78,13 +76,7 @@ const TypeStep = ({ isImportedFromPjn = false }: TypeStepProps) => {
 									</Alert>
 								</>
 							) : (
-								<SelectField
-									label="Seleccione una categoría"
-									data={data.categorias}
-									name="role"
-									style={{ maxHeight: "39.91px" }}
-									required
-								/>
+								<SelectField label="Seleccione una categoría" data={data.categorias} name="role" style={{ maxHeight: "39.91px" }} />
 							)}
 						</Stack>
 					</Grid>
