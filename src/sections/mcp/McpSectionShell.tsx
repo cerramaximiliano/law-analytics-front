@@ -29,8 +29,9 @@ const McpSectionShell = ({ eyebrow, title, subtitle, icon, rightSlot, children }
 		<Box
 			sx={{
 				borderRadius: 2,
-				border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.18 : 0.1)}`,
+				border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.32 : 0.22)}`,
 				bgcolor: "background.paper",
+				boxShadow: isDark ? "none" : `0 1px 2px ${alpha("#0F172A", 0.04)}, 0 4px 12px ${alpha("#0F172A", 0.04)}`,
 				height: "100%",
 				overflow: "hidden",
 			}}
@@ -39,8 +40,8 @@ const McpSectionShell = ({ eyebrow, title, subtitle, icon, rightSlot, children }
 				sx={{
 					px: { xs: 2, sm: 2.5 },
 					py: 1.75,
-					bgcolor: alpha(BRAND_BLUE, isDark ? 0.05 : 0.025),
-					borderBottom: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.16 : 0.1)}`,
+					bgcolor: alpha(BRAND_BLUE, isDark ? 0.1 : 0.06),
+					borderBottom: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.26 : 0.18)}`,
 				}}
 			>
 				<Stack direction="row" spacing={1.25} alignItems="center">
