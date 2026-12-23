@@ -51,7 +51,10 @@ const CreationEditingContent = () => {
 					</Box>
 					<Box display="flex" alignItems="center">
 						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
-						<Typography>Completa los campos obligatorios: Nombre, tipo de relación, información de contacto básica</Typography>
+						<Typography>
+							Solo el nombre (o la razón social) es obligatorio: el resto se puede completar después. En el último paso podés vincularlo a una o
+							más carpetas
+						</Typography>
 					</Box>
 				</Stack>
 			</Box>

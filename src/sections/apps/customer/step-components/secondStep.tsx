@@ -41,33 +41,20 @@ const SecondStep = () => {
 
 					<Grid item xs={12}>
 						<Stack spacing={1}>
-							<InputLabel htmlFor="state" required>
-								Provincia
-							</InputLabel>
+							<InputLabel htmlFor="state">Provincia</InputLabel>
 							<SelectField
 								label="Seleccione una provincia"
 								data={data.provincias}
 								name="state"
 								style={{ maxHeight: "39.91px" }}
-								required
 							></SelectField>
 						</Stack>
 					</Grid>
 
 					<Grid item xs={12}>
 						<Stack spacing={1}>
-							<InputLabel htmlFor="city" required>
-								Localidad
-							</InputLabel>
-							<InputField
-								fullWidth
-								sx={customInputStyles}
-								id="city"
-								name="city"
-								placeholder="Ingrese una localidad"
-								required
-								disabled={isCaba}
-							/>
+							<InputLabel htmlFor="city">Localidad</InputLabel>
+							<InputField fullWidth sx={customInputStyles} id="city" name="city" placeholder="Ingrese una localidad" disabled={isCaba} />
 						</Stack>
 					</Grid>
 

@@ -84,10 +84,8 @@ const FirstStep = () => {
 
 							<Grid item xs={12}>
 								<Stack spacing={1}>
-									<InputLabel htmlFor="lastName" required>
-										Apellido
-									</InputLabel>
-									<InputField fullWidth sx={customInputStyles} id="lastName" name="lastName" placeholder="Ingrese un apellido" required />
+									<InputLabel htmlFor="lastName">Apellido</InputLabel>
+									<InputField fullWidth sx={customInputStyles} id="lastName" name="lastName" placeholder="Ingrese un apellido" />
 								</Stack>
 							</Grid>
 						</>
