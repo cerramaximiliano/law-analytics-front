@@ -1276,7 +1276,7 @@ const TabSubscription = () => {
 				</Grid>
 
 				{/* Uso de recursos */}
-				<Grid item xs={12} md={4}>
+				<Grid item xs={12} md={4} sx={{ "& > *": { height: "100%" } }}>
 					<ResourceUsageWidget conAlmacenamiento />
 				</Grid>
 
@@ -2079,7 +2079,7 @@ const TabSubscription = () => {
 											</TableRow>
 										</TableHead>
 										<TableBody>
-											{payments.slice(0, showAllPayments ? payments.length : 3).map((payment) => (
+											{payments.slice(0, showAllPayments ? payments.length : 5).map((payment) => (
 												<TableRow key={payment.id}>
 													<TableCell sx={{ fontFamily: "monospace", fontSize: "0.78rem" }}>
 														{payment.invoiceNumber || payment.receiptNumber || payment.invoiceId || "N/A"}
@@ -2104,7 +2104,7 @@ const TabSubscription = () => {
 									</Table>
 								</TableContainer>
 
-								{payments.length > 3 && (
+								{payments.length > 5 && (
 									<Stack direction="row" justifyContent="center" sx={{ mt: 1.5 }}>
 										<Button onClick={() => setShowAllPayments(!showAllPayments)} sx={ghostBtnSx}>
 											{showAllPayments ? "Ver menos" : "Ver todas"}

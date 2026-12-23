@@ -34,6 +34,8 @@ const McpSectionShell = ({ eyebrow, title, subtitle, icon, rightSlot, children }
 				boxShadow: isDark ? "none" : `0 1px 2px ${alpha("#0F172A", 0.04)}, 0 4px 12px ${alpha("#0F172A", 0.04)}`,
 				height: "100%",
 				overflow: "hidden",
+				display: "flex",
+				flexDirection: "column",
 			}}
 		>
 			<Box
@@ -78,7 +80,20 @@ const McpSectionShell = ({ eyebrow, title, subtitle, icon, rightSlot, children }
 					{rightSlot}
 				</Stack>
 			</Box>
-			<Box sx={{ p: { xs: 2, sm: 2.5 } }}>{children}</Box>
+			{/* El cuerpo ocupa el alto que sobra y manda su último bloque (la acción) al pie: en una fila de dos
+			    tarjetas, los botones quedan a la misma altura aunque una tenga menos contenido. */}
+			<Box
+				sx={{
+					p: { xs: 2, sm: 2.5 },
+					flex: 1,
+					display: "flex",
+					flexDirection: "column",
+					"& > *": { flex: 1, display: "flex", flexDirection: "column" },
+					"& > * > :last-child:not(:first-of-type)": { marginTop: "auto !important", pt: 2 },
+				}}
+			>
+				{children}
+			</Box>
 		</Box>
 	);
 };
