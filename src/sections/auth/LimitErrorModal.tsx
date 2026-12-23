@@ -130,7 +130,7 @@ const PackPrevisionalModal: React.FC<{ open: boolean; onClose: () => void; messa
 							Comprá casos sueltos, sin suscripción: cada caso cubre el haber de caja, el haber reajustado y el retroactivo, y lo podés
 							recalcular sin costo durante {casos!.diasVariantes} días.
 						</Typography>
-						<CasosOferta casos={casos} />
+						<CasosOferta casos={casos} compacto />
 					</Box>
 				)}
 				{contratable === false && (

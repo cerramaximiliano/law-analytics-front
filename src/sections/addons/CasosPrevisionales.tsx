@@ -6,15 +6,19 @@
  */
 import { useEffect, useRef } from "react";
 
-import { Alert, Box, Button, Stack, Typography } from "@mui/material";
-import { Calculator } from "iconsax-react";
+import { Alert, Box, Button, ButtonBase, Stack, Typography } from "@mui/material";
+import { alpha, useTheme } from "@mui/material/styles";
+import { Calculator, TickCircle } from "iconsax-react";
 
 import type { CasosSueltos, PaqueteCasos } from "api/anses";
 import useCasosPrevisionales from "hooks/useCasosPrevisionales";
 import McpSectionShell from "sections/mcp/McpSectionShell";
 
 const plural = (n: number) => `${n} ${n === 1 ? "caso" : "casos"}`;
-const usd = (n: number) => `USD ${Number.isInteger(n) ? n : n.toFixed(2)}`;
+const BRAND_BLUE = "#3A7BFF";
+const usd = (n: number) => `USD ${Number.isInteger(n) ? n : n.toFixed(2).replace(".", ",")}`;
+/** Precio por caso de un paquete, redondeado a centavos. */
+export const porCaso = (p: PaqueteCasos) => Math.round((p.precioUsd / p.casos) * 100) / 100;
 const fecha = (v: string) => new Date(v).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" });
 
 /** Enlace de pago del paquete, con la referencia de la cuenta para acreditar sin pedirle datos al comprador. */
@@ -31,28 +35,92 @@ export const urlDePago = (p: PaqueteCasos, ref?: string): string => {
 
 export const hayOferta = (c?: CasosSueltos | null): boolean => !!c?.vender && !!c?.paquetes?.length;
 
-/** Botones de compra, uno por paquete. No muestra nada si la venta de casos está cerrada. */
+/**
+ * Compra de casos, un paquete por opción. No muestra nada si la venta de casos está cerrada.
+ * `compacto`: botones chicos en línea (aviso del pack). Si no, una opción por columna con el precio por caso.
+ */
 export const CasosOferta = ({ casos, compacto = false }: { casos?: CasosSueltos | null; compacto?: boolean }) => {
+	const theme = useTheme();
 	if (!hayOferta(casos)) return null;
+	const paquetes = casos!.paquetes!;
+	const nota = "Pago único, sin suscripción. Los casos se acreditan en tu cuenta dentro del día hábil y vencen a los 12 meses.";
+	if (compacto) {
+		return (
+			<Stack spacing={1} data-testid="casos-oferta">
+				<Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+					{paquetes.map((p) => (
+						<Button
+							key={p.casos}
+							variant="outlined"
+							size="small"
+							href={urlDePago(p, casos!.ref)}
+							target="_blank"
+							rel="noopener noreferrer"
+							sx={{ textTransform: "none" }}
+						>
+							{plural(p.casos)} · {usd(p.precioUsd)}
+						</Button>
+					))}
+				</Stack>
+				<Typography variant="caption" color="text.secondary">
+					{nota}
+				</Typography>
+			</Stack>
+		);
+	}
+	const mejor = paquetes.length > 1 ? Math.min(...paquetes.map(porCaso)) : null;
+	const isDark = theme.palette.mode === "dark";
 	return (
 		<Stack spacing={1} data-testid="casos-oferta">
-			<Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-				{casos!.paquetes!.map((p) => (
-					<Button
-						key={p.casos}
-						variant="outlined"
-						size={compacto ? "small" : "medium"}
-						href={urlDePago(p, casos!.ref)}
-						target="_blank"
-						rel="noopener noreferrer"
-						sx={{ textTransform: "none" }}
-					>
-						{plural(p.casos)} · {usd(p.precioUsd)}
-					</Button>
-				))}
-			</Stack>
+			<Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase" }}>
+				Comprar casos
+			</Typography>
+			<Box
+				sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "1fr", sm: `repeat(${Math.min(paquetes.length, 3)}, minmax(0, 1fr))` } }}
+			>
+				{paquetes.map((p) => {
+					const destacado = mejor !== null && porCaso(p) === mejor;
+					return (
+						<ButtonBase
+							key={p.casos}
+							component="a"
+							href={urlDePago(p, casos!.ref)}
+							target="_blank"
+							rel="noopener noreferrer"
+							data-testid="casos-paquete"
+							sx={{
+								display: "block",
+								textAlign: "left",
+								p: 1.5,
+								borderRadius: 1.5,
+								border: `1px solid ${alpha(BRAND_BLUE, destacado ? 0.55 : isDark ? 0.28 : 0.2)}`,
+								bgcolor: destacado ? alpha(BRAND_BLUE, isDark ? 0.12 : 0.05) : "transparent",
+								transition: "border-color .15s, background-color .15s",
+								"&:hover": { borderColor: BRAND_BLUE, bgcolor: alpha(BRAND_BLUE, isDark ? 0.16 : 0.07) },
+								"&:focus-visible": { outline: `2px solid ${BRAND_BLUE}`, outlineOffset: 2 },
+							}}
+						>
+							<Typography variant="body2" color="text.secondary">
+								{plural(p.casos)}
+							</Typography>
+							<Typography sx={{ fontSize: "1.25rem", fontWeight: 700, lineHeight: 1.3, fontVariantNumeric: "tabular-nums" }}>
+								{usd(p.precioUsd)}
+							</Typography>
+							<Typography
+								variant="caption"
+								color={destacado ? BRAND_BLUE : "text.secondary"}
+								component="div"
+								sx={{ fontWeight: destacado ? 600 : 400 }}
+							>
+								{p.casos > 1 ? `${usd(porCaso(p))} por caso` : "Para probar"}
+								{destacado ? " · mejor precio" : ""}
+							</Typography>
+						</ButtonBase>
+					);
+				})}
+			</Box>
 			<Typography variant="caption" color="text.secondary">
-				Pago único, sin suscripción. Los casos se acreditan en tu cuenta dentro del día hábil y vencen a los 12 meses.
+				{nota}
 			</Typography>
 		</Stack>
 	);
@@ -88,6 +156,7 @@ export const CasosPrevisionalesAviso = ({ refresco }: { refresco?: unknown }) =>
 /** Tarjeta de Suscripción: saldo y compra. Visible con saldo, con acceso o con la venta de casos abierta. */
 const CasosPrevisionalesSection = () => {
 	const { casos } = useCasosPrevisionales();
+	const isDark = useTheme().palette.mode === "dark";
 	if (!casos || !(casos.saldo > 0 || casos.acceso || hayOferta(casos))) return null;
 	return (
 		<Box data-testid="casos-previsionales-section" sx={{ minWidth: 0 }}>
@@ -97,21 +166,57 @@ const CasosPrevisionalesSection = () => {
 				subtitle="Haber de caja, haber reajustado y retroactivo, sin suscripción"
 				icon={<Calculator size={18} variant="Bulk" />}
 			>
-				<Stack spacing={1.5}>
-					<Box>
-						<Typography variant="body2" sx={{ fontWeight: 600 }} data-testid="casos-saldo">
-							{casos.saldo > 0 ? `Tenés ${plural(casos.saldo)} disponibles` : "No tenés casos disponibles"}
+				<Stack spacing={2}>
+					<Stack
+						direction="row"
+						spacing={1.5}
+						alignItems="center"
+						sx={{ p: 1.5, borderRadius: 1.5, bgcolor: alpha(BRAND_BLUE, isDark ? 0.1 : 0.05) }}
+					>
+						<Typography
+							data-testid="casos-saldo-numero"
+							sx={{
+								fontSize: "2rem",
+								fontWeight: 700,
+								lineHeight: 1,
+								color: casos.saldo > 0 ? BRAND_BLUE : "text.disabled",
+								fontVariantNumeric: "tabular-nums",
+								minWidth: 36,
+								textAlign: "center",
+							}}
+						>
+							{casos.saldo}
 						</Typography>
-						{casos.saldo > 0 && casos.venceEl && (
-							<Typography variant="caption" color="text.secondary" component="div">
-								El vencimiento más próximo es el {fecha(casos.venceEl)}.
+						<Box sx={{ minWidth: 0 }}>
+							<Typography variant="body2" sx={{ fontWeight: 600 }} data-testid="casos-saldo">
+								{casos.saldo > 0 ? `${casos.saldo === 1 ? "caso disponible" : "casos disponibles"}` : "No tenés casos disponibles"}
 							</Typography>
-						)}
-					</Box>
-					<Typography variant="caption" color="text.secondary">
-						{reglaCasos(casos.diasVariantes)} No incluye Mi ANSES ni la actualización automática.
-					</Typography>
-					<CasosOferta casos={casos} compacto />
+							<Typography variant="caption" color="text.secondary" component="div">
+								{casos.saldo > 0 && casos.venceEl
+									? `El vencimiento más próximo es el ${fecha(casos.venceEl)}.`
+									: casos.acceso
+									? "Los casos que ya pagaste se recalculan sin costo mientras dure su plazo."
+									: "Comprá casos para liquidar sin suscripción."}
+							</Typography>
+						</Box>
+					</Stack>
+					<Stack spacing={0.5} component="ul" sx={{ listStyle: "none", m: 0, p: 0 }} data-testid="casos-reglas">
+						{[
+							"Un caso es una persona: su haber de caja, el reajustado y el retroactivo.",
+							`Lo recalculás sin costo durante ${casos.diasVariantes} días; después, actualizarlo usa otro caso.`,
+							"No incluye Mi ANSES ni la actualización automática: eso es parte del Pack Previsional.",
+						].map((t) => (
+							<Stack key={t} component="li" direction="row" spacing={0.75} alignItems="flex-start">
+								<Box sx={{ color: BRAND_BLUE, display: "flex", mt: "2px", flexShrink: 0 }}>
+									<TickCircle size={14} variant="Bold" />
+								</Box>
+								<Typography variant="caption" color="text.secondary">
+									{t}
+								</Typography>
+							</Stack>
+						))}
+					</Stack>
+					<CasosOferta casos={casos} />
 				</Stack>
 			</McpSectionShell>
 		</Box>

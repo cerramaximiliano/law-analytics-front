@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 
-import CasosPrevisionalesSection, { CasosOferta, CasosPrevisionalesAviso, urlDePago } from "./CasosPrevisionales";
+import CasosPrevisionalesSection, { CasosOferta, CasosPrevisionalesAviso, urlDePago, porCaso } from "./CasosPrevisionales";
 
 const getPrevisionalPack = vi.fn();
 vi.mock("api/anses", () => ({ getPrevisionalPack: (...a: unknown[]) => getPrevisionalPack(...a) }));
@@ -19,12 +19,27 @@ beforeEach(() => {
 });
 
 describe("oferta de compra", () => {
-	it("un botón por paquete, con el enlace de pago y la referencia de la cuenta", () => {
-		render(<CasosOferta casos={casos()} />);
+	it("compacta: un botón por paquete, con el enlace de pago y la referencia de la cuenta", () => {
+		render(<CasosOferta casos={casos()} compacto />);
 		const uno = screen.getByRole("link", { name: /1 caso · USD 9/ });
 		expect(uno).toHaveAttribute("href", "https://buy.stripe.com/uno?client_reference_id=u123");
 		expect(uno).toHaveAttribute("target", "_blank");
 		expect(screen.getByRole("link", { name: /5 casos · USD 35/ })).toBeInTheDocument();
+	});
+	it("en la tarjeta: una opción por paquete con el precio por caso y el mejor precio marcado", () => {
+		render(<CasosOferta casos={casos()} />);
+		const opciones = screen.getAllByTestId("casos-paquete");
+		expect(opciones).toHaveLength(casos().paquetes!.length);
+		expect(opciones[0]).toHaveAttribute("href", "https://buy.stripe.com/uno?client_reference_id=u123");
+		expect(opciones[0]).toHaveTextContent("1 caso");
+		expect(opciones[0]).toHaveTextContent("USD 9");
+		expect(opciones[1]).toHaveTextContent("USD 7 por caso");
+		expect(opciones[opciones.length - 1]).toHaveTextContent("mejor precio");
+		expect(opciones[0]).not.toHaveTextContent("mejor precio");
+	});
+	it("precio por caso", () => {
+		expect(porCaso({ casos: 10, precioUsd: 59, url: "x" })).toBe(5.9);
+		expect(porCaso({ casos: 5, precioUsd: 35, url: "x" })).toBe(7);
 	});
 	it("con la venta cerrada no muestra nada", () => {
 		const { container } = render(<CasosOferta casos={casos({ vender: false })} />);
@@ -68,7 +83,9 @@ describe("tarjeta de Suscripción", () => {
 	it("muestra el saldo, el vencimiento y la compra", async () => {
 		getPrevisionalPack.mockResolvedValue({ activo: false, creditos: casos({ saldo: 3, acceso: true, venceEl: "2027-12-23T12:00:00Z" }) });
 		render(<CasosPrevisionalesSection />);
-		expect(await screen.findByTestId("casos-saldo")).toHaveTextContent("Tenés 3 casos disponibles");
+		expect(await screen.findByTestId("casos-saldo-numero")).toHaveTextContent("3");
+		expect(screen.getByTestId("casos-saldo")).toHaveTextContent("casos disponibles");
+		expect(screen.getByTestId("casos-reglas")).toHaveTextContent("sin costo durante 7 días");
 		expect(screen.getByText(/23\/12\/2027/)).toBeInTheDocument();
 		expect(screen.getByTestId("casos-oferta")).toBeInTheDocument();
 	});
