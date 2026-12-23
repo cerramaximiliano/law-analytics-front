@@ -56,6 +56,19 @@ const CreationEditingContent = () => {
 							más carpetas
 						</Typography>
 					</Box>
+					<Box display="flex" alignItems="center">
+						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
+						<Typography>
+							Al editar un contacto podés tocar directamente la solapa que querés cambiar y guardar desde ahí, sin pasar por todos los pasos
+						</Typography>
+					</Box>
+					<Box display="flex" alignItems="center">
+						<ArrowRight2 size={18} style={{ minWidth: "24px", color: theme.palette.primary.main }} />
+						<Typography>
+							El teléfono se escribe con código de área (011 o 11 da lo mismo). El celular va en sus dos campos y se muestra aparte al ver el
+							contacto
+						</Typography>
+					</Box>
 				</Stack>
 			</Box>
 

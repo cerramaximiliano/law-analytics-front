@@ -27,7 +27,7 @@ import {
 // third-party
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { isArchiveStorageError, showArchiveStorageSnackbar } from "utils/archiveStorageSnackbar";
-import { PatternFormat } from "react-number-format";
+import { formatContactMobile, formatContactPhone } from "utils/contactPhone";
 import {
 	useFilters,
 	useExpanded,
@@ -1295,7 +1295,10 @@ const CustomerListPage = () => {
 				Header: "Teléfono",
 				accessor: "phone",
 				disableSortBy: true,
-				Cell: ({ value }: any) => <PatternFormat displayType="text" format="+54 (###) ###-####" mask="_" defaultValue={value || ""} />,
+				// Fijo, o el celular si es lo único cargado. Sin máscara fija: el código de área no siempre tiene 3 dígitos.
+				Cell: ({ value, row }: any) => (
+					<span>{formatContactPhone(value) || formatContactMobile(row.original?.phoneCodArea, row.original?.phoneCelular)}</span>
+				),
 			},
 			{
 				Header: "Ciudad",
