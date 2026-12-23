@@ -14,6 +14,7 @@ import { InfoCircle, SecurityUser, TickCircle } from "iconsax-react";
 
 import { getPackCompra, getPrevisionalPack, type AnsesPack, type PackCompra } from "api/anses";
 import PrevisionalPackManager from "./PrevisionalPackManager";
+import PackClientesLista from "./PackClientesLista";
 import { usePublicAddons } from "hooks/usePublicAddons";
 import McpSectionShell from "sections/mcp/McpSectionShell";
 import { formatMonthlyPrice } from "utils/mcpBannerCopy";
@@ -185,6 +186,11 @@ const PrevisionalPackSection = () => {
 									<Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
 										Ya usaste todos los lugares: para sumar clientes hace falta otro bloque.
 									</Typography>
+								)}
+								{!!pack.clientes?.length && (
+									<Box sx={{ mt: 0.75 }}>
+										<PackClientesLista clientes={pack.clientes} />
+									</Box>
 								)}
 							</Box>
 							{pack.calculos && (
