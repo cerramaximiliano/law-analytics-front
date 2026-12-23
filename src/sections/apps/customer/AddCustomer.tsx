@@ -24,7 +24,14 @@ import TypeStep from "./step-components/typeStep";
 import FirstStep from "./step-components/firstStep";
 import SecondStep from "./step-components/secondStep";
 import ThirdStep from "./step-components/thirdStep";
-import { CONTACT_DEFAULT_TYPE, contactFolderIds, contactLastNameOrDefault, contactRoleOrDefault } from "utils/contactDefaults";
+import {
+	CONTACT_DEFAULT_TYPE,
+	contactFieldWasFilled,
+	contactFolderIds,
+	contactLastNameOrDefault,
+	contactRoleOrDefault,
+} from "utils/contactDefaults";
+import { cleanContactPhone } from "utils/contactPhone";
 import { dispatch, useSelector } from "store";
 import { addContact, updateContact } from "store/reducers/contacts";
 import { enqueueSnackbar } from "notistack";
@@ -148,20 +155,6 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 		onCancel();
 	};
 
-	const cleanArgentinePhoneNumber = (phone: string) => {
-		if (!phone) return phone;
-		let cleanNumber = phone.replace(/[^0-9]/g, "");
-		if (cleanNumber.startsWith("0")) cleanNumber = cleanNumber.substring(1);
-		if (cleanNumber.length >= 4 && cleanNumber.substring(2, 4) === "15") {
-			cleanNumber = cleanNumber.substring(0, 2) + cleanNumber.substring(4);
-		} else if (cleanNumber.length >= 5 && cleanNumber.substring(3, 5) === "15") {
-			cleanNumber = cleanNumber.substring(0, 3) + cleanNumber.substring(5);
-		} else if (cleanNumber.length >= 6 && cleanNumber.substring(4, 6) === "15") {
-			cleanNumber = cleanNumber.substring(0, 4) + cleanNumber.substring(6);
-		}
-		return cleanNumber;
-	};
-
 	const CustomerSchema = [
 		Yup.object().shape({
 			type: Yup.string().required("El tipo es requerido"),
@@ -192,16 +185,12 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 			phoneCelular: Yup.string()
 				.matches(/^\d{6,8}$/, "Entre 6 y 8 dígitos, sin 15 (ej: 55554444)")
 				.optional(),
-			phone: Yup.string().test("phone-format", "Complete el código de área sin el 0 y móvil sin el 15", function (value) {
-				if (!value) return true;
-				const cleanNumber = cleanArgentinePhoneNumber(value);
-				const originalDigitsOnly = value.replace(/[^0-9]/g, "");
-				return (
-					cleanNumber.length === originalDigitsOnly.length ||
-					(originalDigitsOnly.startsWith("0") && cleanNumber.length === originalDigitsOnly.length - 1) ||
-					(originalDigitsOnly.includes("15") && cleanNumber.length <= originalDigitsOnly.length - 2)
-				);
-			}),
+			// Teléfono libre: admite varios números o aclaraciones; solo se pide que tenga algún número.
+			phone: Yup.string().test(
+				"phone-format",
+				"Ingresá al menos un número de teléfono",
+				(value) => !value || value.replace(/\D/g, "").length >= 6,
+			),
 		}),
 	];
 
@@ -209,7 +198,11 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 	const [openAlert, setOpenAlert] = useState(false);
 	const [activeStep, setActiveStep] = useState(0);
 	const isLastStep = activeStep === steps.length - 1;
-	const currentValidationSchema = CustomerSchema[activeStep];
+	const isEditing = mode === "edit";
+	// Al editar se puede guardar desde cualquier solapa: se valida el formulario entero.
+	const fullValidationSchema = (CustomerSchema as any[]).reduce((acc, schema) => acc.concat(schema));
+	const currentValidationSchema = isEditing ? fullValidationSchema : CustomerSchema[activeStep];
+	const stepOfField = (field: string) => (CustomerSchema as any[]).findIndex((schema) => field in schema.fields);
 
 	useEffect(() => {
 		if (customer) setInitialValues(getInitialValues(customer));
@@ -308,7 +301,7 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 		try {
 			const userId = getUserIdForResource();
 			const groupId = getTeamIdForResource();
-			const cleanedPhone = values.phone ? cleanArgentinePhoneNumber(values.phone) : "";
+			const cleanedPhone = cleanContactPhone(values.phone);
 			const cleanedCodArea = values.phoneCodArea ? values.phoneCodArea.replace(/\D/g, "").replace(/^0+/, "") : "";
 			const cleanedCelular = values.phoneCelular ? values.phoneCelular.replace(/\D/g, "").replace(/^15/, "") : "";
 			const normalizedRole = contactRoleOrDefault(values.role);
@@ -352,8 +345,11 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 				...(values.fiscal?.trim() && { fiscal: values.fiscal.trim() }),
 			};
 
+			// Los vacíos no se mandan, salvo al editar un campo que tenía valor: si no, borrarlo no lo borraba.
+			const previo = (mode === "edit" && customer ? customer : {}) as Record<string, unknown>;
 			Object.keys(cleanedValues).forEach((key) => {
-				if (cleanedValues[key] === "" && !["name", "lastName", "role", "type", "state", "city", "birthDate", "notes"].includes(key)) {
+				const siempre = ["name", "lastName", "role", "type", "state", "city", "birthDate", "notes"].includes(key);
+				if (cleanedValues[key] === "" && !siempre && !contactFieldWasFilled(previo[key])) {
 					delete cleanedValues[key];
 				}
 			});
@@ -406,7 +402,7 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 	}
 
 	async function _handleSubmit(values: any, actions: any) {
-		if (isLastStep) {
+		if (isLastStep || isEditing) {
 			const success = await _submitForm(values, actions, mode);
 			if (success) {
 				setTimeout(() => {
@@ -563,7 +559,7 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 						onSubmit={_handleSubmit}
 						innerRef={formikRef as any}
 					>
-						{({ isSubmitting, values }) => (
+						{({ isSubmitting, values, validateForm, setTouched, submitForm }) => (
 							<Form autoComplete="off" noValidate style={{ display: "flex", flexDirection: "column", flex: 1, overflow: "hidden" }}>
 								<DialogContent sx={{ p: 2, overflow: "auto", flex: 1 }}>
 									<Box>
@@ -582,9 +578,30 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 											}}
 										>
 											{steps.map((label, index) => {
-												const isActive = index <= activeStep;
+												// Al editar las solapas son independientes: se resalta solo la que está abierta.
+												const isActive = isEditing ? index === activeStep : index <= activeStep;
 												return (
-													<Box key={label} sx={{ position: "relative", width: "100%" }}>
+													<Box
+														key={label}
+														{...(isEditing && {
+															role: "tab",
+															tabIndex: 0,
+															"aria-selected": index === activeStep,
+															"data-testid": `contact-step-${index}`,
+															onClick: () => setActiveStep(index),
+															onKeyDown: (e: React.KeyboardEvent) => {
+																if (e.key === "Enter" || e.key === " ") {
+																	e.preventDefault();
+																	setActiveStep(index);
+																}
+															},
+														})}
+														sx={{
+															position: "relative",
+															width: "100%",
+															...(isEditing && { cursor: "pointer", pb: 2.5, mb: -2.5, "&:hover .la-step-label": { color: BRAND_BLUE } }),
+														}}
+													>
 														<Box
 															sx={{
 																height: 3,
@@ -594,6 +611,7 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 															}}
 														/>
 														<Typography
+															className="la-step-label"
 															sx={{
 																position: "absolute",
 																top: 8,
@@ -646,18 +664,48 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 											<Button onClick={handleCancel} sx={ghostBtnSx}>
 												Cancelar
 											</Button>
-											<Button
-												type="submit"
-												variant="contained"
-												disabled={isSubmitting}
-												endIcon={!isLastStep ? <ArrowRight2 size={15} variant="Linear" /> : undefined}
-												startIcon={isSubmitting ? <CircularProgress size={14} color="inherit" /> : undefined}
-												sx={brandPrimarySx}
-											>
-												{customer && isLastStep && "Guardar"}
-												{!customer && isLastStep && "Crear"}
-												{!isLastStep && "Siguiente"}
-											</Button>
+											{isEditing && !isLastStep && (
+												<Button
+													onClick={() => setActiveStep(activeStep + 1)}
+													endIcon={<ArrowRight2 size={15} variant="Linear" />}
+													sx={ghostBtnSx}
+												>
+													Siguiente
+												</Button>
+											)}
+											{isEditing ? (
+												<Button
+													type="button"
+													variant="contained"
+													disabled={isSubmitting}
+													startIcon={isSubmitting ? <CircularProgress size={14} color="inherit" /> : undefined}
+													sx={brandPrimarySx}
+													onClick={async () => {
+														// Si el dato inválido está en otra solapa, se abre esa para que se vea.
+														const campos = Object.keys(await validateForm());
+														if (campos.length) {
+															const paso = Math.min(...campos.map(stepOfField).filter((i) => i >= 0));
+															if (Number.isFinite(paso)) setActiveStep(paso);
+															setTouched(Object.fromEntries(campos.map((c) => [c, true])));
+															return;
+														}
+														submitForm();
+													}}
+												>
+													Guardar
+												</Button>
+											) : (
+												<Button
+													type="submit"
+													variant="contained"
+													disabled={isSubmitting}
+													endIcon={!isLastStep ? <ArrowRight2 size={15} variant="Linear" /> : undefined}
+													startIcon={isSubmitting ? <CircularProgress size={14} color="inherit" /> : undefined}
+													sx={brandPrimarySx}
+												>
+													{isLastStep ? "Crear" : "Siguiente"}
+												</Button>
+											)}
 										</Stack>
 									</Stack>
 								</DialogActions>
