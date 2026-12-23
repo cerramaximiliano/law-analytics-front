@@ -132,6 +132,30 @@ export interface AnsesPack {
 	} | null;
 	/** Bloques contratados en la suscripción y otorgados por habilitación manual (solo en el estado de la cuenta). */
 	bloques?: { comprados: number; otorgados: number; total: number };
+	/** Casos de liquidación previsional sueltos de la cuenta (venta por caso, sin suscripción). */
+	creditos?: CasosSueltos;
+}
+
+/** Un paquete de casos a la venta: cantidad, precio en USD y enlace de pago. */
+export interface PaqueteCasos {
+	casos: number;
+	precioUsd: number;
+	url: string;
+}
+
+/**
+ * Casos sueltos: `saldo` disponibles, `venceEl` el vencimiento más próximo, `diasVariantes` los días en que un caso pagado
+ * se recalcula sin costo, `acceso` si la cuenta puede calcular con ellos (saldo, o un caso pagado todavía en ese plazo),
+ * `vender` + `paquetes` la oferta de compra y `ref` el identificador de la cuenta para el pago.
+ */
+export interface CasosSueltos {
+	saldo: number;
+	venceEl: string | null;
+	diasVariantes: number;
+	acceso?: boolean;
+	vender?: boolean;
+	paquetes?: PaqueteCasos[];
+	ref?: string;
 }
 
 /** Pack Previsional de la cuenta (o del dueño del equipo): estado, cupo de clientes y si se ofrece a la venta. */

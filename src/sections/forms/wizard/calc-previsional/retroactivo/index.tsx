@@ -36,6 +36,8 @@ import ResultadoCalculo, { CalculoEnEdicion } from "./components/ResultadoCalcul
 import useSubscription from "hooks/useSubscription";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
 import { ADDON_PACK_PREVISIONAL, MENSAJE_PACK, esFaltaDePack } from "utils/previsionalPack";
+import useCasosPrevisionales from "hooks/useCasosPrevisionales";
+import { CasosPrevisionalesAviso, hayOferta } from "sections/addons/CasosPrevisionales";
 
 // Feature paga (PlanConfig): el hub responde 403 con upgradeRequired si el plan no la tiene
 const FEATURE = "calculoPrevisional";
@@ -95,7 +97,9 @@ const PrevisionalRetroactivoWizard = ({
 	const [faltaPack, setFaltaPack] = useState(false);
 	const { subscription, hasFeatureLocal } = useSubscription();
 	// Sin suscripción cargada todavía no se bloquea: decide el hub
-	const sinAcceso = !!subscription && !hasFeatureLocal(FEATURE);
+	// Casos sueltos: quien los tiene calcula aunque su plan no incluya los cálculos (decide el hub).
+	const casosSueltos = useCasosPrevisionales();
+	const sinAcceso = !!subscription && !hasFeatureLocal(FEATURE) && !casosSueltos.acceso;
 
 	// Una vez por apertura del aviso de plan (sinAcceso o 403 del hub), no por render
 	useEffect(() => {
@@ -146,6 +150,7 @@ const PrevisionalRetroactivoWizard = ({
 			return;
 		}
 		if (sinAcceso) {
+			setFaltaPack(hayOferta(casosSueltos.casos));
 			setMejorarPlan(true);
 			actions.setSubmitting(false);
 			return;
@@ -239,6 +244,11 @@ const PrevisionalRetroactivoWizard = ({
 						? "Al guardar, este retroactivo queda vinculado a ese haber de caja."
 						: "El haber de caja no está guardado: este retroactivo no queda vinculado a él."}
 				</Alert>
+			)}
+			{!calculo && (
+				<Box sx={{ mb: 3, "&:empty": { display: "none" } }}>
+					<CasosPrevisionalesAviso />
+				</Box>
 			)}
 			{sinAcceso && (
 				<Alert severity="info" sx={{ mb: 3 }}>

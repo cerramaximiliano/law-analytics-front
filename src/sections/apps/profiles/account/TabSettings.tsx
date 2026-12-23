@@ -43,6 +43,7 @@ import McpAddonCard from "sections/mcp/McpAddonCard";
 import McpSectionShell from "sections/mcp/McpSectionShell";
 import ExtraFoldersSection from "sections/addons/ExtraFoldersSection";
 import PrevisionalPackSection from "sections/addons/PrevisionalPackSection";
+import CasosPrevisionalesSection from "sections/addons/CasosPrevisionales";
 import AddonsGrid from "sections/addons/AddonsGrid";
 import { extraFoldersEndingText, purchasedExtraFolderBlocks } from "utils/extraFoldersNotice";
 import AiSparklesIcon from "components/icons/AiSparklesIcon";
@@ -1759,6 +1760,7 @@ const TabSubscription = () => {
 					{/* «Causas adicionales» (solo Premium) y «Pack Previsional» (activo o a la venta) */}
 					{subscription.plan !== "free" && <ExtraFoldersSection />}
 					<PrevisionalPackSection />
+					<CasosPrevisionalesSection />
 				</AddonsGrid>
 			</Grid>
 
