@@ -1,16 +1,17 @@
 /**
  * Casos de liquidación previsional sueltos (venta por caso, sin suscripción; prueba del 23/12/2026).
  * Un caso = haber de caja, haber reajustado y retroactivo del mismo caso. Se gasta cuando el cálculo da el resultado;
- * el mismo caso se recalcula sin costo unos días (`diasVariantes`) y después gasta otro. El pago es por un enlace de
- * Stripe y la acreditación la hace el equipo de Law Analytics (hub: services/previsionalCreditosService.js).
+ * el mismo caso se recalcula sin costo unos días (`diasVariantes`) y después gasta otro. El precio lo define el hub: al
+ * elegir un paquete, el hub arma la página de pago de Stripe con el importe vigente, y al volver los casos se acreditan solos
+ * (hub: services/previsionalCasosCompraService.js).
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Alert, Box, Button, ButtonBase, Stack, Typography } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
 import { Calculator, TickCircle } from "iconsax-react";
 
-import type { CasosSueltos, PaqueteCasos } from "api/anses";
+import { comprarCasos, confirmarCompraCasos, irAlPago, type CasosSueltos, type PaqueteCasos } from "api/anses";
 import useCasosPrevisionales from "hooks/useCasosPrevisionales";
 import McpSectionShell from "sections/mcp/McpSectionShell";
 
@@ -21,16 +22,22 @@ const usd = (n: number) => `USD ${Number.isInteger(n) ? n : n.toFixed(2).replace
 export const porCaso = (p: PaqueteCasos) => Math.round((p.precioUsd / p.casos) * 100) / 100;
 const fecha = (v: string) => new Date(v).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" });
 
-/** Enlace de pago del paquete, con la referencia de la cuenta para acreditar sin pedirle datos al comprador. */
-export const urlDePago = (p: PaqueteCasos, ref?: string): string => {
-	if (!ref) return p.url;
-	try {
-		const u = new URL(p.url);
-		u.searchParams.set("client_reference_id", ref);
-		return u.toString();
-	} catch {
-		return p.url;
-	}
+/** Pide la página de pago de un paquete y lleva a ella. Mientras tanto, `enCurso` dice cuál se está abriendo. */
+const useCompra = () => {
+	const [enCurso, setEnCurso] = useState<number | null>(null);
+	const [error, setError] = useState<string | null>(null);
+	const comprar = async (casos: number) => {
+		if (enCurso !== null) return;
+		setEnCurso(casos);
+		setError(null);
+		try {
+			irAlPago(await comprarCasos(casos));
+		} catch (e: any) {
+			setError(e?.response?.data?.message || "No se pudo abrir el pago. Probá de nuevo en un momento.");
+			setEnCurso(null);
+		}
+	};
+	return { enCurso, error, comprar };
 };
 
 export const hayOferta = (c?: CasosSueltos | null): boolean => !!c?.vender && !!c?.paquetes?.length;
@@ -41,9 +48,15 @@ export const hayOferta = (c?: CasosSueltos | null): boolean => !!c?.vender && !!
  */
 export const CasosOferta = ({ casos, compacto = false }: { casos?: CasosSueltos | null; compacto?: boolean }) => {
 	const theme = useTheme();
+	const { enCurso, error, comprar } = useCompra();
 	if (!hayOferta(casos)) return null;
 	const paquetes = casos!.paquetes!;
-	const nota = "Pago único, sin suscripción. Los casos se acreditan en tu cuenta dentro del día hábil y vencen a los 12 meses.";
+	const nota = "Pago único con tarjeta, sin suscripción. Los casos se acreditan al terminar el pago y vencen a los 12 meses.";
+	const aviso = error ? (
+		<Alert severity="error" data-testid="casos-compra-error">
+			{error}
+		</Alert>
+	) : null;
 	if (compacto) {
 		return (
 			<Stack spacing={1} data-testid="casos-oferta">
@@ -53,18 +66,18 @@ export const CasosOferta = ({ casos, compacto = false }: { casos?: CasosSueltos 
 							key={p.casos}
 							variant="outlined"
 							size="small"
-							href={urlDePago(p, casos!.ref)}
-							target="_blank"
-							rel="noopener noreferrer"
+							onClick={() => comprar(p.casos)}
+							disabled={enCurso !== null}
 							sx={{ textTransform: "none" }}
 						>
-							{plural(p.casos)} · {usd(p.precioUsd)}
+							{enCurso === p.casos ? "Abriendo el pago…" : `${plural(p.casos)} · ${usd(p.precioUsd)}`}
 						</Button>
 					))}
 				</Stack>
 				<Typography variant="caption" color="text.secondary">
 					{nota}
 				</Typography>
+				{aviso}
 			</Stack>
 		);
 	}
@@ -83,13 +96,14 @@ export const CasosOferta = ({ casos, compacto = false }: { casos?: CasosSueltos 
 					return (
 						<ButtonBase
 							key={p.casos}
-							component="a"
-							href={urlDePago(p, casos!.ref)}
-							target="_blank"
-							rel="noopener noreferrer"
+							onClick={() => comprar(p.casos)}
+							disabled={enCurso !== null}
+							aria-label={`Comprar ${plural(p.casos)} por ${usd(p.precioUsd)}`}
 							data-testid="casos-paquete"
 							sx={{
 								display: "block",
+								width: "100%",
+								opacity: enCurso !== null && enCurso !== p.casos ? 0.5 : 1,
 								textAlign: "left",
 								p: 1.5,
 								borderRadius: 1.5,
@@ -112,8 +126,8 @@ export const CasosOferta = ({ casos, compacto = false }: { casos?: CasosSueltos 
 								component="div"
 								sx={{ fontWeight: destacado ? 600 : 400 }}
 							>
-								{p.casos > 1 ? `${usd(porCaso(p))} por caso` : "Para probar"}
-								{destacado ? " · mejor precio" : ""}
+								{enCurso === p.casos ? "Abriendo el pago…" : p.casos > 1 ? `${usd(porCaso(p))} por caso` : "Para probar"}
+								{destacado && enCurso !== p.casos ? " · mejor precio" : ""}
 							</Typography>
 						</ButtonBase>
 					);
@@ -122,6 +136,7 @@ export const CasosOferta = ({ casos, compacto = false }: { casos?: CasosSueltos 
 			<Typography variant="caption" color="text.secondary">
 				{nota}
 			</Typography>
+			{aviso}
 		</Stack>
 	);
 };
@@ -155,8 +170,30 @@ export const CasosPrevisionalesAviso = ({ refresco }: { refresco?: unknown }) =>
 
 /** Tarjeta de Suscripción: saldo y compra. Visible con saldo, con acceso o con la venta de casos abierta. */
 const CasosPrevisionalesSection = () => {
-	const { casos } = useCasosPrevisionales();
+	const { casos, refrescar } = useCasosPrevisionales();
 	const isDark = useTheme().palette.mode === "dark";
+	const [vuelta, setVuelta] = useState<{ tipo: "success" | "info" | "warning"; texto: string } | null>(null);
+	useEffect(() => {
+		// Vuelta de la página de pago: ?casos=ok&session_id=… (o ?casos=cancelado). Se confirma una vez y se limpia la dirección.
+		const q = new URLSearchParams(window.location.search);
+		const estado = q.get("casos");
+		if (!estado) return;
+		const sessionId = q.get("session_id");
+		q.delete("casos");
+		q.delete("session_id");
+		window.history.replaceState(null, "", `${window.location.pathname}${q.toString() ? `?${q}` : ""}${window.location.hash}`);
+		if (estado !== "ok" || !sessionId) return;
+		confirmarCompraCasos(sessionId)
+			.then((r) => {
+				if (r.estado === "acreditada")
+					setVuelta({ tipo: "success", texto: `Listo: se ${r.casos === 1 ? "acreditó" : "acreditaron"} ${plural(r.casos)} en tu cuenta.` });
+				else setVuelta({ tipo: "info", texto: "Todavía no vemos el pago. Si se cobró, los casos aparecen solos en unos minutos." });
+				refrescar();
+			})
+			.catch(() =>
+				setVuelta({ tipo: "warning", texto: "No pudimos comprobar el pago. Si se cobró, los casos aparecen solos en unos minutos." }),
+			);
+	}, [refrescar]);
 	if (!casos || !(casos.saldo > 0 || casos.acceso || hayOferta(casos))) return null;
 	return (
 		<Box data-testid="casos-previsionales-section" sx={{ minWidth: 0 }}>
@@ -167,6 +204,11 @@ const CasosPrevisionalesSection = () => {
 				icon={<Calculator size={18} variant="Bulk" />}
 			>
 				<Stack spacing={2}>
+					{vuelta && (
+						<Alert severity={vuelta.tipo} onClose={() => setVuelta(null)} data-testid="casos-vuelta">
+							{vuelta.texto}
+						</Alert>
+					)}
 					<Stack
 						direction="row"
 						spacing={1.5}

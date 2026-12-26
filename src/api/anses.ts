@@ -151,17 +151,16 @@ export interface AnsesPack {
 	creditos?: CasosSueltos;
 }
 
-/** Un paquete de casos a la venta: cantidad, precio en USD y enlace de pago. */
+/** Un paquete de casos a la venta: cantidad y precio en USD (el precio lo define el hub, por defecto o por plan). */
 export interface PaqueteCasos {
 	casos: number;
 	precioUsd: number;
-	url: string;
 }
 
 /**
  * Casos sueltos: `saldo` disponibles, `venceEl` el vencimiento más próximo, `diasVariantes` los días en que un caso pagado
  * se recalcula sin costo, `acceso` si la cuenta puede calcular con ellos (saldo, o un caso pagado todavía en ese plazo),
- * `vender` + `paquetes` la oferta de compra y `ref` el identificador de la cuenta para el pago.
+ * `vender` + `paquetes` la oferta de compra vigente para la cuenta.
  */
 export interface CasosSueltos {
 	saldo: number;
@@ -171,6 +170,23 @@ export interface CasosSueltos {
 	vender?: boolean;
 	paquetes?: PaqueteCasos[];
 	ref?: string;
+}
+
+/** Abre la página de pago de un paquete de casos: el hub la arma con el precio vigente y devuelve su dirección. */
+export async function comprarCasos(casos: number): Promise<string> {
+	const r = await axios.post(`${API}/api/previsional/casos/comprar`, { casos }, { withCredentials: true });
+	return r.data.data.url;
+}
+
+/** Lleva a la página de pago (función aparte: los tests la reemplazan). */
+export const irAlPago = (url: string) => window.location.assign(url);
+
+/** Al volver del pago: acredita la compra. `acreditada` dice si se acreditó recién ahora. */
+export async function confirmarCompraCasos(
+	sessionId: string,
+): Promise<{ estado: string; casos: number; acreditada: boolean; saldo: number }> {
+	const r = await axios.post(`${API}/api/previsional/casos/confirmar`, { sessionId }, { withCredentials: true });
+	return r.data.data;
 }
 
 /** Pack Previsional de la cuenta (o del dueño del equipo): estado, cupo de clientes y si se ofrece a la venta. */

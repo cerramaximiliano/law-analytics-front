@@ -112,16 +112,12 @@ describe("aviso del Pack Previsional", () => {
 				venceEl: null,
 				diasVariantes: 7,
 				vender: true,
-				ref: "u1",
-				paquetes: [{ casos: 5, precioUsd: 35, url: "https://buy.stripe.com/cinco" }],
+				paquetes: [{ casos: 5, precioUsd: 35 }],
 			},
 		});
 		render(<LimitErrorModal open onClose={vi.fn()} message="Esta función es parte del Pack Previsional" addon="previsional_pack" />);
 		expect(await screen.findByTestId("aviso-pack-casos")).toHaveTextContent(/Liquidás pocos casos/);
-		expect(screen.getByRole("link", { name: /5 casos · USD 35/ })).toHaveAttribute(
-			"href",
-			"https://buy.stripe.com/cinco?client_reference_id=u1",
-		);
+		expect(screen.getByRole("button", { name: /5 casos · USD 35/ })).toBeInTheDocument();
 	});
 
 	it("con la venta de casos cerrada no los ofrece", async () => {
