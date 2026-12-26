@@ -2,8 +2,8 @@
  * Tarjeta del add-on "Conectores de IA" (mcp_access). Una sola pieza para todas las
  * superficies, así el valor, el precio, el estado y los CTA dicen lo mismo en todos lados:
  *
- *  - variant="plans"  → /plans, debajo de las tarjetas de planes (también para anónimos), y
- *                       /suscripciones/tables (location="pricing_tables": suma baja/reactivación).
+ *  - variant="strip"  → /plans, en la franja de adicionales (también para anónimos).
+ *  - variant="plans"  → /suscripciones/tables (location="pricing_tables": suma baja/reactivación).
  *  - variant="panel"  → dentro de una SectionCard: Cuenta → Suscripción e
  *                       Integraciones → Asistentes de IA.
  *
@@ -25,6 +25,7 @@ import { pushGTMEvent, trackMcpAddonCtaClick, type McpAddonCtaLocation } from "u
 import {
 	MCP_ADDON_BENEFITS,
 	MCP_ADDON_NAME,
+	MCP_ADDON_REQUIRED_PLANS,
 	MCP_CTA_LABELS,
 	formatAddonDate,
 	mcpUserState,
@@ -33,6 +34,9 @@ import {
 	type McpCtaKind,
 } from "utils/mcpAddonState";
 import { formatMonthlyPrice } from "utils/mcpBannerCopy";
+import AddonStripCard from "sections/plans/AddonStripCard";
+import type { Plan } from "store/reducers/ApiService";
+import { planNamesList } from "utils/planNames";
 import type { McpAddonStatus } from "types/mcpAddon";
 
 const BRAND_BLUE = "#3A7BFF";
@@ -40,8 +44,10 @@ const LIVE_GREEN = "#22C55E";
 const STALE_AMBER = "#F59E0B";
 
 interface Props {
-	variant: "plans" | "panel";
+	variant: "plans" | "panel" | "strip";
 	location: McpAddonCtaLocation;
+	/** Planes de la API, para nombrar los compatibles; sin ellos se usan los nombres conocidos. */
+	plans?: Plan[];
 	/** /plans con plan gratuito: en vez de navegar, subir al grid de planes. */
 	onUpgradeClick?: () => void;
 	/** Beta cerrada sin grant: acción "Solicitar acceso beta". Sin esto, solo se muestra el aviso. */
@@ -72,7 +78,11 @@ function statusTone(addon: McpAddonStatus | null, theme: Theme): Tone | null {
 }
 
 /** Línea de contexto debajo del precio / estado. */
-function statusDetail(addon: McpAddonStatus | null, cta: McpCtaKind): { icon: JSX.Element; text: string; color?: string } | null {
+function statusDetail(
+	addon: McpAddonStatus | null,
+	cta: McpCtaKind,
+	plans?: Plan[],
+): { icon: JSX.Element; text: string; color?: string } | null {
 	if (!addon) return null;
 	const next = formatAddonDate(addon.nextBillingDate);
 	if (addon.status === "past_due")
@@ -118,7 +128,7 @@ function statusDetail(addon: McpAddonStatus | null, cta: McpCtaKind): { icon: JS
 		case "upgrade":
 			return {
 				icon: <Lock1 size={16} variant="Bulk" />,
-				text: `Disponible con los planes Estándar, Pro y Premium. Tu plan actual: ${planLabel(addon.plan)}.`,
+				text: `Disponible con los planes ${planNamesList(addon.requiredPlans, plans, "y")}. Tu plan actual: ${planLabel(addon.plan)}.`,
 			};
 		case "fix_payment":
 			return {
@@ -184,7 +194,7 @@ const AiLogosPair = ({ size }: { size: number }) => {
 	);
 };
 
-const McpAddonCard = ({ variant, location, onUpgradeClick, onBetaRequest }: Props) => {
+const McpAddonCard = ({ variant, location, plans, onUpgradeClick, onBetaRequest }: Props) => {
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
 	const navigate = useNavigate();
@@ -194,12 +204,14 @@ const McpAddonCard = ({ variant, location, onUpgradeClick, onBetaRequest }: Prop
 	const { startPurchase, startCancel, reactivate, openBillingPortal, busy, dialogs } = useMcpAddonActions({ location });
 
 	const publicAddon = publicAddons.find((a) => a.key === "mcp_access") || null;
+	const requiredPlans = publicAddon?.requiredPlans?.length ? publicAddon.requiredPlans : MCP_ADDON_REQUIRED_PLANS;
+	const benefits = publicAddon?.incluye?.length ? publicAddon.incluye : MCP_ADDON_BENEFITS;
 	const price =
 		addon?.price.amount != null ? addon.price : publicAddon ? { amount: publicAddon.priceMonthly, currency: publicAddon.currency } : null;
 	const priceLabel = price ? formatMonthlyPrice(price.amount, price.currency) : null;
 	const cta = resolveMcpCta(addon, isLoggedIn);
 	const tone = statusTone(addon, theme);
-	const detail = statusDetail(addon, cta);
+	const detail = statusDetail(addon, cta, plans);
 	const hasAddon = !!addon && addon.status !== "none";
 	const showPrice = !!priceLabel && !hasAddon && addon?.access.via !== "beta_grant";
 
@@ -213,7 +225,7 @@ const McpAddonCard = ({ variant, location, onUpgradeClick, onBetaRequest }: Prop
 		}
 		switch (cta) {
 			case "register":
-				navigate(`/register?source=mcp_addon&plan=standard`);
+				navigate(`/register?source=mcp_addon&plan=${encodeURIComponent(requiredPlans[0])}`);
 				return;
 			case "upgrade":
 				if (onUpgradeClick) onUpgradeClick();
@@ -241,8 +253,8 @@ const McpAddonCard = ({ variant, location, onUpgradeClick, onBetaRequest }: Prop
 	};
 
 	if (isLoggedIn && loading) {
-		return variant === "plans" ? (
-			<Skeleton variant="rounded" height={220} sx={{ borderRadius: 3 }} />
+		return variant !== "panel" ? (
+			<Skeleton variant="rounded" height={variant === "strip" ? 140 : 220} sx={{ borderRadius: 3 }} />
 		) : (
 			<Stack spacing={1}>
 				<Skeleton variant="text" width="60%" />
@@ -281,12 +293,13 @@ const McpAddonCard = ({ variant, location, onUpgradeClick, onBetaRequest }: Prop
 
 	const primaryButton = showPrimary && (
 		<Button
-			variant={cta === "connect" && variant === "plans" ? "outlined" : "contained"}
+			variant={cta === "connect" && variant !== "panel" ? "outlined" : "contained"}
 			color={pastDue ? "warning" : "primary"}
 			onClick={pastDue ? openBillingPortal : handlePrimary}
 			disabled={primaryDisabled}
 			startIcon={busy ? <CircularProgress size={14} color="inherit" /> : undefined}
 			endIcon={busy ? undefined : pastDue ? <CardIcon size={16} variant="Bulk" /> : primaryIcon}
+			size={variant === "strip" ? "small" : "medium"}
 			fullWidth={variant === "plans"}
 			sx={{ textTransform: "none", fontWeight: 600, boxShadow: "none" }}
 		>
@@ -369,9 +382,10 @@ const McpAddonCard = ({ variant, location, onUpgradeClick, onBetaRequest }: Prop
 		return (
 			<>
 				<Stack spacing={1.75}>
-					<Stack direction="row" spacing={1.5} alignItems="center">
+					{/* En pantallas angostas el precio baja a un renglón propio: el título no se parte palabra por palabra. */}
+					<Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap sx={{ rowGap: 0.5 }}>
 						<AiLogosPair size={18} />
-						<Box sx={{ minWidth: 0, flex: 1 }}>
+						<Box sx={{ minWidth: 150, flex: 1 }}>
 							{/* El nombre del add-on ya está en el encabezado de la sección que lo contiene. */}
 							<Typography variant="body2" sx={{ fontWeight: 600 }}>
 								Claude.ai y ChatGPT con tus datos
@@ -395,7 +409,7 @@ const McpAddonCard = ({ variant, location, onUpgradeClick, onBetaRequest }: Prop
 								gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
 							}}
 						>
-							{MCP_ADDON_BENEFITS.map((b) => (
+							{benefits.map((b) => (
 								<Stack key={b} component="li" direction="row" spacing={0.75} alignItems="flex-start">
 									<TickCircle size={15} variant="Bulk" color={BRAND_BLUE} style={{ flexShrink: 0, marginTop: 2 }} />
 									<Typography variant="body2" color="text.secondary">
@@ -413,6 +427,45 @@ const McpAddonCard = ({ variant, location, onUpgradeClick, onBetaRequest }: Prop
 						</Stack>
 					)}
 				</Stack>
+				{dialogs}
+			</>
+		);
+	}
+
+	if (variant === "strip") {
+		return (
+			<>
+				<AddonStripCard
+					icon={<AiLogosPair size={16} />}
+					title={MCP_ADDON_NAME}
+					price={showPrice ? priceLabel : null}
+					description={
+						publicAddon?.subtitle || publicAddon?.description || "Consultá tus causas desde Claude.ai o ChatGPT, con tus datos reales."
+					}
+					status={statusRow}
+					actions={
+						<>
+							{primaryButton}
+							{secondaryButtons}
+						</>
+					}
+					details={benefits}
+					detailsExtra={
+						<>
+							<Typography variant="caption" color="text.secondary" component="div">
+								Se suma a tu plan {planNamesList(requiredPlans, plans)}. Cancelás cuando quieras.
+							</Typography>
+							{!isLoggedIn && (
+								<Typography variant="caption" color="text.secondary" component="div">
+									¿Ya tenés cuenta?{" "}
+									<Box component="a" href="/login?source=mcp_addon" sx={{ color: BRAND_BLUE, fontWeight: 600, textDecoration: "none" }}>
+										Iniciá sesión
+									</Box>
+								</Typography>
+							)}
+						</>
+					}
+				/>
 				{dialogs}
 			</>
 		);
@@ -447,7 +500,7 @@ const McpAddonCard = ({ variant, location, onUpgradeClick, onBetaRequest }: Prop
 								Conectá Claude.ai o ChatGPT a tu cuenta y preguntales por tus causas desde el chat, con tus datos reales.
 							</Typography>
 							<Stack spacing={0.75} component="ul" sx={{ m: 0, p: 0, listStyle: "none" }}>
-								{MCP_ADDON_BENEFITS.map((b) => (
+								{benefits.map((b) => (
 									<Stack key={b} component="li" direction="row" spacing={1} alignItems="flex-start">
 										<TickCircle size={18} variant="Bulk" color={BRAND_BLUE} style={{ flexShrink: 0, marginTop: 1 }} />
 										<Typography variant="body2">{b}</Typography>
@@ -472,7 +525,7 @@ const McpAddonCard = ({ variant, location, onUpgradeClick, onBetaRequest }: Prop
 										{priceLabel}
 									</Typography>
 									<Typography variant="caption" color="text.secondary">
-										Se suma a tu plan Estándar, Pro o Premium. Cancelás cuando quieras.
+										Se suma a tu plan {planNamesList(requiredPlans, plans)}. Cancelás cuando quieras.
 									</Typography>
 								</Box>
 							)}

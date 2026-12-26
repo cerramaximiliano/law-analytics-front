@@ -105,8 +105,23 @@ export interface AnsesCarpeta {
  * Pack Previsional del dueño de la carpeta (adicional `previsional_pack`): habilita vincular Mi ANSES,
  * con un cupo de clientes. `enVenta` dice si se ofrece a quien no lo tiene.
  */
+/** Un lugar ocupado del Pack Previsional: un cliente vinculado a Mi ANSES o uno ya desvinculado que todavía lo ocupa. */
+export interface PackCliente {
+	tipo: "vinculado" | "retenido";
+	folderId: string | null;
+	carpeta: string | null;
+	estado: "atencion" | "pausado" | "leyendo" | "pendiente" | "al_dia" | "desvinculado";
+	motivo: string | null;
+	ultimaLectura: string | null;
+	vinculadoEl: string | null;
+	/** Hasta cuándo ocupa su lugar aunque se desvincule (null si ya pasó el mínimo). */
+	lugarHasta: string | null;
+}
+
 export interface AnsesPack {
 	activo: boolean;
+	/** Quiénes ocupan los lugares (solo para el titular del pack; un integrante del equipo recibe null). */
+	clientes?: PackCliente[] | null;
 	/** El pack es del dueño del equipo del que la cuenta es integrante (los cálculos lo comparten). */
 	deEquipo?: boolean;
 	maxClientes: number;

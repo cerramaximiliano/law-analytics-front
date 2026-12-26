@@ -29,18 +29,21 @@ const McpSectionShell = ({ eyebrow, title, subtitle, icon, rightSlot, children }
 		<Box
 			sx={{
 				borderRadius: 2,
-				border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.18 : 0.1)}`,
+				border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.32 : 0.22)}`,
 				bgcolor: "background.paper",
+				boxShadow: isDark ? "none" : `0 1px 2px ${alpha("#0F172A", 0.04)}, 0 4px 12px ${alpha("#0F172A", 0.04)}`,
 				height: "100%",
 				overflow: "hidden",
+				display: "flex",
+				flexDirection: "column",
 			}}
 		>
 			<Box
 				sx={{
 					px: { xs: 2, sm: 2.5 },
 					py: 1.75,
-					bgcolor: alpha(BRAND_BLUE, isDark ? 0.05 : 0.025),
-					borderBottom: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.16 : 0.1)}`,
+					bgcolor: alpha(BRAND_BLUE, isDark ? 0.1 : 0.06),
+					borderBottom: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.26 : 0.18)}`,
 				}}
 			>
 				<Stack direction="row" spacing={1.25} alignItems="center">
@@ -77,7 +80,20 @@ const McpSectionShell = ({ eyebrow, title, subtitle, icon, rightSlot, children }
 					{rightSlot}
 				</Stack>
 			</Box>
-			<Box sx={{ p: { xs: 2, sm: 2.5 } }}>{children}</Box>
+			{/* El cuerpo ocupa el alto que sobra y manda su último bloque (la acción) al pie: en una fila de dos
+			    tarjetas, los botones quedan a la misma altura aunque una tenga menos contenido. */}
+			<Box
+				sx={{
+					p: { xs: 2, sm: 2.5 },
+					flex: 1,
+					display: "flex",
+					flexDirection: "column",
+					"& > *": { flex: 1, display: "flex", flexDirection: "column" },
+					"& > * > :last-child:not(:first-of-type)": { marginTop: "auto !important", pt: 2 },
+				}}
+			>
+				{children}
+			</Box>
 		</Box>
 	);
 };

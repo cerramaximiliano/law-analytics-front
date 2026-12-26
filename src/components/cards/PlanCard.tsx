@@ -14,6 +14,7 @@ import { CloseCircle, Lock, TickCircle } from "iconsax-react";
 import MainCard from "components/MainCard";
 import { Plan } from "store/reducers/ApiService";
 import { cleanPlanDisplayName, getPlanPricing } from "utils/planPricingUtils";
+import { formatAmount } from "utils/planCheckoutAddon";
 import dayjs from "utils/dayjs-config";
 import ExtraFoldersPlanNote, { EXTRA_FOLDERS_PLAN_ID } from "components/cards/ExtraFoldersPlanNote";
 
@@ -87,6 +88,11 @@ export interface PlanCardProps {
 	hideFeatures?: boolean;
 	/** data-testid aplicado al MainCard root. */
 	dataTestId?: string;
+	/** Solo estos cupos (por `name`), sin funcionalidades ni la nota de «Causas adicionales»: /plans
+	 * muestra el detalle completo en la tabla comparativa. */
+	summaryResources?: string[];
+	/** CTA debajo del precio en vez de al pie de la tarjeta. */
+	ctaBelowPrice?: boolean;
 	/** Contenido extra justo arriba del CTA (p. ej. el checkbox del add-on al contratar el plan). */
 	beforeCta?: ReactNode;
 	/** Cambia cuando cambia la suscripción (baja, reactivación): recarga el estado de «Causas adicionales». */
@@ -109,16 +115,20 @@ const PlanCard: React.FC<PlanCardProps> = ({
 	hideResources = false,
 	hideFeatures,
 	dataTestId,
+	summaryResources,
+	ctaBelowPrice = false,
 	beforeCta,
 	addonStateKey,
 }) => {
 	// Default de hideFeatures: en compact se ocultan (modal no es lugar para
 	// listas largas); en non-compact se muestran.
-	const shouldHideFeatures = hideFeatures ?? compact;
+	const shouldHideFeatures = hideFeatures ?? (compact || !!summaryResources);
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
 
 	const pricing = getPlanPricing(plan);
+	// En /plans el precio lleva la moneda que informa la API, igual que los adicionales.
+	const priceText = (price: number): string => (summaryResources ? formatAmount(price, pricing.currency) : formatPriceShort(price));
 	const isFree = plan.planId === "free" || pricing.basePrice === 0;
 	const promoDiscount = !isFree && plan.activeDiscounts && plan.activeDiscounts.length > 0 ? plan.activeDiscounts[0] : undefined;
 
@@ -132,7 +142,7 @@ const PlanCard: React.FC<PlanCardProps> = ({
 
 	// Un cupo en 0 (miembros de equipo en Free) no se lista con tilde verde (1/11/2026).
 	const allVisibleResources = plan.resourceLimits
-		.filter((r) => isVisibleInCurrentEnv(r.visibility) && r.limit !== 0)
+		.filter((r) => isVisibleInCurrentEnv(r.visibility) && r.limit !== 0 && (!summaryResources || summaryResources.includes(r.name)))
 		.sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
 	const visibleResources = compact ? allVisibleResources.slice(0, maxResourcesCompact) : allVisibleResources;
 	const truncatedResourcesCount = compact ? allVisibleResources.length - visibleResources.length : 0;
@@ -142,7 +152,7 @@ const PlanCard: React.FC<PlanCardProps> = ({
 	// En compact, cuando las features están ocultas, contamos las habilitadas
 	// (las que el usuario gana al upgradear) para sumarlas al resumen "+ N más".
 	const enabledFeaturesCount = visibleFeatures.filter((f) => f.enabled).length;
-	const hiddenFeaturesCount = shouldHideFeatures ? enabledFeaturesCount : 0;
+	const hiddenFeaturesCount = shouldHideFeatures && !summaryResources ? enabledFeaturesCount : 0;
 	// Resumen combinado de elementos ocultos para mostrar al final de Recursos.
 	const hiddenSummary: string = (() => {
 		const parts: string[] = [];
@@ -193,9 +203,48 @@ const PlanCard: React.FC<PlanCardProps> = ({
 			? theme.palette.warning.main
 			: theme.palette.info.main;
 
+	// CTA — config dinámica por contexto
+	const ctaButton = (
+		<Button
+			variant={cta.variant ?? (highlighted ? "contained" : "outlined")}
+			color={cta.color ?? "primary"}
+			size="large"
+			fullWidth
+			disabled={cta.disabled || cta.loading}
+			onClick={cta.onClick}
+			component={cta.component as any}
+			{...(cta.href && { href: cta.href })}
+			{...(cta.to && { to: cta.to })}
+			{...(cta.dataTestId && { "data-testid": cta.dataTestId })}
+			startIcon={cta.loading ? <CircularProgress size={14} color="inherit" /> : cta.startIcon}
+			endIcon={!cta.loading ? cta.endIcon : undefined}
+			sx={{
+				mt: 1,
+				height: 46,
+				flexShrink: 0,
+				fontSize: "0.95rem",
+				fontWeight: 600,
+				textTransform: "none",
+				borderRadius: 2,
+				...(highlighted &&
+					cta.variant !== "outlined" && {
+						boxShadow: `0 8px 20px ${alpha(BRAND_BLUE, 0.3)}`,
+						"&:hover": {
+							boxShadow: `0 12px 26px ${alpha(BRAND_BLUE, 0.4)}`,
+							transform: "translateY(-2px)",
+						},
+					}),
+			}}
+		>
+			{cta.label}
+		</Button>
+	);
+
 	const cardInner = (
 		<MainCard
 			border={!highlighted}
+			// Alto completo: los CTA al pie quedan a la misma altura en todas las tarjetas.
+			{...(summaryResources && { contentSX: { height: "100%" } })}
 			{...(dataTestId && { "data-testid": dataTestId })}
 			sx={{
 				height: "100%",
@@ -305,7 +354,7 @@ const PlanCard: React.FC<PlanCardProps> = ({
 				/>
 			)}
 
-			<Box sx={{ display: "flex", flexDirection: "column", height: "100%", gap: compact ? 1.75 : 2.5 }}>
+			<Box sx={{ display: "flex", flexDirection: "column", height: "100%", gap: compact || summaryResources ? 1.75 : 2.5 }}>
 				{/* Header: nombre, descripción, precio */}
 				<Box>
 					<Typography
@@ -364,21 +413,21 @@ const PlanCard: React.FC<PlanCardProps> = ({
 									fontVariantNumeric: "tabular-nums",
 								}}
 							>
-								{formatPriceShort(promoDiscount.originalPrice)}
+								{priceText(promoDiscount.originalPrice)}
 							</Typography>
 						)}
 						<Typography
 							variant="h2"
 							sx={{
 								fontWeight: 600,
-								fontSize: compact ? { xs: "2.125rem", md: "2.5rem" } : { xs: "2.5rem", md: "3rem" },
+								fontSize: summaryResources ? "2.125rem" : compact ? { xs: "2.125rem", md: "2.5rem" } : { xs: "2.5rem", md: "3rem" },
 								lineHeight: 1,
 								letterSpacing: "-0.03em",
 								fontVariantNumeric: "tabular-nums",
 								color: isDark ? theme.palette.grey[50] : theme.palette.grey[900],
 							}}
 						>
-							{promoDiscount ? formatPriceShort(promoDiscount.finalPrice) : formatPriceShort(pricing.basePrice)}
+							{priceText(promoDiscount ? promoDiscount.finalPrice : pricing.basePrice)}
 						</Typography>
 						{!isFree && (
 							<Typography
@@ -459,12 +508,19 @@ const PlanCard: React.FC<PlanCardProps> = ({
 					)}
 				</Box>
 
-				{(!hideResources || !shouldHideFeatures) && <Box sx={{ height: 1, bgcolor: alpha(theme.palette.divider, 0.5) }} />}
+				{ctaBelowPrice && ctaButton}
+
+				{(!hideResources || !shouldHideFeatures) && (
+					// `height: 1` en sx es 100 %: con la tarjeta a alto completo se estiraría.
+					<Box
+						sx={{ height: summaryResources ? "1px" : 1, flexShrink: summaryResources ? 0 : 1, bgcolor: alpha(theme.palette.divider, 0.5) }}
+					/>
+				)}
 
 				<Stack spacing={compact ? 1.75 : 2.5} sx={{ flex: 1 }}>
 					{!hideResources && visibleResources.length > 0 && (
 						<Box>
-							{sectionLabel(compact ? "Incluye" : "Recursos")}
+							{!summaryResources && sectionLabel(compact ? "Incluye" : "Recursos")}
 							<Stack spacing={compact ? 1 : 1.25}>
 								{visibleResources.map((resource, i) => (
 									<Box key={`r-${i}`} sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
@@ -494,7 +550,9 @@ const PlanCard: React.FC<PlanCardProps> = ({
 									</Typography>
 								)}
 							</Stack>
-							{!compact && plan.planId === EXTRA_FOLDERS_PLAN_ID && <ExtraFoldersPlanNote key={addonStateKey} canManage={isCurrent} />}
+							{!compact && !summaryResources && plan.planId === EXTRA_FOLDERS_PLAN_ID && (
+								<ExtraFoldersPlanNote key={addonStateKey} canManage={isCurrent} />
+							)}
 						</Box>
 					)}
 
@@ -529,39 +587,7 @@ const PlanCard: React.FC<PlanCardProps> = ({
 
 				{beforeCta}
 
-				{/* CTA — config dinámica por contexto */}
-				<Button
-					variant={cta.variant ?? (highlighted ? "contained" : "outlined")}
-					color={cta.color ?? "primary"}
-					size="large"
-					fullWidth
-					disabled={cta.disabled || cta.loading}
-					onClick={cta.onClick}
-					component={cta.component as any}
-					{...(cta.href && { href: cta.href })}
-					{...(cta.to && { to: cta.to })}
-					{...(cta.dataTestId && { "data-testid": cta.dataTestId })}
-					startIcon={cta.loading ? <CircularProgress size={14} color="inherit" /> : cta.startIcon}
-					endIcon={!cta.loading ? cta.endIcon : undefined}
-					sx={{
-						mt: 1,
-						height: 46,
-						fontSize: "0.95rem",
-						fontWeight: 600,
-						textTransform: "none",
-						borderRadius: 2,
-						...(highlighted &&
-							cta.variant !== "outlined" && {
-								boxShadow: `0 8px 20px ${alpha(BRAND_BLUE, 0.3)}`,
-								"&:hover": {
-									boxShadow: `0 12px 26px ${alpha(BRAND_BLUE, 0.4)}`,
-									transform: "translateY(-2px)",
-								},
-							}),
-					}}
-				>
-					{cta.label}
-				</Button>
+				{!ctaBelowPrice && ctaButton}
 			</Box>
 
 			{/* Overlay para planes no activos (price1.tsx específico) */}

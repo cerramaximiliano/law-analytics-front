@@ -25,10 +25,21 @@ import {
 import { alpha, useTheme } from "@mui/material/styles";
 
 // icons
-import { Calendar, CardSend, CloseSquare, Crown, InfoCircle, ReceiptItem, Refresh, ReceiptText, Timer1, Warning2 } from "iconsax-react";
+import {
+	Calendar,
+	CardSend,
+	CloseSquare,
+	Crown,
+	InfoCircle,
+	ReceiptItem,
+	Refresh,
+	ReceiptText,
+	Timer1,
+	Warning2,
+	ArrowDown2,
+} from "iconsax-react";
 
 // project-imports
-import MainCard from "components/MainCard";
 import ApiService, { Payment } from "store/reducers/ApiService";
 import InvoiceView from "./InvoiceView";
 import { useNavigate } from "react-router";
@@ -98,6 +109,7 @@ const TabSubscription = () => {
 	const [nextPlanDate, setNextPlanDate] = useState<Date | null>(null);
 	const [cancelChangeLoading, setCancelChangeLoading] = useState(false);
 	const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+	const [planDetalle, setPlanDetalle] = useState(false);
 	const [cancelLoading, setCancelLoading] = useState(false);
 	const [reactivateLoading, setReactivateLoading] = useState(false);
 
@@ -728,8 +740,10 @@ const TabSubscription = () => {
 			<Box
 				sx={{
 					borderRadius: 2,
-					border: `1px solid ${alpha(color, isDark ? 0.18 : 0.1)}`,
+					border: `1px solid ${alpha(color, isDark ? 0.32 : 0.22)}`,
 					bgcolor: "background.paper",
+					boxShadow: isDark ? "none" : `0 1px 2px ${alpha("#0F172A", 0.04)}, 0 4px 12px ${alpha("#0F172A", 0.04)}`,
+					height: "100%",
 					overflow: "hidden",
 				}}
 			>
@@ -737,8 +751,8 @@ const TabSubscription = () => {
 					sx={{
 						px: { xs: 2, sm: 2.5 },
 						py: 1.75,
-						bgcolor: alpha(color, isDark ? 0.05 : 0.025),
-						borderBottom: `1px solid ${alpha(color, isDark ? 0.16 : 0.1)}`,
+						bgcolor: alpha(color, isDark ? 0.1 : 0.06),
+						borderBottom: `1px solid ${alpha(color, isDark ? 0.26 : 0.18)}`,
 					}}
 				>
 					<Stack direction="row" spacing={1.25} alignItems="center">
@@ -791,6 +805,21 @@ const TabSubscription = () => {
 			</Box>
 		);
 	};
+
+	/** Título de un grupo de tarjetas: separa «Tu plan», «Adicionales» y «Pagos y facturación». */
+	const GroupHeading = ({ title, hint, first = false }: { title: string; hint: string; first?: boolean }) => (
+		<Stack
+			direction={{ xs: "column", sm: "row" }}
+			spacing={{ xs: 0.25, sm: 1.25 }}
+			alignItems={{ sm: "baseline" }}
+			sx={{ mt: first ? 0 : 1.5, pb: 1, borderBottom: `1px solid ${alpha(theme.palette.text.primary, isDark ? 0.16 : 0.1)}` }}
+		>
+			<Typography component="h2" sx={{ fontSize: "1.05rem", fontWeight: 700, letterSpacing: "-0.015em", color: "text.primary" }}>
+				{title}
+			</Typography>
+			<Typography sx={{ fontSize: "0.78rem", color: "text.secondary" }}>{hint}</Typography>
+		</Stack>
+	);
 
 	// ── Loading / Error ───────────────────────────────────────────────────────
 
@@ -1024,409 +1053,745 @@ const TabSubscription = () => {
 	const gracePeriodInfo = getGracePeriodInfo();
 
 	return (
-		<Grid container spacing={2.5}>
-			<Grid item xs={12} md={8}>
-				{/* Detalles de suscripción */}
-				<SectionCard
-					eyebrow="Tu suscripción"
-					title="Detalles del plan"
-					subtitle="Plan actual, renovación y acciones"
-					icon={<Crown size={16} variant="Bulk" />}
-					rightSlot={getStatusPill(subscription.status)}
-				>
-					<Grid container spacing={2.5}>
-						<Grid item xs={12} md={6}>
-							<Stack spacing={1.5}>
-								<Stack spacing={0.25}>
-									<Typography
-										sx={{
-											fontSize: "0.62rem",
-											fontWeight: 600,
-											letterSpacing: "0.08em",
-											textTransform: "uppercase",
-											color: "text.secondary",
-										}}
-									>
-										Plan actual
-									</Typography>
-									<Typography sx={{ fontSize: "1.5rem", fontWeight: 700, letterSpacing: "-0.02em", color: BRAND_BLUE }}>
-										{getPlanName(subscription.plan)}
-									</Typography>
-								</Stack>
+		<Box
+			data-testid="suscripcion-pagina"
+			sx={{ bgcolor: alpha(theme.palette.text.primary, isDark ? 0.04 : 0.03), borderRadius: 2, p: { xs: 1.5, sm: 2.5 } }}
+		>
+			<Grid container spacing={2.5}>
+				<Grid item xs={12}>
+					<GroupHeading first title="Tu plan" hint="Qué tenés contratado y cuánto usás" />
+				</Grid>
+				<Grid item xs={12} md={8}>
+					{/* Detalles de suscripción */}
+					<SectionCard
+						eyebrow="Tu suscripción"
+						title="Detalles del plan"
+						subtitle="Plan actual, renovación y acciones"
+						icon={<Crown size={16} variant="Bulk" />}
+						rightSlot={getStatusPill(subscription.status)}
+					>
+						<Grid container spacing={2.5}>
+							<Grid item xs={12} md={6}>
+								<Stack spacing={1.5}>
+									<Stack spacing={0.25}>
+										<Typography
+											sx={{
+												fontSize: "0.62rem",
+												fontWeight: 600,
+												letterSpacing: "0.08em",
+												textTransform: "uppercase",
+												color: "text.secondary",
+											}}
+										>
+											Plan actual
+										</Typography>
+										<Typography sx={{ fontSize: "1.5rem", fontWeight: 700, letterSpacing: "-0.02em", color: BRAND_BLUE }}>
+											{getPlanName(subscription.plan)}
+										</Typography>
+									</Stack>
 
-								{hasRenewalDate && !subscription.cancelAtPeriodEnd && (
-									<Box
-										sx={{
-											p: 1.25,
-											borderRadius: 1.25,
-											bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
-											border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.2 : 0.14)}`,
-										}}
-									>
-										<Stack direction="row" spacing={0.75} alignItems="center">
-											<Refresh size={14} variant="Bulk" color={BRAND_BLUE} />
-											<Typography sx={{ fontSize: "0.8rem", color: "text.primary", fontWeight: 500, letterSpacing: "-0.005em" }}>
-												Se renovará el {formatDate(subscription.currentPeriodEnd)}
-											</Typography>
-										</Stack>
-									</Box>
-								)}
-
-								{subscription.cancelAtPeriodEnd && (
-									<>
+									{hasRenewalDate && !subscription.cancelAtPeriodEnd && (
 										<Box
 											sx={{
 												p: 1.25,
 												borderRadius: 1.25,
-												bgcolor: alpha(STALE_AMBER, isDark ? 0.1 : 0.05),
-												border: `1px solid ${alpha(STALE_AMBER, isDark ? 0.32 : 0.22)}`,
+												bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
+												border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.2 : 0.14)}`,
 											}}
 										>
 											<Stack direction="row" spacing={0.75} alignItems="center">
-												<Warning2 size={14} variant="Bulk" color={STALE_AMBER} />
+												<Refresh size={14} variant="Bulk" color={BRAND_BLUE} />
 												<Typography sx={{ fontSize: "0.8rem", color: "text.primary", fontWeight: 500, letterSpacing: "-0.005em" }}>
-													{new Date(subscription.currentPeriodEnd) < new Date()
-														? `Tu suscripción terminó el ${formatDate(subscription.currentPeriodEnd)}`
-														: `Tu suscripción terminará el ${formatDate(subscription.currentPeriodEnd)}`}
+													Se renovará el {formatDate(subscription.currentPeriodEnd)}
 												</Typography>
 											</Stack>
 										</Box>
-										{isDowngradeGracePeriodActive() && (
+									)}
+
+									{subscription.cancelAtPeriodEnd && (
+										<>
 											<Box
 												sx={{
-													p: 1.5,
+													p: 1.25,
 													borderRadius: 1.25,
-													bgcolor: alpha(STALE_AMBER, isDark ? 0.08 : 0.04),
+													bgcolor: alpha(STALE_AMBER, isDark ? 0.1 : 0.05),
 													border: `1px solid ${alpha(STALE_AMBER, isDark ? 0.32 : 0.22)}`,
 												}}
 											>
-												<Stack direction="row" spacing={1} alignItems="flex-start">
-													<Timer1 size={16} variant="Bulk" color={STALE_AMBER} style={{ marginTop: 2, flexShrink: 0 }} />
-													<Typography sx={{ fontSize: "0.78rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
-														{getGracePeriodMessage(subscription.downgradeGracePeriod?.expiresAt || subscription.currentPeriodEnd)}
+												<Stack direction="row" spacing={0.75} alignItems="center">
+													<Warning2 size={14} variant="Bulk" color={STALE_AMBER} />
+													<Typography sx={{ fontSize: "0.8rem", color: "text.primary", fontWeight: 500, letterSpacing: "-0.005em" }}>
+														{new Date(subscription.currentPeriodEnd) < new Date()
+															? `Tu suscripción terminó el ${formatDate(subscription.currentPeriodEnd)}`
+															: `Tu suscripción terminará el ${formatDate(subscription.currentPeriodEnd)}`}
 													</Typography>
 												</Stack>
 											</Box>
-										)}
-									</>
-								)}
+											{isDowngradeGracePeriodActive() && (
+												<Box
+													sx={{
+														p: 1.5,
+														borderRadius: 1.25,
+														bgcolor: alpha(STALE_AMBER, isDark ? 0.08 : 0.04),
+														border: `1px solid ${alpha(STALE_AMBER, isDark ? 0.32 : 0.22)}`,
+													}}
+												>
+													<Stack direction="row" spacing={1} alignItems="flex-start">
+														<Timer1 size={16} variant="Bulk" color={STALE_AMBER} style={{ marginTop: 2, flexShrink: 0 }} />
+														<Typography sx={{ fontSize: "0.78rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
+															{getGracePeriodMessage(subscription.downgradeGracePeriod?.expiresAt || subscription.currentPeriodEnd)}
+														</Typography>
+													</Stack>
+												</Box>
+											)}
+										</>
+									)}
 
-								{nextPlan && (
-									<Box
-										sx={{
-											p: 1.25,
-											borderRadius: 1.25,
-											bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
-											border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.2 : 0.14)}`,
-										}}
-									>
-										<Stack direction="row" spacing={0.75} alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap>
-											<Stack direction="row" spacing={0.75} alignItems="center">
-												<InfoCircle size={14} variant="Bulk" color={BRAND_BLUE} />
-												<Typography sx={{ fontSize: "0.8rem", color: "text.primary", fontWeight: 500, letterSpacing: "-0.005em" }}>
-													Cambiarás al {getPlanName(nextPlan)}
-													{nextPlanDate ? ` el ${formatDate(nextPlanDate)}` : " en la próxima renovación"}.
-												</Typography>
+									{nextPlan && (
+										<Box
+											sx={{
+												p: 1.25,
+												borderRadius: 1.25,
+												bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
+												border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.2 : 0.14)}`,
+											}}
+										>
+											<Stack direction="row" spacing={0.75} alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap>
+												<Stack direction="row" spacing={0.75} alignItems="center">
+													<InfoCircle size={14} variant="Bulk" color={BRAND_BLUE} />
+													<Typography sx={{ fontSize: "0.8rem", color: "text.primary", fontWeight: 500, letterSpacing: "-0.005em" }}>
+														Cambiarás al {getPlanName(nextPlan)}
+														{nextPlanDate ? ` el ${formatDate(nextPlanDate)}` : " en la próxima renovación"}.
+													</Typography>
+												</Stack>
+												<Button
+													size="small"
+													onClick={handleCancelScheduledChange}
+													disabled={cancelChangeLoading}
+													startIcon={cancelChangeLoading ? <CircularProgress size={12} color="inherit" /> : undefined}
+													sx={{ fontSize: "0.72rem", textTransform: "none", py: 0 }}
+												>
+													Cancelar cambio
+												</Button>
 											</Stack>
-											<Button
-												size="small"
-												onClick={handleCancelScheduledChange}
-												disabled={cancelChangeLoading}
-												startIcon={cancelChangeLoading ? <CircularProgress size={12} color="inherit" /> : undefined}
-												sx={{ fontSize: "0.72rem", textTransform: "none", py: 0 }}
-											>
-												Cancelar cambio
-											</Button>
-										</Stack>
-									</Box>
-								)}
-							</Stack>
+										</Box>
+									)}
+								</Stack>
+							</Grid>
+
+							<Grid item xs={12} md={6}>
+								<Stack spacing={1.25} alignItems={{ xs: "stretch", md: "flex-end" }} sx={{ height: "100%", justifyContent: "center" }}>
+									<Button variant="contained" onClick={handleChangePlan} sx={brandPrimarySx}>
+										Cambiar plan
+									</Button>
+									{showCancelButton && (
+										<Button onClick={handleOpenCancelDialog} sx={destructiveGhostBtnSx}>
+											Cancelar suscripción
+										</Button>
+									)}
+									{showReactivateButton && (
+										<Button
+											onClick={handleReactivateSubscription}
+											disabled={reactivateLoading}
+											startIcon={
+												reactivateLoading ? <CircularProgress size={14} color="inherit" /> : <Refresh size={14} variant="Linear" />
+											}
+											sx={greenGhostBtnSx}
+										>
+											Reactivar
+										</Button>
+									)}
+								</Stack>
+							</Grid>
 						</Grid>
 
-						<Grid item xs={12} md={6}>
-							<Stack spacing={1.25} alignItems={{ xs: "stretch", md: "flex-end" }} sx={{ height: "100%", justifyContent: "center" }}>
-								<Button variant="contained" onClick={handleChangePlan} sx={brandPrimarySx}>
-									Cambiar plan
-								</Button>
-								{showCancelButton && (
-									<Button onClick={handleOpenCancelDialog} sx={destructiveGhostBtnSx}>
-										Cancelar suscripción
-									</Button>
-								)}
-								{showReactivateButton && (
-									<Button
-										onClick={handleReactivateSubscription}
-										disabled={reactivateLoading}
-										startIcon={reactivateLoading ? <CircularProgress size={14} color="inherit" /> : <Refresh size={14} variant="Linear" />}
-										sx={greenGhostBtnSx}
-									>
-										Reactivar
-									</Button>
-								)}
-							</Stack>
-						</Grid>
-					</Grid>
-
-					{subscription.plan !== "free" && (
-						<Box
-							sx={{
-								mt: 2,
-								p: 1.5,
-								borderRadius: 1.5,
-								bgcolor: alpha(BRAND_BLUE, isDark ? 0.06 : 0.03),
-								border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.18 : 0.12)}`,
-							}}
-						>
-							<Typography
-								sx={{
-									fontSize: "0.6rem",
-									fontWeight: 600,
-									letterSpacing: "0.08em",
-									textTransform: "uppercase",
-									color: "text.secondary",
-									mb: 0.75,
-								}}
-							>
-								Información de la suscripción
-							</Typography>
-							<Stack spacing={0.625}>
-								<Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
-									<Typography sx={{ fontSize: "0.7rem", color: "text.secondary", letterSpacing: "-0.005em", flexShrink: 0 }}>
-										Cliente
-									</Typography>
-									<Typography
-										sx={{
-											fontSize: "0.72rem",
-											color: "text.primary",
-											fontFamily: "monospace",
-											overflow: "hidden",
-											textOverflow: "ellipsis",
-											whiteSpace: "nowrap",
-										}}
-									>
-										{getStripeValue(subscription.stripeCustomerId)}
-									</Typography>
-								</Stack>
-								<Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
-									<Typography sx={{ fontSize: "0.7rem", color: "text.secondary", letterSpacing: "-0.005em", flexShrink: 0 }}>
-										Suscripción
-									</Typography>
-									<Typography
-										sx={{
-											fontSize: "0.72rem",
-											color: "text.primary",
-											fontFamily: "monospace",
-											overflow: "hidden",
-											textOverflow: "ellipsis",
-											whiteSpace: "nowrap",
-										}}
-									>
-										{getStripeValue(subscription.stripeSubscriptionId)}
-									</Typography>
-								</Stack>
-								<Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
-									<Typography sx={{ fontSize: "0.7rem", color: "text.secondary", letterSpacing: "-0.005em", flexShrink: 0 }}>
-										Inicio
-									</Typography>
-									<Typography sx={{ fontSize: "0.72rem", color: "text.primary", fontVariantNumeric: "tabular-nums" }}>
-										{formatDate(subscription.currentPeriodStart)}
-									</Typography>
-								</Stack>
-							</Stack>
-						</Box>
-					)}
-				</SectionCard>
-			</Grid>
-
-			{/* Uso de recursos */}
-			<Grid item xs={12} md={4}>
-				<ResourceUsageWidget conAlmacenamiento />
-			</Grid>
-
-			{/* Límites de recursos */}
-			<Grid item xs={12} md={6}>
-				<SectionCard
-					eyebrow="Tu plan"
-					title="Límites de recursos"
-					subtitle="Capacidad disponible por tipo de recurso"
-					icon={<ReceiptItem size={16} variant="Bulk" />}
-				>
-					<Box
-						sx={{
-							borderRadius: 1.5,
-							border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.14 : 0.08)}`,
-							bgcolor: alpha(BRAND_BLUE, isDark ? 0.04 : 0.02),
-						}}
-					>
-						{(() => {
-							const renderLimitRow = (label: string, limit: any, unit?: string, isLast?: boolean) => (
-								<Stack
-									key={label}
-									direction="row"
-									justifyContent="space-between"
-									alignItems="center"
-									sx={{
-										px: 1.5,
-										py: 1,
-										borderBottom: isLast ? "none" : `1px solid ${alpha(BRAND_BLUE, isDark ? 0.1 : 0.06)}`,
-									}}
-								>
-									<Typography sx={{ fontSize: "0.78rem", color: "text.secondary", letterSpacing: "-0.005em" }}>{label}</Typography>
-									<Typography sx={{ fontSize: "0.85rem", fontWeight: 600, color: "text.primary", fontVariantNumeric: "tabular-nums" }}>
-										{limit === undefined ? "No disponible" : limit === 999999 ? "Ilimitado" : unit ? `${limit} ${unit}` : limit}
-									</Typography>
-								</Stack>
-							);
-
-							if (subscription?.limitsWithDescriptions) {
-								const items = [...subscription.limitsWithDescriptions]
-									.filter((item: any) => {
-										const currentEnv = import.meta.env.PROD ? "production" : "development";
-										if (!item.visibility || item.visibility === "all") return true;
-										if (item.visibility === "none") return false;
-										return item.visibility === currentEnv;
-									})
-									.sort((a: any, b: any) => (a.order ?? 99) - (b.order ?? 99));
-								return items.map((item: any, idx: number) =>
-									renderLimitRow(
-										item.displayName || item.description || item.name,
-										item.limit,
-										item.name === "storage" ? "MB" : undefined,
-										idx === items.length - 1,
-									),
-								);
-							}
-							if (subscription?.limitDetails) {
-								const entries = Object.entries(subscription.limitDetails);
-								return entries.map(([key, value]: [string, any], idx) =>
-									renderLimitRow(value.description || key, value.limit, key === "storage" ? "MB" : undefined, idx === entries.length - 1),
-								);
-							}
-							if (subscription?.limits) {
-								const limitNames: { [key: string]: string } = {
-									folders: "Carpetas",
-									calculators: "Cálculos",
-									contacts: "Contactos",
-									storage: "Almacenamiento",
-								};
-								const entries = Object.entries(subscription.limits);
-								return entries.map(([key, value]: [string, any], idx) =>
-									renderLimitRow(limitNames[key] || key, value, key === "storage" ? "MB" : undefined, idx === entries.length - 1),
-								);
-							}
-							return <Typography sx={{ p: 1.5, fontSize: "0.78rem", color: "text.secondary" }}>No hay límites disponibles</Typography>;
-						})()}
-					</Box>
-				</SectionCard>
-			</Grid>
-
-			{/* Características */}
-			<Grid item xs={12} md={6}>
-				<SectionCard
-					eyebrow="Tu plan"
-					title="Características"
-					subtitle="Funciones habilitadas en tu plan"
-					icon={<Crown size={16} variant="Bulk" />}
-				>
-					<Box
-						sx={{
-							borderRadius: 1.5,
-							border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.14 : 0.08)}`,
-							bgcolor: alpha(BRAND_BLUE, isDark ? 0.04 : 0.02),
-						}}
-					>
-						{(() => {
-							const renderFeatureRow = (label: string, enabled: boolean, isLast: boolean, idx: number) => (
-								<Stack
-									key={`${label}-${idx}`}
-									direction="row"
-									justifyContent="space-between"
-									alignItems="center"
-									sx={{
-										px: 1.5,
-										py: 1,
-										borderBottom: isLast ? "none" : `1px solid ${alpha(BRAND_BLUE, isDark ? 0.1 : 0.06)}`,
-									}}
-								>
-									<Typography sx={{ fontSize: "0.78rem", color: "text.primary", letterSpacing: "-0.005em", flex: 1, minWidth: 0 }}>
-										{label}
-									</Typography>
-									<BrandPill
-										color={enabled ? LIVE_GREEN : theme.palette.text.secondary}
-										label={enabled ? "Activo" : "No disponible"}
-										dot={enabled}
-									/>
-								</Stack>
-							);
-
-							if (subscription?.featuresWithDescriptions) {
-								const items = [...subscription.featuresWithDescriptions]
-									.filter((feature: any) => {
-										const currentEnv = import.meta.env.PROD ? "production" : "development";
-										if (!feature.visibility || feature.visibility === "all") return true;
-										if (feature.visibility === "none") return false;
-										return feature.visibility === currentEnv;
-									})
-									.sort((a: any, b: any) => (a.order ?? 99) - (b.order ?? 99));
-								return items.map((feature: any, idx: number) =>
-									renderFeatureRow(
-										feature.displayName || feature.description || feature.name,
-										feature.enabled,
-										idx === items.length - 1,
-										idx,
-									),
-								);
-							}
-							if (subscription?.featureDetails) {
-								const entries = Object.entries(subscription.featureDetails).sort(
-									([keyA, valueA]: [string, any], [keyB, valueB]: [string, any]) => {
-										if (valueA.enabled === valueB.enabled) return (valueA.description || keyA).localeCompare(valueB.description || keyB);
-										return valueA.enabled ? -1 : 1;
-									},
-								);
-								return entries.map(([key, value]: [string, any], idx) =>
-									renderFeatureRow(value.description || key, value.enabled, idx === entries.length - 1, idx),
-								);
-							}
-							if (subscription?.features) {
-								const entries = Object.entries(subscription.features).sort(([keyA, valueA], [keyB, valueB]) => {
-									if (valueA === valueB) return keyA.localeCompare(keyB);
-									return valueA ? -1 : 1;
-								});
-								const featureNames: { [key: string]: string } = {
-									advancedAnalytics: "Análisis avanzados",
-									exportReports: "Exportación de reportes",
-									prioritySupport: "Soporte prioritario",
-									movements: "Movimientos judiciales",
-									vinculateFolders: "Vincular carpetas",
-									booking: "Sistema de reservas",
-								};
-								return entries.map(([key, value], idx) =>
-									renderFeatureRow(featureNames[key] || key, Boolean(value), idx === entries.length - 1, idx),
-								);
-							}
-							return (
-								<Typography sx={{ p: 1.5, fontSize: "0.78rem", color: "text.secondary" }}>No hay características disponibles</Typography>
-							);
-						})()}
-					</Box>
-				</SectionCard>
-			</Grid>
-
-			{/* Período de gracia */}
-			{isInGracePeriod() && gracePeriodInfo && (
-				<Grid item xs={12}>
-					<SectionCard
-						eyebrow="Período de gracia"
-						title={gracePeriodInfo.title}
-						subtitle="Plazo para ajustar tus datos a los nuevos límites"
-						icon={<Timer1 size={16} variant="Bulk" />}
-						tone="amber"
-					>
-						{gracePeriodInfo.expiryDate && getGracePeriodStatus(gracePeriodInfo.expiryDate) === "past" ? (
+						{subscription.plan !== "free" && (
 							<Box
 								sx={{
+									mt: 2,
+									p: 1.5,
+									borderRadius: 1.5,
+									bgcolor: alpha(BRAND_BLUE, isDark ? 0.06 : 0.03),
+									border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.18 : 0.12)}`,
+								}}
+							>
+								<Typography
+									sx={{
+										fontSize: "0.6rem",
+										fontWeight: 600,
+										letterSpacing: "0.08em",
+										textTransform: "uppercase",
+										color: "text.secondary",
+										mb: 0.75,
+									}}
+								>
+									Información de la suscripción
+								</Typography>
+								<Stack spacing={0.625}>
+									<Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+										<Typography sx={{ fontSize: "0.7rem", color: "text.secondary", letterSpacing: "-0.005em", flexShrink: 0 }}>
+											Cliente
+										</Typography>
+										<Typography
+											sx={{
+												fontSize: "0.72rem",
+												color: "text.primary",
+												fontFamily: "monospace",
+												overflow: "hidden",
+												textOverflow: "ellipsis",
+												whiteSpace: "nowrap",
+											}}
+										>
+											{getStripeValue(subscription.stripeCustomerId)}
+										</Typography>
+									</Stack>
+									<Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+										<Typography sx={{ fontSize: "0.7rem", color: "text.secondary", letterSpacing: "-0.005em", flexShrink: 0 }}>
+											Suscripción
+										</Typography>
+										<Typography
+											sx={{
+												fontSize: "0.72rem",
+												color: "text.primary",
+												fontFamily: "monospace",
+												overflow: "hidden",
+												textOverflow: "ellipsis",
+												whiteSpace: "nowrap",
+											}}
+										>
+											{getStripeValue(subscription.stripeSubscriptionId)}
+										</Typography>
+									</Stack>
+									<Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+										<Typography sx={{ fontSize: "0.7rem", color: "text.secondary", letterSpacing: "-0.005em", flexShrink: 0 }}>
+											Inicio
+										</Typography>
+										<Typography sx={{ fontSize: "0.72rem", color: "text.primary", fontVariantNumeric: "tabular-nums" }}>
+											{formatDate(subscription.currentPeriodStart)}
+										</Typography>
+									</Stack>
+								</Stack>
+							</Box>
+						)}
+					</SectionCard>
+				</Grid>
+
+				{/* Uso de recursos */}
+				<Grid item xs={12} md={4} sx={{ "& > *": { height: "100%" } }}>
+					<ResourceUsageWidget conAlmacenamiento />
+				</Grid>
+
+				{/* Límites y características: plegados, el uso de arriba ya muestra lo principal */}
+				<Grid item xs={12}>
+					<Button
+						size="small"
+						onClick={() => setPlanDetalle((v) => !v)}
+						aria-expanded={planDetalle}
+						data-testid="plan-detalle-toggle"
+						endIcon={<ArrowDown2 size={14} style={{ transform: planDetalle ? "rotate(180deg)" : "none", transition: "transform .15s" }} />}
+						sx={{ textTransform: "none", fontWeight: 600, color: BRAND_BLUE, px: 1 }}
+					>
+						{planDetalle ? "Ocultar límites y funciones del plan" : "Ver todos los límites y funciones del plan"}
+					</Button>
+				</Grid>
+
+				{/* Límites de recursos */}
+				{planDetalle && (
+					<Grid item xs={12} md={6}>
+						<SectionCard
+							eyebrow="Tu plan"
+							title="Límites de recursos"
+							subtitle="Capacidad disponible por tipo de recurso"
+							icon={<ReceiptItem size={16} variant="Bulk" />}
+						>
+							<Box
+								sx={{
+									borderRadius: 1.5,
+									border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.14 : 0.08)}`,
+									bgcolor: alpha(BRAND_BLUE, isDark ? 0.04 : 0.02),
+								}}
+							>
+								{(() => {
+									const renderLimitRow = (label: string, limit: any, unit?: string, isLast?: boolean) => (
+										<Stack
+											key={label}
+											direction="row"
+											justifyContent="space-between"
+											alignItems="center"
+											sx={{
+												px: 1.5,
+												py: 1,
+												borderBottom: isLast ? "none" : `1px solid ${alpha(BRAND_BLUE, isDark ? 0.1 : 0.06)}`,
+											}}
+										>
+											<Typography sx={{ fontSize: "0.78rem", color: "text.secondary", letterSpacing: "-0.005em" }}>{label}</Typography>
+											<Typography sx={{ fontSize: "0.85rem", fontWeight: 600, color: "text.primary", fontVariantNumeric: "tabular-nums" }}>
+												{limit === undefined ? "No disponible" : limit === 999999 ? "Ilimitado" : unit ? `${limit} ${unit}` : limit}
+											</Typography>
+										</Stack>
+									);
+
+									if (subscription?.limitsWithDescriptions) {
+										const items = [...subscription.limitsWithDescriptions]
+											.filter((item: any) => {
+												const currentEnv = import.meta.env.PROD ? "production" : "development";
+												if (!item.visibility || item.visibility === "all") return true;
+												if (item.visibility === "none") return false;
+												return item.visibility === currentEnv;
+											})
+											.sort((a: any, b: any) => (a.order ?? 99) - (b.order ?? 99));
+										return items.map((item: any, idx: number) =>
+											renderLimitRow(
+												item.displayName || item.description || item.name,
+												item.limit,
+												item.name === "storage" ? "MB" : undefined,
+												idx === items.length - 1,
+											),
+										);
+									}
+									if (subscription?.limitDetails) {
+										const entries = Object.entries(subscription.limitDetails);
+										return entries.map(([key, value]: [string, any], idx) =>
+											renderLimitRow(
+												value.description || key,
+												value.limit,
+												key === "storage" ? "MB" : undefined,
+												idx === entries.length - 1,
+											),
+										);
+									}
+									if (subscription?.limits) {
+										const limitNames: { [key: string]: string } = {
+											folders: "Carpetas",
+											calculators: "Cálculos",
+											contacts: "Contactos",
+											storage: "Almacenamiento",
+										};
+										const entries = Object.entries(subscription.limits);
+										return entries.map(([key, value]: [string, any], idx) =>
+											renderLimitRow(limitNames[key] || key, value, key === "storage" ? "MB" : undefined, idx === entries.length - 1),
+										);
+									}
+									return <Typography sx={{ p: 1.5, fontSize: "0.78rem", color: "text.secondary" }}>No hay límites disponibles</Typography>;
+								})()}
+							</Box>
+						</SectionCard>
+					</Grid>
+				)}
+
+				{/* Características */}
+				{planDetalle && (
+					<Grid item xs={12} md={6}>
+						<SectionCard
+							eyebrow="Tu plan"
+							title="Características"
+							subtitle="Funciones habilitadas en tu plan"
+							icon={<Crown size={16} variant="Bulk" />}
+						>
+							<Box
+								sx={{
+									borderRadius: 1.5,
+									border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.14 : 0.08)}`,
+									bgcolor: alpha(BRAND_BLUE, isDark ? 0.04 : 0.02),
+								}}
+							>
+								{(() => {
+									const renderFeatureRow = (label: string, enabled: boolean, isLast: boolean, idx: number) => (
+										<Stack
+											key={`${label}-${idx}`}
+											direction="row"
+											justifyContent="space-between"
+											alignItems="center"
+											sx={{
+												px: 1.5,
+												py: 1,
+												borderBottom: isLast ? "none" : `1px solid ${alpha(BRAND_BLUE, isDark ? 0.1 : 0.06)}`,
+											}}
+										>
+											<Typography sx={{ fontSize: "0.78rem", color: "text.primary", letterSpacing: "-0.005em", flex: 1, minWidth: 0 }}>
+												{label}
+											</Typography>
+											<BrandPill
+												color={enabled ? LIVE_GREEN : theme.palette.text.secondary}
+												label={enabled ? "Activo" : "No disponible"}
+												dot={enabled}
+											/>
+										</Stack>
+									);
+
+									if (subscription?.featuresWithDescriptions) {
+										const items = [...subscription.featuresWithDescriptions]
+											.filter((feature: any) => {
+												const currentEnv = import.meta.env.PROD ? "production" : "development";
+												if (!feature.visibility || feature.visibility === "all") return true;
+												if (feature.visibility === "none") return false;
+												return feature.visibility === currentEnv;
+											})
+											.sort((a: any, b: any) => (a.order ?? 99) - (b.order ?? 99));
+										return items.map((feature: any, idx: number) =>
+											renderFeatureRow(
+												feature.displayName || feature.description || feature.name,
+												feature.enabled,
+												idx === items.length - 1,
+												idx,
+											),
+										);
+									}
+									if (subscription?.featureDetails) {
+										const entries = Object.entries(subscription.featureDetails).sort(
+											([keyA, valueA]: [string, any], [keyB, valueB]: [string, any]) => {
+												if (valueA.enabled === valueB.enabled)
+													return (valueA.description || keyA).localeCompare(valueB.description || keyB);
+												return valueA.enabled ? -1 : 1;
+											},
+										);
+										return entries.map(([key, value]: [string, any], idx) =>
+											renderFeatureRow(value.description || key, value.enabled, idx === entries.length - 1, idx),
+										);
+									}
+									if (subscription?.features) {
+										const entries = Object.entries(subscription.features).sort(([keyA, valueA], [keyB, valueB]) => {
+											if (valueA === valueB) return keyA.localeCompare(keyB);
+											return valueA ? -1 : 1;
+										});
+										const featureNames: { [key: string]: string } = {
+											advancedAnalytics: "Análisis avanzados",
+											exportReports: "Exportación de reportes",
+											prioritySupport: "Soporte prioritario",
+											movements: "Movimientos judiciales",
+											vinculateFolders: "Vincular carpetas",
+											booking: "Sistema de reservas",
+										};
+										return entries.map(([key, value], idx) =>
+											renderFeatureRow(featureNames[key] || key, Boolean(value), idx === entries.length - 1, idx),
+										);
+									}
+									return (
+										<Typography sx={{ p: 1.5, fontSize: "0.78rem", color: "text.secondary" }}>
+											No hay características disponibles
+										</Typography>
+									);
+								})()}
+							</Box>
+						</SectionCard>
+					</Grid>
+				)}
+
+				{/* Período de gracia */}
+				{isInGracePeriod() && gracePeriodInfo && (
+					<Grid item xs={12}>
+						<SectionCard
+							eyebrow="Período de gracia"
+							title={gracePeriodInfo.title}
+							subtitle="Plazo para ajustar tus datos a los nuevos límites"
+							icon={<Timer1 size={16} variant="Bulk" />}
+							tone="amber"
+						>
+							{gracePeriodInfo.expiryDate && getGracePeriodStatus(gracePeriodInfo.expiryDate) === "past" ? (
+								<Box
+									sx={{
+										p: 1.75,
+										borderRadius: 1.25,
+										bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
+										border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.2 : 0.14)}`,
+									}}
+								>
+									<Stack direction="row" spacing={1} alignItems="flex-start">
+										<InfoCircle size={16} variant="Bulk" color={BRAND_BLUE} style={{ marginTop: 2, flexShrink: 0 }} />
+										<Stack spacing={0.5}>
+											<Typography sx={{ fontSize: "0.85rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.005em" }}>
+												Período de gracia finalizado
+											</Typography>
+											<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
+												El período finalizó el {gracePeriodInfo.expiryFormatted}. El contenido que excedía los límites de tu{" "}
+												{gracePeriodInfo.willDowngradeToFreePlan ? "plan gratuito" : "plan actual"} ha sido archivado automáticamente.
+											</Typography>
+										</Stack>
+									</Stack>
+								</Box>
+							) : (
+								<Box
+									sx={{
+										p: 1.75,
+										borderRadius: 1.25,
+										bgcolor: alpha(STALE_AMBER, isDark ? 0.1 : 0.05),
+										border: `1px solid ${alpha(STALE_AMBER, isDark ? 0.32 : 0.22)}`,
+									}}
+								>
+									<Stack direction="row" spacing={1} alignItems="flex-start">
+										<Warning2 size={16} variant="Bulk" color={STALE_AMBER} style={{ marginTop: 2, flexShrink: 0 }} />
+										<Stack spacing={0.5}>
+											<Typography sx={{ fontSize: "0.85rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.005em" }}>
+												{gracePeriodInfo.gracePeriodType === "payment_failed"
+													? `Tu último pago no pudo procesarse`
+													: gracePeriodInfo.gracePeriodType === "cancellation"
+													? `Tu plan ${gracePeriodInfo.previousPlanName} cambiará al Plan Gratuito el ${gracePeriodInfo.cancellationFormatted}`
+													: gracePeriodInfo.willDowngradeToFreePlan
+													? `Tu plan ${gracePeriodInfo.previousPlanName} cambió al Plan Gratuito el ${gracePeriodInfo.cancellationFormatted}`
+													: `Tu plan cambió de ${gracePeriodInfo.previousPlanName} a ${gracePeriodInfo.currentPlanName}`}
+											</Typography>
+											<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
+												{gracePeriodInfo.gracePeriodType === "payment_failed"
+													? `Actualizá tu medio de pago para conservar tu ${gracePeriodInfo.currentPlanName}. Si el pago no se regulariza, tu cuenta pasará a los límites del Plan Gratuito.`
+													: gracePeriodInfo.gracePeriodType === "cancellation"
+													? gracePeriodInfo.graceEndKnown
+														? `Hasta esa fecha seguís con todas las funciones de tu plan. Después tendrás hasta el ${gracePeriodInfo.expiryFormatted} para ajustar tus datos a los límites del Plan Gratuito antes de que se archive automáticamente el contenido excedente.`
+														: `Hasta esa fecha seguís con todas las funciones de tu plan. Después tendrás un período de gracia para ajustar tus datos a los límites del Plan Gratuito antes de que se archive automáticamente el contenido excedente.`
+													: `Tenés hasta el ${gracePeriodInfo.expiryFormatted} para ajustar tus datos a los nuevos límites antes de que se archive automáticamente el contenido excedente.`}
+											</Typography>
+										</Stack>
+									</Stack>
+								</Box>
+							)}
+
+							<Grid container spacing={2} sx={{ mt: 1 }}>
+								{[
+									{
+										label: "Plan anterior",
+										value: gracePeriodInfo.previousPlanName,
+										icon: <ReceiptItem size={18} variant="Bulk" />,
+										color: BRAND_BLUE,
+									},
+									{
+										label: "Fecha límite",
+										value: gracePeriodInfo.expiryFormatted,
+										icon: <Calendar size={18} variant="Bulk" />,
+										color: errorColor,
+									},
+									{
+										label: "Días restantes",
+										value: `${gracePeriodInfo.daysRemaining} ${gracePeriodInfo.daysRemaining === 1 ? "día" : "días"}`,
+										icon: <Timer1 size={18} variant="Bulk" />,
+										color: gracePeriodInfo.isExpiringSoon ? errorColor : STALE_AMBER,
+										badge: gracePeriodInfo.isExpiringSoon ? <BrandPill color={errorColor} label="Expira pronto" /> : null,
+									},
+								].map((card, idx) => (
+									<Grid item xs={12} sm={4} key={idx}>
+										<Box
+											sx={{
+												p: 2,
+												borderRadius: 1.5,
+												bgcolor: "background.paper",
+												border: `1px solid ${alpha(card.color, isDark ? 0.22 : 0.14)}`,
+												height: "100%",
+												textAlign: "center",
+											}}
+										>
+											<Stack spacing={1} alignItems="center">
+												<Box
+													sx={{
+														width: 40,
+														height: 40,
+														borderRadius: 1,
+														display: "flex",
+														alignItems: "center",
+														justifyContent: "center",
+														bgcolor: alpha(card.color, isDark ? 0.16 : 0.08),
+														border: `1px solid ${alpha(card.color, isDark ? 0.28 : 0.18)}`,
+														color: card.color,
+													}}
+												>
+													{card.icon}
+												</Box>
+												<Typography
+													sx={{
+														fontSize: "0.62rem",
+														fontWeight: 600,
+														letterSpacing: "0.08em",
+														textTransform: "uppercase",
+														color: "text.secondary",
+													}}
+												>
+													{card.label}
+												</Typography>
+												<Typography
+													sx={{
+														fontSize: "1rem",
+														fontWeight: 700,
+														color: "text.primary",
+														letterSpacing: "-0.015em",
+														fontVariantNumeric: "tabular-nums",
+													}}
+												>
+													{card.value}
+												</Typography>
+												{card.badge}
+											</Stack>
+										</Box>
+									</Grid>
+								))}
+							</Grid>
+
+							<Box
+								sx={{
+									mt: 2,
 									p: 1.75,
+									borderRadius: 1.5,
+									bgcolor: alpha(BRAND_BLUE, isDark ? 0.06 : 0.03),
+									border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.18 : 0.12)}`,
+								}}
+							>
+								<Typography sx={{ fontSize: "0.85rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.005em", mb: 0.5 }}>
+									{gracePeriodInfo.expiryDate && getGracePeriodStatus(gracePeriodInfo.expiryDate) === "past"
+										? "Archivado automático completado"
+										: "¿Qué ocurre después?"}
+								</Typography>
+								<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty", mb: 0.625 }}>
+									El sistema archivará automáticamente los elementos que excedan los límites de tu{" "}
+									{gracePeriodInfo.willDowngradeToFreePlan ? "nuevo plan gratuito" : "plan actual"}.
+								</Typography>
+								<Typography sx={{ fontSize: "0.78rem", color: "text.secondary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
+									Para evitar pérdida de acceso a tus datos importantes, revisá y ajustá manualmente tu contenido antes del vencimiento.
+								</Typography>
+
+								<Stack
+									direction={{ xs: "column", sm: "row" }}
+									spacing={1.25}
+									sx={{ mt: 2 }}
+									justifyContent="center"
+									flexWrap="wrap"
+									useFlexGap
+								>
+									{[
+										{ label: "Gestionar carpetas", to: "/apps/folders/list" },
+										{ label: "Gestionar cálculos", to: "/apps/calc/labor" },
+										{ label: "Gestionar contactos", to: "/apps/customer/customer-list" },
+									].map((cta) => (
+										<Button key={cta.to} variant="contained" onClick={() => navigate(cta.to)} sx={{ ...brandPrimarySx, minWidth: 180 }}>
+											{cta.label}
+										</Button>
+									))}
+								</Stack>
+							</Box>
+						</SectionCard>
+					</Grid>
+				)}
+
+				{/* Comparación de límites */}
+				{isDowngradeGracePeriodActive() && gracePeriodInfo && (
+					<Grid item xs={12}>
+						<SectionCard
+							eyebrow="Comparativa"
+							title="Comparación de límites"
+							subtitle="Revisá los cambios en los límites para evitar pérdida de acceso"
+							icon={<ReceiptText size={16} variant="Bulk" />}
+						>
+							<TableContainer
+								sx={{
+									borderRadius: 1.5,
+									border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.14 : 0.08)}`,
+								}}
+							>
+								<Table sx={tableSx} size="small">
+									<TableHead>
+										<TableRow>
+											<TableCell>Recurso</TableCell>
+											<TableCell align="center">
+												<Stack spacing={0.125} alignItems="center">
+													<Typography
+														sx={{
+															fontSize: "0.72rem",
+															fontWeight: 600,
+															color: BRAND_BLUE,
+															letterSpacing: "-0.005em",
+															textTransform: "none",
+														}}
+													>
+														{gracePeriodInfo.previousPlanName}
+													</Typography>
+													<Typography sx={{ fontSize: "0.62rem", color: "text.secondary", textTransform: "none", letterSpacing: "0.04em" }}>
+														Anterior
+													</Typography>
+												</Stack>
+											</TableCell>
+											<TableCell align="center">
+												<Stack spacing={0.125} alignItems="center">
+													<Typography
+														sx={{
+															fontSize: "0.72rem",
+															fontWeight: 600,
+															color: STALE_AMBER,
+															letterSpacing: "-0.005em",
+															textTransform: "none",
+														}}
+													>
+														{gracePeriodInfo.targetPlanName}
+													</Typography>
+													<Typography sx={{ fontSize: "0.62rem", color: "text.secondary", textTransform: "none", letterSpacing: "0.04em" }}>
+														Nuevo
+													</Typography>
+												</Stack>
+											</TableCell>
+										</TableRow>
+									</TableHead>
+									<TableBody>
+										{[
+											{
+												label: "Carpetas",
+												prev: (() => {
+													const l = getPlanLimits(subscription.downgradeGracePeriod?.previousPlan || subscription.plan);
+													return l.folders === 999999 ? "Ilimitadas" : String(l.folders);
+												})(),
+												next: (() => {
+													const t = subscription.downgradeGracePeriod?.targetPlan || "free";
+													const l = getPlanLimits(t);
+													return l.folders === 999999 ? "Ilimitadas" : String(l.folders);
+												})(),
+											},
+											{
+												label: "Cálculos",
+												prev: (() => {
+													const l = getPlanLimits(subscription.downgradeGracePeriod?.previousPlan || subscription.plan);
+													return l.calculators === 999999 ? "Ilimitados" : String(l.calculators);
+												})(),
+												next: (() => {
+													const t = subscription.downgradeGracePeriod?.targetPlan || "free";
+													const l = getPlanLimits(t);
+													return l.calculators === 999999 ? "Ilimitados" : String(l.calculators);
+												})(),
+											},
+											{
+												label: "Contactos",
+												prev: (() => {
+													const l = getPlanLimits(subscription.downgradeGracePeriod?.previousPlan || subscription.plan);
+													return l.contacts === 999999 ? "Ilimitados" : String(l.contacts);
+												})(),
+												next: (() => {
+													const t = subscription.downgradeGracePeriod?.targetPlan || "free";
+													const l = getPlanLimits(t);
+													return l.contacts === 999999 ? "Ilimitados" : String(l.contacts);
+												})(),
+											},
+											{
+												label: "Almacenamiento",
+												prev: (() => {
+													const l = getPlanLimits(subscription.downgradeGracePeriod?.previousPlan || subscription.plan);
+													return l.storage >= 1024 ? `${l.storage / 1024} GB` : `${l.storage} MB`;
+												})(),
+												next: (() => {
+													const t = subscription.downgradeGracePeriod?.targetPlan || "free";
+													const l = getPlanLimits(t);
+													return l.storage >= 1024 ? `${l.storage / 1024} GB` : `${l.storage} MB`;
+												})(),
+											},
+										].map((row) => (
+											<TableRow key={row.label}>
+												<TableCell sx={{ fontWeight: 500 }}>{row.label}</TableCell>
+												<TableCell align="center" sx={{ fontWeight: 600, color: BRAND_BLUE, fontVariantNumeric: "tabular-nums" }}>
+													{row.prev}
+												</TableCell>
+												<TableCell align="center" sx={{ fontWeight: 600, color: STALE_AMBER, fontVariantNumeric: "tabular-nums" }}>
+													{row.next}
+												</TableCell>
+											</TableRow>
+										))}
+									</TableBody>
+								</Table>
+							</TableContainer>
+							<Box
+								sx={{
+									mt: 1.5,
+									p: 1.5,
 									borderRadius: 1.25,
 									bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
 									border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.2 : 0.14)}`,
@@ -1434,360 +1799,236 @@ const TabSubscription = () => {
 							>
 								<Stack direction="row" spacing={1} alignItems="flex-start">
 									<InfoCircle size={16} variant="Bulk" color={BRAND_BLUE} style={{ marginTop: 2, flexShrink: 0 }} />
-									<Stack spacing={0.5}>
-										<Typography sx={{ fontSize: "0.85rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.005em" }}>
-											Período de gracia finalizado
-										</Typography>
-										<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
-											El período finalizó el {gracePeriodInfo.expiryFormatted}. El contenido que excedía los límites de tu{" "}
-											{gracePeriodInfo.willDowngradeToFreePlan ? "plan gratuito" : "plan actual"} ha sido archivado automáticamente.
-										</Typography>
-									</Stack>
+									<Typography sx={{ fontSize: "0.78rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
+										<Box component="span" sx={{ fontWeight: 600 }}>
+											Recomendación:
+										</Box>{" "}
+										Para evitar la pérdida automática de datos, ajustá manualmente tus recursos a los nuevos límites antes de que finalice
+										el período de gracia.
+									</Typography>
 								</Stack>
 							</Box>
-						) : (
-							<Box
-								sx={{
-									p: 1.75,
-									borderRadius: 1.25,
-									bgcolor: alpha(STALE_AMBER, isDark ? 0.1 : 0.05),
-									border: `1px solid ${alpha(STALE_AMBER, isDark ? 0.32 : 0.22)}`,
-								}}
-							>
-								<Stack direction="row" spacing={1} alignItems="flex-start">
-									<Warning2 size={16} variant="Bulk" color={STALE_AMBER} style={{ marginTop: 2, flexShrink: 0 }} />
-									<Stack spacing={0.5}>
-										<Typography sx={{ fontSize: "0.85rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.005em" }}>
-											{gracePeriodInfo.gracePeriodType === "payment_failed"
-												? `Tu último pago no pudo procesarse`
-												: gracePeriodInfo.gracePeriodType === "cancellation"
-												? `Tu plan ${gracePeriodInfo.previousPlanName} cambiará al Plan Gratuito el ${gracePeriodInfo.cancellationFormatted}`
-												: gracePeriodInfo.willDowngradeToFreePlan
-												? `Tu plan ${gracePeriodInfo.previousPlanName} cambió al Plan Gratuito el ${gracePeriodInfo.cancellationFormatted}`
-												: `Tu plan cambió de ${gracePeriodInfo.previousPlanName} a ${gracePeriodInfo.currentPlanName}`}
-										</Typography>
-										<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
-											{gracePeriodInfo.gracePeriodType === "payment_failed"
-												? `Actualizá tu medio de pago para conservar tu ${gracePeriodInfo.currentPlanName}. Si el pago no se regulariza, tu cuenta pasará a los límites del Plan Gratuito.`
-												: gracePeriodInfo.gracePeriodType === "cancellation"
-												? gracePeriodInfo.graceEndKnown
-													? `Hasta esa fecha seguís con todas las funciones de tu plan. Después tendrás hasta el ${gracePeriodInfo.expiryFormatted} para ajustar tus datos a los límites del Plan Gratuito antes de que se archive automáticamente el contenido excedente.`
-													: `Hasta esa fecha seguís con todas las funciones de tu plan. Después tendrás un período de gracia para ajustar tus datos a los límites del Plan Gratuito antes de que se archive automáticamente el contenido excedente.`
-												: `Tenés hasta el ${gracePeriodInfo.expiryFormatted} para ajustar tus datos a los nuevos límites antes de que se archive automáticamente el contenido excedente.`}
-										</Typography>
-									</Stack>
-								</Stack>
+						</SectionCard>
+					</Grid>
+				)}
+
+				{/* Add-ons: dos tarjetas por fila, todas con el mismo marco. Cada una decide si se muestra. */}
+				<Grid item xs={12} sx={{ "&:has(> [data-testid='addons-grid']:empty)": { display: "none" } }}>
+					<Box sx={{ mb: 2.5 }}>
+						<GroupHeading title="Adicionales" hint="Se suman a tu plan; cada uno se contrata y se da de baja por separado" />
+					</Box>
+					<AddonsGrid>
+						{showMcpAddon && (
+							<Box sx={{ minWidth: 0 }}>
+								<McpSectionShell
+									eyebrow="Add-on"
+									title="Conectores de IA"
+									subtitle="Claude.ai y ChatGPT consultan tu cuenta en modo solo lectura"
+									icon={<AiSparklesIcon size={18} animated={false} sx={{ stroke: "currentColor" }} />}
+								>
+									<McpAddonCard variant="panel" location="account_subscription" />
+								</McpSectionShell>
 							</Box>
 						)}
+						{/* «Causas adicionales» (solo Premium) y «Pack Previsional» (activo o a la venta) */}
+						{subscription.plan !== "free" && <ExtraFoldersSection />}
+						<PrevisionalPackSection />
+						<CasosPrevisionalesSection />
+					</AddonsGrid>
+				</Grid>
 
-						<Grid container spacing={2} sx={{ mt: 1 }}>
-							{[
-								{
-									label: "Plan anterior",
-									value: gracePeriodInfo.previousPlanName,
-									icon: <ReceiptItem size={18} variant="Bulk" />,
-									color: BRAND_BLUE,
-								},
-								{
-									label: "Fecha límite",
-									value: gracePeriodInfo.expiryFormatted,
-									icon: <Calendar size={18} variant="Bulk" />,
-									color: errorColor,
-								},
-								{
-									label: "Días restantes",
-									value: `${gracePeriodInfo.daysRemaining} ${gracePeriodInfo.daysRemaining === 1 ? "día" : "días"}`,
-									icon: <Timer1 size={18} variant="Bulk" />,
-									color: gracePeriodInfo.isExpiringSoon ? errorColor : STALE_AMBER,
-									badge: gracePeriodInfo.isExpiringSoon ? <BrandPill color={errorColor} label="Expira pronto" /> : null,
-								},
-							].map((card, idx) => (
-								<Grid item xs={12} sm={4} key={idx}>
+				<Grid item xs={12}>
+					<GroupHeading title="Pagos y facturación" hint="Tarjetas y comprobantes" />
+				</Grid>
+
+				{/* Métodos de pago */}
+				{subscription.plan !== "free" && (
+					<Grid item xs={12} md={6}>
+						<SectionCard
+							eyebrow="Pagos"
+							title="Métodos de pago"
+							subtitle="Tarjetas asociadas a tu suscripción"
+							icon={<CardSend size={16} variant="Bulk" />}
+							rightSlot={
+								paymentMethods.length > 0 ? (
+									<BrandPill
+										color={BRAND_BLUE}
+										label={`${paymentMethods.length} ${paymentMethods.length === 1 ? "método" : "métodos"}`}
+										dot={false}
+									/>
+								) : undefined
+							}
+						>
+							{paymentMethodsLoading ? (
+								<Stack alignItems="center" sx={{ py: 4 }} spacing={1}>
+									<CircularProgress size={24} sx={{ color: BRAND_BLUE }} />
+									<Typography sx={{ fontSize: "0.72rem", color: "text.secondary" }}>Cargando métodos de pago…</Typography>
+								</Stack>
+							) : paymentMethodsError ? (
+								<Box
+									sx={{
+										p: 1.5,
+										borderRadius: 1.25,
+										bgcolor: alpha(errorColor, isDark ? 0.08 : 0.04),
+										border: `1px solid ${alpha(errorColor, isDark ? 0.32 : 0.22)}`,
+									}}
+								>
+									<Stack direction="row" spacing={1} alignItems="center">
+										<Warning2 size={16} variant="Bulk" color={errorColor} />
+										<Typography sx={{ fontSize: "0.82rem", color: "text.primary", letterSpacing: "-0.005em" }}>
+											{paymentMethodsError}
+										</Typography>
+									</Stack>
+								</Box>
+							) : paymentMethods.length === 0 ? (
+								<Stack alignItems="center" spacing={1} sx={{ py: 4, textAlign: "center" }}>
 									<Box
 										sx={{
-											p: 2,
+											width: 48,
+											height: 48,
 											borderRadius: 1.5,
-											bgcolor: "background.paper",
-											border: `1px solid ${alpha(card.color, isDark ? 0.22 : 0.14)}`,
-											height: "100%",
-											textAlign: "center",
+											display: "flex",
+											alignItems: "center",
+											justifyContent: "center",
+											bgcolor: alpha(BRAND_BLUE, isDark ? 0.14 : 0.08),
+											border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.28 : 0.18)}`,
+											color: BRAND_BLUE,
 										}}
 									>
-										<Stack spacing={1} alignItems="center">
-											<Box
-												sx={{
-													width: 40,
-													height: 40,
-													borderRadius: 1,
-													display: "flex",
-													alignItems: "center",
-													justifyContent: "center",
-													bgcolor: alpha(card.color, isDark ? 0.16 : 0.08),
-													border: `1px solid ${alpha(card.color, isDark ? 0.28 : 0.18)}`,
-													color: card.color,
-												}}
-											>
-												{card.icon}
-											</Box>
-											<Typography
-												sx={{
-													fontSize: "0.62rem",
-													fontWeight: 600,
-													letterSpacing: "0.08em",
-													textTransform: "uppercase",
-													color: "text.secondary",
-												}}
-											>
-												{card.label}
+										<CardSend size={22} variant="Bulk" />
+									</Box>
+									<Typography sx={{ fontSize: "0.85rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.005em" }}>
+										Sin métodos de pago
+									</Typography>
+									<Typography sx={{ fontSize: "0.78rem", color: "text.secondary", maxWidth: 360, textWrap: "pretty" }}>
+										Los métodos de pago se agregan automáticamente al suscribirte a un plan.
+									</Typography>
+								</Stack>
+							) : (
+								<>
+									<TableContainer sx={{ borderRadius: 1.5, border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.14 : 0.08)}` }}>
+										<Table sx={tableSx} size="small">
+											<TableHead>
+												<TableRow>
+													<TableCell>Tipo de tarjeta</TableCell>
+													<TableCell>Número</TableCell>
+													<TableCell>Vencimiento</TableCell>
+													<TableCell>Estado</TableCell>
+													<TableCell align="center">Acciones</TableCell>
+												</TableRow>
+											</TableHead>
+											<TableBody>
+												{paymentMethods.slice(0, showAllPaymentMethods ? paymentMethods.length : 3).map((method) => {
+													const isDefault = defaultPaymentMethod?.id === method.id;
+													return (
+														<TableRow key={method.id}>
+															<TableCell sx={{ fontWeight: 500 }}>
+																{method.card?.brand ? method.card.brand.charAt(0).toUpperCase() + method.card.brand.slice(1) : "Tarjeta"}
+															</TableCell>
+															<TableCell sx={{ fontFamily: "monospace" }}>•••• {method.card?.last4 || "****"}</TableCell>
+															<TableCell sx={{ fontVariantNumeric: "tabular-nums" }}>
+																{method.card?.exp_month && method.card?.exp_year
+																	? `${String(method.card.exp_month).padStart(2, "0")}/${method.card.exp_year}`
+																	: "—"}
+															</TableCell>
+															<TableCell>
+																<BrandPill
+																	color={isDefault ? LIVE_GREEN : theme.palette.text.secondary}
+																	label={isDefault ? "Predeterminado" : "Disponible"}
+																	dot={isDefault}
+																/>
+															</TableCell>
+															<TableCell align="center">
+																{!isDefault && (
+																	<Button
+																		size="small"
+																		onClick={() => handleChangePaymentMethod(method.id)}
+																		disabled={changingPaymentMethod}
+																		startIcon={changingPaymentMethod ? <CircularProgress size={12} color="inherit" /> : undefined}
+																		sx={{ ...ghostBtnSx, fontSize: "0.72rem", py: 0.5, px: 1.25 }}
+																	>
+																		Hacer predeterminada
+																	</Button>
+																)}
+															</TableCell>
+														</TableRow>
+													);
+												})}
+											</TableBody>
+										</Table>
+									</TableContainer>
+
+									{paymentMethods.length > 5 && (
+										<Stack direction="row" justifyContent="center" sx={{ mt: 1.5 }}>
+											<Button onClick={() => setShowAllPaymentMethods(!showAllPaymentMethods)} sx={ghostBtnSx}>
+												{showAllPaymentMethods ? "Ver menos" : "Ver todas"}
+											</Button>
+										</Stack>
+									)}
+
+									<Box
+										sx={{
+											mt: 2,
+											p: 1.5,
+											borderRadius: 1.25,
+											bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
+											border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.2 : 0.14)}`,
+										}}
+									>
+										<Stack direction="row" spacing={1} alignItems="flex-start">
+											<InfoCircle size={14} variant="Bulk" color={BRAND_BLUE} style={{ marginTop: 2, flexShrink: 0 }} />
+											<Typography sx={{ fontSize: "0.78rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
+												<Box component="span" sx={{ fontWeight: 600 }}>
+													Nota:
+												</Box>{" "}
+												El método de pago predeterminado se utilizará para los cargos automáticos de tu suscripción.
 											</Typography>
-											<Typography
-												sx={{
-													fontSize: "1rem",
-													fontWeight: 700,
-													color: "text.primary",
-													letterSpacing: "-0.015em",
-													fontVariantNumeric: "tabular-nums",
-												}}
-											>
-												{card.value}
-											</Typography>
-											{card.badge}
 										</Stack>
 									</Box>
-								</Grid>
-							))}
-						</Grid>
+								</>
+							)}
 
-						<Box
-							sx={{
-								mt: 2,
-								p: 1.75,
-								borderRadius: 1.5,
-								bgcolor: alpha(BRAND_BLUE, isDark ? 0.06 : 0.03),
-								border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.18 : 0.12)}`,
-							}}
-						>
-							<Typography sx={{ fontSize: "0.85rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.005em", mb: 0.5 }}>
-								{gracePeriodInfo.expiryDate && getGracePeriodStatus(gracePeriodInfo.expiryDate) === "past"
-									? "Archivado automático completado"
-									: "¿Qué ocurre después?"}
-							</Typography>
-							<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty", mb: 0.625 }}>
-								El sistema archivará automáticamente los elementos que excedan los límites de tu{" "}
-								{gracePeriodInfo.willDowngradeToFreePlan ? "nuevo plan gratuito" : "plan actual"}.
-							</Typography>
-							<Typography sx={{ fontSize: "0.78rem", color: "text.secondary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
-								Para evitar pérdida de acceso a tus datos importantes, revisá y ajustá manualmente tu contenido antes del vencimiento.
-							</Typography>
-
-							<Stack
-								direction={{ xs: "column", sm: "row" }}
-								spacing={1.25}
-								sx={{ mt: 2 }}
-								justifyContent="center"
-								flexWrap="wrap"
-								useFlexGap
-							>
-								{[
-									{ label: "Gestionar carpetas", to: "/apps/folders/list" },
-									{ label: "Gestionar cálculos", to: "/apps/calc/labor" },
-									{ label: "Gestionar contactos", to: "/apps/customer/customer-list" },
-								].map((cta) => (
-									<Button key={cta.to} variant="contained" onClick={() => navigate(cta.to)} sx={{ ...brandPrimarySx, minWidth: 180 }}>
-										{cta.label}
-									</Button>
-								))}
-							</Stack>
-						</Box>
-					</SectionCard>
-				</Grid>
-			)}
-
-			{/* Comparación de límites */}
-			{isDowngradeGracePeriodActive() && gracePeriodInfo && (
-				<Grid item xs={12}>
-					<SectionCard
-						eyebrow="Comparativa"
-						title="Comparación de límites"
-						subtitle="Revisá los cambios en los límites para evitar pérdida de acceso"
-						icon={<ReceiptText size={16} variant="Bulk" />}
-					>
-						<TableContainer
-							sx={{
-								borderRadius: 1.5,
-								border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.14 : 0.08)}`,
-							}}
-						>
-							<Table sx={tableSx} size="small">
-								<TableHead>
-									<TableRow>
-										<TableCell>Recurso</TableCell>
-										<TableCell align="center">
-											<Stack spacing={0.125} alignItems="center">
-												<Typography
-													sx={{ fontSize: "0.72rem", fontWeight: 600, color: BRAND_BLUE, letterSpacing: "-0.005em", textTransform: "none" }}
-												>
-													{gracePeriodInfo.previousPlanName}
-												</Typography>
-												<Typography sx={{ fontSize: "0.62rem", color: "text.secondary", textTransform: "none", letterSpacing: "0.04em" }}>
-													Anterior
-												</Typography>
-											</Stack>
-										</TableCell>
-										<TableCell align="center">
-											<Stack spacing={0.125} alignItems="center">
-												<Typography
-													sx={{
-														fontSize: "0.72rem",
-														fontWeight: 600,
-														color: STALE_AMBER,
-														letterSpacing: "-0.005em",
-														textTransform: "none",
-													}}
-												>
-													{gracePeriodInfo.targetPlanName}
-												</Typography>
-												<Typography sx={{ fontSize: "0.62rem", color: "text.secondary", textTransform: "none", letterSpacing: "0.04em" }}>
-													Nuevo
-												</Typography>
-											</Stack>
-										</TableCell>
-									</TableRow>
-								</TableHead>
-								<TableBody>
-									{[
-										{
-											label: "Carpetas",
-											prev: (() => {
-												const l = getPlanLimits(subscription.downgradeGracePeriod?.previousPlan || subscription.plan);
-												return l.folders === 999999 ? "Ilimitadas" : String(l.folders);
-											})(),
-											next: (() => {
-												const t = subscription.downgradeGracePeriod?.targetPlan || "free";
-												const l = getPlanLimits(t);
-												return l.folders === 999999 ? "Ilimitadas" : String(l.folders);
-											})(),
-										},
-										{
-											label: "Cálculos",
-											prev: (() => {
-												const l = getPlanLimits(subscription.downgradeGracePeriod?.previousPlan || subscription.plan);
-												return l.calculators === 999999 ? "Ilimitados" : String(l.calculators);
-											})(),
-											next: (() => {
-												const t = subscription.downgradeGracePeriod?.targetPlan || "free";
-												const l = getPlanLimits(t);
-												return l.calculators === 999999 ? "Ilimitados" : String(l.calculators);
-											})(),
-										},
-										{
-											label: "Contactos",
-											prev: (() => {
-												const l = getPlanLimits(subscription.downgradeGracePeriod?.previousPlan || subscription.plan);
-												return l.contacts === 999999 ? "Ilimitados" : String(l.contacts);
-											})(),
-											next: (() => {
-												const t = subscription.downgradeGracePeriod?.targetPlan || "free";
-												const l = getPlanLimits(t);
-												return l.contacts === 999999 ? "Ilimitados" : String(l.contacts);
-											})(),
-										},
-										{
-											label: "Almacenamiento",
-											prev: (() => {
-												const l = getPlanLimits(subscription.downgradeGracePeriod?.previousPlan || subscription.plan);
-												return l.storage >= 1024 ? `${l.storage / 1024} GB` : `${l.storage} MB`;
-											})(),
-											next: (() => {
-												const t = subscription.downgradeGracePeriod?.targetPlan || "free";
-												const l = getPlanLimits(t);
-												return l.storage >= 1024 ? `${l.storage / 1024} GB` : `${l.storage} MB`;
-											})(),
-										},
-									].map((row) => (
-										<TableRow key={row.label}>
-											<TableCell sx={{ fontWeight: 500 }}>{row.label}</TableCell>
-											<TableCell align="center" sx={{ fontWeight: 600, color: BRAND_BLUE, fontVariantNumeric: "tabular-nums" }}>
-												{row.prev}
-											</TableCell>
-											<TableCell align="center" sx={{ fontWeight: 600, color: STALE_AMBER, fontVariantNumeric: "tabular-nums" }}>
-												{row.next}
-											</TableCell>
-										</TableRow>
-									))}
-								</TableBody>
-							</Table>
-						</TableContainer>
-						<Box
-							sx={{
-								mt: 1.5,
-								p: 1.5,
-								borderRadius: 1.25,
-								bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
-								border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.2 : 0.14)}`,
-							}}
-						>
-							<Stack direction="row" spacing={1} alignItems="flex-start">
-								<InfoCircle size={16} variant="Bulk" color={BRAND_BLUE} style={{ marginTop: 2, flexShrink: 0 }} />
-								<Typography sx={{ fontSize: "0.78rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
-									<Box component="span" sx={{ fontWeight: 600 }}>
-										Recomendación:
-									</Box>{" "}
-									Para evitar la pérdida automática de datos, ajustá manualmente tus recursos a los nuevos límites antes de que finalice el
-									período de gracia.
+							<Stack alignItems="center" spacing={1} sx={{ mt: 2.5 }}>
+								<Button
+									variant="contained"
+									onClick={handleOpenBillingPortal}
+									disabled={openingBillingPortal}
+									startIcon={
+										openingBillingPortal ? <CircularProgress size={14} color="inherit" /> : <CardSend size={15} variant="Linear" />
+									}
+									sx={{ ...brandPrimarySx, minWidth: 250 }}
+								>
+									{openingBillingPortal ? "Abriendo portal…" : "Gestionar métodos de pago"}
+								</Button>
+								<Typography
+									sx={{ fontSize: "0.72rem", color: "text.secondary", textAlign: "center", maxWidth: 400, letterSpacing: "-0.005em" }}
+								>
+									Se abrirá el portal seguro de Stripe donde podrás agregar, eliminar o actualizar tus métodos de pago.
 								</Typography>
 							</Stack>
-						</Box>
-					</SectionCard>
-				</Grid>
-			)}
+						</SectionCard>
+					</Grid>
+				)}
 
-			{/* Add-ons: dos tarjetas por fila, todas con el mismo marco. Cada una decide si se muestra. */}
-			<Grid item xs={12} sx={{ "&:has(> [data-testid='addons-grid']:empty)": { display: "none" } }}>
-				<AddonsGrid>
-					{showMcpAddon && (
-						<Box sx={{ minWidth: 0 }}>
-							<McpSectionShell
-								eyebrow="Add-on"
-								title="Conectores de IA"
-								subtitle="Claude.ai y ChatGPT consultan tu cuenta en modo solo lectura"
-								icon={<AiSparklesIcon size={18} animated={false} sx={{ stroke: "currentColor" }} />}
-							>
-								<McpAddonCard variant="panel" location="account_subscription" />
-							</McpSectionShell>
-						</Box>
-					)}
-					{/* «Causas adicionales» (solo Premium) y «Pack Previsional» (activo o a la venta) */}
-					{subscription.plan !== "free" && <ExtraFoldersSection />}
-					<PrevisionalPackSection />
-					<CasosPrevisionalesSection />
-				</AddonsGrid>
-			</Grid>
-
-			{/* Métodos de pago */}
-			{subscription.plan !== "free" && (
-				<Grid item xs={12} md={6}>
+				{/* Historial de facturación */}
+				<Grid item xs={12} md={subscription.plan !== "free" ? 6 : 12}>
 					<SectionCard
-						eyebrow="Pagos"
-						title="Métodos de pago"
-						subtitle="Tarjetas asociadas a tu suscripción"
-						icon={<CardSend size={16} variant="Bulk" />}
+						eyebrow="Facturación"
+						title="Historial de facturación"
+						subtitle="Facturas y cargos de tu cuenta"
+						icon={<ReceiptText size={16} variant="Bulk" />}
 						rightSlot={
-							paymentMethods.length > 0 ? (
-								<BrandPill
-									color={BRAND_BLUE}
-									label={`${paymentMethods.length} ${paymentMethods.length === 1 ? "método" : "métodos"}`}
-									dot={false}
-								/>
+							payments.length > 0 ? (
+								<BrandPill color={BRAND_BLUE} label={`${payments.length} ${payments.length === 1 ? "factura" : "facturas"}`} dot={false} />
 							) : undefined
 						}
 					>
-						{paymentMethodsLoading ? (
+						{paymentsLoading ? (
 							<Stack alignItems="center" sx={{ py: 4 }} spacing={1}>
 								<CircularProgress size={24} sx={{ color: BRAND_BLUE }} />
-								<Typography sx={{ fontSize: "0.72rem", color: "text.secondary" }}>Cargando métodos de pago…</Typography>
+								<Typography sx={{ fontSize: "0.72rem", color: "text.secondary" }}>Cargando facturas…</Typography>
 							</Stack>
-						) : paymentMethodsError ? (
+						) : paymentsError ? (
 							<Box
 								sx={{
 									p: 1.5,
@@ -1798,13 +2039,11 @@ const TabSubscription = () => {
 							>
 								<Stack direction="row" spacing={1} alignItems="center">
 									<Warning2 size={16} variant="Bulk" color={errorColor} />
-									<Typography sx={{ fontSize: "0.82rem", color: "text.primary", letterSpacing: "-0.005em" }}>
-										{paymentMethodsError}
-									</Typography>
+									<Typography sx={{ fontSize: "0.82rem", color: "text.primary", letterSpacing: "-0.005em" }}>{paymentsError}</Typography>
 								</Stack>
 							</Box>
-						) : paymentMethods.length === 0 ? (
-							<Stack alignItems="center" spacing={1} sx={{ py: 4, textAlign: "center" }}>
+						) : payments.length === 0 ? (
+							<Stack alignItems="center" spacing={1.25} sx={{ py: 4, textAlign: "center" }}>
 								<Box
 									sx={{
 										width: 48,
@@ -1818,14 +2057,15 @@ const TabSubscription = () => {
 										color: BRAND_BLUE,
 									}}
 								>
-									<CardSend size={22} variant="Bulk" />
+									<ReceiptText size={22} variant="Bulk" />
 								</Box>
 								<Typography sx={{ fontSize: "0.85rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.005em" }}>
-									Sin métodos de pago
+									Sin facturas todavía
 								</Typography>
-								<Typography sx={{ fontSize: "0.78rem", color: "text.secondary", maxWidth: 360, textWrap: "pretty" }}>
-									Los métodos de pago se agregan automáticamente al suscribirte a un plan.
-								</Typography>
+								<Typography sx={{ fontSize: "0.78rem", color: "text.secondary" }}>No se encontraron facturas para esta cuenta.</Typography>
+								<Button size="small" onClick={handleChangePlan} sx={ghostBtnSx}>
+									Explorar planes
+								</Button>
 							</Stack>
 						) : (
 							<>
@@ -1833,424 +2073,274 @@ const TabSubscription = () => {
 									<Table sx={tableSx} size="small">
 										<TableHead>
 											<TableRow>
-												<TableCell>Tipo de tarjeta</TableCell>
 												<TableCell>Número</TableCell>
-												<TableCell>Vencimiento</TableCell>
+												<TableCell>Fecha</TableCell>
+												<TableCell>Importe</TableCell>
 												<TableCell>Estado</TableCell>
 												<TableCell align="center">Acciones</TableCell>
 											</TableRow>
 										</TableHead>
 										<TableBody>
-											{paymentMethods.slice(0, showAllPaymentMethods ? paymentMethods.length : 3).map((method) => {
-												const isDefault = defaultPaymentMethod?.id === method.id;
-												return (
-													<TableRow key={method.id}>
-														<TableCell sx={{ fontWeight: 500 }}>
-															{method.card?.brand ? method.card.brand.charAt(0).toUpperCase() + method.card.brand.slice(1) : "Tarjeta"}
-														</TableCell>
-														<TableCell sx={{ fontFamily: "monospace" }}>•••• {method.card?.last4 || "****"}</TableCell>
-														<TableCell sx={{ fontVariantNumeric: "tabular-nums" }}>
-															{method.card?.exp_month && method.card?.exp_year
-																? `${String(method.card.exp_month).padStart(2, "0")}/${method.card.exp_year}`
-																: "—"}
-														</TableCell>
-														<TableCell>
-															<BrandPill
-																color={isDefault ? LIVE_GREEN : theme.palette.text.secondary}
-																label={isDefault ? "Predeterminado" : "Disponible"}
-																dot={isDefault}
-															/>
-														</TableCell>
-														<TableCell align="center">
-															{!isDefault && (
-																<Button
-																	size="small"
-																	onClick={() => handleChangePaymentMethod(method.id)}
-																	disabled={changingPaymentMethod}
-																	startIcon={changingPaymentMethod ? <CircularProgress size={12} color="inherit" /> : undefined}
-																	sx={{ ...ghostBtnSx, fontSize: "0.72rem", py: 0.5, px: 1.25 }}
-																>
-																	Hacer predeterminada
-																</Button>
-															)}
-														</TableCell>
-													</TableRow>
-												);
-											})}
+											{payments.slice(0, showAllPayments ? payments.length : 5).map((payment) => (
+												<TableRow key={payment.id}>
+													<TableCell sx={{ fontFamily: "monospace", fontSize: "0.78rem" }}>
+														{payment.invoiceNumber || payment.receiptNumber || payment.invoiceId || "N/A"}
+													</TableCell>
+													<TableCell sx={{ fontVariantNumeric: "tabular-nums" }}>{formatDate(payment.createdAt)}</TableCell>
+													<TableCell sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+														{formatAmount(payment.amount, payment.currency)}
+													</TableCell>
+													<TableCell>{getPaymentStatusPill(payment.status)}</TableCell>
+													<TableCell align="center">
+														<Button
+															size="small"
+															onClick={() => handleViewInvoice(payment)}
+															sx={{ ...ghostBtnSx, fontSize: "0.72rem", py: 0.5, px: 1.25 }}
+														>
+															Ver
+														</Button>
+													</TableCell>
+												</TableRow>
+											))}
 										</TableBody>
 									</Table>
 								</TableContainer>
 
-								{paymentMethods.length > 5 && (
+								{payments.length > 5 && (
 									<Stack direction="row" justifyContent="center" sx={{ mt: 1.5 }}>
-										<Button onClick={() => setShowAllPaymentMethods(!showAllPaymentMethods)} sx={ghostBtnSx}>
-											{showAllPaymentMethods ? "Ver menos" : "Ver todas"}
+										<Button onClick={() => setShowAllPayments(!showAllPayments)} sx={ghostBtnSx}>
+											{showAllPayments ? "Ver menos" : "Ver todas"}
 										</Button>
 									</Stack>
 								)}
-
-								<Box
-									sx={{
-										mt: 2,
-										p: 1.5,
-										borderRadius: 1.25,
-										bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
-										border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.2 : 0.14)}`,
-									}}
-								>
-									<Stack direction="row" spacing={1} alignItems="flex-start">
-										<InfoCircle size={14} variant="Bulk" color={BRAND_BLUE} style={{ marginTop: 2, flexShrink: 0 }} />
-										<Typography sx={{ fontSize: "0.78rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
-											<Box component="span" sx={{ fontWeight: 600 }}>
-												Nota:
-											</Box>{" "}
-											El método de pago predeterminado se utilizará para los cargos automáticos de tu suscripción.
-										</Typography>
-									</Stack>
-								</Box>
 							</>
 						)}
-
-						<Stack alignItems="center" spacing={1} sx={{ mt: 2.5 }}>
-							<Button
-								variant="contained"
-								onClick={handleOpenBillingPortal}
-								disabled={openingBillingPortal}
-								startIcon={openingBillingPortal ? <CircularProgress size={14} color="inherit" /> : <CardSend size={15} variant="Linear" />}
-								sx={{ ...brandPrimarySx, minWidth: 250 }}
-							>
-								{openingBillingPortal ? "Abriendo portal…" : "Gestionar métodos de pago"}
-							</Button>
-							<Typography
-								sx={{ fontSize: "0.72rem", color: "text.secondary", textAlign: "center", maxWidth: 400, letterSpacing: "-0.005em" }}
-							>
-								Se abrirá el portal seguro de Stripe donde podrás agregar, eliminar o actualizar tus métodos de pago.
-							</Typography>
-						</Stack>
 					</SectionCard>
 				</Grid>
-			)}
 
-			{/* Historial de facturación */}
-			<Grid item xs={12} md={subscription.plan !== "free" ? 6 : 12}>
-				<SectionCard
-					eyebrow="Facturación"
-					title="Historial de facturación"
-					subtitle="Facturas y cargos de tu cuenta"
-					icon={<ReceiptText size={16} variant="Bulk" />}
-					rightSlot={
-						payments.length > 0 ? (
-							<BrandPill color={BRAND_BLUE} label={`${payments.length} ${payments.length === 1 ? "factura" : "facturas"}`} dot={false} />
-						) : undefined
-					}
-				>
-					{paymentsLoading ? (
-						<Stack alignItems="center" sx={{ py: 4 }} spacing={1}>
-							<CircularProgress size={24} sx={{ color: BRAND_BLUE }} />
-							<Typography sx={{ fontSize: "0.72rem", color: "text.secondary" }}>Cargando facturas…</Typography>
-						</Stack>
-					) : paymentsError ? (
+				{/* CTA: Explorar planes */}
+				<Grid item xs={12}>
+					<Box
+						sx={{
+							position: "relative",
+							overflow: "hidden",
+							borderRadius: 2,
+							p: { xs: 3, md: 4 },
+							bgcolor: alpha(BRAND_BLUE, isDark ? 0.06 : 0.035),
+							border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.2 : 0.12)}`,
+							textAlign: "center",
+						}}
+					>
 						<Box
 							sx={{
-								p: 1.5,
-								borderRadius: 1.25,
-								bgcolor: alpha(errorColor, isDark ? 0.08 : 0.04),
-								border: `1px solid ${alpha(errorColor, isDark ? 0.32 : 0.22)}`,
+								position: "absolute",
+								top: -80,
+								left: "50%",
+								transform: "translateX(-50%)",
+								width: 360,
+								height: 360,
+								borderRadius: "50%",
+								background: `radial-gradient(circle, ${alpha(BRAND_BLUE, isDark ? 0.18 : 0.1)} 0%, transparent 70%)`,
+								pointerEvents: "none",
 							}}
-						>
-							<Stack direction="row" spacing={1} alignItems="center">
-								<Warning2 size={16} variant="Bulk" color={errorColor} />
-								<Typography sx={{ fontSize: "0.82rem", color: "text.primary", letterSpacing: "-0.005em" }}>{paymentsError}</Typography>
-							</Stack>
-						</Box>
-					) : payments.length === 0 ? (
-						<Stack alignItems="center" spacing={1.25} sx={{ py: 4, textAlign: "center" }}>
+						/>
+						<Stack spacing={1.5} alignItems="center" sx={{ position: "relative" }}>
 							<Box
 								sx={{
-									width: 48,
-									height: 48,
+									width: 52,
+									height: 52,
 									borderRadius: 1.5,
 									display: "flex",
 									alignItems: "center",
 									justifyContent: "center",
-									bgcolor: alpha(BRAND_BLUE, isDark ? 0.14 : 0.08),
+									bgcolor: alpha(BRAND_BLUE, isDark ? 0.16 : 0.08),
 									border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.28 : 0.18)}`,
 									color: BRAND_BLUE,
 								}}
 							>
-								<ReceiptText size={22} variant="Bulk" />
+								<Crown size={24} variant="Bulk" />
 							</Box>
-							<Typography sx={{ fontSize: "0.85rem", fontWeight: 600, color: "text.primary", letterSpacing: "-0.005em" }}>
-								Sin facturas todavía
+							<Typography
+								sx={{ fontSize: "1.1rem", fontWeight: 600, letterSpacing: "-0.015em", color: "text.primary", textWrap: "balance" }}
+							>
+								¿Necesitás más recursos o características?
 							</Typography>
-							<Typography sx={{ fontSize: "0.78rem", color: "text.secondary" }}>No se encontraron facturas para esta cuenta.</Typography>
-							<Button size="small" onClick={handleChangePlan} sx={ghostBtnSx}>
+							<Typography
+								sx={{ fontSize: "0.85rem", color: "text.secondary", maxWidth: 600, letterSpacing: "-0.005em", textWrap: "pretty" }}
+							>
+								Explorá nuestros planes y encontrá la opción perfecta para tu estudio. Todos incluyen soporte y actualizaciones regulares.
+							</Typography>
+							<Button variant="contained" onClick={handleChangePlan} sx={{ ...brandPrimarySx, mt: 0.5 }}>
 								Explorar planes
 							</Button>
 						</Stack>
-					) : (
-						<>
-							<TableContainer sx={{ borderRadius: 1.5, border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.14 : 0.08)}` }}>
-								<Table sx={tableSx} size="small">
-									<TableHead>
-										<TableRow>
-											<TableCell>Número</TableCell>
-											<TableCell>Fecha</TableCell>
-											<TableCell>Importe</TableCell>
-											<TableCell>Estado</TableCell>
-											<TableCell align="center">Acciones</TableCell>
-										</TableRow>
-									</TableHead>
-									<TableBody>
-										{payments.slice(0, showAllPayments ? payments.length : 3).map((payment) => (
-											<TableRow key={payment.id}>
-												<TableCell sx={{ fontFamily: "monospace", fontSize: "0.78rem" }}>
-													{payment.invoiceNumber || payment.receiptNumber || payment.invoiceId || "N/A"}
-												</TableCell>
-												<TableCell sx={{ fontVariantNumeric: "tabular-nums" }}>{formatDate(payment.createdAt)}</TableCell>
-												<TableCell sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
-													{formatAmount(payment.amount, payment.currency)}
-												</TableCell>
-												<TableCell>{getPaymentStatusPill(payment.status)}</TableCell>
-												<TableCell align="center">
-													<Button
-														size="small"
-														onClick={() => handleViewInvoice(payment)}
-														sx={{ ...ghostBtnSx, fontSize: "0.72rem", py: 0.5, px: 1.25 }}
-													>
-														Ver
-													</Button>
-												</TableCell>
-											</TableRow>
-										))}
-									</TableBody>
-								</Table>
-							</TableContainer>
+					</Box>
+				</Grid>
 
-							{payments.length > 3 && (
-								<Stack direction="row" justifyContent="center" sx={{ mt: 1.5 }}>
-									<Button onClick={() => setShowAllPayments(!showAllPayments)} sx={ghostBtnSx}>
-										{showAllPayments ? "Ver menos" : "Ver todas"}
-									</Button>
+				{/* Dialog cancelar */}
+				<Dialog open={cancelDialogOpen} onClose={handleCloseCancelDialog} maxWidth="sm" fullWidth PaperProps={{ sx: dialogPaperSx }}>
+					<Box
+						sx={{
+							position: "relative",
+							overflow: "hidden",
+							p: { xs: 2.25, sm: 2.5 },
+							bgcolor: alpha(errorColor, isDark ? 0.08 : 0.04),
+							borderBottom: `1px solid ${alpha(errorColor, isDark ? 0.22 : 0.14)}`,
+						}}
+					>
+						<Box
+							sx={{
+								position: "absolute",
+								top: -60,
+								right: -40,
+								width: 220,
+								height: 220,
+								borderRadius: "50%",
+								background: `radial-gradient(circle, ${alpha(errorColor, isDark ? 0.22 : 0.12)} 0%, transparent 70%)`,
+								pointerEvents: "none",
+							}}
+						/>
+						<Stack direction="row" alignItems="center" spacing={1.5} sx={{ position: "relative" }}>
+							<Box
+								sx={{
+									width: 40,
+									height: 40,
+									borderRadius: 1.5,
+									display: "flex",
+									alignItems: "center",
+									justifyContent: "center",
+									bgcolor: alpha(errorColor, isDark ? 0.18 : 0.1),
+									border: `1px solid ${alpha(errorColor, isDark ? 0.28 : 0.18)}`,
+									color: errorColor,
+								}}
+							>
+								<Warning2 size={20} variant="Bulk" />
+							</Box>
+							<Stack spacing={0.125} sx={{ flex: 1, minWidth: 0 }}>
+								<Stack direction="row" spacing={0.75} alignItems="center">
+									<Box sx={{ width: 4, height: 4, borderRadius: "50%", bgcolor: errorColor }} />
+									<Typography
+										sx={{
+											fontSize: "0.6rem",
+											fontWeight: 600,
+											letterSpacing: "0.08em",
+											textTransform: "uppercase",
+											color: "text.secondary",
+										}}
+									>
+										Cancelar suscripción
+									</Typography>
 								</Stack>
-							)}
-						</>
-					)}
-				</SectionCard>
-			</Grid>
-
-			{/* CTA: Explorar planes */}
-			<Grid item xs={12}>
-				<Box
-					sx={{
-						position: "relative",
-						overflow: "hidden",
-						borderRadius: 2,
-						p: { xs: 3, md: 4 },
-						bgcolor: alpha(BRAND_BLUE, isDark ? 0.06 : 0.035),
-						border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.2 : 0.12)}`,
-						textAlign: "center",
-					}}
-				>
-					<Box
-						sx={{
-							position: "absolute",
-							top: -80,
-							left: "50%",
-							transform: "translateX(-50%)",
-							width: 360,
-							height: 360,
-							borderRadius: "50%",
-							background: `radial-gradient(circle, ${alpha(BRAND_BLUE, isDark ? 0.18 : 0.1)} 0%, transparent 70%)`,
-							pointerEvents: "none",
-						}}
-					/>
-					<Stack spacing={1.5} alignItems="center" sx={{ position: "relative" }}>
-						<Box
-							sx={{
-								width: 52,
-								height: 52,
-								borderRadius: 1.5,
-								display: "flex",
-								alignItems: "center",
-								justifyContent: "center",
-								bgcolor: alpha(BRAND_BLUE, isDark ? 0.16 : 0.08),
-								border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.28 : 0.18)}`,
-								color: BRAND_BLUE,
-							}}
-						>
-							<Crown size={24} variant="Bulk" />
-						</Box>
-						<Typography sx={{ fontSize: "1.1rem", fontWeight: 600, letterSpacing: "-0.015em", color: "text.primary", textWrap: "balance" }}>
-							¿Necesitás más recursos o características?
-						</Typography>
-						<Typography sx={{ fontSize: "0.85rem", color: "text.secondary", maxWidth: 600, letterSpacing: "-0.005em", textWrap: "pretty" }}>
-							Explorá nuestros planes y encontrá la opción perfecta para tu estudio. Todos incluyen soporte y actualizaciones regulares.
-						</Typography>
-						<Button variant="contained" onClick={handleChangePlan} sx={{ ...brandPrimarySx, mt: 0.5 }}>
-							Explorar planes
-						</Button>
-					</Stack>
-				</Box>
-			</Grid>
-
-			{/* Dialog cancelar */}
-			<Dialog open={cancelDialogOpen} onClose={handleCloseCancelDialog} maxWidth="sm" fullWidth PaperProps={{ sx: dialogPaperSx }}>
-				<Box
-					sx={{
-						position: "relative",
-						overflow: "hidden",
-						p: { xs: 2.25, sm: 2.5 },
-						bgcolor: alpha(errorColor, isDark ? 0.08 : 0.04),
-						borderBottom: `1px solid ${alpha(errorColor, isDark ? 0.22 : 0.14)}`,
-					}}
-				>
-					<Box
-						sx={{
-							position: "absolute",
-							top: -60,
-							right: -40,
-							width: 220,
-							height: 220,
-							borderRadius: "50%",
-							background: `radial-gradient(circle, ${alpha(errorColor, isDark ? 0.22 : 0.12)} 0%, transparent 70%)`,
-							pointerEvents: "none",
-						}}
-					/>
-					<Stack direction="row" alignItems="center" spacing={1.5} sx={{ position: "relative" }}>
-						<Box
-							sx={{
-								width: 40,
-								height: 40,
-								borderRadius: 1.5,
-								display: "flex",
-								alignItems: "center",
-								justifyContent: "center",
-								bgcolor: alpha(errorColor, isDark ? 0.18 : 0.1),
-								border: `1px solid ${alpha(errorColor, isDark ? 0.28 : 0.18)}`,
-								color: errorColor,
-							}}
-						>
-							<Warning2 size={20} variant="Bulk" />
-						</Box>
-						<Stack spacing={0.125} sx={{ flex: 1, minWidth: 0 }}>
-							<Stack direction="row" spacing={0.75} alignItems="center">
-								<Box sx={{ width: 4, height: 4, borderRadius: "50%", bgcolor: errorColor }} />
-								<Typography
-									sx={{ fontSize: "0.6rem", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "text.secondary" }}
-								>
-									Cancelar suscripción
+								<Typography sx={{ fontSize: "1.05rem", fontWeight: 600, letterSpacing: "-0.015em", color: "text.primary" }}>
+									¿Confirmás la cancelación?
 								</Typography>
 							</Stack>
-							<Typography sx={{ fontSize: "1.05rem", fontWeight: 600, letterSpacing: "-0.015em", color: "text.primary" }}>
-								¿Confirmás la cancelación?
-							</Typography>
+							<IconButton
+								onClick={handleCloseCancelDialog}
+								sx={{
+									color: "text.secondary",
+									borderRadius: 1,
+									"&:hover": { color: BRAND_BLUE, bgcolor: alpha(BRAND_BLUE, isDark ? 0.12 : 0.08) },
+								}}
+								aria-label="cerrar"
+							>
+								<CloseSquare size={20} variant="Linear" />
+							</IconButton>
 						</Stack>
-						<IconButton
-							onClick={handleCloseCancelDialog}
-							sx={{
-								color: "text.secondary",
-								borderRadius: 1,
-								"&:hover": { color: BRAND_BLUE, bgcolor: alpha(BRAND_BLUE, isDark ? 0.12 : 0.08) },
-							}}
-							aria-label="cerrar"
-						>
-							<CloseSquare size={20} variant="Linear" />
-						</IconButton>
-					</Stack>
-				</Box>
-				<DialogContent sx={{ p: { xs: 2.5, sm: 3 } }}>
-					<Stack spacing={2}>
-						<Typography sx={{ fontSize: "0.85rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
-							Al cancelar tu suscripción:
-						</Typography>
-						<Box
-							sx={{
-								p: 1.5,
-								borderRadius: 1.25,
-								bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
-								border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.2 : 0.14)}`,
-							}}
-						>
-							<Stack spacing={0.625}>
-								<Stack direction="row" spacing={1} alignItems="flex-start">
-									<Box sx={{ width: 4, height: 4, mt: "8px", borderRadius: "50%", bgcolor: BRAND_BLUE, flexShrink: 0 }} />
-									<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em" }}>
-										Tu servicio seguirá activo hasta el {formatDate(subscription.currentPeriodEnd)}
-									</Typography>
-								</Stack>
-								<Stack direction="row" spacing={1} alignItems="flex-start">
-									<Box sx={{ width: 4, height: 4, mt: "8px", borderRadius: "50%", bgcolor: BRAND_BLUE, flexShrink: 0 }} />
-									<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em" }}>
-										Después de esa fecha, no se realizarán más cargos automáticos
-									</Typography>
-								</Stack>
-								{subscription.plan !== "free" && (
-									<Stack direction="row" spacing={1} alignItems="flex-start">
-										<Box sx={{ width: 4, height: 4, mt: "8px", borderRadius: "50%", bgcolor: BRAND_BLUE, flexShrink: 0 }} />
-										<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em" }}>
-											Tendrás un período de gracia de 15 días para archivar contenido
-										</Typography>
-									</Stack>
-								)}
-								{mcpAddonGoesWithSubscription && (
-									<Stack direction="row" spacing={1} alignItems="flex-start">
-										<Box sx={{ width: 4, height: 4, mt: "8px", borderRadius: "50%", bgcolor: BRAND_BLUE, flexShrink: 0 }} />
-										<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
-											{mcpAddonOwnCancelPending
-												? `La baja que programaste del add-on ${MCP_ADDON_NAME} queda sin efecto: el add-on se va junto con la suscripción en esa fecha y no vas a poder reactivarlo por separado hasta reactivar la suscripción.`
-												: `El add-on ${MCP_ADDON_NAME} se cancela junto con la suscripción en esa fecha. Si después la reactivás, el add-on vuelve con ella.`}
-										</Typography>
-									</Stack>
-								)}
-								{extraFoldersCancelNote && (
-									<Stack direction="row" spacing={1} alignItems="flex-start" data-testid="cancel-extra-folders-note">
-										<Box sx={{ width: 4, height: 4, mt: "8px", borderRadius: "50%", bgcolor: BRAND_BLUE, flexShrink: 0 }} />
-										<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
-											{extraFoldersCancelNote}
-										</Typography>
-									</Stack>
-								)}
-							</Stack>
-						</Box>
-						{subscription.plan !== "free" && (
+					</Box>
+					<DialogContent sx={{ p: { xs: 2.5, sm: 3 } }}>
+						<Stack spacing={2}>
+							<Typography sx={{ fontSize: "0.85rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
+								Al cancelar tu suscripción:
+							</Typography>
 							<Box
 								sx={{
 									p: 1.5,
 									borderRadius: 1.25,
-									bgcolor: alpha(STALE_AMBER, isDark ? 0.1 : 0.05),
-									border: `1px solid ${alpha(STALE_AMBER, isDark ? 0.32 : 0.22)}`,
+									bgcolor: alpha(BRAND_BLUE, isDark ? 0.08 : 0.04),
+									border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.2 : 0.14)}`,
 								}}
 							>
-								<Stack direction="row" spacing={1} alignItems="flex-start">
-									<InfoCircle size={16} variant="Bulk" color={STALE_AMBER} style={{ marginTop: 2, flexShrink: 0 }} />
-									<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
-										Después de cancelar tendrás acceso limitado a tus recursos. Archivá o exportá los datos importantes antes de que
-										finalice tu suscripción.
-									</Typography>
+								<Stack spacing={0.625}>
+									<Stack direction="row" spacing={1} alignItems="flex-start">
+										<Box sx={{ width: 4, height: 4, mt: "8px", borderRadius: "50%", bgcolor: BRAND_BLUE, flexShrink: 0 }} />
+										<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em" }}>
+											Tu servicio seguirá activo hasta el {formatDate(subscription.currentPeriodEnd)}
+										</Typography>
+									</Stack>
+									<Stack direction="row" spacing={1} alignItems="flex-start">
+										<Box sx={{ width: 4, height: 4, mt: "8px", borderRadius: "50%", bgcolor: BRAND_BLUE, flexShrink: 0 }} />
+										<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em" }}>
+											Después de esa fecha, no se realizarán más cargos automáticos
+										</Typography>
+									</Stack>
+									{subscription.plan !== "free" && (
+										<Stack direction="row" spacing={1} alignItems="flex-start">
+											<Box sx={{ width: 4, height: 4, mt: "8px", borderRadius: "50%", bgcolor: BRAND_BLUE, flexShrink: 0 }} />
+											<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em" }}>
+												Tendrás un período de gracia de 15 días para archivar contenido
+											</Typography>
+										</Stack>
+									)}
+									{mcpAddonGoesWithSubscription && (
+										<Stack direction="row" spacing={1} alignItems="flex-start">
+											<Box sx={{ width: 4, height: 4, mt: "8px", borderRadius: "50%", bgcolor: BRAND_BLUE, flexShrink: 0 }} />
+											<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
+												{mcpAddonOwnCancelPending
+													? `La baja que programaste del add-on ${MCP_ADDON_NAME} queda sin efecto: el add-on se va junto con la suscripción en esa fecha y no vas a poder reactivarlo por separado hasta reactivar la suscripción.`
+													: `El add-on ${MCP_ADDON_NAME} se cancela junto con la suscripción en esa fecha. Si después la reactivás, el add-on vuelve con ella.`}
+											</Typography>
+										</Stack>
+									)}
+									{extraFoldersCancelNote && (
+										<Stack direction="row" spacing={1} alignItems="flex-start" data-testid="cancel-extra-folders-note">
+											<Box sx={{ width: 4, height: 4, mt: "8px", borderRadius: "50%", bgcolor: BRAND_BLUE, flexShrink: 0 }} />
+											<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
+												{extraFoldersCancelNote}
+											</Typography>
+										</Stack>
+									)}
 								</Stack>
 							</Box>
-						)}
-					</Stack>
-				</DialogContent>
-				<DialogActions sx={{ px: 3, py: 2, borderTop: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.18 : 0.1)}` }}>
-					<Button onClick={handleCloseCancelDialog} sx={ghostBtnSx}>
-						Mantener suscripción
-					</Button>
-					<Button
-						variant="contained"
-						onClick={handleCancelSubscription}
-						disabled={cancelLoading}
-						startIcon={cancelLoading ? <CircularProgress size={14} color="inherit" /> : null}
-						sx={destructiveBtnSx}
-					>
-						{cancelLoading ? "Procesando…" : "Confirmar cancelación"}
-					</Button>
-				</DialogActions>
-			</Dialog>
+							{subscription.plan !== "free" && (
+								<Box
+									sx={{
+										p: 1.5,
+										borderRadius: 1.25,
+										bgcolor: alpha(STALE_AMBER, isDark ? 0.1 : 0.05),
+										border: `1px solid ${alpha(STALE_AMBER, isDark ? 0.32 : 0.22)}`,
+									}}
+								>
+									<Stack direction="row" spacing={1} alignItems="flex-start">
+										<InfoCircle size={16} variant="Bulk" color={STALE_AMBER} style={{ marginTop: 2, flexShrink: 0 }} />
+										<Typography sx={{ fontSize: "0.8rem", color: "text.primary", letterSpacing: "-0.005em", textWrap: "pretty" }}>
+											Después de cancelar tendrás acceso limitado a tus recursos. Archivá o exportá los datos importantes antes de que
+											finalice tu suscripción.
+										</Typography>
+									</Stack>
+								</Box>
+							)}
+						</Stack>
+					</DialogContent>
+					<DialogActions sx={{ px: 3, py: 2, borderTop: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.18 : 0.1)}` }}>
+						<Button onClick={handleCloseCancelDialog} sx={ghostBtnSx}>
+							Mantener suscripción
+						</Button>
+						<Button
+							variant="contained"
+							onClick={handleCancelSubscription}
+							disabled={cancelLoading}
+							startIcon={cancelLoading ? <CircularProgress size={14} color="inherit" /> : null}
+							sx={destructiveBtnSx}
+						>
+							{cancelLoading ? "Procesando…" : "Confirmar cancelación"}
+						</Button>
+					</DialogActions>
+				</Dialog>
 
-			<InvoiceView open={invoiceDialogOpen} onClose={handleCloseInvoiceDialog} payment={selectedPayment} userEmail={userEmail} />
-		</Grid>
+				<InvoiceView open={invoiceDialogOpen} onClose={handleCloseInvoiceDialog} payment={selectedPayment} userEmail={userEmail} />
+			</Grid>
+		</Box>
 	);
 };
 

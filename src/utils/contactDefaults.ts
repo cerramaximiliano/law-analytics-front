@@ -20,3 +20,7 @@ export const contactLastNameOrDefault = (lastName: string | null | undefined, is
 // Carpetas a vincular al crear: la de origen (si el alta se abrió desde una carpeta) más las elegidas, sin repetir.
 export const contactFolderIds = (fromFolder: string | undefined, selected: string[] | undefined): string[] =>
 	Array.from(new Set([fromFolder, ...(selected || [])].filter((id): id is string => Boolean(id))));
+
+/** Un campo «tenía valor» si no era vacío: al editar, vaciarlo tiene que llegar al servidor. */
+export const contactFieldWasFilled = (previous: unknown): boolean =>
+	previous !== undefined && previous !== null && String(previous).trim() !== "";

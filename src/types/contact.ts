@@ -44,6 +44,8 @@ export type Contact = {
 	zipCode: string;
 	email: string;
 	phone: string;
+	phoneCodArea?: string;
+	phoneCelular?: string;
 	nationality: string;
 	/** DD/MM/AAAA */
 	birthDate?: string;

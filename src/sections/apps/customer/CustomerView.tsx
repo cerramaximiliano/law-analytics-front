@@ -3,9 +3,9 @@ import { Box, CircularProgress, Grid, Stack, TableCell, TableRow, Typography } f
 import { alpha, useTheme } from "@mui/material/styles";
 
 // third-party
-import { PatternFormat } from "react-number-format";
 import { useNavigate } from "react-router-dom";
 import { origenDeContacto } from "utils/contactImport";
+import { formatContactMobile, formatContactPhone } from "utils/contactPhone";
 
 // project-imports
 import Transitions from "components/@extended/Transitions";
@@ -244,21 +244,10 @@ const CustomerView: React.FC<ContactViewProps> = ({ data }) => {
 		</Stack>
 	);
 
-	const getFormattedPhone = (phone: string | undefined) => {
-		if (!phone) return null;
-		return (
-			<PatternFormat
-				displayType="text"
-				format="(+##) ###-###-####"
-				mask="_"
-				defaultValue={phone}
-				renderText={(value) => (
-					<Typography sx={{ fontSize: "0.82rem", color: "text.primary", fontVariantNumeric: "tabular-nums" }}>{value}</Typography>
-				)}
-			/>
-		);
-	};
-
+	// El celular se carga en sus dos campos y antes no se mostraba: la tarjeta muestra el fijo (o el celular si es el único)
+	// y «Información personal» lista los dos.
+	const phoneFixed = formatContactPhone(data.phone);
+	const phoneMobile = formatContactMobile(data.phoneCodArea, data.phoneCelular);
 	const folderStatusColor = (status: string) => {
 		switch (status) {
 			case "Finalizado":
@@ -354,7 +343,7 @@ const CustomerView: React.FC<ContactViewProps> = ({ data }) => {
 						{/* Info cards horizontal */}
 						<Grid container spacing={2} sx={{ mb: 2 }}>
 							<Grid item xs={12} sm={6} md={3}>
-								<InfoCard icon={<Call size={16} variant="Bulk" />} label="Teléfono" value={getFormattedPhone(data.phone)} />
+								<InfoCard icon={<Call size={16} variant="Bulk" />} label="Teléfono" value={phoneFixed || phoneMobile} />
 							</Grid>
 							<Grid item xs={12} sm={6} md={3}>
 								<InfoCard icon={<Location size={16} variant="Bulk" />} label="Dirección" value={data.address} />
@@ -374,7 +363,8 @@ const CustomerView: React.FC<ContactViewProps> = ({ data }) => {
 									<Stack spacing={1.25}>
 										<KeyValueRow label="Nombre completo" value={data.name} />
 										<KeyValueRow label="Email" value={data.email} />
-										<KeyValueRow label="Teléfono" value={data.phone || notAvailableMsg} />
+										<KeyValueRow label="Teléfono" value={phoneFixed || notAvailableMsg} />
+										{phoneMobile && <KeyValueRow label="Celular" value={phoneMobile} />}
 										{data.birthDate && <KeyValueRow label="Nacimiento" value={data.birthDate} />}
 										{origenDeContacto(data) && <KeyValueRow label="Origen" value={origenDeContacto(data)} />}
 										<KeyValueRow label="Notas" value={<span style={{ whiteSpace: "pre-wrap" }}>{data.notes || "Sin notas"}</span>} />

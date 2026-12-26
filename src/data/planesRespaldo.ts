@@ -20,6 +20,7 @@ type Cupos = {
 	calculators: number;
 	contacts: number;
 	storage: number;
+	teamMembers: number;
 	postalTrackings: number;
 	postalDocuments: number;
 	aiQueriesPerMonth: number;
@@ -33,11 +34,13 @@ type Funciones = {
 	exportReports: boolean;
 	movements: boolean;
 	booking: boolean;
+	teams: boolean;
 	calculoPrevisional: boolean;
 	prioritySupport: boolean;
+	expedienteExport: boolean;
 };
 
-const recursos = (cupos: Cupos, almacenamiento = "MB de Almacenamiento"): ResourceLimit[] => [
+const recursos = (cupos: Cupos): ResourceLimit[] => [
 	{ name: "folders", limit: cupos.folders, displayName: "Causas", description: "Número máximo de carpetas", visibility: "all", order: 1 },
 	{
 		name: "calculators",
@@ -58,10 +61,18 @@ const recursos = (cupos: Cupos, almacenamiento = "MB de Almacenamiento"): Resour
 	{
 		name: "storage",
 		limit: cupos.storage,
-		displayName: almacenamiento,
+		displayName: "MB de Almacenamiento",
 		description: "Almacenamiento máximo en MB",
 		visibility: "all",
 		order: 4,
+	},
+	{
+		name: "teamMembers",
+		limit: cupos.teamMembers,
+		displayName: "Miembros de equipo",
+		description: "Máximo de miembros en el equipo",
+		visibility: "all",
+		order: 5,
 	},
 	{
 		name: "postalTrackings",
@@ -139,6 +150,14 @@ const funciones = (f: Funciones): PlanFeature[] => [
 		order: 5,
 	},
 	{
+		name: "teams",
+		enabled: f.teams,
+		displayName: "Equipos",
+		description: "Gestión de equipos y colaboradores",
+		visibility: "all",
+		order: 6,
+	},
+	{
 		name: "calculoPrevisional",
 		enabled: f.calculoPrevisional,
 		displayName: "Retroactivo previsional",
@@ -154,6 +173,14 @@ const funciones = (f: Funciones): PlanFeature[] => [
 		description: "Soporte prioritario",
 		visibility: "all",
 		order: 7,
+	},
+	{
+		name: "expediente_export",
+		enabled: f.expedienteExport,
+		displayName: "Descargar expediente en PDF",
+		description: "Descarga del expediente completo en PDF",
+		visibility: "all",
+		order: 99,
 	},
 ];
 
@@ -172,27 +199,27 @@ export const PLANES_RESPALDO: Plan[] = [
 		hasEnvironments,
 		isDefault: true,
 		pricingInfo: precio(0),
-		resourceLimits: recursos(
-			{
-				folders: 5,
-				calculators: 3,
-				contacts: 10,
-				storage: 50,
-				postalTrackings: 5,
-				postalDocuments: 5,
-				aiQueriesPerMonth: 5,
-				jurisprudenciaSearchPerMonth: 5,
-			},
-			"Almacenamiento",
-		),
+		resourceLimits: recursos({
+			folders: 5,
+			calculators: 3,
+			contacts: 10,
+			storage: 50,
+			teamMembers: 0,
+			postalTrackings: 5,
+			postalDocuments: 5,
+			aiQueriesPerMonth: 5,
+			jurisprudenciaSearchPerMonth: 5,
+		}),
 		features: funciones({
 			vinculateFolders: true,
 			advancedAnalytics: false,
 			exportReports: false,
 			movements: false,
 			booking: false,
+			teams: false,
 			calculoPrevisional: false,
 			prioritySupport: false,
+			expedienteExport: false,
 		}),
 		activeDiscounts: [],
 	},
@@ -209,6 +236,7 @@ export const PLANES_RESPALDO: Plan[] = [
 			calculators: 20,
 			contacts: 100,
 			storage: 100,
+			teamMembers: 5,
 			postalTrackings: 30,
 			postalDocuments: 50,
 			aiQueriesPerMonth: 50,
@@ -220,8 +248,10 @@ export const PLANES_RESPALDO: Plan[] = [
 			exportReports: true,
 			movements: true,
 			booking: true,
+			teams: true,
 			calculoPrevisional: true,
 			prioritySupport: false,
+			expedienteExport: true,
 		}),
 		activeDiscounts: [],
 	},
@@ -238,6 +268,7 @@ export const PLANES_RESPALDO: Plan[] = [
 			calculators: 100,
 			contacts: 500,
 			storage: 150,
+			teamMembers: 8,
 			postalTrackings: 60,
 			postalDocuments: 200,
 			aiQueriesPerMonth: 200,
@@ -249,8 +280,10 @@ export const PLANES_RESPALDO: Plan[] = [
 			exportReports: true,
 			movements: true,
 			booking: true,
+			teams: true,
 			calculoPrevisional: true,
 			prioritySupport: false,
+			expedienteExport: true,
 		}),
 		activeDiscounts: [],
 	},
@@ -267,6 +300,7 @@ export const PLANES_RESPALDO: Plan[] = [
 			calculators: 200,
 			contacts: 1000,
 			storage: 200,
+			teamMembers: 10,
 			postalTrackings: 100,
 			postalDocuments: 500,
 			aiQueriesPerMonth: 500,
@@ -278,8 +312,10 @@ export const PLANES_RESPALDO: Plan[] = [
 			exportReports: true,
 			movements: true,
 			booking: true,
+			teams: true,
 			calculoPrevisional: true,
 			prioritySupport: true,
+			expedienteExport: true,
 		}),
 		activeDiscounts: [],
 	},
