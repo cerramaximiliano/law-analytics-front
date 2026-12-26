@@ -22,9 +22,13 @@ const AccountProfile = () => {
 	const { pathname } = useLocation();
 	const navigate = useNavigate();
 	// Integraciones (cuentas PJN, SCBA y MEV): en equipo, la ven y gestionan owner y admin (2/11/2026).
-	const { isTeamMode, isOwner, isAdmin } = useTeam();
+	const { isTeamMode, isOwner, isAdmin, isReady } = useTeam();
 
-	const showPjnTab = !isTeamMode || isOwner || isAdmin;
+	// Mientras el equipo no terminó de resolverse (hay equipos pero todavía no se eligió el activo) el rol es
+	// desconocido: no es «sin permiso». Antes se trataba como tal y un enlace directo a Integraciones
+	// (`/pjn?view=scba`, avisos de credencial, badges) caía en «Mi cuenta» en toda cuenta con equipo.
+	const teamResolved = isReady || !isTeamMode;
+	const showPjnTab = !teamResolved || !isTeamMode || isOwner || isAdmin;
 
 	const tabPaths = [
 		"/apps/profiles/account/my-account",
@@ -42,10 +46,10 @@ const AccountProfile = () => {
 	}, [pathname, tabPaths.length]);
 
 	useEffect(() => {
-		if (!showPjnTab && pathname === "/apps/profiles/account/pjn") {
+		if (teamResolved && !showPjnTab && pathname === "/apps/profiles/account/pjn") {
 			navigate("/apps/profiles/account/my-account", { replace: true });
 		}
-	}, [showPjnTab, pathname, navigate]);
+	}, [teamResolved, showPjnTab, pathname, navigate]);
 
 	const handleChange = (_event: SyntheticEvent, newValue: number) => {
 		setValue(newValue);
