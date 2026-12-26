@@ -10,12 +10,14 @@ import { useTeam } from "contexts/TeamContext";
 import PjnAccountConnect from "sections/apps/folders/step-components/PjnAccountConnect";
 import ScbaAccountConnect from "sections/apps/folders/step-components/ScbaAccountConnect";
 import MevAccountConnect from "sections/apps/profiles/account/MevAccountConnect";
+import SantaFeAccountConnect from "sections/apps/profiles/account/SantaFeAccountConnect";
 import PlazosAutomaticosConfig from "sections/apps/profiles/account/PlazosAutomaticosConfig";
 import AiAssistantsView from "sections/mcp/AiAssistantsView";
 import ClaudeAiLogo from "components/icons/ClaudeAiLogo";
 import ChatGptLogo from "components/icons/ChatGptLogo";
 import ApiService from "store/reducers/ApiService";
 import pjnCredentialsService from "api/pjnCredentials";
+import santaFeCredentialsService from "api/santaFeCredentials";
 import { dispatch } from "store";
 import { fetchPjnSiteStatus } from "store/reducers/pjnSiteStatus";
 import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
@@ -132,8 +134,9 @@ const TabPjnIntegration = () => {
 	// integración correcta sin que el user tenga que clickear el toggle. Default
 	// 'pjn' si no hay param o el valor no es válido. Diseñado para extender a
 	// nuevas integraciones (MEV, EJE, etc.): sumar valor al union + ToggleButton.
-	type IntegrationView = "pjn" | "scba" | "mev" | "ia";
-	const parseView = (v: string | null): IntegrationView => (v === "scba" ? "scba" : v === "mev" ? "mev" : v === "ia" ? "ia" : "pjn");
+	type IntegrationView = "pjn" | "scba" | "mev" | "santafe" | "ia";
+	const parseView = (v: string | null): IntegrationView =>
+		v === "scba" ? "scba" : v === "mev" ? "mev" : v === "santafe" ? "santafe" : v === "ia" ? "ia" : "pjn";
 	const [searchParams, setSearchParams] = useSearchParams();
 	const initialView: IntegrationView = parseView(searchParams.get("view"));
 	const [view, setView] = useState<IntegrationView>(initialView);
@@ -159,6 +162,21 @@ const TabPjnIntegration = () => {
 			{ replace: true },
 		);
 	};
+
+	// Santa Fe (SISFE), etapa 1 (26/12/2026): la vista existe solo para las cuentas que el hub habilita
+	// (grant `santafe_access`). null = todavía no se sabe; mientras tanto no se muestra ni se descarta.
+	const [santaFeAccess, setSantaFeAccess] = useState<boolean | null>(null);
+	useEffect(() => {
+		let vivo = true;
+		santaFeCredentialsService.getStatus().then((res) => {
+			if (vivo) setSantaFeAccess(Boolean(res.success && res.data?.access));
+		});
+		return () => {
+			vivo = false;
+		};
+	}, []);
+	// Enlace directo a ?view=santafe sin acceso: se muestra PJN, sin tocar la URL.
+	const effectiveView: IntegrationView = view === "santafe" && santaFeAccess !== true ? "pjn" : view;
 
 	const [syncContactsEnabled, setSyncContactsEnabled] = useState(false);
 	const [syncContactsLoading, setSyncContactsLoading] = useState(false);
@@ -342,7 +360,7 @@ const TabPjnIntegration = () => {
 		<Stack spacing={2.5}>
 			<Box>
 				<ToggleButtonGroup
-					value={view}
+					value={effectiveView}
 					exclusive
 					onChange={(_, value) => {
 						if (value !== null) handleViewChange(value);
@@ -371,6 +389,14 @@ const TabPjnIntegration = () => {
 							<ViewStatusDot status={isMevConnected} />
 						</Stack>
 					</ToggleButton>
+					{santaFeAccess === true && (
+						<ToggleButton value="santafe" sx={toggleButtonSx}>
+							<Stack direction="row" alignItems="center" spacing={1}>
+								<Buildings2 size={15} variant="Bulk" />
+								<span>Poder Judicial de Santa Fe</span>
+							</Stack>
+						</ToggleButton>
+					)}
 					<ToggleButton value="ia" sx={toggleButtonSx}>
 						<Stack direction="row" alignItems="center" spacing={1}>
 							<Stack direction="row" alignItems="center" spacing={0.5}>
@@ -383,7 +409,7 @@ const TabPjnIntegration = () => {
 				</ToggleButtonGroup>
 			</Box>
 
-			{view === "pjn" ? (
+			{effectiveView === "pjn" ? (
 				<Stack spacing={2.5}>
 					<SectionCard
 						eyebrow="Integración · Nación"
@@ -492,7 +518,7 @@ const TabPjnIntegration = () => {
 						<PlazosAutomaticosConfig />
 					</SectionCard>
 				</Stack>
-			) : view === "scba" ? (
+			) : effectiveView === "scba" ? (
 				<Stack spacing={2.5}>
 					<SectionCard
 						eyebrow="Integración · Buenos Aires"
@@ -508,7 +534,25 @@ const TabPjnIntegration = () => {
 						)}
 					</SectionCard>
 				</Stack>
-			) : view === "ia" ? (
+			) : effectiveView === "santafe" ? (
+				<Stack spacing={2.5}>
+					<SectionCard
+						eyebrow="Integración · Santa Fe"
+						title="Cuenta SISFE"
+						subtitle="Guardá tu clave de matriculado del portal del Poder Judicial de Santa Fe. La integración está en desarrollo: todavía no sincroniza causas."
+						icon={<Link1 size={16} variant="Bulk" />}
+					>
+						{canManageCredentials ? (
+							<SantaFeAccountConnect />
+						) : (
+							avisoSoloGestores(
+								"de SISFE",
+								"Cuando la integración esté activa, las causas de Santa Fe van a quedar a disposición de todo el equipo.",
+							)
+						)}
+					</SectionCard>
+				</Stack>
+			) : effectiveView === "ia" ? (
 				<AiAssistantsView />
 			) : (
 				<Stack spacing={2.5}>
