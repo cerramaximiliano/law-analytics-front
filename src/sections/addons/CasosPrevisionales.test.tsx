@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-import CasosPrevisionalesSection, { CasosOferta, CasosPrevisionalesAviso, porCaso } from "./CasosPrevisionales";
+import CasosPrevisionalesSection, { CasosOferta, CasosPrevisionalesAviso, olvidarVuelta, porCaso } from "./CasosPrevisionales";
 
 const getPrevisionalPack = vi.fn();
 const comprarCasos = vi.fn();
@@ -27,6 +27,7 @@ beforeEach(() => {
 	comprarCasos.mockReset();
 	confirmarCompraCasos.mockReset();
 	irAlPago.mockReset();
+	olvidarVuelta();
 	window.history.replaceState(null, "", "/");
 });
 
@@ -134,6 +135,19 @@ describe("vuelta de la página de pago", () => {
 		confirmarCompraCasos.mockResolvedValue({ estado: "pendiente", casos: 1, acreditada: false, saldo: 0 });
 		render(<CasosPrevisionalesSection />);
 		expect(await screen.findByTestId("casos-vuelta")).toHaveTextContent("Todavía no vemos el pago");
+	});
+	it("el aviso no se pierde si la página vuelve a montar la tarjeta mientras se confirma", async () => {
+		window.history.replaceState(null, "", "/apps/profiles/account/subscription?casos=ok&session_id=cs_test_3");
+		getPrevisionalPack.mockResolvedValue({ activo: false, creditos: casos({ saldo: 1, acceso: true }) });
+		let resolver: (v: unknown) => void = () => undefined;
+		confirmarCompraCasos.mockReturnValue(new Promise((r) => (resolver = r)));
+		const primera = render(<CasosPrevisionalesSection />);
+		await waitFor(() => expect(confirmarCompraCasos).toHaveBeenCalledTimes(1));
+		primera.unmount();
+		render(<CasosPrevisionalesSection />);
+		resolver({ estado: "acreditada", casos: 1, acreditada: true, saldo: 1 });
+		expect(await screen.findByTestId("casos-vuelta")).toHaveTextContent("se acreditó 1 caso");
+		expect(confirmarCompraCasos).toHaveBeenCalledTimes(1);
 	});
 	it("si canceló el pago no confirma nada", async () => {
 		window.history.replaceState(null, "", "/apps/profiles/account/subscription?casos=cancelado");

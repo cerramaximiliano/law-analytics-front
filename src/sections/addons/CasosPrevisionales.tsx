@@ -168,31 +168,62 @@ export const CasosPrevisionalesAviso = ({ refresco }: { refresco?: unknown }) =>
 	);
 };
 
+type Vuelta = { tipo: "success" | "info" | "warning"; texto: string };
+// El resultado de la vuelta del pago vive fuera del componente: la página de Suscripción vuelve a montar la tarjeta
+// mientras carga, y con estado propio el aviso se perdía.
+let vueltaGuardada: Vuelta | null = null;
+let confirmando: Promise<void> | null = null;
+/** Solo para los tests: olvida el resultado de una vuelta anterior. */
+export const olvidarVuelta = () => {
+	vueltaGuardada = null;
+	confirmando = null;
+};
+
 /** Tarjeta de Suscripción: saldo y compra. Visible con saldo, con acceso o con la venta de casos abierta. */
 const CasosPrevisionalesSection = () => {
 	const { casos, refrescar } = useCasosPrevisionales();
 	const isDark = useTheme().palette.mode === "dark";
-	const [vuelta, setVuelta] = useState<{ tipo: "success" | "info" | "warning"; texto: string } | null>(null);
+	const [vuelta, setVueltaLocal] = useState<Vuelta | null>(vueltaGuardada);
+	const setVuelta = (v: Vuelta | null) => {
+		vueltaGuardada = v;
+		setVueltaLocal(v);
+	};
 	useEffect(() => {
 		// Vuelta de la página de pago: ?casos=ok&session_id=… (o ?casos=cancelado). Se confirma una vez y se limpia la dirección.
+		let vivo = true;
+		const mostrar = () => {
+			if (!vivo) return;
+			setVueltaLocal(vueltaGuardada);
+			refrescar();
+		};
 		const q = new URLSearchParams(window.location.search);
 		const estado = q.get("casos");
-		if (!estado) return;
 		const sessionId = q.get("session_id");
-		q.delete("casos");
-		q.delete("session_id");
-		window.history.replaceState(null, "", `${window.location.pathname}${q.toString() ? `?${q}` : ""}${window.location.hash}`);
-		if (estado !== "ok" || !sessionId) return;
-		confirmarCompraCasos(sessionId)
-			.then((r) => {
-				if (r.estado === "acreditada")
-					setVuelta({ tipo: "success", texto: `Listo: se ${r.casos === 1 ? "acreditó" : "acreditaron"} ${plural(r.casos)} en tu cuenta.` });
-				else setVuelta({ tipo: "info", texto: "Todavía no vemos el pago. Si se cobró, los casos aparecen solos en unos minutos." });
-				refrescar();
-			})
-			.catch(() =>
-				setVuelta({ tipo: "warning", texto: "No pudimos comprobar el pago. Si se cobró, los casos aparecen solos en unos minutos." }),
-			);
+		if (estado) {
+			q.delete("casos");
+			q.delete("session_id");
+			window.history.replaceState(null, "", `${window.location.pathname}${q.toString() ? `?${q}` : ""}${window.location.hash}`);
+			if (estado === "ok" && sessionId) {
+				confirmando = confirmarCompraCasos(sessionId)
+					.then((r) => {
+						vueltaGuardada =
+							r.estado === "acreditada"
+								? { tipo: "success", texto: `Listo: se ${r.casos === 1 ? "acreditó" : "acreditaron"} ${plural(r.casos)} en tu cuenta.` }
+								: { tipo: "info", texto: "Todavía no vemos el pago. Si se cobró, los casos aparecen solos en unos minutos." };
+					})
+					.catch(() => {
+						vueltaGuardada = {
+							tipo: "warning",
+							texto: "No pudimos comprobar el pago. Si se cobró, los casos aparecen solos en unos minutos.",
+						};
+					});
+			}
+		}
+		// Si la tarjeta se volvió a montar con la confirmación en curso, esta copia también espera el resultado.
+		if (confirmando) confirmando.then(mostrar);
+		return () => {
+			vivo = false;
+		};
 	}, [refrescar]);
 	if (!casos || !(casos.saldo > 0 || casos.acceso || hayOferta(casos))) return null;
 	return (
