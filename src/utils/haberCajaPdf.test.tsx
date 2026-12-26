@@ -5,7 +5,7 @@
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pdf } from "@react-pdf/renderer";
-import HaberCajaPDF from "components/calculator/HaberCajaPDF";
+import HaberCajaPDF, { INDICE_REAJUSTE, indiceDeLaNota } from "components/calculator/HaberCajaPDF";
 import { analisisMarinati, autonomos } from "pages/calculator/previsional/components/HaberReajustadoDetalle.fixtures";
 import { descargarPdfHaberCaja, nombreArchivoHaberCaja } from "./haberCajaPdf";
 import { enqueueSnackbar } from "notistack";
@@ -118,6 +118,13 @@ describe("PDF del haber de caja", { timeout: 60000 }, () => {
 		expect(con).toContain("Haber reajustado - Caso de prueba");
 		expect(sin).toContain("Haber de caja - Caso de prueba");
 		expect(con.length).toBeGreaterThan(sin.length);
+	});
+
+	it("la nota del detalle de remuneraciones nombra el índice del reajuste, no el de ANSES", () => {
+		const con = (v: string) => ({ parametros: [{ k: INDICE_REAJUSTE, v }] });
+		expect(indiceDeLaNota("Dec. 807/16", con("Blanco, Lucio"))).toBe("Blanco, Lucio");
+		expect(indiceDeLaNota("Dec. 807/16", { parametros: parametrosDelReajuste(OPCIONES_REAJUSTE_INICIALES) })).toBe("Dec. 807/16");
+		expect(indiceDeLaNota("Dec. 807/16")).toBe("Dec. 807/16");
 	});
 
 	it("haber reajustado: suma la página del análisis de la PBU y del detalle de los autónomos reajustados", async () => {

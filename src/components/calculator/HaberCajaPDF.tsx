@@ -304,6 +304,12 @@ export interface ReajustePdf {
 /** Rótulo del parámetro del reajuste que nombra el índice de las remuneraciones (`parametrosDelReajuste`). */
 export const INDICE_REAJUSTE = "Actualización de las remuneraciones";
 
+/** Índice que nombra la nota del detalle de remuneraciones: el del reajuste o, si no se reajustan, el de ANSES. */
+export const indiceDeLaNota = (regimen: string, reajuste?: Pick<ReajustePdf, "parametros"> | null) => {
+	const elegido = reajuste?.parametros.find((x) => x.k === INDICE_REAJUSTE)?.v;
+	return elegido && !elegido.startsWith("Como ANSES") ? elegido : regimen;
+};
+
 const TRAMO_AUTONOMOS: Record<string, string> = {
 	volonte: "Aportes de la ley 18.037 (Volonté)",
 	posteriores: "Aportes posteriores a junio de 1994",
@@ -800,7 +806,7 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 					<Text style={s.seccionTabla}>Detalle de remuneraciones</Text>
 					<Text style={s.notaTabla}>
 						Renglones como los imprime ANSES. Los de varios meses se reparten con el promedio del índice. Importe actualizado a{" "}
-						{mes(r.ancla)} con {r.regimen.descripcion}; topes aplicados cuando se superan.
+						{mes(r.ancla)} con {indiceDeLaNota(r.regimen.descripcion, reajuste)}; topes aplicados cuando se superan.
 					</Text>
 					<View style={s.cab} fixed>
 						<Text style={s.celda}>Desde</Text>
