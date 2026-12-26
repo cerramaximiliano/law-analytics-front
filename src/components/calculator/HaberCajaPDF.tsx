@@ -485,7 +485,7 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 	const sumaImpresaFilas = renglones.reduce((a, x) => a + (x.impreso || 0), 0);
 	const fuente = impreso?.fuente || "constancia de ANSES";
 	const encabezado = [datos.expedienteAdmin && `Expediente ${datos.expedienteAdmin}`, datos.carpeta].filter(Boolean).join(" · ");
-	const indiceActualizacion = (reajuste && reajuste.parametros.find((x) => x.k === INDICE_REAJUSTE)?.v) || r.regimen.descripcion;
+	const indiceActualizacion = indiceDeLaNota(r.regimen.descripcion, reajuste);
 	const titulo = reajuste ? "Haber reajustado" : "Haber de caja";
 	const tituloDoc = datos.titular ? `${titulo} - ${datos.titular}` : titulo;
 	const variacion = (a: number, b: number) =>
@@ -806,7 +806,7 @@ const HaberCajaPDF = ({ entrada, resultado: r, datos, impreso, serie, validacion
 					<Text style={s.seccionTabla}>Detalle de remuneraciones</Text>
 					<Text style={s.notaTabla}>
 						Renglones como los imprime ANSES. Los de varios meses se reparten con el promedio del índice. Importe actualizado a{" "}
-						{mes(r.ancla)} con {indiceDeLaNota(r.regimen.descripcion, reajuste)}; topes aplicados cuando se superan.
+						{mes(r.ancla)} con {indiceActualizacion}; topes aplicados cuando se superan.
 					</Text>
 					<View style={s.cab} fixed>
 						<Text style={s.celda}>Desde</Text>
