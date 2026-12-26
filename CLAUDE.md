@@ -171,6 +171,18 @@ El bloque "Sincronizando causas..." en la card chequea **primero** `credentialsS
 3. **Pre-popular form re-link**: si agregás un campo nuevo al form, asegurate de que el backend lo devuelva en `getCredentialsStatus` (con decrypt si es encriptado) Y que el frontend lo pre-popule en el click del botón "Actualizar contraseña".
 4. **PJN paridad**: la mayoría de los fixes SCBA tienen gemelo en PJN. Si arreglás algo en SCBA, chequeá si aplica también a PJN.
 
+## Santa Fe (SISFE) — etapa 1: solo guardar la clave (26/12/2026)
+
+Vista `?view=santafe` en Integraciones (`TabPjnIntegration`), componente `sections/apps/profiles/account/SantaFeAccountConnect.tsx`,
+servicio `api/santaFeCredentials.ts` → hub `/api/santafe-credentials`.
+
+- **Solo la ven las cuentas habilitadas**: el hub responde `access` según el grant `santafe_access` (admin → Usuarios → Feature
+  grants). Sin acceso no se dibuja el botón y `?view=santafe` cae en PJN. No abrirla a todos mientras no haya worker.
+- El alta pide lo mismo que el login del portal: usuario, clave, **circunscripción** (5) y **colegio** (por ahora solo Abogados).
+- **No hay validación ni sincronización**: la clave queda cifrada y a la espera. Por eso la card dice «Integración en desarrollo»
+  y no usa `StatusPill` ni el punto de estado («Conectado» sería falso), y el usuario guardado se puede corregir al editar.
+- Cuando exista el worker: sumar estados reales (patrón `scbaBindingState`), snackbar global y el espejo del admin.
+
 ## Campos de número de expediente (`utils/expedienteInput.ts`)
 
 Todo campo donde el usuario tipea o pega un número de expediente (tarjeta "Primera causa", wizard
