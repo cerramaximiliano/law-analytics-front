@@ -746,7 +746,9 @@ export default function HaberCajaResultado({
 			<Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} justifyContent="flex-end" alignItems={{ sm: "center" }} sx={{ mt: 2 }}>
 				{!idVinculable && (
 					<Typography variant="caption" color="text.secondary" sx={{ mr: "auto" }}>
-						Guardá el haber de caja para que el retroactivo quede vinculado a él.
+						{idDeCaso(entradaDelMotor)
+							? "El caso ya está guardado, con su reajustado y su retroactivo. «Guardar» suma una copia aparte en tus cálculos guardados."
+							: "Guardá el haber de caja para que el retroactivo quede vinculado a él."}
 					</Typography>
 				)}
 				{enEdicion && (

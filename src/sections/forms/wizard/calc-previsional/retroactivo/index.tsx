@@ -293,7 +293,9 @@ const PrevisionalRetroactivoWizard = ({
 					{precarga.origen.etapa === "haberReajuste"
 						? "El haber reclamado y su movilidad vienen del haber reajustado; los podés revisar en los pasos 2 y 3, y el tope del haber máximo elegido ahí, en el paso 4. "
 						: ""}
-					{precarga.origen.calculatorId
+					{precarga.origen.casoId
+						? "Este retroactivo es parte del mismo caso que ese haber de caja: se guarda solo con él."
+						: precarga.origen.calculatorId
 						? "Al guardar, este retroactivo queda vinculado a ese haber de caja."
 						: "El haber de caja no está guardado: este retroactivo no queda vinculado a él."}
 				</Alert>
