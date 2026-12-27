@@ -82,6 +82,15 @@ const dato = (e: any) => e?.response?.data || null;
 export const pideConfirmarCaso = (e: any): boolean => e?.response?.status === 409 && !!dato(e)?.confirmarCaso;
 export const esPlazoVencido = (e: any): boolean => e?.response?.status === 409 && !!dato(e)?.plazoVencido;
 export const esCasoCerrado = (e: any): boolean => e?.response?.status === 409 && !!(dato(e)?.hcCerrado || dato(e)?.riCerrado);
+/**
+ * La cuenta paga caso por caso (sin pack y sin el cálculo en su plan) y no le queda ninguno: un caso nuevo se frena antes
+ * de preguntar «Vas a usar 1 caso». Con el estado sin cargar no afirma nada (decide el hub).
+ */
+export const sinSaldoParaCasoNuevo = (
+	estado: { cargado: boolean; packActivo: boolean; casos: { saldo?: number } | null },
+	incluidoEnElPlan: boolean,
+): boolean => estado.cargado && !estado.packActivo && !incluidoEnElPlan && !!estado.casos && !((estado.casos.saldo || 0) > 0);
+
 export const esSinCasos = (e: any): boolean =>
 	(e?.response?.status === 403 && !!dato(e)?.sinCreditos) || (e?.response?.status === 429 && !!dato(e)?.cupoCasos);
 export const mensajeDe = (e: any, respaldo: string): string => dato(e)?.mensaje || dato(e)?.message || e?.mensaje || e?.message || respaldo;

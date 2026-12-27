@@ -53,6 +53,7 @@ import {
 	idDeCaso,
 	marcarCaso,
 	obtenerCasoGuardado,
+	sinSaldoParaCasoNuevo,
 } from "services/casosGuardadosService";
 import type { CasoGuardado, CasoGuardadoDetalle } from "services/casosGuardadosService";
 import {
@@ -1645,6 +1646,13 @@ export default function HaberCajaCalculadora({
 		}
 		if (caso) {
 			// el haber de caja del caso está cerrado: no se recalcula
+			acciones.setSubmitting(false);
+			return;
+		}
+		if (sinSaldoParaCasoNuevo(casosSueltos, hasFeatureLocal(FEATURE))) {
+			// sin casos no se pregunta «Vas a usar 1 caso»: directo al aviso que ofrece comprar o contratar el pack
+			setFaltaPack(true);
+			setMejorarPlan(true);
 			acciones.setSubmitting(false);
 			return;
 		}

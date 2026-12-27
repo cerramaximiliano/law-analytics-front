@@ -38,9 +38,9 @@ import { LimitErrorModal } from "sections/auth/LimitErrorModal";
 import { ADDON_PACK_PREVISIONAL, MENSAJE_PACK, esFaltaDePack } from "utils/previsionalPack";
 import useCasosPrevisionales from "hooks/useCasosPrevisionales";
 import useConfirmacion from "sections/addons/ConfirmarCaso";
-import { fechaCorta } from "services/casosGuardadosService";
+import { fechaCorta, sinSaldoParaCasoNuevo } from "services/casosGuardadosService";
 import type { CasoGuardado, CasoGuardadoDetalle } from "services/casosGuardadosService";
-import { calcularConCaso } from "./casoRetroactivo";
+import { calcularConCaso, idCasoDe } from "./casoRetroactivo";
 import { CasosPrevisionalesAviso, hayOferta } from "sections/addons/CasosPrevisionales";
 
 // Feature paga (PlanConfig): el hub responde 403 con upgradeRequired si el plan no la tiene
@@ -172,6 +172,13 @@ const PrevisionalRetroactivoWizard = ({
 		}
 		if (sinAcceso) {
 			setFaltaPack(hayOferta(casosSueltos.casos));
+			setMejorarPlan(true);
+			actions.setSubmitting(false);
+			return;
+		}
+		if (!idCasoDe(values) && sinSaldoParaCasoNuevo(casosSueltos, hasFeatureLocal(FEATURE))) {
+			// un retroactivo independiente es un caso nuevo: sin casos, directo al aviso que ofrece comprar o contratar el pack
+			setFaltaPack(true);
 			setMejorarPlan(true);
 			actions.setSubmitting(false);
 			return;

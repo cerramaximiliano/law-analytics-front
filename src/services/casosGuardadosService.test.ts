@@ -11,6 +11,7 @@ import {
 	idDeCaso,
 	marcarCaso,
 	pideConfirmarCaso,
+	sinSaldoParaCasoNuevo,
 } from "./casosGuardadosService";
 vi.mock("utils/axios", () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 
@@ -102,5 +103,14 @@ describe("casos guardados: reabrir como haber de caja", () => {
 		expect(calculadoraDesdeCaso({ ...base, tipo: "retroactivo" })).toBeNull();
 		expect(calculadoraDesdeCaso({ ...base, hc: null })).toBeNull();
 		expect(calculadoraDesdeCaso(null)).toBeNull();
+	});
+	it("sin saldo para un caso nuevo: solo cuando la cuenta paga caso por caso y no le queda ninguno", () => {
+		const base = { cargado: true, packActivo: false, casos: { saldo: 0 } };
+		expect(sinSaldoParaCasoNuevo(base, false)).toBe(true);
+		expect(sinSaldoParaCasoNuevo({ ...base, casos: { saldo: 2 } }, false)).toBe(false);
+		expect(sinSaldoParaCasoNuevo({ ...base, packActivo: true }, false)).toBe(false);
+		expect(sinSaldoParaCasoNuevo(base, true)).toBe(false);
+		expect(sinSaldoParaCasoNuevo({ ...base, cargado: false }, false)).toBe(false);
+		expect(sinSaldoParaCasoNuevo({ ...base, casos: null }, false)).toBe(false);
 	});
 });
