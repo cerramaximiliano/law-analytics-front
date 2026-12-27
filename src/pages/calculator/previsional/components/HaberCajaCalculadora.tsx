@@ -681,6 +681,7 @@ function Formulario({
 			)}
 			<Box
 				component="fieldset"
+				data-testid="hc-datos"
 				disabled={!!bloqueado}
 				{...(bloqueado ? ({ inert: "" } as any) : {})}
 				sx={{ border: 0, p: 0, m: 0, minWidth: 0, ...(bloqueado ? { pointerEvents: "none", opacity: 0.6 } : {}) }}

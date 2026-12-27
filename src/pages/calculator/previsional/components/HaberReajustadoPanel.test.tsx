@@ -455,3 +455,82 @@ describe("rentas de autónomos del art. 97", () => {
 		expect(screen.queryByLabelText(etiqueta)).toBeNull();
 	});
 });
+
+// Reglas de casos: la-ads/docs/producto/casos-previsionales-reglas.md §5 y §7
+describe("haber reajustado de un caso guardado", { timeout: 60000 }, () => {
+	const ENTRADA: any = { prestacion: "jubilacion", _caso: { id: "aaaaaaaaaaaaaaaaaaaaaaaa" } };
+	const guardado = () =>
+		reajusteGuardado({
+			programa: "bluecorp",
+			input: ENTRADA,
+			resultado: caja,
+			reajuste: {
+				opciones: { ...OPCIONES_REAJUSTE_INICIALES },
+				entrada: {},
+				resultado: respuesta.reajustado,
+				entradaRetroactivo: respuesta.entradaRetroactivo,
+			},
+		});
+	const calcular = () => fireEvent.click(screen.getByRole("button", { name: /Calcular el haber reajustado/ }));
+
+	it("manda el caso con las opciones de la pantalla; el primer cálculo no pide confirmación", async () => {
+		post.mockResolvedValue({ data: respuesta });
+		render(<HaberReajustadoPanel entrada={ENTRADA} caja={caja} onIrAlRetroactivo={vi.fn()} />);
+		await screen.findByPlaceholderText(/Como ANSES/);
+		calcular();
+		await waitFor(() => expect(post).toHaveBeenCalled());
+		expect(post.mock.calls[0][1]._caso).toMatchObject({ id: "aaaaaaaaaaaaaaaaaaaaaaaa", opciones: expect.any(Object) });
+		expect(post.mock.calls[0][1]._caso.renovar).toBeUndefined();
+		expect(screen.queryByTestId("confirmar-caso-aceptar")).toBeNull();
+	});
+
+	it("con un reajustado ya guardado avisa que se reemplaza: sin aceptar no calcula", async () => {
+		post.mockResolvedValue({ data: respuesta });
+		render(<HaberReajustadoPanel entrada={ENTRADA} caja={caja} onIrAlRetroactivo={vi.fn()} inicial={guardado() as any} />);
+		await screen.findByPlaceholderText(/Como ANSES/);
+		calcular();
+		expect(await screen.findByText(/Si continuás, se reemplaza por el nuevo/)).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(post).not.toHaveBeenCalled();
+		calcular();
+		fireEvent.click(await screen.findByTestId("confirmar-caso-aceptar"));
+		await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+	});
+
+	it("pasado el plazo sin costo pregunta antes de usar otro caso y repite aceptando el cobro", async () => {
+		post
+			.mockRejectedValueOnce(
+				Object.assign(new Error("409"), {
+					response: {
+						status: 409,
+						data: { plazoVencido: true, mensaje: "El plazo para variar este caso terminó el 01/01/2027. Recalcularlo usa 1 caso." },
+					},
+				}),
+			)
+			.mockResolvedValue({ data: respuesta });
+		render(<HaberReajustadoPanel entrada={ENTRADA} caja={caja} onIrAlRetroactivo={vi.fn()} />);
+		await screen.findByPlaceholderText(/Como ANSES/);
+		calcular();
+		expect(await screen.findByText(/Recalcularlo usa 1 caso/)).toBeInTheDocument();
+		fireEvent.click(screen.getByTestId("confirmar-caso-aceptar"));
+		await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+		expect(post.mock.calls[1][1]._caso).toMatchObject({ id: "aaaaaaaaaaaaaaaaaaaaaaaa", renovar: true });
+	});
+
+	it("sin caso (cálculo anterior a los casos guardados) no agrega nada ni pregunta", async () => {
+		post.mockResolvedValue({ data: respuesta });
+		render(
+			<HaberReajustadoPanel
+				entrada={{ prestacion: "jubilacion" } as any}
+				caja={caja}
+				onIrAlRetroactivo={vi.fn()}
+				inicial={guardado() as any}
+			/>,
+		);
+		await screen.findByPlaceholderText(/Como ANSES/);
+		calcular();
+		await waitFor(() => expect(post).toHaveBeenCalled());
+		expect(post.mock.calls[0][1]._caso).toBeUndefined();
+	});
+});

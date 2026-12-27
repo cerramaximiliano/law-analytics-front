@@ -1299,4 +1299,99 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		// se mandan todas, no solo las del tramo a la vista
 		expect(calculos()[0][1].remuneraciones).toHaveLength(252);
 	});
+
+	// Reglas de casos: la-ads/docs/producto/casos-previsionales-reglas.md §3, §4 y §6
+	describe("caso guardado", () => {
+		const CASO = {
+			id: "aaaaaaaaaaaaaaaaaaaaaaaa",
+			tipo: "haber",
+			titular: "Caso de prueba",
+			folderId: null,
+			folderName: "",
+			prestacion: "jubilacion",
+			fad: "2019-02-28",
+			via: "credito",
+			pagadoEl: "2026-12-27T12:00:00.000Z",
+			gratisHasta: "2027-01-03T12:00:00.000Z",
+			vigente: true,
+			tieneHR: false,
+			tieneR: false,
+		};
+
+		it("antes de calcular avisa que usa 1 caso: sin aceptar no llama al hub", async () => {
+			await montar();
+			cargarFormulario();
+			await act(async () => {
+				fireEvent.click(boton("Calcular"));
+			});
+			expect(await screen.findByText("Vas a usar 1 caso")).toBeInTheDocument();
+			expect(screen.getByText(/queda fijo/)).toBeInTheDocument();
+			await act(async () => {
+				fireEvent.click(boton("Cancelar"));
+			});
+			expect(calculos()).toHaveLength(0);
+		});
+
+		it("con el resultado el haber de caja queda cerrado, avisa el caso y la serie viaja con él", async () => {
+			const alCaso = vi.fn();
+			post.mockImplementation(async (url: string) =>
+				String(url).endsWith("/calcular") ? { data: { ...RESPUESTA, caso: { ...CASO, nuevo: true } } } : { data: { success: false } },
+			);
+			await montar({ onCaso: alCaso });
+			cargarFormulario();
+			await calcular();
+			await waitFor(() => expect(screen.getByTestId("hc-cerrado")).toBeInTheDocument());
+			expect(alCaso).toHaveBeenCalledWith(CASO.id);
+			// no se puede volver a calcular: solo empezar un caso nuevo
+			expect(boton("Calcular")).toBeUndefined();
+			expect(screen.getByTestId("hc-nuevo-caso")).toBeInTheDocument();
+			expect((screen.getByTestId("hc-datos") as HTMLFieldSetElement).disabled).toBe(true);
+			// la serie mensual que se pide sola va con el caso (no usa otro)
+			await waitFor(() => expect(post.mock.calls.some((c: any[]) => String(c[0]).endsWith("/serie-mensual"))).toBe(true));
+			const serie = post.mock.calls.find((c: any[]) => String(c[0]).endsWith("/serie-mensual")) as any[];
+			expect(serie[1]._caso).toEqual({ id: CASO.id });
+			// «Nuevo caso» limpia y avisa hacia arriba
+			await act(async () => {
+				fireEvent.click(screen.getByTestId("hc-nuevo-caso"));
+			});
+			expect(alCaso).toHaveBeenLastCalledWith(null);
+			expect(screen.queryByTestId("hc-cerrado")).toBeNull();
+		});
+
+		it("un caso reabierto muestra lo guardado sin calcular y sigue cerrado", async () => {
+			post.mockResolvedValue({ data: { success: false } });
+			// (el formulario arranca cerrado: no se espera a que se habiliten sus celdas)
+			const montarCerrado = async (props: object) => {
+				render(<HaberCajaCalculadora {...props} />);
+				await waitFor(() => expect(screen.getByTestId("hc-cerrado")).toBeInTheDocument());
+			};
+			await montarCerrado({
+				casoGuardado: {
+					...CASO,
+					formulario: null,
+					hc: {
+						input: {
+							prestacion: "jubilacion",
+							programa: "ansesPrpa",
+							fechas: { fad: "2019-02-28", cese: "2019-02-28", solicitud: "2019-03-11", alta: "2019-06-01" },
+							remuneraciones: [{ periodo: "2019-01", importe: 40000, moneda: "pesos", monedaAutomatica: true }],
+						},
+						entrada: null,
+						resultado: RESPUESTA.resultado,
+						datosVersion: "abc123def456",
+						programa: "ansesPrpa",
+					},
+					hr: null,
+					r: null,
+				},
+			});
+			expect(screen.getByTestId("hc-cerrado")).toBeInTheDocument();
+			expect(screen.getByText("Resultado")).toBeInTheDocument();
+			expect(screen.getByText(/24\.795,50/)).toBeInTheDocument();
+			expect(calculos()).toHaveLength(0);
+			expect(boton("Calcular")).toBeUndefined();
+			// no es la edición de un guardado a mano
+			expect(screen.queryByText(/Estás editando/)).toBeNull();
+		});
+	});
 });

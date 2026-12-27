@@ -10,6 +10,7 @@ import MainCard from "components/MainCard";
 import DowngradeGracePeriodAlert from "components/DowngradeGracePeriodAlert";
 import HaberCajaCalculadora from "./components/HaberCajaCalculadora";
 import SavedHaberCaja from "./components/SavedHaberCaja";
+import CasosGuardadosLista from "sections/addons/CasosGuardadosLista";
 import { dispatch } from "store";
 import { getFoldersByUserId } from "store/reducers/folder";
 import { esHaberCajaGuardado } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
@@ -173,7 +174,12 @@ function HaberCajaLayout() {
 								/>
 							)}
 						</Box>
-						{pestana === 1 && <SavedHaberCaja />}
+						{pestana === 1 && (
+							<>
+								<CasosGuardadosLista vista="haber" ruta="/apps/calc/previsional/haber-caja" />
+								<SavedHaberCaja />
+							</>
+						)}
 					</MainCard>
 				</Grid>
 			</Grid>

@@ -9,6 +9,7 @@ import { Box, Button, Tab, Tabs, Skeleton, Stack, Grid, Typography } from "@mui/
 // project-imports
 import MainCard from "components/MainCard";
 import SavedPrevisional from "./components/SavedPrevisional";
+import CasosGuardadosLista from "sections/addons/CasosGuardadosLista";
 import PrevisionalRetroactivoWizard from "sections/forms/wizard/calc-previsional/retroactivo";
 import { Link as RouterLink, useLocation, useSearchParams } from "react-router-dom";
 import { pideCalculoGuardado } from "hooks/useSavedCalculatorFocus";
@@ -270,6 +271,7 @@ export default function PrevisionalTabs() {
 				</TabPanel>
 
 				<TabPanel value={value} index={1}>
+					<CasosGuardadosLista vista="retroactivo" ruta="/apps/calc/previsional" />
 					<SavedPrevisional />
 				</TabPanel>
 			</Box>
