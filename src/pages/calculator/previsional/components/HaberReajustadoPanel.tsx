@@ -58,6 +58,8 @@ interface Props {
 	/** Lleva el haber reajustado al retroactivo como haber reclamado. */
 	onIrAlRetroactivo: (respuesta: HaberReajustadoRespuesta, opciones: OpcionesReajuste) => void;
 	yendoAlRetroactivo?: boolean;
+	/** El hub devolvió el caso actualizado (p. ej. un plazo nuevo tras renovarlo). */
+	onCaso?: (caso: any) => void;
 	sinAcceso?: boolean;
 	/** Sin acceso al cálculo. `addon` = adicional que pidió el hub (p. ej. `previsional_pack`). */
 	onSinAcceso?: (addon?: string) => void;
@@ -132,6 +134,7 @@ export default function HaberReajustadoPanel({
 	entrada,
 	caja,
 	onIrAlRetroactivo,
+	onCaso,
 	yendoAlRetroactivo,
 	sinAcceso,
 	onSinAcceso,
@@ -306,6 +309,7 @@ export default function HaberReajustadoPanel({
 			if (r === null) return;
 			if (!r?.reajustado) throw new Error("El servidor no devolvió el haber reajustado");
 			hayGuardado.current = true;
+			if ((r as any).caso && onCaso) onCaso((r as any).caso);
 			setRespuesta(r);
 		} catch (e: any) {
 			if (e?.response?.status === 403 && e?.response?.data?.upgradeRequired) {

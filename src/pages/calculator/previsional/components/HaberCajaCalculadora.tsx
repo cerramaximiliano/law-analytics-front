@@ -1745,6 +1745,7 @@ export default function HaberCajaCalculadora({
 					regenerarSerie={calculo.n > 0 ? serieALaVista.current : null}
 					onSerie={alCambiarSerie}
 					sinAcceso={sinAcceso}
+					onCasoActualizado={(c) => setCaso((previo) => (previo && c && previo.id === c.id ? { ...previo, ...c } : previo))}
 					opcionesReajuste={calculo.n > 0 ? opcionesReajusteALaVista.current : null}
 					onOpcionesReajuste={alCambiarOpcionesReajuste}
 					titularVigente={titularVigente}

@@ -88,6 +88,8 @@ interface Props {
 	onSerie?: (serie: SerieMensualHaberCaja | null) => void;
 	/** El plan del usuario no tiene la feature: guardar muestra el aviso de plan en lugar de pedirlo al hub. */
 	sinAcceso?: boolean;
+	/** El hub devolvió el caso actualizado al calcular el reajustado. */
+	onCasoActualizado?: (caso: any) => void;
 	/** Opciones del reajustado del cálculo anterior, y aviso de sus cambios (sobreviven al recalcular). */
 	opcionesReajuste?: OpcionesReajuste | null;
 	onOpcionesReajuste?: (opciones: OpcionesReajuste) => void;
@@ -129,6 +131,7 @@ export default function HaberCajaResultado({
 	regenerarSerie,
 	onSerie,
 	sinAcceso,
+	onCasoActualizado,
 	opcionesReajuste,
 	onOpcionesReajuste,
 	titularVigente,
@@ -788,6 +791,7 @@ export default function HaberCajaResultado({
 					entrada={entradaDelMotor}
 					caja={r}
 					inicial={guardado?.reajuste || null}
+					onCaso={onCasoActualizado}
 					onDescargarPdf={async (resp, parametros, serieReajustado) => {
 						await descargarPdfHaberCaja({
 							entrada: entradaDelMotor as any,

@@ -508,14 +508,18 @@ describe("haber reajustado de un caso guardado", { timeout: 60000 }, () => {
 					},
 				}),
 			)
-			.mockResolvedValue({ data: respuesta });
-		render(<HaberReajustadoPanel entrada={ENTRADA} caja={caja} onIrAlRetroactivo={vi.fn()} />);
+		const renovado = { id: "aaaaaaaaaaaaaaaaaaaaaaaa", vigente: true, gratisHasta: "2027-01-10T00:00:00.000Z" };
+		const alCaso = vi.fn();
+			.mockResolvedValue({ data: { ...respuesta, caso: renovado } });
+		render(<HaberReajustadoPanel entrada={ENTRADA} caja={caja} onIrAlRetroactivo={vi.fn()} onCaso={alCaso} />);
 		await screen.findByPlaceholderText(/Como ANSES/);
 		calcular();
 		expect(await screen.findByText(/Recalcularlo usa 1 caso/)).toBeInTheDocument();
 		fireEvent.click(screen.getByTestId("confirmar-caso-aceptar"));
 		await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
 		expect(post.mock.calls[1][1]._caso).toMatchObject({ id: "aaaaaaaaaaaaaaaaaaaaaaaa", renovar: true });
+		// el caso renovado (con su plazo nuevo) sube a la pantalla
+		await waitFor(() => expect(alCaso).toHaveBeenCalledWith(renovado));
 	});
 
 	it("sin caso (cálculo anterior a los casos guardados) no agrega nada ni pregunta", async () => {
