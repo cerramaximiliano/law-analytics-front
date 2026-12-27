@@ -15,8 +15,11 @@ import {
 	TableHead,
 	TableRow,
 	Typography,
+	IconButton,
+	Tooltip,
 } from "@mui/material";
 import { enqueueSnackbar } from "notistack";
+import { Trash } from "iconsax-react";
 
 import useConfirmacion from "sections/addons/ConfirmarCaso";
 import { borrarCasoGuardado, fechaCorta, listarCasosGuardados } from "services/casosGuardadosService";
@@ -116,9 +119,19 @@ export default function CasosGuardadosLista({ vista, ruta }: Props) {
 									<TableCell sx={{ whiteSpace: "nowrap" }}>{fechaCorta(c.pagadoEl) || "-"}</TableCell>
 									{vista === "haber" && <TableCell sx={{ whiteSpace: "nowrap" }}>{fechaCorta(c.fad) || "-"}</TableCell>}
 									<TableCell>
-										{[c.tipo === "haber" ? "Haber de caja" : "", c.tieneHR ? "reajustado" : "", c.tieneR ? "retroactivo" : ""]
-											.filter(Boolean)
-											.join(" · ") || "Retroactivo"}
+										<Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+											{(
+												[
+													["Haber de caja", c.tipo === "haber"],
+													["Reajustado", !!c.tieneHR],
+													["Retroactivo", !!c.tieneR || c.tipo === "retroactivo"],
+												] as [string, boolean][]
+											)
+												.filter(([, esta]) => esta)
+												.map(([nombre]) => (
+													<Chip key={nombre} size="small" label={nombre} sx={{ borderRadius: 1 }} />
+												))}
+										</Stack>
 									</TableCell>
 									<TableCell>
 										{c.vigente ? (
@@ -132,9 +145,11 @@ export default function CasosGuardadosLista({ vista, ruta }: Props) {
 											<Button size="small" sx={{ textTransform: "none" }} onClick={() => navigate(`${ruta}?caso=${c.id}`)}>
 												Abrir
 											</Button>
-											<Button size="small" color="error" sx={{ textTransform: "none" }} onClick={() => borrar(c)}>
-												Borrar
-											</Button>
+											<Tooltip title="Borrar el caso guardado">
+												<IconButton size="small" color="secondary" aria-label={`Borrar el caso de ${c.titular}`} onClick={() => borrar(c)}>
+													<Trash size={16} />
+												</IconButton>
+											</Tooltip>
 										</Stack>
 									</TableCell>
 								</TableRow>
@@ -143,6 +158,12 @@ export default function CasosGuardadosLista({ vista, ruta }: Props) {
 					</Table>
 				</TableContainer>
 			)}
+			<Typography variant="h5" sx={{ mt: 4, mb: 0.5 }}>
+				Copias guardadas
+			</Typography>
+			<Typography variant="body2" color="text.secondary">
+				Las que guardaste con «Guardar copia». Cuentan en el límite de cálculos guardados de tu plan.
+			</Typography>
 		</Box>
 	);
 }

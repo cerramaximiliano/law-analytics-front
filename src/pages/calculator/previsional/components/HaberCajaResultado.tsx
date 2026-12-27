@@ -414,6 +414,8 @@ export default function HaberCajaResultado({
 	// guardado, el retroactivo queda vinculado a él. Si la serie no se puede traer, pasa solo el haber, como haber pagado.
 	// (el resultado guardado que se reabrió sin recalcular ya es el del cálculo guardado)
 	const idVinculable = guardadoId || (guardado && enEdicion ? enEdicion.id : null);
+	// El resultado pertenece a un caso guardado: «Guardar» suma una copia y lo principal es seguir la cadena
+	const esCaso = !!idDeCaso(entradaDelMotor);
 	const irAlRetroactivo = async (parte?: (PartePension & { importe: number }) | null, reajustado?: ReclamadoReajustado | null) => {
 		// pensión directa con derechohabientes: primero se elige qué parte se lleva (un retroactivo por parte)
 		if (reparto && !parte) return setEligiendoParte(true);
@@ -742,12 +744,12 @@ export default function HaberCajaResultado({
 				</Alert>
 			)}
 
-			{/* Guardar y encadenar */}
+			{/* Guardar y encadenar. En un caso guardado, «Guardar» es una copia y lo principal es seguir al retroactivo */}
 			<Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} justifyContent="flex-end" alignItems={{ sm: "center" }} sx={{ mt: 2 }}>
 				{!idVinculable && (
 					<Typography variant="caption" color="text.secondary" sx={{ mr: "auto" }}>
-						{idDeCaso(entradaDelMotor)
-							? "El caso ya está guardado, con su reajustado y su retroactivo. «Guardar» suma una copia aparte en tus cálculos guardados."
+						{esCaso
+							? "El caso ya está guardado, con su reajustado y su retroactivo. «Guardar copia» suma una aparte en tus cálculos guardados."
 							: "Guardá el haber de caja para que el retroactivo quede vinculado a él."}
 					</Typography>
 				)}
@@ -757,12 +759,23 @@ export default function HaberCajaResultado({
 					</Button>
 				)}
 				<Button
-					variant={enEdicion ? "outlined" : "contained"}
+					variant={enEdicion || esCaso ? "outlined" : "contained"}
+					color={esCaso && !enEdicion ? "secondary" : "primary"}
 					startIcon={<Save2 size={18} />}
 					onClick={guardar}
 					disabled={!!guardando || (!enEdicion && !!guardadoId)}
 				>
-					{guardando === "nuevo" ? "Guardando…" : enEdicion ? "Guardar como nuevo" : guardadoId ? "Guardado" : "Guardar"}
+					{guardando === "nuevo"
+						? "Guardando…"
+						: enEdicion
+						? "Guardar como nuevo"
+						: guardadoId
+						? esCaso
+							? "Copia guardada"
+							: "Guardado"
+						: esCaso
+						? "Guardar copia"
+						: "Guardar"}
 				</Button>
 				<Button
 					variant="outlined"
@@ -775,8 +788,8 @@ export default function HaberCajaResultado({
 					{descargando ? "Generando PDF…" : "Descargar PDF"}
 				</Button>
 				<Button
-					variant="outlined"
-					color="secondary"
+					variant={esCaso ? "contained" : "outlined"}
+					color={esCaso ? "primary" : "secondary"}
 					endIcon={<ArrowRight size={18} />}
 					onClick={() => irAlRetroactivo()}
 					disabled={!!guardando || yendoAlRetroactivo}

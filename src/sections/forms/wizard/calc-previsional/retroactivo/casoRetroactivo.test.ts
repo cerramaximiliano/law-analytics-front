@@ -45,7 +45,8 @@ describe("retroactivo y casos", () => {
 		const confirmar: any = vi.fn(async () => true);
 		expect(await calcularConCaso(pedido({ calcular, confirmar }))).toEqual({ ok: true });
 		expect(confirmar.mock.calls[0][0]).toMatchObject({ titulo: "Vas a usar 1 caso" });
-		expect(confirmar.mock.calls[0][0].texto).toMatch(/Dora Ruiz.*7 días/);
+		expect(confirmar.mock.calls[0][0].texto).toMatch(/Dora Ruiz/);
+		expect(confirmar.mock.calls[0][0].puntos.join(" ")).toMatch(/quedan fijos.*sin costo durante 7 días.*se guarda solo/);
 		expect(calcular.mock.calls[1][0]._caso).toMatchObject({ nuevo: true, titular: "Dora Ruiz", folderId: null });
 		// sin aceptar no se usa el caso
 		calcular.mockClear();

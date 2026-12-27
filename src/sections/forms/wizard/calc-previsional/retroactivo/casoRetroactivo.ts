@@ -59,9 +59,12 @@ export async function calcularConCaso<T>({ input, values, hayGuardado, dias, con
 		if (!pideConfirmarCaso(e)) throw e;
 		const acepta = await confirmar({
 			titulo: "Vas a usar 1 caso",
-			texto: `Este retroactivo de ${
-				titularDe(values) || "este titular"
-			} es un caso propio. Durante ${dias} días podés variar importes, movilidad, topes e intereses sin costo; el inicio de las diferencias y la fecha del haber percibido quedan fijos. El caso se guarda solo.`,
+			texto: `Retroactivo de ${titularDe(values) || "este titular"}: es un caso propio.`,
+			puntos: [
+				"El inicio de las diferencias y la fecha del haber percibido quedan fijos.",
+				`Importes, movilidad, topes e intereses se varían sin costo durante ${dias} días.`,
+				"El caso se guarda solo.",
+			],
 			aceptar: "Calcular",
 		});
 		if (!acepta) return null;

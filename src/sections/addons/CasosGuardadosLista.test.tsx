@@ -49,7 +49,10 @@ describe("casos calculados (guardados solos)", () => {
 		expect(await screen.findByText("Ana Pérez")).toBeInTheDocument();
 		expect(screen.getByText("Beto Gómez")).toBeInTheDocument();
 		expect(screen.queryByText("Dora Ruiz")).toBeNull();
-		expect(screen.getByText("Haber de caja · reajustado")).toBeInTheDocument();
+		expect(screen.getAllByText("Haber de caja").length).toBeGreaterThan(0);
+		expect(screen.getAllByText("Reajustado").length).toBeGreaterThan(0);
+		// las copias guardadas a mano van aparte, con su título
+		expect(screen.getByText("Copias guardadas")).toBeInTheDocument();
 		expect(screen.getByText(/^hasta el 03\/01\/2027$/)).toBeInTheDocument();
 		expect(screen.getByText(/^terminó el 03\/01\/2027$/)).toBeInTheDocument();
 		fireEvent.click(screen.getAllByRole("button", { name: "Abrir" })[0]);
@@ -66,7 +69,7 @@ describe("casos calculados (guardados solos)", () => {
 	it("borrar pide confirmación y avisa que el caso usado no se recupera", async () => {
 		render(<CasosGuardadosLista vista="haber" ruta="/x" />);
 		await screen.findByText("Ana Pérez");
-		fireEvent.click(screen.getAllByRole("button", { name: "Borrar" })[0]);
+		fireEvent.click(screen.getAllByRole("button", { name: /^Borrar el caso de / })[0]);
 		expect(await screen.findByText(/El caso ya usado no se recupera/)).toBeInTheDocument();
 		fireEvent.click(screen.getByTestId("confirmar-caso-aceptar"));
 		await waitFor(() => expect(del).toHaveBeenCalledWith("/api/previsional/casos-guardados/a1"));

@@ -1,9 +1,11 @@
 import { ReactNode, useCallback, useRef, useState } from "react";
-import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "@mui/material";
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "@mui/material";
 
 export interface PedidoConfirmacion {
 	titulo: string;
 	texto: ReactNode;
+	/** Consecuencias, una por renglón (qué queda fijo, qué se puede variar, qué se guarda). */
+	puntos?: string[];
 	aceptar?: string;
 	cancelar?: string;
 }
@@ -36,6 +38,13 @@ export default function useConfirmacion(): [(p: PedidoConfirmacion) => Promise<b
 			<DialogContent>
 				<DialogContentText component="div" sx={{ color: "text.primary" }}>
 					{pedido?.texto}
+					{!!pedido?.puntos?.length && (
+						<Box component="ul" sx={{ m: 0, mt: 1.25, pl: 2.5, color: "text.secondary", "& li + li": { mt: 0.5 } }}>
+							{pedido.puntos.map((p) => (
+								<li key={p}>{p}</li>
+							))}
+						</Box>
+					)}
 				</DialogContentText>
 			</DialogContent>
 			<DialogActions sx={{ px: 3, pb: 2 }}>

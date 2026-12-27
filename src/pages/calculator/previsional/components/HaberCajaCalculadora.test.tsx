@@ -1346,6 +1346,13 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 			expect(boton("Calcular")).toBeUndefined();
 			expect(screen.getByTestId("hc-nuevo-caso")).toBeInTheDocument();
 			expect((screen.getByTestId("hc-datos") as HTMLFieldSetElement).disabled).toBe(true);
+			// los datos del haber quedan plegados, con su resumen, y se despliegan para consultarlos
+			expect(screen.getByTestId("hc-resumen")).toHaveTextContent(/FAD \d{2}\/\d{2}\/\d{4}/);
+			const ver = screen.getByTestId("hc-ver-datos");
+			expect(ver).toHaveAttribute("aria-expanded", "false");
+			fireEvent.click(ver);
+			expect(screen.getByTestId("hc-ver-datos")).toHaveAttribute("aria-expanded", "true");
+			expect(screen.getByTestId("hc-ver-datos")).toHaveTextContent("Ocultar datos");
 			// la serie mensual que se pide sola va con el caso (no usa otro)
 			await waitFor(() => expect(post.mock.calls.some((c: any[]) => String(c[0]).endsWith("/serie-mensual"))).toBe(true));
 			const serie = post.mock.calls.find((c: any[]) => String(c[0]).endsWith("/serie-mensual")) as any[];
