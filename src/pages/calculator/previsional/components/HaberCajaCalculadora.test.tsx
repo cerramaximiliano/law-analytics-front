@@ -78,10 +78,19 @@ const celda = <T extends HTMLElement = HTMLInputElement>(etiqueta: string) =>
 const campo = (etiqueta: string | RegExp) => (typeof etiqueta === "string" && celda(etiqueta)) || screen.getByLabelText(etiqueta);
 const escribir = (etiqueta: string | RegExp, valor: string) => fireEvent.change(campo(etiqueta), { target: { value: valor } });
 const boton = (texto: string) => Array.from(document.querySelectorAll("button")).find((b) => b.textContent === texto) as HTMLButtonElement;
+// Calcular un caso nuevo pide aceptarlo antes («Vas a usar 1 caso»): se acepta. Con errores de validación no aparece.
+const aceptarCaso = async () => {
+	const aceptar = await waitFor(() => screen.getByTestId("confirmar-caso-aceptar"), { timeout: 400 }).catch(() => null);
+	if (aceptar)
+		await act(async () => {
+			fireEvent.click(aceptar);
+		});
+};
 const calcular = async () => {
 	await act(async () => {
 		fireEvent.click(boton("Calcular"));
 	});
+	await aceptarCaso();
 };
 // espera al catálogo: las monedas de la grilla dejan de estar deshabilitadas
 const montar = async (props: object = {}) => {
@@ -149,6 +158,8 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 			],
 			// «¿Considera el haber mínimo garantizado?»: sí por defecto
 			aplicarMinimo: true,
+			// el caso nuevo, aceptado en el aviso previo: titular, carpeta y el formulario para reabrirlo (no llegan al motor)
+			_caso: expect.objectContaining({ nuevo: true, titular: "Caso de prueba", folderId: null, formulario: expect.any(Object) }),
 		});
 		await waitFor(() => expect(screen.getByText("Resultado")).toBeInTheDocument());
 		expect(screen.getByText(/41\.000,50/)).toBeInTheDocument(); // W
@@ -1099,7 +1110,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 
 		// el haber al 70 % y, aparte, la tabla de las partes con su total
 		await waitFor(() => expect(screen.getByText("Derechohabientes")).toBeInTheDocument());
-		const tabla = within(screen.getByRole("table", { name: "Reparto entre los derechohabientes" }));
+		const tabla = within(await screen.findByRole("table", { name: "Reparto entre los derechohabientes" }));
 		expect(tabla.getByText("Cónyuge o conviviente")).toBeInTheDocument();
 		expect(tabla.getByText(/643\.110,70/)).toBeInTheDocument();
 		expect(tabla.getAllByText(/257\.244,28/)).toHaveLength(2);

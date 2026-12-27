@@ -25,6 +25,7 @@ import {
 
 // third-party
 import { enqueueSnackbar } from "notistack";
+import { idDeCaso } from "services/casosGuardadosService";
 
 // project-imports
 import dayjs from "utils/dayjs-config";
@@ -430,6 +431,7 @@ export default function HaberCajaResultado({
 		setYendoAlRetroactivo(false);
 		// el titular y la carpeta vigentes, no los del último cálculo: el retroactivo hereda los mismos que se guardan
 		const base = precargaRetroactivoDesdeHaberCaja(r, valores, idVinculable, completa, parte || null);
+		base.origen.casoId = idDeCaso(entradaDelMotor);
 		// con el haber reajustado, el reclamado del retroactivo ya va cargado (importe, movilidad, mínimo, refuerzos)
 		const precarga = reajustado ? precargaConReajustado(base, reajustado) : base;
 		navigate(RUTA_RETROACTIVO + (folderId ? `?folder=${folderId}` : ""), { state: { desdeHaberCaja: precarga } });
@@ -544,7 +546,7 @@ export default function HaberCajaResultado({
 			<Typography variant="h5" sx={{ mb: 0.5 }}>
 				Resultado
 			</Typography>
-			{guardado && (
+			{guardado && !idDeCaso(entradaDelMotor) && (
 				<Alert severity="info" sx={{ mb: 1.5 }}>
 					Este es el resultado guardado{guardado.fecha && fechaHora(guardado.fecha) ? ` el ${fechaHora(guardado.fecha)}` : ""}
 					{respuesta.datosVersion ? `, con los datos previsionales versión ${respuesta.datosVersion}` : ""}. Tocá «Calcular» para

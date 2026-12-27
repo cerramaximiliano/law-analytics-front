@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { idDeCaso } from "services/casosGuardadosService";
 import { useNavigate } from "react-router-dom";
 
 // material-ui
@@ -113,6 +114,7 @@ export default function SavedHaberCaja() {
 			}
 			setArmando(null);
 			const precarga = precargaRetroactivoDesdeHaberCaja(resultado, values, calc._id, serie, parte || null);
+			precarga.origen.casoId = idDeCaso(calc.variables?.input);
 			navigate(RUTA_RETROACTIVO + (calc.folderId ? `?folder=${calc.folderId}` : ""), { state: { desdeHaberCaja: precarga } });
 		},
 		[navigate],
