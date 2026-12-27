@@ -7,6 +7,7 @@ import {
 	esCasoCerrado,
 	esPlazoVencido,
 	esSinCasos,
+	fechaCorta,
 	idDeCaso,
 	marcarCaso,
 	pideConfirmarCaso,
@@ -33,6 +34,15 @@ describe("casos guardados: marca de la entrada", () => {
 		expect(esSinCasos(error(403, { sinCreditos: true }))).toBe(true);
 		expect(esSinCasos(error(429, { cupoCasos: true }))).toBe(true);
 		expect(esPlazoVencido(error(403, { plazoVencido: true }))).toBe(false);
+	});
+});
+
+describe("casos guardados: fechas", () => {
+	it("una fecha sin hora se muestra como ese día; una con hora, en hora de Argentina", () => {
+		expect(fechaCorta("2019-02-28")).toBe("28/02/2019");
+		expect(fechaCorta("2027-01-03T02:00:00.000Z")).toBe("02/01/2027");
+		expect(fechaCorta("")).toBe("");
+		expect(fechaCorta("x")).toBe("");
 	});
 });
 

@@ -105,6 +105,9 @@ export async function conPlazo<T>(
 
 export const fechaCorta = (d?: string | null): string => {
 	if (!d) return "";
+	// una fecha sin hora (AAAA-MM-DD) es ese día, no la medianoche de Greenwich
+	const dia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+	if (dia) return `${dia[3]}/${dia[2]}/${dia[1]}`;
 	const f = new Date(d);
 	return Number.isNaN(f.getTime())
 		? ""
