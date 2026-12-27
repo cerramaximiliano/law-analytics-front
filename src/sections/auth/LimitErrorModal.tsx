@@ -29,7 +29,8 @@ import ApiService, { type ExtraFoldersStatus, Plan } from "store/reducers/ApiSer
 import { useTeam } from "contexts/TeamContext";
 import ExtraFoldersManager, { extraFoldersSubtitle, isExtraFoldersVisible } from "sections/addons/ExtraFoldersManager";
 import { ADDON_PACK_PREVISIONAL, MENSAJE_PACK, RUTA_PACK } from "utils/previsionalPack";
-import { getPackCompra, getPrevisionalPack } from "api/anses";
+import { getPackCompra, getPrevisionalPack, type CasosSueltos } from "api/anses";
+import { CasosOferta, hayOferta } from "sections/addons/CasosPrevisionales";
 
 // ============================== TOKENS ============================== //
 const BRAND_BLUE = "#3A7BFF";
@@ -91,12 +92,16 @@ const PackPrevisionalModal: React.FC<{ open: boolean; onClose: () => void; messa
 	// Si no, el aviso dice que estará disponible pronto y ofrece escribir a soporte (no lleva a una página sin el pack).
 	// null = consultando; ante un error se muestra el botón, como antes.
 	const [contratable, setContratable] = useState<boolean | null>(null);
+	// Casos sueltos (venta por caso): si se venden, el aviso los ofrece junto al pack.
+	const [casos, setCasos] = useState<CasosSueltos | null>(null);
 	useEffect(() => {
 		if (!open) return;
 		let vivo = true;
 		setContratable(null);
+		setCasos(null);
 		Promise.all([getPrevisionalPack().catch(() => undefined), getPackCompra().catch(() => undefined)]).then(([p, c]) => {
 			if (!vivo) return;
+			setCasos(p?.creditos || null);
 			if (p === undefined && c === undefined) setContratable(true);
 			else setContratable(!!p?.enVenta || !!c?.purchaseBypass);
 		});
@@ -118,6 +123,16 @@ const PackPrevisionalModal: React.FC<{ open: boolean; onClose: () => void; messa
 					El pack suma al plan Estándar, Pro o Premium el haber de caja, el haber reajustado, el retroactivo y la vinculación con Mi ANSES
 					de tus clientes. Cada bloque incluye un cupo de clientes, de casos calculados por mes y de cálculos guardados más.
 				</Typography>
+				{hayOferta(casos) && (
+					<Box sx={{ mt: 2.5 }} data-testid="aviso-pack-casos">
+						<Typography sx={{ fontWeight: 600, mb: 0.5 }}>¿Liquidás pocos casos?</Typography>
+						<Typography variant="body2" color="text.secondary" sx={{ mb: 1.25 }}>
+							Comprá casos sueltos, sin suscripción: cada caso cubre el haber de caja, el haber reajustado y el retroactivo, y lo podés
+							recalcular sin costo durante {casos!.diasVariantes} días.
+						</Typography>
+						<CasosOferta casos={casos} compacto />
+					</Box>
+				)}
 				{contratable === false && (
 					<Alert severity="info" sx={{ mt: 2 }}>
 						El Pack Previsional estará disponible pronto. Si te interesa, escribinos a{" "}

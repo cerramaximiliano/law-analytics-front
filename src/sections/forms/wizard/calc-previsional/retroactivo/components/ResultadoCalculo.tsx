@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import useCasosPrevisionales from "hooks/useCasosPrevisionales";
 import { useNavigate } from "react-router";
 import { Alert, Box, Button, Collapse, Grid, Paper, Stack, Typography } from "@mui/material";
 import { ArrowDown2, ArrowUp2, Save2 } from "iconsax-react";
@@ -51,7 +52,8 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 	const { subscription, hasFeatureLocal } = useSubscription();
 	// Guardar exige el mismo plan que calcular (feature calculoPrevisional): sin él, el aviso de plan en lugar de un error.
 	// Sin suscripción cargada no se bloquea acá: decide el hub (403 con upgradeRequired)
-	const sinAcceso = !!subscription && !hasFeatureLocal("calculoPrevisional");
+	const casosSueltos = useCasosPrevisionales();
+	const sinAcceso = !!subscription && !hasFeatureLocal("calculoPrevisional") && !casosSueltos.acceso;
 	const [planRequerido, setPlanRequerido] = useState<"modal" | null>(null);
 	const [verDetalle, setVerDetalle] = useState(false);
 	const [guardando, setGuardando] = useState<"nuevo" | "cambios" | null>(null);

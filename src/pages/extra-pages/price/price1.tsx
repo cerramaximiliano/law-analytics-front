@@ -44,6 +44,7 @@ import { ROLE_CONFIG } from "types/teams";
 import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
 import PricingTablesMcpAddon from "sections/mcp/PricingTablesMcpAddon";
 import PrevisionalPackSection from "sections/addons/PrevisionalPackSection";
+import CasosPrevisionalesSection from "sections/addons/CasosPrevisionales";
 import AddonsGrid from "sections/addons/AddonsGrid";
 import PlanCheckoutAddonOption from "sections/mcp/PlanCheckoutAddonOption";
 import usePlanCheckoutAddon, { type PlanCheckoutAddonOptions } from "hooks/usePlanCheckoutAddon";
@@ -1940,6 +1941,7 @@ const Pricing = () => {
 				<PricingTablesMcpAddon gridAnchorId={PLANS_GRID_ID} subscriptionKey={mcpSubscriptionKey} />
 				{/* Add-on «Pack Previsional»: se muestra si la cuenta lo tiene o si está a la venta */}
 				<PrevisionalPackSection />
+				<CasosPrevisionalesSection />
 			</AddonsGrid>
 			{addonCheckout.dialogs}
 

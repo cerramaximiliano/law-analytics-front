@@ -98,6 +98,8 @@ import HaberCajaResultado, { HaberCajaEnEdicion } from "./HaberCajaResultado";
 import useSubscription from "hooks/useSubscription";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
 import { ADDON_PACK_PREVISIONAL, MENSAJE_PACK, esFaltaDePack } from "utils/previsionalPack";
+import useCasosPrevisionales from "hooks/useCasosPrevisionales";
+import { CasosPrevisionalesAviso, hayOferta } from "sections/addons/CasosPrevisionales";
 import { fechaCalculo } from "utils/calculatorDate";
 
 // assets
@@ -1374,6 +1376,8 @@ function Formulario({ catalogo, errorCatalogo, onReintentarCatalogo, folder, onF
 				</Alert>
 			)}
 
+			<CasosPrevisionalesAviso refresco={cargando} />
+
 			{/* Acciones */}
 			<Stack direction="row" spacing={1.5} justifyContent="flex-end">
 				<Button color="secondary" onClick={onLimpiar} disabled={cargando}>
@@ -1440,7 +1444,9 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 	const [faltaPack, setFaltaPack] = useState(false);
 	const { subscription, hasFeatureLocal } = useSubscription();
 	// Sin suscripción cargada todavía no se bloquea: decide el hub
-	const sinAcceso = !!subscription && !hasFeatureLocal(FEATURE);
+	// Casos sueltos: quien los tiene calcula aunque su plan no incluya los cálculos (decide el hub).
+	const casosSueltos = useCasosPrevisionales();
+	const sinAcceso = !!subscription && !hasFeatureLocal(FEATURE) && !casosSueltos.acceso;
 
 	// Catálogo del hub: categorías de autónomos por época, moneda por defecto de cada período y prestaciones
 	const cargarCatalogo = useCallback(async () => {
@@ -1470,6 +1476,8 @@ export default function HaberCajaCalculadora({ folder, onFolderChange, calculado
 
 	async function calcular(values: HaberCajaValues, acciones: FormikHelpers<HaberCajaValues>) {
 		if (sinAcceso) {
+			// Con la venta de casos abierta, el aviso del pack (que los ofrece) en lugar del de planes.
+			setFaltaPack(hayOferta(casosSueltos.casos));
 			setMejorarPlan(true);
 			acciones.setSubmitting(false);
 			return;

@@ -102,4 +102,32 @@ describe("aviso del Pack Previsional", () => {
 		expect(esFaltaDePack({ response: { status: 403, data: { upgradeRequired: true } } })).toBe(false);
 		expect(esFaltaDePack(null)).toBe(false);
 	});
+
+	it("con la venta de casos abierta, el aviso ofrece comprar casos sueltos", async () => {
+		mockPack.mockResolvedValue({
+			activo: false,
+			enVenta: true,
+			creditos: {
+				saldo: 0,
+				venceEl: null,
+				diasVariantes: 7,
+				vender: true,
+				paquetes: [{ casos: 5, precioUsd: 35 }],
+			},
+		});
+		render(<LimitErrorModal open onClose={vi.fn()} message="Esta función es parte del Pack Previsional" addon="previsional_pack" />);
+		expect(await screen.findByTestId("aviso-pack-casos")).toHaveTextContent(/Liquidás pocos casos/);
+		expect(screen.getByRole("button", { name: /5 casos · USD 35/ })).toBeInTheDocument();
+	});
+
+	it("con la venta de casos cerrada no los ofrece", async () => {
+		mockPack.mockResolvedValue({
+			activo: false,
+			enVenta: true,
+			creditos: { saldo: 0, venceEl: null, diasVariantes: 7, vender: false, paquetes: [] },
+		});
+		render(<LimitErrorModal open onClose={vi.fn()} message="x" addon="previsional_pack" />);
+		await waitFor(() => expect(mockPack).toHaveBeenCalled());
+		expect(screen.queryByTestId("aviso-pack-casos")).toBeNull();
+	});
 });

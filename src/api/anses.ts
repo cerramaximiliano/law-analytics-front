@@ -147,6 +147,46 @@ export interface AnsesPack {
 	} | null;
 	/** Bloques contratados en la suscripción y otorgados por habilitación manual (solo en el estado de la cuenta). */
 	bloques?: { comprados: number; otorgados: number; total: number };
+	/** Casos de liquidación previsional sueltos de la cuenta (venta por caso, sin suscripción). */
+	creditos?: CasosSueltos;
+}
+
+/** Un paquete de casos a la venta: cantidad y precio en USD (el precio lo define el hub, por defecto o por plan). */
+export interface PaqueteCasos {
+	casos: number;
+	precioUsd: number;
+}
+
+/**
+ * Casos sueltos: `saldo` disponibles, `venceEl` el vencimiento más próximo, `diasVariantes` los días en que un caso pagado
+ * se recalcula sin costo, `acceso` si la cuenta puede calcular con ellos (saldo, o un caso pagado todavía en ese plazo),
+ * `vender` + `paquetes` la oferta de compra vigente para la cuenta.
+ */
+export interface CasosSueltos {
+	saldo: number;
+	venceEl: string | null;
+	diasVariantes: number;
+	acceso?: boolean;
+	vender?: boolean;
+	paquetes?: PaqueteCasos[];
+	ref?: string;
+}
+
+/** Abre la página de pago de un paquete de casos: el hub la arma con el precio vigente y devuelve su dirección. */
+export async function comprarCasos(casos: number): Promise<string> {
+	const r = await axios.post(`${API}/api/previsional/casos/comprar`, { casos }, { withCredentials: true });
+	return r.data.data.url;
+}
+
+/** Lleva a la página de pago (función aparte: los tests la reemplazan). */
+export const irAlPago = (url: string) => window.location.assign(url);
+
+/** Al volver del pago: acredita la compra. `acreditada` dice si se acreditó recién ahora. */
+export async function confirmarCompraCasos(
+	sessionId: string,
+): Promise<{ estado: string; casos: number; acreditada: boolean; saldo: number }> {
+	const r = await axios.post(`${API}/api/previsional/casos/confirmar`, { sessionId }, { withCredentials: true });
+	return r.data.data;
 }
 
 /** Pack Previsional de la cuenta (o del dueño del equipo): estado, cupo de clientes y si se ofrece a la venta. */
