@@ -83,4 +83,28 @@ describe("casos calculados (guardados solos)", () => {
 		await waitFor(() => expect(container.querySelector('[data-testid="casos-guardados"]')).toBeNull());
 		expect(screen.queryByText("Casos calculados")).toBeNull();
 	});
+	it("en pantallas angostas muestra un renglón por caso, sin tabla, con abrir y borrar", async () => {
+		const original = window.matchMedia;
+		window.matchMedia = ((q: string) => ({
+			matches: true,
+			media: q,
+			addListener: () => {},
+			removeListener: () => {},
+			addEventListener: () => {},
+			removeEventListener: () => {},
+			onchange: null,
+			dispatchEvent: () => false,
+		})) as unknown as typeof window.matchMedia;
+		try {
+			render(<CasosGuardadosLista vista="haber" ruta="/apps/calc/previsional/haber-caja" />);
+			await waitFor(() => expect(screen.getByTestId("casos-guardados-angosto")).toBeTruthy());
+			expect(screen.queryByRole("table")).toBeNull();
+			expect(screen.getByText("Ana Pérez")).toBeTruthy();
+			fireEvent.click(screen.getAllByText("Abrir")[0]);
+			expect(navigate).toHaveBeenCalledWith("/apps/calc/previsional/haber-caja?caso=a1");
+			expect(screen.getByLabelText("Borrar el caso de Ana Pérez")).toBeTruthy();
+		} finally {
+			window.matchMedia = original;
+		}
+	});
 });

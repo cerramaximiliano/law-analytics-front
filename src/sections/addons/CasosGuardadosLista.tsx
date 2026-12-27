@@ -17,7 +17,9 @@ import {
 	Typography,
 	IconButton,
 	Tooltip,
+	useMediaQuery,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { enqueueSnackbar } from "notistack";
 import { Trash } from "iconsax-react";
 
@@ -32,6 +34,9 @@ interface Props {
 	ruta: string;
 }
 
+// En el celular quedan titular, plazo y acciones: el resto se ve al abrir el caso
+const SOLO_ANCHO = { display: { xs: "none", sm: "table-cell" } } as const;
+
 /**
  * Casos calculados que se guardaron solos (no ocupan lugar de los cálculos guardados del plan). Se reabren con lo último
  * calculado; mientras dura el plazo, el reajustado y el retroactivo se varían sin costo.
@@ -39,6 +44,9 @@ interface Props {
 export default function CasosGuardadosLista({ vista, ruta }: Props) {
 	const navigate = useNavigate();
 	const [casos, setCasos] = useState<CasoGuardado[] | null>(null);
+	// En el celular la tabla no entra: un renglón por caso, con titular, plazo y acciones
+	const theme = useTheme();
+	const angosto = useMediaQuery(theme.breakpoints.down("sm"));
 	const [fallo, setFallo] = useState(false);
 	const [confirmar, dialogo] = useConfirmacion();
 
@@ -90,24 +98,64 @@ export default function CasosGuardadosLista({ vista, ruta }: Props) {
 				<Alert severity="warning" action={<Button onClick={cargar}>Reintentar</Button>}>
 					No se pudieron traer los casos calculados.
 				</Alert>
+			) : angosto ? (
+				<Stack spacing={1} data-testid="casos-guardados-angosto">
+					{casos.map((c) => (
+						<Paper key={c.id} variant="outlined" sx={{ p: 1.5 }}>
+							<Typography noWrap>{c.titular}</Typography>
+							{c.folderName && (
+								<Typography noWrap variant="caption" color="text.secondary" sx={{ display: "block" }}>
+									{c.folderName}
+								</Typography>
+							)}
+							<Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 1 }}>
+								<Chip
+									size="small"
+									variant="outlined"
+									color={c.vigente ? "success" : "default"}
+									label={`${c.vigente ? "hasta el" : "terminó el"} ${fechaCorta(c.gratisHasta)}`}
+								/>
+								<Box sx={{ flex: 1 }} />
+								<Button size="small" sx={{ textTransform: "none" }} onClick={() => navigate(`${ruta}?caso=${c.id}`)}>
+									Abrir
+								</Button>
+								<IconButton size="small" color="secondary" aria-label={`Borrar el caso de ${c.titular}`} onClick={() => borrar(c)}>
+									<Trash size={16} />
+								</IconButton>
+							</Stack>
+						</Paper>
+					))}
+				</Stack>
 			) : (
 				<TableContainer component={Paper} variant="outlined">
-					<Table size="small">
+					<Table
+						size="small"
+						sx={{ "& th, & td": { px: { xs: 1, sm: 2 } }, "& th:first-of-type, & td:first-of-type": { pl: { xs: 1.5, sm: 2 } } }}
+					>
 						<TableHead>
 							<TableRow>
 								<TableCell>Titular / Carpeta</TableCell>
-								<TableCell>Calculado</TableCell>
-								{vista === "haber" && <TableCell>FAD</TableCell>}
-								<TableCell>Contiene</TableCell>
-								<TableCell>Variantes sin costo</TableCell>
-								<TableCell align="right">Acciones</TableCell>
+								<TableCell sx={SOLO_ANCHO}>Calculado</TableCell>
+								{vista === "haber" && <TableCell sx={SOLO_ANCHO}>FAD</TableCell>}
+								<TableCell sx={SOLO_ANCHO}>Contiene</TableCell>
+								<TableCell>
+									<Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+										Variantes sin costo
+									</Box>
+									<Box component="span" sx={{ display: { xs: "inline", sm: "none" } }}>
+										Sin costo
+									</Box>
+								</TableCell>
+								<TableCell align="right" sx={{ "& span": { display: { xs: "none", sm: "inline" } } }}>
+									<span>Acciones</span>
+								</TableCell>
 							</TableRow>
 						</TableHead>
 						<TableBody>
 							{casos.map((c) => (
 								<TableRow key={c.id} hover>
 									<TableCell>
-										<Typography noWrap sx={{ maxWidth: 260 }}>
+										<Typography noWrap sx={{ maxWidth: { xs: 96, sm: 260 } }}>
 											{c.titular}
 										</Typography>
 										{c.folderName && (
@@ -116,9 +164,9 @@ export default function CasosGuardadosLista({ vista, ruta }: Props) {
 											</Typography>
 										)}
 									</TableCell>
-									<TableCell sx={{ whiteSpace: "nowrap" }}>{fechaCorta(c.pagadoEl) || "-"}</TableCell>
-									{vista === "haber" && <TableCell sx={{ whiteSpace: "nowrap" }}>{fechaCorta(c.fad) || "-"}</TableCell>}
-									<TableCell>
+									<TableCell sx={{ whiteSpace: "nowrap", ...SOLO_ANCHO }}>{fechaCorta(c.pagadoEl) || "-"}</TableCell>
+									{vista === "haber" && <TableCell sx={{ whiteSpace: "nowrap", ...SOLO_ANCHO }}>{fechaCorta(c.fad) || "-"}</TableCell>}
+									<TableCell sx={SOLO_ANCHO}>
 										<Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
 											{(
 												[

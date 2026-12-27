@@ -417,6 +417,9 @@ interface FormularioProps {
 	onNuevoCaso?: () => void;
 }
 
+// En pantallas angostas el plazo baja de renglón en lugar de cortarse
+const CHIP_PLAZO = { height: "auto", minHeight: 24, "& .MuiChip-label": { whiteSpace: "normal", py: 0.25 } } as const;
+
 function Formulario({
 	catalogo,
 	errorCatalogo,
@@ -670,9 +673,15 @@ function Formulario({
 										color="success"
 										variant="outlined"
 										label={`Variantes sin costo hasta el ${fechaCorta(caso.gratisHasta)}`}
+										sx={CHIP_PLAZO}
 									/>
 								) : (
-									<Chip size="small" variant="outlined" label={`El plazo sin costo terminó el ${fechaCorta(caso.gratisHasta)}`} />
+									<Chip
+										size="small"
+										variant="outlined"
+										label={`El plazo sin costo terminó el ${fechaCorta(caso.gratisHasta)}`}
+										sx={CHIP_PLAZO}
+									/>
 								))}
 						</Stack>
 						<Typography variant="body2" color="text.secondary">
@@ -716,7 +725,12 @@ function Formulario({
 			<Divider />
 
 			{bloqueado && (
-				<Stack direction="row" alignItems="center" spacing={1.5} data-testid="hc-resumen">
+				<Stack
+					direction={{ xs: "column", sm: "row" }}
+					alignItems={{ xs: "flex-start", sm: "center" }}
+					spacing={{ xs: 0.5, sm: 1.5 }}
+					data-testid="hc-resumen"
+				>
 					<Box sx={{ flex: 1, minWidth: 0 }}>
 						<Typography variant="h5">Datos del haber de caja</Typography>
 						<Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
