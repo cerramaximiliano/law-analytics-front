@@ -499,6 +499,8 @@ describe("haber reajustado de un caso guardado", { timeout: 60000 }, () => {
 	});
 
 	it("pasado el plazo sin costo pregunta antes de usar otro caso y repite aceptando el cobro", async () => {
+		const renovado = { id: "aaaaaaaaaaaaaaaaaaaaaaaa", vigente: true, gratisHasta: "2027-01-10T00:00:00.000Z" };
+		const alCaso = vi.fn();
 		post
 			.mockRejectedValueOnce(
 				Object.assign(new Error("409"), {
@@ -508,8 +510,6 @@ describe("haber reajustado de un caso guardado", { timeout: 60000 }, () => {
 					},
 				}),
 			)
-		const renovado = { id: "aaaaaaaaaaaaaaaaaaaaaaaa", vigente: true, gratisHasta: "2027-01-10T00:00:00.000Z" };
-		const alCaso = vi.fn();
 			.mockResolvedValue({ data: { ...respuesta, caso: renovado } });
 		render(<HaberReajustadoPanel entrada={ENTRADA} caja={caja} onIrAlRetroactivo={vi.fn()} onCaso={alCaso} />);
 		await screen.findByPlaceholderText(/Como ANSES/);
