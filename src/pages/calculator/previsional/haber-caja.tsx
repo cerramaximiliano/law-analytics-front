@@ -1,4 +1,4 @@
-import React, { SyntheticEvent, useCallback, useEffect, useState } from "react";
+import React, { SyntheticEvent, useCallback, useEffect, useRef, useState } from "react";
 // material-ui
 import { Box, Button, Grid, Skeleton, Stack, Tab, Tabs } from "@mui/material";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
@@ -10,10 +10,13 @@ import MainCard from "components/MainCard";
 import DowngradeGracePeriodAlert from "components/DowngradeGracePeriodAlert";
 import HaberCajaCalculadora from "./components/HaberCajaCalculadora";
 import SavedHaberCaja from "./components/SavedHaberCaja";
+import CasosGuardadosLista from "sections/addons/CasosGuardadosLista";
 import { dispatch } from "store";
 import { getFoldersByUserId } from "store/reducers/folder";
 import { esHaberCajaGuardado } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
 import { obtenerCalculoGuardado } from "services/haberCajaService";
+import { obtenerCasoGuardado } from "services/casosGuardadosService";
+import type { CasoGuardadoDetalle } from "services/casosGuardadosService";
 
 // assets
 import { ArrowLeft, Calculator, DocumentCloud } from "iconsax-react";
@@ -31,6 +34,13 @@ function HaberCajaLayout() {
 
 	const folderParam = searchParams.get("folder");
 	const editParam = searchParams.get("edit");
+	// Caso guardado solo al calcular (`?caso=<id>`): al recargar la página se recupera, sin volver a cobrarlo
+	const casoParam = editParam ? null : searchParams.get("caso");
+	const [casoAbierto, setCasoAbierto] = useState<{ id: string; caso: CasoGuardadoDetalle | null; fallo: boolean } | null>(null);
+	// los casos que nacieron en esta pantalla ya están a la vista: no se vuelven a pedir
+	const nacidosAca = useRef<Set<string>>(new Set());
+	const casoReabierto = casoParam && casoAbierto?.id === casoParam ? casoAbierto.caso : null;
+	const esperandoCaso = !!casoParam && !nacidosAca.current.has(casoParam) && casoAbierto?.id !== casoParam;
 	const carpeta = folderParam ? folders.find((f: any) => f._id === folderParam) : null;
 
 	// Haber de caja guardado que se reabre (`?edit=<id>`): se pide completo al hub. Los listados lo traen sin las
@@ -39,9 +49,9 @@ function HaberCajaLayout() {
 	const enEdicion = editParam && reabierto?.id === editParam ? reabierto.calc : null;
 
 	const actualizarParams = useCallback(
-		(cambios: { folder?: string | null; edit?: string | null }) => {
+		(cambios: { folder?: string | null; edit?: string | null; caso?: string | null }) => {
 			const next = new URLSearchParams(searchParams);
-			(["folder", "edit"] as const).forEach((k) => {
+			(["folder", "edit", "caso"] as const).forEach((k) => {
 				if (!(k in cambios)) return;
 				const v = cambios[k];
 				if (v) next.set(k, v);
@@ -82,6 +92,41 @@ function HaberCajaLayout() {
 		};
 	}, [editParam]);
 
+	useEffect(() => {
+		if (!casoParam) return setCasoAbierto(null);
+		if (nacidosAca.current.has(casoParam)) return undefined;
+		setPestana(0);
+		let cancelado = false;
+		obtenerCasoGuardado(casoParam)
+			.then((caso) => {
+				if (!cancelado) setCasoAbierto({ id: casoParam, caso: caso?.tipo === "haber" ? caso : null, fallo: caso?.tipo !== "haber" });
+			})
+			.catch(() => {
+				if (!cancelado) setCasoAbierto({ id: casoParam, caso: null, fallo: true });
+			});
+		return () => {
+			cancelado = true;
+		};
+	}, [casoParam]);
+	useEffect(() => {
+		if (casoParam && casoAbierto?.id === casoParam && casoAbierto.fallo) {
+			enqueueSnackbar("No se encontró el caso guardado", { variant: "warning" });
+			actualizarParams({ caso: null });
+		}
+	}, [casoParam, casoAbierto, actualizarParams]);
+	const alCambiarCaso = useCallback(
+		(idCaso: string | null) => {
+			if (idCaso) {
+				nacidosAca.current.add(idCaso);
+				actualizarParams({ caso: idCaso });
+			} else {
+				actualizarParams({ caso: null });
+				setVersion((v) => v + 1);
+			}
+		},
+		[actualizarParams],
+	);
+
 	// El id no existe (borrado, de otro usuario o no es un haber de caja): se avisa y se sale de la edición
 	useEffect(() => {
 		if (editParam && reabierto?.id === editParam && reabierto.fallo) {
@@ -111,14 +156,16 @@ function HaberCajaLayout() {
 						</Box>
 						{/* El formulario queda montado al mirar los guardados: no se pierde lo cargado */}
 						<Box hidden={pestana !== 0}>
-							{editParam && !enEdicion ? (
+							{(editParam && !enEdicion) || esperandoCaso ? (
 								<Stack spacing={2}>
 									<Skeleton variant="rounded" height={48} />
 									<Skeleton variant="rounded" height={200} />
 								</Stack>
 							) : (
 								<HaberCajaCalculadora
-									key={`${enEdicion?._id || "nuevo"}-${version}`}
+									key={`${enEdicion?._id || casoReabierto?.id || "nuevo"}-${version}`}
+									casoGuardado={casoReabierto}
+									onCaso={alCambiarCaso}
 									folder={carpeta}
 									onFolderChange={(folderId) => actualizarParams({ folder: folderId })}
 									calculadoraEnEdicion={enEdicion}
@@ -127,7 +174,12 @@ function HaberCajaLayout() {
 								/>
 							)}
 						</Box>
-						{pestana === 1 && <SavedHaberCaja />}
+						{pestana === 1 && (
+							<>
+								<CasosGuardadosLista vista="haber" ruta="/apps/calc/previsional/haber-caja" />
+								<SavedHaberCaja />
+							</>
+						)}
 					</MainCard>
 				</Grid>
 			</Grid>

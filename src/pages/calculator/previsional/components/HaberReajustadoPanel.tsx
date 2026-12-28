@@ -2,7 +2,9 @@
 // remuneraciones, PBU, topes, movilidad). Segundo eslabón de la cadena haber de caja → haber reajustado → retroactivo.
 // Los valores por defecto son los de la pantalla «Datos para el Reajuste» de BlueCorp. Primera versión: jubilación
 // ordinaria, sin aportes a capitalización ni servicios diferenciales.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import useConfirmacion, { AVISO_SOBRESCRIBE } from "sections/addons/ConfirmarCaso";
+import { conMeta, conPlazo, idDeCaso } from "services/casosGuardadosService";
 import {
 	Alert,
 	AlertTitle,
@@ -56,6 +58,8 @@ interface Props {
 	/** Lleva el haber reajustado al retroactivo como haber reclamado. */
 	onIrAlRetroactivo: (respuesta: HaberReajustadoRespuesta, opciones: OpcionesReajuste) => void;
 	yendoAlRetroactivo?: boolean;
+	/** El hub devolvió el caso actualizado (p. ej. un plazo nuevo tras renovarlo). */
+	onCaso?: (caso: any) => void;
 	sinAcceso?: boolean;
 	/** Sin acceso al cálculo. `addon` = adicional que pidió el hub (p. ej. `previsional_pack`). */
 	onSinAcceso?: (addon?: string) => void;
@@ -130,6 +134,7 @@ export default function HaberReajustadoPanel({
 	entrada,
 	caja,
 	onIrAlRetroactivo,
+	onCaso,
 	yendoAlRetroactivo,
 	sinAcceso,
 	onSinAcceso,
@@ -140,6 +145,9 @@ export default function HaberReajustadoPanel({
 	onOpciones,
 }: Props) {
 	const [descargando, setDescargando] = useState(false);
+	// Con caso guardado: recalcular reemplaza la variante guardada (se avisa antes) y, pasado el plazo, usa otro caso
+	const [confirmar, dialogoConfirmar] = useConfirmacion();
+	const hayGuardado = useRef(!!inicial?.respuesta?.reajustado);
 	// pensión derivada cargada en el haber de caja: el reajuste va sobre el haber del causante y la pensión sale de él
 	// desde el fallecimiento, con la fecha y el porcentaje del haber de caja (no se editan acá)
 	const derivadaCaja = pensionDerivadaDeCaja(entrada.pensionDerivada);
@@ -285,13 +293,23 @@ export default function HaberReajustadoPanel({
 
 	const calcular = async () => {
 		if (sinAcceso) return onSinAcceso && onSinAcceso();
+		if (idDeCaso(entrada) && hayGuardado.current) {
+			const sigue = await confirmar({ titulo: "Reemplazar el haber reajustado guardado", texto: AVISO_SOBRESCRIBE, aceptar: "Recalcular" });
+			if (!sigue) return;
+		}
 		setCalculando(true);
 		setError(null);
 		setSerie(null);
 		setErrorSerie(null);
 		try {
-			const r = await calcularHaberReajustado(entrada, armarReajuste(oc));
+			const r = await conPlazo(
+				(renovar) => calcularHaberReajustado(conMeta(entrada, { opciones: o, ...(renovar ? { renovar: true } : {}) }), armarReajuste(oc)),
+				(mensaje) => confirmar({ titulo: "El plazo sin costo terminó", texto: mensaje, aceptar: "Usar 1 caso" }),
+			);
+			if (r === null) return;
 			if (!r?.reajustado) throw new Error("El servidor no devolvió el haber reajustado");
+			hayGuardado.current = true;
+			if ((r as any).caso && onCaso) onCaso((r as any).caso);
 			setRespuesta(r);
 		} catch (e: any) {
 			if (e?.response?.status === 403 && e?.response?.data?.upgradeRequired) {
@@ -950,6 +968,7 @@ export default function HaberReajustadoPanel({
 				El mínimo, los refuerzos, la confiscatoriedad y el tope del haber máximo se aplican en el retroactivo, mes a mes.
 			</Typography>
 
+			{dialogoConfirmar}
 			<Stack direction="row" spacing={1.5} sx={{ mt: 2 }}>
 				<Button
 					variant="contained"

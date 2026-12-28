@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 // material-ui
 import { Alert, Box, Button, Stack, Typography, Zoom } from "@mui/material";
@@ -37,6 +37,10 @@ import useSubscription from "hooks/useSubscription";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
 import { ADDON_PACK_PREVISIONAL, MENSAJE_PACK, esFaltaDePack } from "utils/previsionalPack";
 import useCasosPrevisionales from "hooks/useCasosPrevisionales";
+import useConfirmacion from "sections/addons/ConfirmarCaso";
+import { fechaCorta, sinSaldoParaCasoNuevo } from "services/casosGuardadosService";
+import type { CasoGuardado, CasoGuardadoDetalle } from "services/casosGuardadosService";
+import { calcularConCaso, idCasoDe } from "./casoRetroactivo";
 import { CasosPrevisionalesAviso, hayOferta } from "sections/addons/CasosPrevisionales";
 
 // Feature paga (PlanConfig): el hub responde 403 con upgradeRequired si el plan no la tiene
@@ -62,6 +66,10 @@ interface PrevisionalRetroactivoWizardProps {
 	 * percibido y deja el origen en los valores (`cadenaOrigen`) para que el guardado quede vinculado.
 	 */
 	precarga?: PrecargaRetroactivo | null;
+	/** Caso guardado que se reabre (`?caso=<id>`): arranca con su último retroactivo calculado a la vista. */
+	casoGuardado?: CasoGuardadoDetalle | null;
+	/** Avisa el caso del cálculo (para dejarlo en la dirección) o null al empezar uno nuevo. */
+	onCaso?: (id: string | null) => void;
 }
 
 function _renderStepContent(step: number, formField: any, folder?: any, onFolderChange?: (folderId: string | null) => void) {
@@ -88,10 +96,20 @@ const PrevisionalRetroactivoWizard = ({
 	onSalirEdicion,
 	onGuardado,
 	precarga,
+	casoGuardado,
+	onCaso,
 }: PrevisionalRetroactivoWizardProps) => {
 	const [activeStep, setActiveStep] = useState(0);
-	const [calculo, setCalculo] = useState<{ resultado: RetroactivoResultado; input: RetroactivoInput; values: any } | null>(null);
-	const [valoresPrevios, setValoresPrevios] = useState<any>(null);
+	// Caso reabierto: su último retroactivo (resultado, entrada y formulario) se muestra sin recalcular
+	const delCaso = casoGuardado?.r?.respuesta && casoGuardado.r.formulario ? casoGuardado : null;
+	const [calculo, setCalculo] = useState<{ resultado: RetroactivoResultado; input: RetroactivoInput; values: any } | null>(() =>
+		delCaso ? { resultado: delCaso.r!.respuesta, input: delCaso.r!.input, values: { ...delCaso.r!.formulario, casoId: delCaso.id } } : null,
+	);
+	const [valoresPrevios, setValoresPrevios] = useState<any>(() => (delCaso ? { ...delCaso.r!.formulario, casoId: delCaso.id } : null));
+	const [confirmar, dialogoConfirmar] = useConfirmacion();
+	// el caso ya tiene un retroactivo guardado: recalcular lo reemplaza (se avisa antes)
+	const hayGuardado = useRef(!!delCaso);
+	const [caso, setCaso] = useState<CasoGuardado | null>(delCaso);
 	const [mejorarPlan, setMejorarPlan] = useState(false);
 	// el 403 del hub pide el Pack Previsional (addon) en lugar de un plan
 	const [faltaPack, setFaltaPack] = useState(false);
@@ -140,6 +158,9 @@ const PrevisionalRetroactivoWizard = ({
 		setActiveStep(0);
 		setCalculo(null);
 		setValoresPrevios(null);
+		setCaso(null);
+		hayGuardado.current = false;
+		onCaso?.(null);
 	};
 
 	async function _handleSubmit(values: any, actions: any) {
@@ -155,12 +176,39 @@ const PrevisionalRetroactivoWizard = ({
 			actions.setSubmitting(false);
 			return;
 		}
+		if (!idCasoDe(values) && sinSaldoParaCasoNuevo(casosSueltos, hasFeatureLocal(FEATURE))) {
+			// un retroactivo independiente es un caso nuevo: sin casos, directo al aviso que ofrece comprar o contratar el pack
+			setFaltaPack(true);
+			setMejorarPlan(true);
+			actions.setSubmitting(false);
+			return;
+		}
 		try {
 			const input = armarInputRetroactivo(values);
-			const resultado = await calcularRetroactivo(input);
+			const resultado = await calcularConCaso<RetroactivoResultado>({
+				input,
+				values,
+				hayGuardado: hayGuardado.current,
+				dias: casosSueltos.casos?.diasVariantes || 7,
+				confirmar,
+				calcular: calcularRetroactivo,
+			});
+			if (resultado === null) return;
 			trackActivity("calculator_run", { type: "previsional", mode: enEdicion ? "edit" : "new" });
-			setValoresPrevios(values);
-			setCalculo({ resultado, input, values });
+			const delCalculo: CasoGuardado | null = (resultado as any).caso || null;
+			const conCaso = delCalculo ? { ...values, casoId: delCalculo.id } : values;
+			if (delCalculo) {
+				hayGuardado.current = true;
+				setCaso(delCalculo);
+				onCaso?.(delCalculo.id);
+				if (delCalculo.nuevo || delCalculo.renovado)
+					enqueueSnackbar(`Caso guardado. Podés variarlo sin costo hasta el ${fechaCorta(delCalculo.gratisHasta)}.`, {
+						variant: "success",
+					});
+				casosSueltos.refrescar();
+			}
+			setValoresPrevios(conCaso);
+			setCalculo({ resultado, input, values: conCaso });
 		} catch (error: any) {
 			if (error?.response?.status === 403 && error?.response?.data?.upgradeRequired) {
 				setFaltaPack(esFaltaDePack(error));
@@ -181,23 +229,35 @@ const PrevisionalRetroactivoWizard = ({
 
 	if (calculo) {
 		return (
-			<ResultadoCalculo
-				resultado={calculo.resultado}
-				input={calculo.input}
-				values={calculo.values}
-				onModificar={() => setCalculo(null)}
-				onNuevoCalculo={() => {
-					handleReset();
-					onSalirEdicion?.();
-				}}
-				enEdicion={enEdicion}
-				onGuardado={onGuardado}
-			/>
+			<>
+				{dialogoConfirmar}
+				{caso && (
+					<Alert severity="info" sx={{ mb: 2 }} data-testid="retro-caso">
+						Este cálculo está guardado como caso de {caso.titular}.{" "}
+						{caso.vigente
+							? `Podés modificarlo y recalcularlo sin costo hasta el ${fechaCorta(caso.gratisHasta)}; cada recálculo reemplaza al anterior.`
+							: `El plazo para variarlo sin costo terminó el ${fechaCorta(caso.gratisHasta)}: recalcularlo usa 1 caso.`}
+					</Alert>
+				)}
+				<ResultadoCalculo
+					resultado={calculo.resultado}
+					input={calculo.input}
+					values={calculo.values}
+					onModificar={() => setCalculo(null)}
+					onNuevoCalculo={() => {
+						handleReset();
+						onSalirEdicion?.();
+					}}
+					enEdicion={enEdicion}
+					onGuardado={onGuardado}
+				/>
+			</>
 		);
 	}
 
 	return (
 		<Box sx={{ width: "100%" }}>
+			{dialogoConfirmar}
 			{enEdicion && (
 				<Alert
 					severity="warning"
@@ -240,7 +300,9 @@ const PrevisionalRetroactivoWizard = ({
 					{precarga.origen.etapa === "haberReajuste"
 						? "El haber reclamado y su movilidad vienen del haber reajustado; los podés revisar en los pasos 2 y 3, y el tope del haber máximo elegido ahí, en el paso 4. "
 						: ""}
-					{precarga.origen.calculatorId
+					{precarga.origen.casoId
+						? "Este retroactivo es parte del mismo caso que ese haber de caja: se guarda solo con él."
+						: precarga.origen.calculatorId
 						? "Al guardar, este retroactivo queda vinculado a ese haber de caja."
 						: "El haber de caja no está guardado: este retroactivo no queda vinculado a él."}
 				</Alert>

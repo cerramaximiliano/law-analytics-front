@@ -379,6 +379,8 @@ export interface HaberCajaRespuesta {
 	/** La entrada que recibió el motor: con la moneda de cada fila y los períodos de autónomos partidos por época. */
 	entrada?: HaberCajaInput;
 	resultado: HaberCajaResultado;
+	/** El caso guardado al que pertenece el cálculo (nace con el primer resultado). */
+	caso?: import("./casosGuardadosService").CasoGuardado;
 }
 
 export async function calcularHaberCaja(input: HaberCajaInput): Promise<HaberCajaRespuesta> {

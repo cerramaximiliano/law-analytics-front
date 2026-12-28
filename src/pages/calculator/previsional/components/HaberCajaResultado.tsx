@@ -25,6 +25,7 @@ import {
 
 // third-party
 import { enqueueSnackbar } from "notistack";
+import { idDeCaso } from "services/casosGuardadosService";
 
 // project-imports
 import dayjs from "utils/dayjs-config";
@@ -87,6 +88,8 @@ interface Props {
 	onSerie?: (serie: SerieMensualHaberCaja | null) => void;
 	/** El plan del usuario no tiene la feature: guardar muestra el aviso de plan en lugar de pedirlo al hub. */
 	sinAcceso?: boolean;
+	/** El hub devolvió el caso actualizado al calcular el reajustado. */
+	onCasoActualizado?: (caso: any) => void;
 	/** Opciones del reajustado del cálculo anterior, y aviso de sus cambios (sobreviven al recalcular). */
 	opcionesReajuste?: OpcionesReajuste | null;
 	onOpcionesReajuste?: (opciones: OpcionesReajuste) => void;
@@ -128,6 +131,7 @@ export default function HaberCajaResultado({
 	regenerarSerie,
 	onSerie,
 	sinAcceso,
+	onCasoActualizado,
 	opcionesReajuste,
 	onOpcionesReajuste,
 	titularVigente,
@@ -410,6 +414,8 @@ export default function HaberCajaResultado({
 	// guardado, el retroactivo queda vinculado a él. Si la serie no se puede traer, pasa solo el haber, como haber pagado.
 	// (el resultado guardado que se reabrió sin recalcular ya es el del cálculo guardado)
 	const idVinculable = guardadoId || (guardado && enEdicion ? enEdicion.id : null);
+	// El resultado pertenece a un caso guardado: «Guardar» suma una copia y lo principal es seguir la cadena
+	const esCaso = !!idDeCaso(entradaDelMotor);
 	const irAlRetroactivo = async (parte?: (PartePension & { importe: number }) | null, reajustado?: ReclamadoReajustado | null) => {
 		// pensión directa con derechohabientes: primero se elige qué parte se lleva (un retroactivo por parte)
 		if (reparto && !parte) return setEligiendoParte(true);
@@ -430,6 +436,7 @@ export default function HaberCajaResultado({
 		setYendoAlRetroactivo(false);
 		// el titular y la carpeta vigentes, no los del último cálculo: el retroactivo hereda los mismos que se guardan
 		const base = precargaRetroactivoDesdeHaberCaja(r, valores, idVinculable, completa, parte || null);
+		base.origen.casoId = idDeCaso(entradaDelMotor);
 		// con el haber reajustado, el reclamado del retroactivo ya va cargado (importe, movilidad, mínimo, refuerzos)
 		const precarga = reajustado ? precargaConReajustado(base, reajustado) : base;
 		navigate(RUTA_RETROACTIVO + (folderId ? `?folder=${folderId}` : ""), { state: { desdeHaberCaja: precarga } });
@@ -544,7 +551,7 @@ export default function HaberCajaResultado({
 			<Typography variant="h5" sx={{ mb: 0.5 }}>
 				Resultado
 			</Typography>
-			{guardado && (
+			{guardado && !idDeCaso(entradaDelMotor) && (
 				<Alert severity="info" sx={{ mb: 1.5 }}>
 					Este es el resultado guardado{guardado.fecha && fechaHora(guardado.fecha) ? ` el ${fechaHora(guardado.fecha)}` : ""}
 					{respuesta.datosVersion ? `, con los datos previsionales versión ${respuesta.datosVersion}` : ""}. Tocá «Calcular» para
@@ -737,11 +744,13 @@ export default function HaberCajaResultado({
 				</Alert>
 			)}
 
-			{/* Guardar y encadenar */}
+			{/* Guardar y encadenar. En un caso guardado, «Guardar» es una copia y lo principal es seguir al retroactivo */}
 			<Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} justifyContent="flex-end" alignItems={{ sm: "center" }} sx={{ mt: 2 }}>
 				{!idVinculable && (
 					<Typography variant="caption" color="text.secondary" sx={{ mr: "auto" }}>
-						Guardá el haber de caja para que el retroactivo quede vinculado a él.
+						{esCaso
+							? "El caso ya está guardado, con su reajustado y su retroactivo. «Guardar copia» suma una aparte en tus cálculos guardados."
+							: "Guardá el haber de caja para que el retroactivo quede vinculado a él."}
 					</Typography>
 				)}
 				{enEdicion && (
@@ -750,12 +759,23 @@ export default function HaberCajaResultado({
 					</Button>
 				)}
 				<Button
-					variant={enEdicion ? "outlined" : "contained"}
+					variant={enEdicion || esCaso ? "outlined" : "contained"}
+					color={esCaso && !enEdicion ? "secondary" : "primary"}
 					startIcon={<Save2 size={18} />}
 					onClick={guardar}
 					disabled={!!guardando || (!enEdicion && !!guardadoId)}
 				>
-					{guardando === "nuevo" ? "Guardando…" : enEdicion ? "Guardar como nuevo" : guardadoId ? "Guardado" : "Guardar"}
+					{guardando === "nuevo"
+						? "Guardando…"
+						: enEdicion
+						? "Guardar como nuevo"
+						: guardadoId
+						? esCaso
+							? "Copia guardada"
+							: "Guardado"
+						: esCaso
+						? "Guardar copia"
+						: "Guardar"}
 				</Button>
 				<Button
 					variant="outlined"
@@ -768,8 +788,8 @@ export default function HaberCajaResultado({
 					{descargando ? "Generando PDF…" : "Descargar PDF"}
 				</Button>
 				<Button
-					variant="outlined"
-					color="secondary"
+					variant={esCaso ? "contained" : "outlined"}
+					color={esCaso ? "primary" : "secondary"}
 					endIcon={<ArrowRight size={18} />}
 					onClick={() => irAlRetroactivo()}
 					disabled={!!guardando || yendoAlRetroactivo}
@@ -786,6 +806,7 @@ export default function HaberCajaResultado({
 					entrada={entradaDelMotor}
 					caja={r}
 					inicial={guardado?.reajuste || null}
+					onCaso={onCasoActualizado}
 					onDescargarPdf={async (resp, parametros, serieReajustado) => {
 						await descargarPdfHaberCaja({
 							entrada: entradaDelMotor as any,

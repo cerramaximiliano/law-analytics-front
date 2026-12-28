@@ -1,5 +1,7 @@
 import React from "react";
-import { useState, ReactNode, SyntheticEvent, useEffect, useCallback } from "react";
+import { useState, ReactNode, SyntheticEvent, useEffect, useCallback, useRef } from "react";
+import { obtenerCasoGuardado } from "services/casosGuardadosService";
+import type { CasoGuardadoDetalle } from "services/casosGuardadosService";
 
 // material-ui
 import { Box, Button, Tab, Tabs, Skeleton, Stack, Grid, Typography } from "@mui/material";
@@ -7,6 +9,7 @@ import { Box, Button, Tab, Tabs, Skeleton, Stack, Grid, Typography } from "@mui/
 // project-imports
 import MainCard from "components/MainCard";
 import SavedPrevisional from "./components/SavedPrevisional";
+import CasosGuardadosLista from "sections/addons/CasosGuardadosLista";
 import PrevisionalRetroactivoWizard from "sections/forms/wizard/calc-previsional/retroactivo";
 import { Link as RouterLink, useLocation, useSearchParams } from "react-router-dom";
 import { pideCalculoGuardado } from "hooks/useSavedCalculatorFocus";
@@ -68,6 +71,13 @@ export default function PrevisionalTabs() {
 
 	const folderParam = searchParams.get("folder");
 	const editParam = searchParams.get("edit");
+	// Caso guardado solo al calcular (`?caso=<id>`): al recargar se recupera su último retroactivo, sin volver a cobrarlo
+	const casoParam = editParam ? null : searchParams.get("caso");
+	const [casoAbierto, setCasoAbierto] = useState<{ id: string; caso: CasoGuardadoDetalle | null } | null>(null);
+	const nacidosAca = useRef<Set<string>>(new Set());
+	const [versionCaso, setVersionCaso] = useState(0);
+	const casoReabierto = casoParam && casoAbierto?.id === casoParam ? casoAbierto.caso : null;
+	const esperandoCaso = !!casoParam && !nacidosAca.current.has(casoParam) && casoAbierto?.id !== casoParam;
 	const currentFolder = folderParam ? folders.find((f: any) => f._id === folderParam) : null;
 
 	// Cálculo guardado que se reabre para editar (`?edit=<id>`): se busca en el store y, si el
@@ -76,9 +86,9 @@ export default function PrevisionalTabs() {
 	const calculadorasCargadas = isInitialized && lastFetchedUserId === id;
 
 	const actualizarParams = useCallback(
-		(cambios: { folder?: string | null; edit?: string | null }) => {
+		(cambios: { folder?: string | null; edit?: string | null; caso?: string | null }) => {
 			const next = new URLSearchParams(searchParams);
-			(["folder", "edit"] as const).forEach((k) => {
+			(["folder", "edit", "caso"] as const).forEach((k) => {
 				if (!(k in cambios)) return;
 				const v = cambios[k];
 				if (v) next.set(k, v);
@@ -94,6 +104,31 @@ export default function PrevisionalTabs() {
 	};
 
 	const salirEdicion = useCallback(() => actualizarParams({ edit: null }), [actualizarParams]);
+
+	useEffect(() => {
+		if (!casoParam) return setCasoAbierto(null);
+		if (nacidosAca.current.has(casoParam)) return undefined;
+		setValue(0);
+		let cancelado = false;
+		obtenerCasoGuardado(casoParam)
+			.then((caso) => !cancelado && setCasoAbierto({ id: casoParam, caso: caso?.r ? caso : null }))
+			.catch(() => !cancelado && setCasoAbierto({ id: casoParam, caso: null }));
+		return () => {
+			cancelado = true;
+		};
+	}, [casoParam]);
+	const alCambiarCaso = useCallback(
+		(idCaso: string | null) => {
+			if (idCaso) {
+				nacidosAca.current.add(idCaso);
+				actualizarParams({ caso: idCaso });
+			} else if (casoParam) {
+				actualizarParams({ caso: null });
+				setVersionCaso((v) => v + 1);
+			}
+		},
+		[actualizarParams, casoParam],
+	);
 
 	const handleGuardadoEdicion = useCallback(() => {
 		actualizarParams({ edit: null });
@@ -215,15 +250,17 @@ export default function PrevisionalTabs() {
 				</Box>
 
 				<TabPanel value={value} index={0}>
-					{editParam && !calculadoraEnEdicion ? (
+					{(editParam && !calculadoraEnEdicion) || esperandoCaso ? (
 						<Stack spacing={2}>
 							<Skeleton variant="rounded" height={48} />
 							<Skeleton variant="rounded" height={200} />
 						</Stack>
 					) : (
 						<PrevisionalRetroactivoWizard
-							key={calculadoraEnEdicion?._id || "nuevo"}
+							key={`${calculadoraEnEdicion?._id || casoReabierto?.id || "nuevo"}-${versionCaso}`}
 							precarga={calculadoraEnEdicion ? null : precarga}
+							casoGuardado={calculadoraEnEdicion ? null : casoReabierto}
+							onCaso={alCambiarCaso}
 							folder={currentFolder}
 							onFolderChange={handleFolderChange}
 							calculadoraEnEdicion={calculadoraEnEdicion}
@@ -234,6 +271,7 @@ export default function PrevisionalTabs() {
 				</TabPanel>
 
 				<TabPanel value={value} index={1}>
+					<CasosGuardadosLista vista="retroactivo" ruta="/apps/calc/previsional" />
 					<SavedPrevisional />
 				</TabPanel>
 			</Box>

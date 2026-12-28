@@ -245,6 +245,8 @@ export interface OrigenCadena {
 	 * retroactivo que sale de este haber como el mismo caso del cupo del Pack Previsional.
 	 */
 	caso?: CasoOrigen | null;
+	/** Caso guardado al que pertenece el haber: el retroactivo que sale de él es de ese mismo caso (no usa otro). */
+	casoId?: string | null;
 	/**
 	 * Pensión directa: la parte que se llevó al retroactivo (ANSES liquida un beneficio por derechohabiente: un retroactivo
 	 * por parte). Sin esto, el haber al porcentaje de la pensión (70 %).

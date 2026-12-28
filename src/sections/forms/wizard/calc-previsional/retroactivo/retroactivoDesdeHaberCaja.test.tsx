@@ -118,6 +118,13 @@ describe("retroactivo encadenado con el haber de caja", { timeout: 60000 }, () =
 		expect(screen.getByText(/El haber pagado por ANSES viene del haber de caja calculado \(02\/2019\)/)).toBeInTheDocument();
 	});
 
+	it("si el haber de caja es un caso guardado, se avisa que el retroactivo se guarda con él", () => {
+		const p = precarga(null);
+		render(<PrevisionalRetroactivoWizard precarga={{ ...p, origen: { ...p.origen, casoId: "aaaaaaaaaaaaaaaaaaaaaaaa" } }} />);
+		expect(screen.getByText(/es parte del mismo caso que ese haber de caja: se guarda solo con él/)).toBeInTheDocument();
+		expect(screen.queryByText(/no queda vinculado/)).not.toBeInTheDocument();
+	});
+
 	it("los percibidos del período son los mensuales del haber de caja y así llegan al motor", () => {
 		const input = armarInputRetroactivo(valoresRetro());
 		expect(input.percibido).toMatchObject({

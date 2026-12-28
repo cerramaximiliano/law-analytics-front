@@ -58,6 +58,8 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 	const [verDetalle, setVerDetalle] = useState(false);
 	const [guardando, setGuardando] = useState<"nuevo" | "cambios" | null>(null);
 	const [guardado, setGuardado] = useState(false);
+	// El cálculo ya está guardado como caso: «Guardar» solo suma una copia a los cálculos guardados
+	const esCaso = !!values?.casoId;
 	// id del cálculo recién guardado: el PDF lo manda para que el código de validación quede vinculado al guardado
 	const [guardadoId, setGuardadoId] = useState<string | null>(null);
 	const [limite, setLimite] = useState<{ message: string; limitInfo?: any } | null>(null);
@@ -312,7 +314,7 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 				</Button>
 				<Button
 					size="small"
-					variant="outlined"
+					variant={esCaso ? "contained" : "outlined"}
 					sx={{ textTransform: "none" }}
 					onClick={() =>
 						navigate("/apps/calc/liquidacion", {
@@ -366,13 +368,14 @@ const ResultadoCalculo = ({ resultado: r, input, values, onModificar, onNuevoCal
 				) : (
 					<Button
 						size="small"
-						variant="contained"
+						variant={esCaso ? "outlined" : "contained"}
+						color={esCaso ? "secondary" : "primary"}
 						disabled={!!guardando || guardado}
 						startIcon={<Save2 size={16} />}
 						onClick={guardar}
 						sx={{ textTransform: "none" }}
 					>
-						{guardado ? "Guardado" : "Guardar"}
+						{guardado ? (esCaso ? "Copia guardada" : "Guardado") : esCaso ? "Guardar copia" : "Guardar"}
 					</Button>
 				)}
 			</Stack>
