@@ -1,3 +1,4 @@
+import { nombreParaLista } from "utils/contactImport";
 import {
 	Stack,
 	Skeleton,
@@ -296,7 +297,9 @@ const Members: React.FC<MembersProps> = ({ title, membersData, isLoader, folderI
 															minHeight: "2.4em", // Para mantener consistente el espacio incluso con texto corto
 														}}
 														variant="subtitle1"
-													>{`${member.name || ""} ${member.lastName || ""}`}</Typography>
+													>
+														{nombreParaLista(member)}
+													</Typography>
 												}
 												secondary={
 													<Typography

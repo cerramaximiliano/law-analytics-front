@@ -1,3 +1,4 @@
+import { nombreParaLista } from "utils/contactImport";
 import {
 	Stack,
 	Skeleton,
@@ -783,7 +784,7 @@ const MembersImproved: React.FC<MembersProps> = ({ title, membersData, isLoader,
 																	/>
 																)}
 																<Typography variant="subtitle1" fontWeight={600} noWrap sx={{ flex: 1 }}>
-																	{`${parte.name || ""} ${parte.lastName || ""}`}
+																	{nombreParaLista(parte)}
 																</Typography>
 																{letradosDeParte.length > 0 && (
 																	<Chip
@@ -861,7 +862,7 @@ const MembersImproved: React.FC<MembersProps> = ({ title, membersData, isLoader,
 																							<TableCell>
 																								<Stack direction="row" spacing={1} alignItems="center">
 																									<Typography variant="body2" fontWeight={500}>
-																										{`${contact.name || ""} ${contact.lastName || ""}`}
+																										{nombreParaLista(contact)}
 																									</Typography>
 																									{isSelf && (
 																										<Typography variant="caption" color="textSecondary" fontStyle="italic">
@@ -951,7 +952,7 @@ const MembersImproved: React.FC<MembersProps> = ({ title, membersData, isLoader,
 																		</TableCell>
 																		<TableCell>
 																			<Typography variant="body2" fontWeight={500}>
-																				{`${letrado.name || ""} ${letrado.lastName || ""}`}
+																				{nombreParaLista(letrado)}
 																			</Typography>
 																		</TableCell>
 																		<TableCell>
@@ -1026,7 +1027,7 @@ const MembersImproved: React.FC<MembersProps> = ({ title, membersData, isLoader,
 																		</Avatar>
 																		<Box flex={1} minWidth={0}>
 																			<Typography variant="subtitle1" fontWeight={600} noWrap>
-																				{`${member.name || ""} ${member.lastName || ""}`}
+																				{nombreParaLista(member)}
 																			</Typography>
 																			<Chip
 																				label={formatRoles(member.role)}
@@ -1092,7 +1093,7 @@ const MembersImproved: React.FC<MembersProps> = ({ title, membersData, isLoader,
 															</Avatar>
 															<Box flex={1} minWidth={0}>
 																<Typography variant="subtitle1" fontWeight={600} noWrap>
-																	{`${member.name || ""} ${member.lastName || ""}`}
+																	{nombreParaLista(member)}
 																</Typography>
 																<Stack direction="row" spacing={1} alignItems="center">
 																	<Chip
