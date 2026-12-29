@@ -156,6 +156,8 @@ export interface Contact {
 	lastName?: string;
 	email: string;
 	phone: string;
+	phoneCodArea?: string;
+	phoneCelular?: string;
 	address?: string;
 }
 

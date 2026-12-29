@@ -1,9 +1,11 @@
 import React from "react";
 import { DialogTitle, DialogContent, DialogActions, Button, Typography, Box, Stack, useTheme, alpha, Grid } from "@mui/material";
 import ResponsiveDialog from "components/@extended/ResponsiveDialog";
-import { Call, Sms, Location, Building, Briefcase, User, DocumentText, Profile } from "iconsax-react";
+import { Call, Mobile, Sms, Location, Building, Briefcase, User, DocumentText, Profile } from "iconsax-react";
 import { Contact } from "types/contact";
 import { BRAND_BLUE, LIVE_GREEN } from "themes/dashboardTokens";
+import { formatContactMobile, formatContactPhone } from "utils/contactPhone";
+import { nombreParaLista } from "utils/contactImport";
 
 interface ContactProfileModalProps {
 	open: boolean;
@@ -18,7 +20,11 @@ const ContactProfileModal: React.FC<ContactProfileModalProps> = ({ open, onClose
 	if (!contact) return null;
 
 	const role = Array.isArray(contact?.role) ? contact.role[0] : contact?.role || "";
-	const fullName = `${contact.name || ""} ${contact.lastName || ""}`.trim();
+	// Mismo orden que el listado de contactos: «Apellido, Nombre».
+	const fullName = nombreParaLista(contact);
+	// Fijo y celular por separado, igual que en la ficha del contacto (el celular se guarda en dos campos aparte).
+	const phoneFixed = formatContactPhone(contact.phone);
+	const phoneMobile = formatContactMobile(contact.phoneCodArea, contact.phoneCelular);
 	const initials = `${(contact.name || "").charAt(0)}${(contact.lastName || "").charAt(0)}`.toUpperCase();
 	const isActive = contact.status === "active";
 	const activeAccent = isActive ? LIVE_GREEN : theme.palette.text.disabled;
@@ -244,7 +250,8 @@ const ContactProfileModal: React.FC<ContactProfileModalProps> = ({ open, onClose
 							<Stack spacing={1.5}>
 								<InfoItem icon={<User size={14} variant="Bulk" />} label="Documento" value={contact.document} />
 								<InfoItem icon={<User size={14} variant="Bulk" />} label="CUIT" value={contact.cuit} />
-								<InfoItem icon={<Call size={14} variant="Bulk" />} label="Teléfono" value={contact.phone} />
+								<InfoItem icon={<Call size={14} variant="Bulk" />} label="Teléfono" value={phoneFixed} />
+								<InfoItem icon={<Mobile size={14} variant="Bulk" />} label="Celular" value={phoneMobile} />
 								<InfoItem icon={<Sms size={14} variant="Bulk" />} label="Email" value={contact.email} />
 							</Stack>
 						</Grid>

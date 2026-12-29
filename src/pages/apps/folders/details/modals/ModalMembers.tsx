@@ -1,3 +1,5 @@
+import { nombreParaLista } from "utils/contactImport";
+import { formatContactMobile, formatContactPhone } from "utils/contactPhone";
 import React from "react";
 import { useState, useEffect } from "react";
 
@@ -289,7 +291,7 @@ const ModalMembers = ({ open, setOpen, handlerAddress, folderId, membersData }: 
 								>
 									<Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
 										{selectedAddresses.map((address) => (
-											<Tooltip key={address._id} title={`${address.name} ${address.lastName || ""}`}>
+											<Tooltip key={address._id} title={nombreParaLista(address)}>
 												<Box
 													sx={{
 														p: 1,
@@ -302,7 +304,7 @@ const ModalMembers = ({ open, setOpen, handlerAddress, folderId, membersData }: 
 														gap: 1,
 													}}
 												>
-													<Typography variant="body2">{`${address.name} ${address.lastName || ""}`}</Typography>
+													<Typography variant="body2">{nombreParaLista(address)}</Typography>
 												</Box>
 											</Tooltip>
 										))}
@@ -372,7 +374,7 @@ const ModalMembers = ({ open, setOpen, handlerAddress, folderId, membersData }: 
 										>
 											<Stack spacing={1.5}>
 												<Stack direction="row" alignItems="center" spacing={1}>
-													<Tooltip title={`${contact.name} ${contact.lastName || ""}`}>
+													<Tooltip title={nombreParaLista(contact)}>
 														<Typography
 															variant="subtitle1"
 															sx={{
@@ -383,7 +385,7 @@ const ModalMembers = ({ open, setOpen, handlerAddress, folderId, membersData }: 
 																fontWeight: isSelected ? 600 : 500,
 															}}
 														>
-															{`${contact.name} ${contact.lastName || ""}`}
+															{nombreParaLista(contact)}
 														</Typography>
 													</Tooltip>
 													{isSelected && (
@@ -398,7 +400,11 @@ const ModalMembers = ({ open, setOpen, handlerAddress, folderId, membersData }: 
 												</Stack>
 												<Stack direction="row" spacing={2} sx={{ color: "text.secondary" }}>
 													{contact.address && <Typography variant="body2">{contact.address}</Typography>}
-													<Typography variant="body2">{contact.phone}</Typography>
+													<Typography variant="body2">
+														{[formatContactPhone(contact.phone), formatContactMobile(contact.phoneCodArea, contact.phoneCelular)]
+															.filter(Boolean)
+															.join(" · ")}
+													</Typography>
 													<Typography variant="body2">{contact.email}</Typography>
 												</Stack>
 											</Stack>
