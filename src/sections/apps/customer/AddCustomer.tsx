@@ -32,6 +32,7 @@ import {
 	contactRoleOrDefault,
 } from "utils/contactDefaults";
 import { cleanContactPhone } from "utils/contactPhone";
+import { correosInvalidos, normalizarCorreos, separarCorreos } from "utils/contactEmail";
 import { dispatch, useSelector } from "store";
 import { addContact, updateContact } from "store/reducers/contacts";
 import { enqueueSnackbar } from "notistack";
@@ -178,7 +179,15 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 			state: Yup.string(),
 			city: Yup.string(),
 			zipCode: Yup.string(),
-			email: Yup.string().email("Correo electrónico inválido"),
+			// Admite varios correos separados por barra, coma o espacio; se revisa cada uno.
+			email: Yup.string().test("emails", "Correo electrónico inválido", function (value) {
+				const malos = correosInvalidos(value);
+				if (!malos.length) return true;
+				const varios = separarCorreos(value).length > 1;
+				return this.createError({
+					message: varios ? `Revisá este correo: ${malos[0]}` : "Correo electrónico inválido",
+				});
+			}),
 			phoneCodArea: Yup.string()
 				.matches(/^\d{2,4}$/, "Solo dígitos, sin 0 inicial (ej: 11, 351)")
 				.optional(),
@@ -330,7 +339,7 @@ const AddCustomer = ({ open, customer, onCancel, onAddMember, mode, folderId }: 
 				city: values.city?.trim() || "",
 				...(values.address?.trim() && { address: values.address.trim() }),
 				...(values.zipCode?.trim() && { zipCode: values.zipCode.trim() }),
-				...(values.email?.trim() && { email: values.email.trim() }),
+				...(values.email?.trim() && { email: normalizarCorreos(values.email) }),
 				...(values.nationality?.trim() && { nationality: values.nationality.trim() }),
 				// Se mandan si tienen valor o si lo tenían: al editar tienen que poder vaciarse.
 				...((values.birthDate?.trim() || customer?.birthDate) && {

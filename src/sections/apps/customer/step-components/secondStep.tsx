@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Grid, Stack, InputLabel } from "@mui/material";
+import { Grid, Stack, InputLabel, FormHelperText } from "@mui/material";
 import { useFormikContext } from "formik";
 import data from "data/folder.json";
 import InputField from "components/UI/InputField";
@@ -68,6 +68,7 @@ const SecondStep = () => {
 						<Stack spacing={1}>
 							<InputLabel htmlFor="email">Email</InputLabel>
 							<InputField fullWidth sx={customInputStyles} id="email" name="email" placeholder="Ingrese un Email" />
+							<FormHelperText sx={{ mx: 0 }}>Si tiene más de uno, separalos con una barra: uno@correo.com / otro@correo.com</FormHelperText>
 						</Stack>
 					</Grid>
 					<Grid item xs={12}>
