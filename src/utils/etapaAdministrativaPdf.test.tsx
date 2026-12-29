@@ -8,7 +8,7 @@ import type { FilaExportable } from "./etapaAdministrativa";
 const fila = (i: number): FilaExportable => ({
 	carpeta: `Apellido ${i}, Nombre Largo De Prueba c/ ANSES s/ Reajustes varios`,
 	organismo: "ANSES",
-	origen: i % 3 ? "Mi ANSES" : "Carga manual",
+	origen: i % 3 ? "Seguimiento automático" : "Carga manual",
 	seguimiento: i % 5 ? "Al día" : "Clave rechazada: hay que actualizarla",
 	ultimaLectura: "24/12/2026",
 	resultado: "En curso",

@@ -37,6 +37,7 @@ import dayjs from "utils/dayjs-config";
 import { readListPrefs, writeListPrefs } from "utils/listPrefs";
 import { exportarExcel } from "utils/exportarExcel";
 import { getEtapaAdministrativa } from "api/anses";
+import { enlaceEtapaPrevia } from "pages/apps/folders/details/tabParams";
 import type { EtapaAdministrativa, EtapaFila } from "api/anses";
 import {
 	FILTROS_INICIALES,
@@ -299,7 +300,7 @@ const EtapaAdministrativaPage = () => {
 						sx={{ minWidth: 190 }}
 					>
 						<MenuItem value="todos">Todos</MenuItem>
-						<MenuItem value="automatico">Mi ANSES (automático)</MenuItem>
+						<MenuItem value="automatico">Automático</MenuItem>
 						<MenuItem value="manual">Carga manual</MenuItem>
 						<MenuItem value="revisar">Para revisar</MenuItem>
 					</TextField>
@@ -396,7 +397,7 @@ const EtapaAdministrativaPage = () => {
 												<TableCell sx={{ maxWidth: 320 }}>
 													<Link
 														component={RouterLink}
-														to={`/apps/folders/details/${f.folderId}`}
+														to={enlaceEtapaPrevia(f.folderId)}
 														underline="hover"
 														color="text.primary"
 														sx={{ fontWeight: 500, display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}

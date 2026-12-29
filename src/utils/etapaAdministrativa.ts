@@ -35,8 +35,8 @@ export function fechaCorta(v?: string | null): string {
 /** Cómo llega la información de la carpeta. */
 export function origenTexto(f: EtapaFila): string {
 	if (f.origen === "manual") return "Carga manual";
-	if (f.origen === "ambos") return "Mi ANSES y carga manual";
-	return "Mi ANSES";
+	if (f.origen === "ambos") return "Automático y carga manual";
+	return "Seguimiento automático";
 }
 
 /** Estado del seguimiento automático en una línea. */
@@ -132,7 +132,7 @@ export function describirFiltros(f: FiltrosEtapa): string {
 	if (f.q.trim()) partes.push(`nombre «${f.q.trim()}»`);
 	if (f.resultado !== "todos")
 		partes.push(`con expedientes ${RESULTADO[f.resultado].toLowerCase()}${f.resultado === "en_curso" ? "" : "s"}`);
-	if (f.seguimiento === "automatico") partes.push("con seguimiento de Mi ANSES");
+	if (f.seguimiento === "automatico") partes.push("con seguimiento automático");
 	if (f.seguimiento === "manual") partes.push("con carga manual");
 	if (f.seguimiento === "revisar") partes.push("para revisar");
 	if (f.archivadas) partes.push("incluye archivadas");

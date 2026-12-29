@@ -25,3 +25,13 @@ export const tabIndexFromParam = (param: string | null, chatAllowed: boolean): n
 
 /** Sufijo de query para ir a otra carpeta conservando la pestaña (vacío en Información General). */
 export const tabQuery = (tabParam?: string | null): string => (tabParam ? `?tab=${encodeURIComponent(tabParam)}` : "");
+
+/**
+ * Sección de «Información General» que abre un enlace (?seccion=): hoy solo «etapa-previa», que usa la lista de
+ * Etapa administrativa para caer directo en los trámites de la carpeta. Devuelve el índice de la sección (0 = datos básicos).
+ */
+export const SECCION_ETAPA_PREVIA = "etapa-previa";
+export const seccionInicial = (search: string): number => (new URLSearchParams(search).get("seccion") === SECCION_ETAPA_PREVIA ? 1 : 0);
+
+/** Enlace a la carpeta abierta en «Etapa previa». */
+export const enlaceEtapaPrevia = (folderId: string): string => `/apps/folders/details/${folderId}?seccion=${SECCION_ETAPA_PREVIA}`;

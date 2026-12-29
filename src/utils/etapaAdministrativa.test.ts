@@ -34,7 +34,7 @@ describe("etapa administrativa: textos", () => {
 		expect(fechaCorta("no es fecha")).toBe("");
 	});
 	it("origen y seguimiento", () => {
-		expect(origenTexto(fila())).toBe("Mi ANSES");
+		expect(origenTexto(fila())).toBe("Seguimiento automático");
 		expect(origenTexto(fila({ origen: "manual" }))).toBe("Carga manual");
 		expect(seguimientoTexto(fila({ seguimiento: null }))).toBe("Sin seguimiento automático");
 		expect(seguimientoTexto(fila({ seguimiento: { estado: "atencion", motivo: "clave_rechazada", ultimaLectura: null } }))).toMatch(
@@ -111,9 +111,19 @@ describe("etapa administrativa: filtros", () => {
 		expect(aExportable(filas[2]).carpeta).toBe("Archivo viejo (archivada)");
 		expect(aExportable(filas[0])).toMatchObject({
 			organismo: "ANSES",
-			origen: "Mi ANSES",
+			origen: "Seguimiento automático",
 			resultado: "En curso",
 			expedientes: "1 en curso · 1 favorable",
 		});
+	});
+});
+
+describe("etapa administrativa: enlace a la carpeta", () => {
+	it("abre la carpeta en «Etapa previa»", async () => {
+		const { enlaceEtapaPrevia, seccionInicial } = await import("pages/apps/folders/details/tabParams");
+		expect(enlaceEtapaPrevia("abc")).toBe("/apps/folders/details/abc?seccion=etapa-previa");
+		expect(seccionInicial("?seccion=etapa-previa&tab=actividad")).toBe(1);
+		expect(seccionInicial("?tab=actividad")).toBe(0);
+		expect(seccionInicial("")).toBe(0);
 	});
 });
