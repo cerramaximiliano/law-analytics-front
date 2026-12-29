@@ -126,4 +126,13 @@ describe("etapa administrativa: enlace a la carpeta", () => {
 		expect(seccionInicial("?tab=actividad")).toBe(0);
 		expect(seccionInicial("")).toBe(0);
 	});
+	it("puede dejar abierto el formulario a cargar", async () => {
+		const { agregarInicial, enlaceEtapaPrevia } = await import("pages/apps/folders/details/tabParams");
+		expect(enlaceEtapaPrevia("abc", "manual")).toBe("/apps/folders/details/abc?seccion=etapa-previa&agregar=manual");
+		expect(agregarInicial("?seccion=etapa-previa&agregar=manual")).toEqual({ mediacion: false, anses: false, manual: true });
+		expect(agregarInicial("?seccion=etapa-previa&agregar=anses")).toEqual({ mediacion: false, anses: true, manual: false });
+		// Sin la sección, o con un valor desconocido, no abre nada.
+		expect(agregarInicial("?agregar=manual")).toEqual({ mediacion: false, anses: false, manual: false });
+		expect(agregarInicial("?seccion=etapa-previa&agregar=otro")).toEqual({ mediacion: false, anses: false, manual: false });
+	});
 });

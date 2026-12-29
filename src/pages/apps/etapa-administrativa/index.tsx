@@ -6,6 +6,7 @@ import {
 	Button,
 	Chip,
 	CircularProgress,
+	Dialog,
 	FormControlLabel,
 	IconButton,
 	InputAdornment,
@@ -23,10 +24,11 @@ import {
 	TextField,
 	Tooltip,
 	Typography,
+	useMediaQuery,
 	useTheme,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { Bank, CloseCircle, DocumentDownload, Refresh, SearchNormal1, SearchStatus1 } from "iconsax-react";
+import { Add, Bank, CloseCircle, DocumentDownload, Refresh, SearchNormal1, SearchStatus1 } from "iconsax-react";
 import { enqueueSnackbar } from "notistack";
 
 import MainCard from "components/MainCard";
@@ -36,9 +38,12 @@ import { BRAND_BLUE } from "themes/dashboardTokens";
 import dayjs from "utils/dayjs-config";
 import { readListPrefs, writeListPrefs } from "utils/listPrefs";
 import { exportarExcel } from "utils/exportarExcel";
-import { getEtapaAdministrativa } from "api/anses";
+import { getEtapaAdministrativa, getPrevisionalPack } from "api/anses";
 import { enlaceEtapaPrevia } from "pages/apps/folders/details/tabParams";
-import type { EtapaAdministrativa, EtapaFila } from "api/anses";
+import type { AnsesPack, EtapaAdministrativa, EtapaFila } from "api/anses";
+import AddFolder from "sections/apps/folders/AddFolder";
+import AgregarTramiteDialog from "sections/apps/etapa-administrativa/AgregarTramiteDialog";
+import EtapaVacia from "sections/apps/etapa-administrativa/EtapaVacia";
 import {
 	FILTROS_INICIALES,
 	ORGANISMO,
@@ -115,6 +120,21 @@ const EtapaAdministrativaPage = () => {
 		() => Number(readListPrefs<{ pageSize: number }>(PREFS_KEY).pageSize) || PAGE_SIZE_DEFAULT,
 	);
 	const [exportando, setExportando] = useState<"pdf" | "excel" | null>(null);
+	// Alta desde la lista: el diálogo elige tipo y carpeta; una carpeta nueva se crea con el alta de siempre, acá mismo.
+	const [pack, setPack] = useState<AnsesPack | null>(null);
+	const [agregar, setAgregar] = useState<"manual" | "anses" | null>(null);
+	const [carpetaNueva, setCarpetaNueva] = useState(false);
+	const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
+
+	useEffect(() => {
+		let vigente = true;
+		getPrevisionalPack()
+			.then((p) => vigente && setPack(p))
+			.catch(() => vigente && setPack(null));
+		return () => {
+			vigente = false;
+		};
+	}, [activeTeam?._id]);
 
 	useEffect(() => {
 		let vigente = true;
@@ -136,6 +156,14 @@ const EtapaAdministrativaPage = () => {
 
 	const filas = useMemo(() => filtrar(data?.filas || [], filtros), [data, filtros]);
 	const hayArchivadas = useMemo(() => (data?.filas || []).some((f) => f.archivada), [data]);
+	const conSeguimiento = useMemo(
+		() => new Set((data?.filas || []).filter((f) => f.seguimiento && f.seguimiento.estado !== "desvinculado").map((f) => f.folderId)),
+		[data],
+	);
+	const cerrarCarpetaNueva = () => {
+		setCarpetaNueva(false);
+		setReloadKey((k) => k + 1);
+	};
 	const paginas = Math.max(Math.ceil(filas.length / pageSize), 1);
 	const pagina = Math.min(page, paginas - 1);
 	const visibles = filas.slice(pagina * pageSize, pagina * pageSize + pageSize);
@@ -216,6 +244,19 @@ const EtapaAdministrativaPage = () => {
 					<Typography component="h1" sx={{ fontSize: "1.05rem", fontWeight: 600, letterSpacing: "-0.015em", flex: 1, minWidth: 0 }}>
 						Etapa administrativa
 					</Typography>
+					{data && !error && (
+						<Button
+							size="small"
+							variant="contained"
+							disableElevation
+							startIcon={<Add size={16} />}
+							onClick={() => setAgregar("manual")}
+							data-testid="etapa-agregar"
+							sx={{ flexShrink: 0 }}
+						>
+							Agregar trámite
+						</Button>
+					)}
 					<Tooltip title="Actualizar">
 						<IconButton size="small" onClick={() => setReloadKey((k) => k + 1)} aria-label="Actualizar">
 							<Refresh size={18} />
@@ -355,20 +396,18 @@ const EtapaAdministrativaPage = () => {
 					<Skeleton variant="rounded" height={48} sx={{ mb: 1 }} />
 					<Skeleton variant="rounded" height={48} />
 				</Box>
+			) : !error && total === 0 ? (
+				<EtapaVacia pack={pack} onAgregar={setAgregar} />
 			) : !error && filas.length === 0 ? (
-				<Stack spacing={1.5} alignItems="center" sx={{ py: 5, px: 2, textAlign: "center" }} data-testid="etapa-vacia">
-					<Box sx={{ color: total ? "text.disabled" : BRAND_BLUE }}>
-						{total ? <SearchStatus1 size={40} variant="Bulk" /> : <Bank size={40} variant="Bulk" />}
+				<Stack spacing={1.5} alignItems="center" sx={{ py: 5, px: 2, textAlign: "center" }} data-testid="etapa-sin-resultados">
+					<Box sx={{ color: "text.disabled" }}>
+						<SearchStatus1 size={40} variant="Bulk" />
 					</Box>
-					<Typography sx={{ fontWeight: 600 }}>
-						{total ? "Ninguna carpeta coincide con el filtro" : "Todavía no hay trámites administrativos"}
-					</Typography>
+					<Typography sx={{ fontWeight: 600 }}>Ninguna carpeta coincide con el filtro</Typography>
 					<Typography variant="body2" color="text.secondary" sx={{ maxWidth: 460 }}>
-						{total
-							? "Probá con otro nombre o quitá los filtros."
-							: "Cuando vincules Mi ANSES o cargues un expediente o un beneficio en la solapa «Etapa previa» de una carpeta, la vas a ver acá."}
+						Probá con otro nombre o quitá los filtros.
 					</Typography>
-					{total > 0 && (hayFiltros(filtros) || filtros.archivadas) && (
+					{(hayFiltros(filtros) || filtros.archivadas) && (
 						<Button size="small" onClick={() => cambiar(FILTROS_INICIALES)}>
 							Quitar filtros
 						</Button>
@@ -471,6 +510,43 @@ const EtapaAdministrativaPage = () => {
 						)}
 					</>
 				)
+			)}
+			<AgregarTramiteDialog
+				open={agregar !== null}
+				onClose={() => setAgregar(null)}
+				tipoInicial={agregar || "manual"}
+				conPack={!!pack?.activo}
+				conSeguimiento={conSeguimiento}
+				onCarpetaNueva={() => setCarpetaNueva(true)}
+			/>
+			{carpetaNueva && (
+				<Dialog
+					maxWidth="sm"
+					fullWidth
+					fullScreen={isPhone}
+					open
+					onClose={cerrarCarpetaNueva}
+					sx={{
+						"& .MuiDialog-paper": {
+							p: 0,
+							height: { xs: "100dvh", sm: "85vh", md: "80vh" },
+							maxHeight: { xs: "100dvh", sm: "85vh", md: "80vh" },
+							display: "flex",
+							flexDirection: "column",
+							overflow: "hidden",
+						},
+					}}
+				>
+					{/* Alta manual directo en los datos básicos; su último paso es «Etapa previa» (carga manual y Mi ANSES). */}
+					<AddFolder
+						open
+						mode="add"
+						onCancel={cerrarCarpetaNueva}
+						onAddFolder={cerrarCarpetaNueva}
+						initialStep={1}
+						initialFormValues={{ entryMethod: "manual" }}
+					/>
+				</Dialog>
 			)}
 		</MainCard>
 	);

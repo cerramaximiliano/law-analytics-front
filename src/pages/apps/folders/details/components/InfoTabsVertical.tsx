@@ -1,5 +1,5 @@
 import React, { useState, ReactNode, ReactElement, SyntheticEvent, cloneElement, isValidElement } from "react";
-import { seccionInicial } from "../tabParams";
+import { agregarInicial, seccionInicial } from "../tabParams";
 import { Box, Button, Tabs, Tab, Stack, Typography, useTheme, alpha, Skeleton, useMediaQuery, Drawer, IconButton } from "@mui/material";
 import { Add, Folder2, DocumentText, Judge, TickCircle, Menu } from "iconsax-react";
 import MainCard from "components/MainCard";
@@ -128,7 +128,10 @@ const InfoTabsVertical = ({
 	// «Etapa previa»: se muestra solo lo que la carpeta tiene (mediación, Mi ANSES); el resto se suma con un botón.
 	// Hoy los trámites administrativos son solo Mi ANSES; otro organismo es un botón más acá.
 	// Cerrar un formulario recién agregado sin guardar, o irse a otra sección, vuelve al estado inicial (las dos tarjetas).
-	const [agregado, setAgregado] = useState<{ mediacion: boolean; anses: boolean; manual: boolean }>(SIN_AGREGAR);
+	const [agregado, setAgregado] = useState<{ mediacion: boolean; anses: boolean; manual: boolean }>(() =>
+		// «Agregar trámite» de la lista de Etapa administrativa llega con ?agregar=manual|anses: ese formulario ya abierto.
+		typeof window === "undefined" ? SIN_AGREGAR : agregarInicial(window.location.search),
+	);
 	const conMediacion = hasMediationData();
 	const conAnses = !!ansesStatus;
 	const verMediacion = conMediacion || agregado.mediacion;
