@@ -1,0 +1,479 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Link as RouterLink } from "react-router-dom";
+import {
+	Alert,
+	Box,
+	Button,
+	Chip,
+	CircularProgress,
+	FormControlLabel,
+	IconButton,
+	InputAdornment,
+	Link,
+	MenuItem,
+	Skeleton,
+	Stack,
+	Switch,
+	Table,
+	TableBody,
+	TableCell,
+	TableContainer,
+	TableHead,
+	TableRow,
+	TextField,
+	Tooltip,
+	Typography,
+	useTheme,
+} from "@mui/material";
+import { alpha } from "@mui/material/styles";
+import { Bank, CloseCircle, DocumentDownload, Refresh, SearchNormal1, SearchStatus1 } from "iconsax-react";
+import { enqueueSnackbar } from "notistack";
+
+import MainCard from "components/MainCard";
+import { TablePagination } from "components/third-party/ReactTable";
+import { useTeam } from "contexts/TeamContext";
+import { BRAND_BLUE } from "themes/dashboardTokens";
+import dayjs from "utils/dayjs-config";
+import { readListPrefs, writeListPrefs } from "utils/listPrefs";
+import { exportarExcel } from "utils/exportarExcel";
+import { getEtapaAdministrativa } from "api/anses";
+import { enlaceEtapaPrevia } from "pages/apps/folders/details/tabParams";
+import type { EtapaAdministrativa, EtapaFila } from "api/anses";
+import {
+	FILTROS_INICIALES,
+	ORGANISMO,
+	aExportable,
+	describirFiltros,
+	fechaCorta,
+	filtrar,
+	hayFiltros,
+	origenTexto,
+	seguimientoTexto,
+} from "utils/etapaAdministrativa";
+import type { FiltroResultado, FiltroSeguimiento, FiltrosEtapa } from "utils/etapaAdministrativa";
+
+// Etapa administrativa (29/12/2026, pedido de Estudio FS Abogados): todas las carpetas con trámites ante un organismo,
+// juntas. Hoy el organismo es ANSES (seguimiento de Mi ANSES del Pack Previsional y carga manual); la columna
+// «Organismo» queda para sumar otros. La lista la arma el hub con las carpetas que ve quien consulta (propias y del
+// equipo); acá se filtra, se pagina y se exporta en el navegador.
+
+const PAGE_SIZE_DEFAULT = 10;
+const PREFS_KEY = "la.etapaAdministrativa.list.v1";
+
+const colorSeguimiento = (f: EtapaFila, theme: any): string => {
+	const e = f.seguimiento?.estado;
+	if (e === "atencion") return theme.palette.warning.main;
+	if (e === "al_dia" || e === "leyendo") return theme.palette.success.main;
+	return theme.palette.text.disabled;
+};
+
+const ChipExpedientes = ({ f }: { f: EtapaFila }) => {
+	const e = f.expedientes;
+	if (!e.enCurso && !e.favorables && !e.desfavorables && !e.cerrados) {
+		return (
+			<Typography variant="caption" color="text.disabled">
+				Sin expedientes
+			</Typography>
+		);
+	}
+	return (
+		<Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
+			{e.enCurso > 0 && <Chip size="small" variant="outlined" color="info" label={`${e.enCurso} en curso`} />}
+			{e.favorables > 0 && (
+				<Chip
+					size="small"
+					variant="outlined"
+					color="success"
+					label={`${e.favorables} ${e.favorables === 1 ? "favorable" : "favorables"}`}
+				/>
+			)}
+			{e.desfavorables > 0 && (
+				<Chip
+					size="small"
+					variant="outlined"
+					color="error"
+					label={`${e.desfavorables} ${e.desfavorables === 1 ? "desfavorable" : "desfavorables"}`}
+				/>
+			)}
+			{e.cerrados > 0 && <Chip size="small" variant="outlined" label={`${e.cerrados} ${e.cerrados === 1 ? "cerrado" : "cerrados"}`} />}
+		</Stack>
+	);
+};
+
+const EtapaAdministrativaPage = () => {
+	const theme = useTheme();
+	const isDark = theme.palette.mode === "dark";
+	const { activeTeam, seesOnlyOwn } = useTeam();
+
+	const [data, setData] = useState<EtapaAdministrativa | null>(null);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState<string | null>(null);
+	const [reloadKey, setReloadKey] = useState(0);
+	const [filtros, setFiltros] = useState<FiltrosEtapa>(FILTROS_INICIALES);
+	const [page, setPage] = useState(0);
+	const [pageSize, setPageSize] = useState<number>(
+		() => Number(readListPrefs<{ pageSize: number }>(PREFS_KEY).pageSize) || PAGE_SIZE_DEFAULT,
+	);
+	const [exportando, setExportando] = useState<"pdf" | "excel" | null>(null);
+
+	useEffect(() => {
+		let vigente = true;
+		setLoading(true);
+		setError(null);
+		getEtapaAdministrativa()
+			.then((d) => vigente && setData(d))
+			.catch(() => vigente && setError("No pudimos cargar la etapa administrativa. Probá de nuevo en un momento."))
+			.finally(() => vigente && setLoading(false));
+		return () => {
+			vigente = false;
+		};
+	}, [reloadKey, activeTeam?._id]);
+
+	const cambiar = (patch: Partial<FiltrosEtapa>) => {
+		setFiltros((f) => ({ ...f, ...patch }));
+		setPage(0);
+	};
+
+	const filas = useMemo(() => filtrar(data?.filas || [], filtros), [data, filtros]);
+	const hayArchivadas = useMemo(() => (data?.filas || []).some((f) => f.archivada), [data]);
+	const paginas = Math.max(Math.ceil(filas.length / pageSize), 1);
+	const pagina = Math.min(page, paginas - 1);
+	const visibles = filas.slice(pagina * pageSize, pagina * pageSize + pageSize);
+	const paginationRows = useMemo(() => new Array(filas.length) as any[], [filas.length]);
+
+	const alcance = activeTeam
+		? seesOnlyOwn
+			? "Las carpetas a tu cargo."
+			: `Todas las carpetas del equipo «${activeTeam.name}».`
+		: "Tus carpetas.";
+
+	const nombreArchivo = `etapa-administrativa-${dayjs().format("YYYY-MM-DD")}`;
+
+	const exportarPdf = async () => {
+		setExportando("pdf");
+		try {
+			const { descargarPdfEtapa } = await import("utils/etapaAdministrativaPdf");
+			await descargarPdfEtapa(
+				filas.map(aExportable),
+				{ filtro: describirFiltros(filtros), equipo: activeTeam?.name || null, emitido: dayjs().format("DD/MM/YYYY HH:mm") },
+				nombreArchivo,
+			);
+		} catch {
+			enqueueSnackbar("No pudimos generar el PDF. Probá de nuevo.", { variant: "error" });
+		} finally {
+			setExportando(null);
+		}
+	};
+
+	const exportarXlsx = () => {
+		setExportando("excel");
+		try {
+			exportarExcel(
+				filas.map(aExportable),
+				[
+					{ titulo: "Carpeta", valor: (f) => f.carpeta },
+					{ titulo: "Organismo", valor: (f) => f.organismo },
+					{ titulo: "Origen", valor: (f) => f.origen },
+					{ titulo: "Seguimiento", valor: (f) => f.seguimiento },
+					{ titulo: "Última lectura", valor: (f) => f.ultimaLectura },
+					{ titulo: "Resultado", valor: (f) => f.resultado },
+					{ titulo: "Expedientes", valor: (f) => f.expedientes },
+					{ titulo: "Beneficios", valor: (f) => f.beneficios },
+					{ titulo: "Último movimiento", valor: (f) => f.ultimoMovimiento },
+				],
+				nombreArchivo,
+				"Etapa administrativa",
+			);
+		} finally {
+			setExportando(null);
+		}
+	};
+
+	const borderColor = alpha(BRAND_BLUE, isDark ? 0.18 : 0.1);
+	const total = data?.filas.length || 0;
+	const r = data?.resumen;
+
+	return (
+		<MainCard content={false} sx={{ borderRadius: 2, border: `1px solid ${borderColor}` }} data-testid="etapa-administrativa">
+			<Box sx={{ px: 2.5, py: 2, borderBottom: `1px solid ${borderColor}`, bgcolor: alpha(BRAND_BLUE, isDark ? 0.06 : 0.03) }}>
+				<Stack direction="row" spacing={1.25} alignItems="center">
+					<Box
+						sx={{
+							width: 36,
+							height: 36,
+							borderRadius: 1,
+							display: "flex",
+							alignItems: "center",
+							justifyContent: "center",
+							bgcolor: alpha(BRAND_BLUE, isDark ? 0.18 : 0.1),
+							border: `1px solid ${alpha(BRAND_BLUE, isDark ? 0.28 : 0.18)}`,
+							color: BRAND_BLUE,
+							flexShrink: 0,
+						}}
+					>
+						<Bank size={20} variant="Bulk" />
+					</Box>
+					<Typography component="h1" sx={{ fontSize: "1.05rem", fontWeight: 600, letterSpacing: "-0.015em", flex: 1, minWidth: 0 }}>
+						Etapa administrativa
+					</Typography>
+					<Tooltip title="Actualizar">
+						<IconButton size="small" onClick={() => setReloadKey((k) => k + 1)} aria-label="Actualizar">
+							<Refresh size={18} />
+						</IconButton>
+					</Tooltip>
+				</Stack>
+				<Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ sm: "center" }} sx={{ mt: 0.75 }}>
+					<Typography variant="caption" color="text.secondary" sx={{ flex: 1, minWidth: 0 }}>
+						Trámites ante organismos, por carpeta · {alcance}
+					</Typography>
+					{r && !loading && total > 0 && (
+						<Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap" data-testid="etapa-resumen">
+							<Chip
+								size="small"
+								variant="outlined"
+								sx={{ fontWeight: 600 }}
+								label={`${r.carpetas} ${r.carpetas === 1 ? "carpeta" : "carpetas"}`}
+							/>
+							{r.conSeguimiento > 0 && <Chip size="small" variant="outlined" label={`${r.conSeguimiento} con seguimiento`} />}
+							{r.paraRevisar > 0 && (
+								<Chip
+									size="small"
+									color="warning"
+									variant="outlined"
+									label={`${r.paraRevisar} para revisar`}
+									onClick={() => cambiar({ seguimiento: "revisar" })}
+								/>
+							)}
+						</Stack>
+					)}
+				</Stack>
+			</Box>
+
+			{total > 0 && (
+				<Stack
+					direction={{ xs: "column", md: "row" }}
+					spacing={1.5}
+					alignItems={{ md: "center" }}
+					sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${borderColor}` }}
+				>
+					<TextField
+						size="small"
+						fullWidth
+						placeholder="Buscar por nombre de la carpeta"
+						value={filtros.q}
+						onChange={(e) => cambiar({ q: e.target.value })}
+						inputProps={{ "aria-label": "Buscar por nombre de la carpeta", "data-testid": "etapa-buscar" }}
+						InputProps={{
+							startAdornment: (
+								<InputAdornment position="start">
+									<SearchNormal1 size={16} />
+								</InputAdornment>
+							),
+							endAdornment: filtros.q ? (
+								<InputAdornment position="end">
+									<IconButton size="small" aria-label="Limpiar búsqueda" onClick={() => cambiar({ q: "" })} sx={{ mr: -0.5 }}>
+										<CloseCircle size={16} />
+									</IconButton>
+								</InputAdornment>
+							) : null,
+						}}
+					/>
+					<TextField
+						select
+						size="small"
+						label="Expedientes"
+						value={filtros.resultado}
+						onChange={(e) => cambiar({ resultado: e.target.value as FiltroResultado })}
+						sx={{ minWidth: 170 }}
+					>
+						<MenuItem value="todos">Todos</MenuItem>
+						<MenuItem value="en_curso">En curso</MenuItem>
+						<MenuItem value="favorable">Favorables</MenuItem>
+						<MenuItem value="desfavorable">Desfavorables</MenuItem>
+					</TextField>
+					<TextField
+						select
+						size="small"
+						label="Seguimiento"
+						value={filtros.seguimiento}
+						onChange={(e) => cambiar({ seguimiento: e.target.value as FiltroSeguimiento })}
+						sx={{ minWidth: 190 }}
+					>
+						<MenuItem value="todos">Todos</MenuItem>
+						<MenuItem value="automatico">Automático</MenuItem>
+						<MenuItem value="manual">Carga manual</MenuItem>
+						<MenuItem value="revisar">Para revisar</MenuItem>
+					</TextField>
+					{hayArchivadas && (
+						<FormControlLabel
+							sx={{ ml: 0, flexShrink: 0 }}
+							control={<Switch size="small" checked={filtros.archivadas} onChange={(e) => cambiar({ archivadas: e.target.checked })} />}
+							label={<Typography variant="caption">Archivadas</Typography>}
+						/>
+					)}
+					<Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+						<Button
+							size="small"
+							variant="outlined"
+							startIcon={exportando === "pdf" ? <CircularProgress size={14} /> : <DocumentDownload size={16} />}
+							disabled={!filas.length || exportando !== null}
+							onClick={exportarPdf}
+							data-testid="etapa-pdf"
+						>
+							PDF
+						</Button>
+						<Button
+							size="small"
+							variant="outlined"
+							disabled={!filas.length || exportando !== null}
+							onClick={exportarXlsx}
+							data-testid="etapa-excel"
+						>
+							Excel
+						</Button>
+					</Stack>
+				</Stack>
+			)}
+
+			{error && (
+				<Alert
+					severity="error"
+					sx={{ m: 2.5 }}
+					action={
+						<Button color="inherit" size="small" onClick={() => setReloadKey((k) => k + 1)}>
+							Reintentar
+						</Button>
+					}
+				>
+					{error}
+				</Alert>
+			)}
+
+			{loading && !data ? (
+				<Box sx={{ p: 2.5 }}>
+					<Skeleton variant="rounded" height={48} sx={{ mb: 1 }} />
+					<Skeleton variant="rounded" height={48} sx={{ mb: 1 }} />
+					<Skeleton variant="rounded" height={48} />
+				</Box>
+			) : !error && filas.length === 0 ? (
+				<Stack spacing={1.5} alignItems="center" sx={{ py: 5, px: 2, textAlign: "center" }} data-testid="etapa-vacia">
+					<Box sx={{ color: total ? "text.disabled" : BRAND_BLUE }}>
+						{total ? <SearchStatus1 size={40} variant="Bulk" /> : <Bank size={40} variant="Bulk" />}
+					</Box>
+					<Typography sx={{ fontWeight: 600 }}>
+						{total ? "Ninguna carpeta coincide con el filtro" : "Todavía no hay trámites administrativos"}
+					</Typography>
+					<Typography variant="body2" color="text.secondary" sx={{ maxWidth: 460 }}>
+						{total
+							? "Probá con otro nombre o quitá los filtros."
+							: "Cuando vincules Mi ANSES o cargues un expediente o un beneficio en la solapa «Etapa previa» de una carpeta, la vas a ver acá."}
+					</Typography>
+					{total > 0 && (hayFiltros(filtros) || filtros.archivadas) && (
+						<Button size="small" onClick={() => cambiar(FILTROS_INICIALES)}>
+							Quitar filtros
+						</Button>
+					)}
+				</Stack>
+			) : (
+				!error && (
+					<>
+						<TableContainer sx={{ opacity: loading ? 0.6 : 1 }}>
+							<Table size="small" sx={{ minWidth: 860 }}>
+								<TableHead>
+									<TableRow>
+										<TableCell>Carpeta</TableCell>
+										<TableCell>Organismo</TableCell>
+										<TableCell>Seguimiento</TableCell>
+										<TableCell>Expedientes</TableCell>
+										<TableCell align="right">Beneficios</TableCell>
+										<TableCell>Último movimiento</TableCell>
+									</TableRow>
+								</TableHead>
+								<TableBody>
+									{visibles.map((f) => {
+										const lectura = fechaCorta(f.seguimiento?.ultimaLectura);
+										return (
+											<TableRow key={`${f.folderId}-${f.organismo}`} hover data-testid="etapa-fila">
+												<TableCell sx={{ maxWidth: 320 }}>
+													<Link
+														component={RouterLink}
+														to={enlaceEtapaPrevia(f.folderId)}
+														underline="hover"
+														color="text.primary"
+														sx={{ fontWeight: 500, display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+														title={f.carpeta || undefined}
+													>
+														{f.carpeta || "Carpeta sin nombre"}
+													</Link>
+													{f.archivada && (
+														<Typography variant="caption" color="text.secondary">
+															Archivada
+														</Typography>
+													)}
+												</TableCell>
+												<TableCell sx={{ whiteSpace: "nowrap" }}>
+													<Typography variant="body2">{ORGANISMO[f.organismo] || f.organismo}</Typography>
+													<Typography variant="caption" color="text.secondary">
+														{origenTexto(f)}
+													</Typography>
+												</TableCell>
+												<TableCell>
+													<Stack direction="row" spacing={1} alignItems="flex-start">
+														<Box
+															sx={{
+																width: 7,
+																height: 7,
+																borderRadius: "50%",
+																bgcolor: colorSeguimiento(f, theme),
+																mt: "6px",
+																flexShrink: 0,
+															}}
+														/>
+														<Box>
+															<Typography variant="body2">{seguimientoTexto(f)}</Typography>
+															{lectura && (
+																<Typography variant="caption" color="text.secondary">
+																	Última lectura: {lectura}
+																</Typography>
+															)}
+														</Box>
+													</Stack>
+												</TableCell>
+												<TableCell>
+													<ChipExpedientes f={f} />
+												</TableCell>
+												<TableCell align="right" sx={{ fontVariantNumeric: "tabular-nums" }}>
+													{f.beneficios || "-"}
+												</TableCell>
+												<TableCell sx={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+													{fechaCorta(f.ultimoMovimiento) || "-"}
+												</TableCell>
+											</TableRow>
+										);
+									})}
+								</TableBody>
+							</Table>
+						</TableContainer>
+						{filas.length > Math.min(pageSize, 5) && (
+							<Box sx={{ p: 2, py: 3 }}>
+								<TablePagination
+									gotoPage={(p) => setPage(Math.min(Math.max(p, 0), paginas - 1))}
+									rows={paginationRows}
+									setPageSize={(size) => {
+										setPageSize(size);
+										setPage(0);
+										writeListPrefs(PREFS_KEY, { pageSize: size });
+									}}
+									pageSize={pageSize}
+									pageIndex={pagina}
+								/>
+							</Box>
+						)}
+					</>
+				)
+			)}
+		</MainCard>
+	);
+};
+
+export default EtapaAdministrativaPage;

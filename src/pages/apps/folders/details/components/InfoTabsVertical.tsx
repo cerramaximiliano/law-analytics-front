@@ -1,4 +1,5 @@
 import React, { useState, ReactNode, ReactElement, SyntheticEvent, cloneElement, isValidElement } from "react";
+import { seccionInicial } from "../tabParams";
 import { Box, Button, Tabs, Tab, Stack, Typography, useTheme, alpha, Skeleton, useMediaQuery, Drawer, IconButton } from "@mui/material";
 import { Add, Folder2, DocumentText, Judge, TickCircle, Menu } from "iconsax-react";
 import MainCard from "components/MainCard";
@@ -62,7 +63,8 @@ const InfoTabsVertical = ({
 	soloLectura,
 	isLoader,
 }: InfoTabsVerticalProps) => {
-	const [value, setValue] = useState(0);
+	// Un enlace con ?seccion=etapa-previa (lista de Etapa administrativa) abre directo esa sección.
+	const [value, setValue] = useState(() => seccionInicial(typeof window === "undefined" ? "" : window.location.search));
 	const [mobileOpen, setMobileOpen] = useState(false);
 	const theme = useTheme();
 	const isDark = theme.palette.mode === "dark";
