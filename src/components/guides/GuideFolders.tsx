@@ -698,6 +698,11 @@ const EtapaPreviaContent = () => (
 				Buscás por el nombre de la carpeta y filtrás por resultado de los expedientes o por tipo de seguimiento. Lo que queda en pantalla se
 				descarga en PDF o en Excel.
 			</Punto>
+			<Punto titulo="Agregar un trámite desde la lista">
+				«Agregar trámite» te pide cómo lo vas a seguir (carga manual o seguimiento de Mi ANSES) y en qué carpeta. Si elegís una que ya
+				existe, se abre en Etapa previa con el formulario listo; si elegís una nueva, se abre el alta de carpeta, que termina en ese mismo
+				paso. Un trámite siempre queda en una carpeta.
+			</Punto>
 		</Bloque>
 	</Stack>
 );

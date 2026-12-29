@@ -33,5 +33,16 @@ export const tabQuery = (tabParam?: string | null): string => (tabParam ? `?tab=
 export const SECCION_ETAPA_PREVIA = "etapa-previa";
 export const seccionInicial = (search: string): number => (new URLSearchParams(search).get("seccion") === SECCION_ETAPA_PREVIA ? 1 : 0);
 
-/** Enlace a la carpeta abierta en «Etapa previa». */
-export const enlaceEtapaPrevia = (folderId: string): string => `/apps/folders/details/${folderId}?seccion=${SECCION_ETAPA_PREVIA}`;
+/** Qué se puede dejar abierto para cargar al llegar a «Etapa previa» (?agregar=): carga manual o seguimiento de Mi ANSES. */
+export type AgregarEtapaPrevia = "manual" | "anses";
+
+/** Enlace a la carpeta abierta en «Etapa previa»; con `agregar`, con ese formulario ya desplegado. */
+export const enlaceEtapaPrevia = (folderId: string, agregar?: AgregarEtapaPrevia): string =>
+	`/apps/folders/details/${folderId}?seccion=${SECCION_ETAPA_PREVIA}${agregar ? `&agregar=${agregar}` : ""}`;
+
+/** Formularios de «Etapa previa» que un enlace pide abrir (?seccion=etapa-previa&agregar=manual|anses). */
+export const agregarInicial = (search: string): { mediacion: boolean; anses: boolean; manual: boolean } => {
+	const p = new URLSearchParams(search);
+	const agregar = p.get("seccion") === SECCION_ETAPA_PREVIA ? p.get("agregar") : null;
+	return { mediacion: false, anses: agregar === "anses", manual: agregar === "manual" };
+};
