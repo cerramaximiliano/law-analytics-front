@@ -113,6 +113,8 @@ import {
 	valoresDesdeCalculadora,
 } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdeGuardado";
 import HaberCajaResultado, { HaberCajaEnEdicion } from "./HaberCajaResultado";
+import ImportarPrpa from "./ImportarPrpa";
+import type { CargaPrpa } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdePrpa";
 import useSubscription from "hooks/useSubscription";
 import { LimitErrorModal } from "sections/auth/LimitErrorModal";
 import { ADDON_PACK_PREVISIONAL, MENSAJE_PACK, esFaltaDePack } from "utils/previsionalPack";
@@ -652,6 +654,20 @@ function Formulario({
 
 	// ---- grilla de autónomos ----
 	const autonomos = values.autonomos;
+
+	// Constancia de ANSES leída: se vuelca lo leído y queda a la vista qué mirar contra el papel
+	const [avisoPrpa, setAvisoPrpa] = useState<string | null>(null);
+	const cargarPrpa = (carga: CargaPrpa) => {
+		Object.entries(carga.valores).forEach(([campo, valor]) => setFieldValue(campo, valor, false));
+		setPagina(0);
+		setAvisoPegado(null);
+		const partes = ["Se cargó lo leído de la constancia. Revisá la prestación y las opciones de cálculo antes de calcular."];
+		if (carga.filasARevisar.length)
+			partes.push(`Filas a mirar contra el papel: ${carga.filasARevisar.slice(0, 30).join(", ")}${carga.filasARevisar.length > 30 ? "…" : ""}.`);
+		if (carga.mesesSinLeer.length)
+			partes.push(`Meses del promedio sin leer: ${carga.mesesSinLeer.slice(0, 30).join(", ")}${carga.mesesSinLeer.length > 30 ? "…" : ""}.`);
+		setAvisoPrpa(partes.join(" "));
+	};
 	const cambiarAutonomo = useCallback(
 		(indice: number, campo: keyof FilaAutonomoForm, valor: string) => {
 			setFieldValue(`autonomos[${indice}].${campo}`, valor, false);
@@ -811,9 +827,15 @@ function Formulario({
 					<Stack spacing={3}>
 						{/* Prestación y fechas */}
 						<Box>
-							<Typography variant="h5" sx={{ mb: 2 }}>
-								Prestación y fechas
-							</Typography>
+							<Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" sx={{ mb: 2, gap: 1 }}>
+								<Typography variant="h5">Prestación y fechas</Typography>
+								{!bloqueado && <ImportarPrpa onCargar={cargarPrpa} hayDatos={cargadas > 0 || autonomos.length > 0 || !!values.fad} />}
+							</Stack>
+							{avisoPrpa && (
+								<Alert severity="info" onClose={() => setAvisoPrpa(null)} sx={{ mb: 2 }} data-testid="hc-aviso-prpa">
+									{avisoPrpa}
+								</Alert>
+							)}
 							<Grid container spacing={2}>
 								<Grid item xs={12} sm={6} md={4}>
 									<TextField
