@@ -41,6 +41,13 @@ const applications: NavItemType = {
 					url: "/apps/folders/list",
 				},
 				{
+					// Carpetas con trámites ante un organismo, juntas (29/12/2026, pedido de Estudio FS Abogados). Hoy ANSES.
+					id: "etapa-administrativa",
+					title: <FormattedMessage id="Etapa administrativa" />,
+					type: "item",
+					url: "/apps/etapa-administrativa",
+				},
+				{
 					// Cédulas de la bandeja del PJN de todos los expedientes, juntas (14/11/2026, pedido de Estudio FS Abogados)
 					id: "notificaciones",
 					title: <FormattedMessage id="Notificaciones" />,

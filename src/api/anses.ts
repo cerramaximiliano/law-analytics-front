@@ -414,3 +414,38 @@ export async function subirArchivoAnsesManual(folderId: string, tramiteId: strin
 export async function borrarArchivoAnsesManual(folderId: string, tramiteId: string, archivoId: string): Promise<void> {
 	await axios.delete(`${manualUrl(folderId)}/${tramiteId}/archivos/${archivoId}`);
 }
+
+// ---------- Etapa administrativa: todas las carpetas con trámites ante un organismo (hoy ANSES) ----------
+
+export type EtapaResultado = "en_curso" | "favorable" | "desfavorable" | "mixto" | "cerrado" | "sin_expedientes";
+
+export interface EtapaFila {
+	folderId: string;
+	carpeta: string | null;
+	archivada: boolean;
+	organismo: "anses";
+	/** automatico: seguimiento de Mi ANSES con clave · manual: trámites cargados a mano · ambos */
+	origen: "automatico" | "manual" | "ambos";
+	seguimiento: {
+		estado: "atencion" | "pausado" | "leyendo" | "pendiente" | "al_dia" | "desvinculado";
+		motivo: string | null;
+		ultimaLectura: string | null;
+	} | null;
+	expedientes: { enCurso: number; favorables: number; desfavorables: number; cerrados: number };
+	resultado: EtapaResultado;
+	beneficios: number;
+	/** «aaaa-mm-dd» del último cambio de estado de un expediente. */
+	ultimoMovimiento: string | null;
+	ultimaNovedad: string | null;
+}
+
+export interface EtapaAdministrativa {
+	filas: EtapaFila[];
+	resumen: { carpetas: number; conSeguimiento: number; paraRevisar: number; enCurso: number; favorables: number; desfavorables: number };
+}
+
+/** Carpetas propias y del equipo con trámites ante un organismo (hub: GET /api/previsional/etapa-administrativa). */
+export async function getEtapaAdministrativa(): Promise<EtapaAdministrativa> {
+	const r = await axios.get(`${API}/api/previsional/etapa-administrativa`, { withCredentials: true });
+	return r.data.data;
+}

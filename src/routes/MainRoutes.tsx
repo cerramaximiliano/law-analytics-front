@@ -46,6 +46,7 @@ const ConnectedAppsPage = Loadable(lazyRetry(() => import("pages/oauth/connected
 // render - folders
 const FoldersLayout = Loadable(lazyRetry(() => import("pages/apps/folders/folders")));
 const AppNotificaciones = Loadable(lazyRetry(() => import("pages/apps/notificaciones")));
+const AppEtapaAdministrativa = Loadable(lazyRetry(() => import("pages/apps/etapa-administrativa")));
 
 // render - calculator
 const LaborLayout = Loadable(lazyRetry(() => import("pages/calculator/labor/index")));
@@ -187,6 +188,11 @@ const MainRoutes = {
 							// Vista global de las cédulas de la bandeja del PJN (14/11/2026)
 							path: "notificaciones",
 							element: <AppNotificaciones />,
+						},
+						{
+							// Carpetas con trámites ante un organismo (hoy ANSES), propias y del equipo (29/12/2026)
+							path: "etapa-administrativa",
+							element: <AppEtapaAdministrativa />,
 						},
 						{
 							path: "chat",
