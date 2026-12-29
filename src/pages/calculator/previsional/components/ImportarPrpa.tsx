@@ -201,11 +201,15 @@ export default function ImportarPrpa({ onCargar, hayDatos, cadaMs = CADA_MS }: P
 					{paso === "resultado" && hoja && carga && (
 						<Stack spacing={1.5} data-testid="hc-prpa-resultado">
 							<Alert
-								severity={hoja.estado === "completa" ? "success" : "warning"}
-								icon={hoja.estado === "completa" ? <TickCircle size={20} /> : <Warning2 size={20} />}
+								severity={hoja.estado === "completa" && !carga.filasARevisar.length ? "success" : "warning"}
+								icon={hoja.estado === "completa" && !carga.filasARevisar.length ? <TickCircle size={20} /> : <Warning2 size={20} />}
 							>
 								{hoja.estado === "completa"
-									? "La lectura cierra con los totales que imprime la constancia."
+									? carga.filasARevisar.length
+										? `Los totales cierran, pero hay ${carga.filasARevisar.length} ${
+												carga.filasARevisar.length === 1 ? "fila que conviene" : "filas que conviene"
+										  } mirar contra el papel: el importe pudo leerse mal.`
+										: "La lectura cierra con los totales que imprime la constancia."
 									: "La lectura no cierra con los totales de la constancia: revisá los datos contra el papel antes de calcular."}
 							</Alert>
 							<Typography variant="body2">
