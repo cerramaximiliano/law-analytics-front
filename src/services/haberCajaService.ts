@@ -704,9 +704,27 @@ export function monedaSegunCriterio(
 
 // ---- utilidades de carga (formulario y pegado desde planilla) ----
 
-/** Normaliza un período escrito como AAAA-MM, AAAA/MM, MM/AAAA, MM-AAAA o M/AAAA a AAAA-MM; null si no es válido. */
+const ANIO_VALIDO = (a: number) => a >= 1900 && a <= 2100;
+const MES_VALIDO = (m: number) => m >= 1 && m <= 12;
+/**
+ * Período tipeado sin separador: MMAAAA ("102025"), MAAAA ("32015"), AAAAMM ("202510"), DDMMAAAA ("01102025") o
+ * AAAAMMDD. No hay ambigüedad: un año válido empieza con 19, 20 o 21, que no son meses. Devuelve "MM/AAAA" o null.
+ */
+function periodoSinSeparador(t: string): string | null {
+	if (!/^\d{5,8}$/.test(t) || t.length === 7) return null;
+	const par = (mes: string, anio: string) => (MES_VALIDO(Number(mes)) && ANIO_VALIDO(Number(anio)) ? `${mes}/${anio}` : null);
+	if (t.length === 5) return par(t.slice(0, 1), t.slice(1));
+	if (t.length === 6) return par(t.slice(0, 2), t.slice(2)) || par(t.slice(4), t.slice(0, 4));
+	return par(t.slice(2, 4), t.slice(4)) || par(t.slice(4, 6), t.slice(0, 4));
+}
+
+/**
+ * Normaliza un período escrito como AAAA-MM, AAAA/MM, MM/AAAA, MM-AAAA, M/AAAA o DD/MM/AAAA a AAAA-MM; también sin
+ * separador (ver periodoSinSeparador). null si no es válido.
+ */
 export function normalizarPeriodo(texto: string): string | null {
-	const t = String(texto || "").trim();
+	const crudo = String(texto || "").trim();
+	const t = periodoSinSeparador(crudo) || crudo;
 	let anio: number;
 	let mes: number;
 	let m = t.match(/^(\d{4})[-/.](\d{1,2})(?:[-/.]\d{1,2})?$/);

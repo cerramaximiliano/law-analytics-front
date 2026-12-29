@@ -281,6 +281,32 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("necesitás un plan Estándar, Pro o Premium"));
 	});
 
+	it("el período se escribe sin la barra y Enter pasa al casillero siguiente; en el último agrega una fila", async () => {
+		await montar();
+		const filas = () => screen.getAllByLabelText(/^Período de la fila \d+$/).length;
+		const inicial = filas();
+		const periodo = celda("Período de la fila 1");
+		periodo.focus();
+		fireEvent.change(periodo, { target: { value: "102025" } });
+		fireEvent.keyDown(periodo, { key: "Enter" });
+		expect(celda("Hasta de la fila 1")).toHaveFocus();
+		fireEvent.blur(periodo);
+		expect(celda("Período de la fila 1")).toHaveValue("2025-10");
+		fireEvent.keyDown(celda("Hasta de la fila 1"), { key: "Enter" });
+		// la moneda (desplegable) se saltea: del importe se va al período de la fila siguiente
+		expect(celda("Importe de la fila 1")).toHaveFocus();
+		fireEvent.keyDown(celda("Importe de la fila 1"), { key: "Enter" });
+		expect(celda("Período de la fila 2")).toHaveFocus();
+		// Enter no dispara el cálculo
+		expect(post).not.toHaveBeenCalled();
+		// en el último casillero se agrega una fila y el foco queda en su período
+		const ultimo = celda(`Importe de la fila ${inicial}`);
+		ultimo.focus();
+		fireEvent.keyDown(ultimo, { key: "Enter" });
+		await waitFor(() => expect(filas()).toBe(inicial + 1));
+		await waitFor(() => expect(celda(`Período de la fila ${inicial + 1}`)).toHaveFocus());
+	});
+
 	it("pega dos columnas de una planilla como filas de la grilla", async () => {
 		await montar();
 		fireEvent.paste(celda("Período de la fila 1"), {

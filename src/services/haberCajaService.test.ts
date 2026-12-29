@@ -78,6 +78,16 @@ describe("haber de caja: utilidades de carga", () => {
 		expect(normalizarPeriodo("2015/3")).toBe("2015-03");
 		expect(normalizarPeriodo("03/2015")).toBe("2015-03");
 		expect(normalizarPeriodo("3-2015")).toBe("2015-03");
+		// sin separador: se tipea de corrido
+		expect(normalizarPeriodo("102025")).toBe("2025-10");
+		expect(normalizarPeriodo("32015")).toBe("2015-03");
+		expect(normalizarPeriodo("202510")).toBe("2025-10");
+		expect(normalizarPeriodo("121990")).toBe("1990-12");
+		expect(normalizarPeriodo("01102025")).toBe("2025-10");
+		expect(normalizarPeriodo("20251031")).toBe("2025-10");
+		expect(normalizarPeriodo("132025")).toBeNull();
+		expect(normalizarPeriodo("1102025")).toBeNull();
+		expect(normalizarPeriodo("150000")).toBeNull();
 		expect(normalizarPeriodo("01/03/2015")).toBe("2015-03");
 		expect(normalizarPeriodo("2015-03-01")).toBe("2015-03");
 		expect(normalizarPeriodo("13/2015")).toBeNull();

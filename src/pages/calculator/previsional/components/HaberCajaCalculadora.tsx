@@ -1,5 +1,5 @@
 import type { OpcionesReajuste } from "services/haberReajustadoService";
-import React, { ClipboardEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { ClipboardEvent, KeyboardEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 // material-ui
 import {
@@ -168,6 +168,26 @@ function mensajesDe(errores: unknown, salida: string[] = []): string[] {
 }
 
 // ---- filas de las grillas (memoizadas: al tipear en una fila no se vuelven a dibujar las demás) ----
+
+/**
+ * Enter en un casillero de texto de una grilla: pasa al siguiente (los desplegables y los botones se saltean) y no envía
+ * el formulario. Devuelve "fin" si era el último casillero, "movido" si avanzó y null si la tecla no era para esto.
+ */
+export function avanzarConEnter(e: KeyboardEvent<HTMLElement>): "movido" | "fin" | null {
+	if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return null;
+	const actual = e.target;
+	if (!(actual instanceof HTMLInputElement) || actual.type === "checkbox" || actual.type === "radio") return null;
+	e.preventDefault();
+	const campos = Array.from(
+		e.currentTarget.querySelectorAll<HTMLInputElement>('tbody input:not([disabled]):not([type="checkbox"]):not([type="radio"])'),
+	);
+	const i = campos.indexOf(actual);
+	if (i < 0) return null;
+	if (i + 1 >= campos.length) return "fin";
+	campos[i + 1].focus();
+	campos[i + 1].select();
+	return "movido";
+}
 
 interface FilaRemuneracionProps {
 	fila: FilaRemuneracionForm;
@@ -539,6 +559,35 @@ function Formulario({
 			),
 		[setFieldValue, values.remuneraciones],
 	);
+	// Enter pasa al casillero siguiente de la grilla (como Tab, pero salteando la moneda y el botón de quitar). En el
+	// último casillero sigue en el tramo siguiente o agrega una fila. También evita que Enter dispare el cálculo.
+	const grillaRemuneraciones = useRef<HTMLDivElement | null>(null);
+	const focoPendiente = useRef<number | null>(null);
+	useEffect(() => {
+		const fila = focoPendiente.current;
+		if (fila === null) return;
+		const campo = grillaRemuneraciones.current?.querySelector<HTMLInputElement>(`input[aria-label="Período de la fila ${fila + 1}"]`);
+		if (!campo) return;
+		focoPendiente.current = null;
+		campo.focus();
+		campo.select();
+	}, [remuneraciones.length, paginaVisible]);
+	const enterEnRemuneraciones = (e: KeyboardEvent<HTMLDivElement>) => {
+		const siguiente = avanzarConEnter(e);
+		if (siguiente !== "fin") return;
+		// soltar el foco antes de redibujar: así el período tipeado se normaliza
+		(e.target as HTMLElement).blur();
+		const proxima = desdeFila + FILAS_POR_PAGINA;
+		if (proxima < remuneraciones.length) {
+			focoPendiente.current = proxima;
+			setPagina(paginaVisible + 1);
+			return;
+		}
+		focoPendiente.current = remuneraciones.length;
+		setFieldValue("remuneraciones", [...remuneraciones, nuevaFilaRemuneracion()], false);
+		setPagina(Math.floor(remuneraciones.length / FILAS_POR_PAGINA));
+	};
+
 	// Pegado desde una planilla: si el texto trae varias celdas (tabulaciones o saltos de línea) se convierte en filas;
 	// si es un valor suelto se deja que el campo lo pegue como siempre.
 	const pegar = (e: ClipboardEvent<HTMLDivElement>) => {
@@ -1119,7 +1168,8 @@ function Formulario({
 							<Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
 								Una fila por mes; para un renglón de varios meses cargá también el «hasta» y el importe total. Varias filas del mismo mes
 								son empleadores distintos. La moneda se asigna sola según el período, como lo hace BlueCorp, y se puede corregir. Podés
-								copiar dos columnas de una planilla (período e importe) y pegarlas sobre la grilla.
+								copiar dos columnas de una planilla (período e importe) y pegarlas sobre la grilla. El período se puede escribir sin la
+								barra (102025) y con Enter se pasa al casillero siguiente; en el último se agrega una fila.
 								{conDias &&
 									" Si un mes tiene aportes solo por una parte (el del alta o el de la baja), cargá en «Días» cuántos fueron, de 1 a 30: la ventana de 60 meses del ingreso base se cuenta de fecha a fecha y ese mes vale sus días sobre 30; el importe va entero, sin prorratear. Vacío, el mes cuenta entero. Las filas pegadas entran sin días: completalos después en la grilla."}
 							</Typography>
@@ -1163,6 +1213,8 @@ function Formulario({
 								component={Paper}
 								variant="outlined"
 								onPaste={pegar}
+								onKeyDown={enterEnRemuneraciones}
+								ref={grillaRemuneraciones}
 								sx={{ maxHeight: 420, borderColor: errors.remuneraciones && submitCount > 0 ? "error.main" : undefined }}
 							>
 								<Table size="small" stickyHeader>
@@ -1267,7 +1319,7 @@ function Formulario({
 								</Alert>
 							)}
 							{autonomos.length > 0 && (
-								<TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 420 }}>
+								<TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 420 }} onKeyDown={avanzarConEnter}>
 									<Table size="small" stickyHeader>
 										<TableHead>
 											<TableRow>
