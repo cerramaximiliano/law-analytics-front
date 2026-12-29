@@ -684,6 +684,21 @@ const EtapaPreviaContent = () => (
 				plazo, el lugar se libera solo. Volver a vincular al mismo cliente dentro de esos días no ocupa otro lugar.
 			</Punto>
 		</Bloque>
+
+		<Bloque titulo="Todas las carpetas juntas: Etapa administrativa">
+			<Punto titulo="Dónde está">
+				En el menú, Carpetas → Etapa administrativa. Lista todas las carpetas que tienen un trámite ante ANSES, con seguimiento automático o
+				cargado a mano. En un equipo ves las carpetas del equipo, según lo que te corresponda ver.
+			</Punto>
+			<Punto titulo="Qué muestra">
+				El estado del seguimiento y la última lectura, cuántos expedientes están en curso o cerraron favorable o desfavorable, los
+				beneficios y la fecha del último movimiento. El nombre de la carpeta la abre directo en Etapa previa.
+			</Punto>
+			<Punto titulo="Buscar, filtrar y exportar">
+				Buscás por el nombre de la carpeta y filtrás por resultado de los expedientes o por tipo de seguimiento. Lo que queda en pantalla se
+				descarga en PDF o en Excel.
+			</Punto>
+		</Bloque>
 	</Stack>
 );
 
