@@ -243,6 +243,9 @@ export default function ImportarPrpa({ onCargar, hayDatos, cadaMs = CADA_MS }: P
 									{carga.mesesSinLeer.length > 24 ? "…" : ""}
 								</Typography>
 							)}
+							{carga.aCompletar.length > 0 && (
+								<Typography variant="body2">Falta completar a mano: {carga.aCompletar.join("; ")}.</Typography>
+							)}
 							{hayDatos && (
 								<Alert severity="info">
 									Al cargar se reemplazan las fechas, las remuneraciones, los autónomos y los tiempos que ya estén en el formulario.

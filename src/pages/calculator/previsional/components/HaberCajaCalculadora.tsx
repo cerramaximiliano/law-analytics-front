@@ -663,9 +663,14 @@ function Formulario({
 		setAvisoPegado(null);
 		const partes = ["Se cargó lo leído de la constancia. Revisá la prestación y las opciones de cálculo antes de calcular."];
 		if (carga.filasARevisar.length)
-			partes.push(`Filas a mirar contra el papel: ${carga.filasARevisar.slice(0, 30).join(", ")}${carga.filasARevisar.length > 30 ? "…" : ""}.`);
+			partes.push(
+				`Filas a mirar contra el papel: ${carga.filasARevisar.slice(0, 30).join(", ")}${carga.filasARevisar.length > 30 ? "…" : ""}.`,
+			);
 		if (carga.mesesSinLeer.length)
-			partes.push(`Meses del promedio sin leer: ${carga.mesesSinLeer.slice(0, 30).join(", ")}${carga.mesesSinLeer.length > 30 ? "…" : ""}.`);
+			partes.push(
+				`Meses del promedio sin leer: ${carga.mesesSinLeer.slice(0, 30).join(", ")}${carga.mesesSinLeer.length > 30 ? "…" : ""}.`,
+			);
+		if (carga.aCompletar.length) partes.push(`Falta completar a mano: ${carga.aCompletar.join("; ")}.`);
 		setAvisoPrpa(partes.join(" "));
 	};
 	const cambiarAutonomo = useCallback(

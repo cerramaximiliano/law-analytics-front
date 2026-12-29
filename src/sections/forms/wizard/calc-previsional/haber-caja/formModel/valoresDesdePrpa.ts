@@ -18,6 +18,8 @@ export interface CargaPrpa {
 	filasARevisar: string[];
 	/** Meses del período del promedio que no se leyeron (MM/AAAA). */
 	mesesSinLeer: string[];
+	/** Datos obligatorios del formulario que la constancia no dio: los completa el usuario. */
+	aCompletar: string[];
 }
 
 export function valoresDesdePrpa(hoja: HojaPrpa): CargaPrpa {
@@ -55,5 +57,12 @@ export function valoresDesdePrpa(hoja: HojaPrpa): CargaPrpa {
 	if (hoja.autonomos.length) {
 		v.autonomos = hoja.autonomos.map((a) => nuevaFilaAutonomo(mesTexto(a.desde), mesTexto(a.hasta), a.categoria || ""));
 	}
-	return { valores: v, filasARevisar, mesesSinLeer: (hoja.filas.mesesSinLeer || []).map((m) => mesTexto(m)) };
+	const aCompletar: string[] = [];
+	if (!v.fad) aCompletar.push("la fecha de adquisición del derecho");
+	if (!v.cese) aCompletar.push("la fecha de cese");
+	if (!v.solicitud) aCompletar.push("la fecha de solicitud");
+	hoja.autonomos
+		.filter((a) => !a.categoria)
+		.forEach((a) => aCompletar.push(`la categoría de autónomos de ${[mesTexto(a.desde), mesTexto(a.hasta)].filter(Boolean).join(" a ")}`));
+	return { valores: v, filasARevisar, mesesSinLeer: (hoja.filas.mesesSinLeer || []).map((m) => mesTexto(m)), aCompletar };
 }

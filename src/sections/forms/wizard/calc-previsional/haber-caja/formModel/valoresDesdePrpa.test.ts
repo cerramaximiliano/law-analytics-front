@@ -32,7 +32,7 @@ const hoja = (extra: Partial<HojaPrpa> = {}): HojaPrpa => ({
 
 describe("valoresDesdePrpa", () => {
 	it("pasa fechas, período del promedio, tiempos, remuneraciones y autónomos al formato del formulario", () => {
-		const { valores, filasARevisar, mesesSinLeer } = valoresDesdePrpa(hoja());
+		const { valores, filasARevisar, mesesSinLeer, aCompletar } = valoresDesdePrpa(hoja());
 		expect(valores.fad).toBe("2016-01-14");
 		expect(valores.alta).toBe("2016-07-01");
 		expect(valores.acuerdo).toBe("2016-05-12");
@@ -52,6 +52,7 @@ describe("valoresDesdePrpa", () => {
 		]);
 		expect(filasARevisar).toEqual(["12/2015"]);
 		expect(mesesSinLeer).toEqual(["01/2006", "02/2006"]);
+		expect(aCompletar).toEqual(["la fecha de cese", "la categoría de autónomos de 01/1973"]);
 	});
 
 	it("lo que no se leyó no pisa lo que ya está cargado", () => {
