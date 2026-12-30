@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { EtapaFila } from "api/anses";
 import {
-	FILTROS_INICIALES,
 	aExportable,
 	describirFiltros,
+	etiquetasDisponibles,
 	expedientesTexto,
 	fechaCorta,
 	filtrar,
+	FILTROS_INICIALES,
 	hayFiltros,
+	organismosDisponibles,
 	origenTexto,
 	seguimientoTexto,
+	ultimaActividad,
 } from "./etapaAdministrativa";
 
 const fila = (p: Partial<EtapaFila> = {}): EtapaFila => ({
@@ -93,6 +96,70 @@ describe("etapa administrativa: filtros", () => {
 		expect(ids({ resultado: "en_curso" })).toEqual(["a"]);
 		expect(ids({ resultado: "desfavorable" })).toEqual(["b"]);
 	});
+	describe("etiquetas, último movimiento y orden", () => {
+		const J = { id: "j", nombre: "Judicial", color: "#1565c0" };
+		const C = { id: "c", nombre: "clave activa", color: "#c2185b" };
+		const hoy = new Date(2026, 11, 30);
+		const conDatos = [
+			fila({
+				folderId: "a",
+				carpeta: "Álvarez",
+				etiquetas: [J, C],
+				ultimoMovimiento: "2026-12-01",
+				ultimaNovedad: "2026-12-28T15:00:00.000Z",
+			}),
+			fila({ folderId: "b", carpeta: "Benítez", etiquetas: [C], ultimoMovimiento: "2026-12-29", ultimaNovedad: null }),
+			fila({ folderId: "c", carpeta: "Castro", ultimoMovimiento: "2026-10-15", ultimaNovedad: null }),
+			fila({ folderId: "d", carpeta: "Díaz", etiquetas: [], ultimoMovimiento: null, ultimaNovedad: null }),
+		];
+		const con = (f: Partial<typeof FILTROS_INICIALES>) => filtrar(conDatos, { ...FILTROS_INICIALES, ...f }, hoy).map((x) => x.folderId);
+
+		it("por etiqueta: pasa la carpeta que tenga cualquiera de las elegidas", () => {
+			expect(con({ etiquetas: ["j"] })).toEqual(["a"]);
+			expect(con({ etiquetas: ["c"] })).toEqual(["a", "b"]);
+			expect(con({ etiquetas: ["j", "c"] })).toEqual(["a", "b"]);
+			expect(con({ etiquetas: ["otra"] })).toEqual([]);
+		});
+		it("el último movimiento es el del expediente o la novedad detectada, lo más reciente", () => {
+			expect(ultimaActividad(conDatos[0])).toBe("2026-12-28");
+			expect(ultimaActividad(conDatos[1])).toBe("2026-12-29");
+			expect(ultimaActividad(conDatos[3])).toBe("");
+			expect(aExportable(conDatos[0]).ultimoMovimiento).toBe("28/12/2026");
+		});
+		it("por período: deja afuera lo anterior y lo que nunca se movió", () => {
+			expect(con({ movimiento: "7" })).toEqual(["a", "b"]);
+			expect(con({ movimiento: "30" })).toEqual(["a", "b"]);
+			expect(con({ movimiento: "90" })).toEqual(["a", "b", "c"]);
+			expect(con({ movimiento: "7", etiquetas: ["j"] })).toEqual(["a"]);
+		});
+		it("ordenado por movimiento: lo más reciente arriba y sin movimiento al final", () => {
+			expect(con({ orden: "movimiento" })).toEqual(["b", "a", "c", "d"]);
+			expect(con({})).toEqual(["a", "b", "c", "d"]);
+		});
+		it("por organismo, cuando haya más de uno", () => {
+			const mixtas = [...conDatos, fila({ folderId: "e", carpeta: "Otro", organismo: "arca" })];
+			expect(organismosDisponibles(mixtas)).toEqual(["anses", "arca"]);
+			expect(filtrar(mixtas, { ...FILTROS_INICIALES, organismo: "arca" }, hoy).map((x) => x.folderId)).toEqual(["e"]);
+			expect(organismosDisponibles(conDatos)).toEqual(["anses"]);
+		});
+		it("etiquetas disponibles: sin repetir, por nombre y con su cantidad", () => {
+			expect(etiquetasDisponibles(conDatos)).toEqual([
+				{ ...C, carpetas: 2 },
+				{ ...J, carpetas: 1 },
+			]);
+		});
+		it("el filtro se describe y se exporta con las etiquetas", () => {
+			expect(hayFiltros({ ...FILTROS_INICIALES, orden: "movimiento" })).toBe(false);
+			expect(hayFiltros({ ...FILTROS_INICIALES, etiquetas: ["j"] })).toBe(true);
+			expect(hayFiltros({ ...FILTROS_INICIALES, movimiento: "30" })).toBe(true);
+			expect(describirFiltros({ ...FILTROS_INICIALES, etiquetas: ["j", "c"], movimiento: "30" }, [J, C])).toBe(
+				"Filtro: etiquetas «Judicial» o «clave activa», con movimiento en los últimos 30 días",
+			);
+			expect(aExportable(conDatos[0]).etiquetas).toBe("Judicial, clave activa");
+			expect(aExportable(conDatos[3]).etiquetas).toBe("");
+		});
+	});
+
 	it("por seguimiento", () => {
 		expect(ids({ seguimiento: "automatico" })).toEqual(["a", "d"]);
 		expect(ids({ seguimiento: "manual" })).toEqual(["b", "d"]);

@@ -1,6 +1,6 @@
 // Etapa administrativa (29/12/2026): textos, filtros y filas de exportación de la lista de carpetas con trámites ante
 // un organismo. Puro, sin React: lo usan la página, el Excel y el PDF.
-import type { EtapaFila, EtapaResultado } from "api/anses";
+import type { EtapaEtiqueta, EtapaFila, EtapaResultado } from "api/anses";
 
 export const ORGANISMO: Record<string, string> = { anses: "ANSES" };
 
@@ -63,15 +63,71 @@ export function expedientesTexto(f: EtapaFila): string {
 
 export type FiltroResultado = "todos" | "en_curso" | "favorable" | "desfavorable";
 export type FiltroSeguimiento = "todos" | "automatico" | "manual" | "revisar";
+/** Días hacia atrás en los que tuvo que haber un movimiento. */
+export type FiltroMovimiento = "todos" | "7" | "30" | "90";
+export type OrdenEtapa = "nombre" | "movimiento";
 
 export interface FiltrosEtapa {
 	q: string;
 	resultado: FiltroResultado;
 	seguimiento: FiltroSeguimiento;
+	/** Ids de etiquetas del estudio: pasa la carpeta que tenga cualquiera de las elegidas. Vacío = todas. */
+	etiquetas: string[];
+	movimiento: FiltroMovimiento;
+	/** «todos» o el código del organismo. */
+	organismo: string;
+	orden: OrdenEtapa;
 	archivadas: boolean;
 }
 
-export const FILTROS_INICIALES: FiltrosEtapa = { q: "", resultado: "todos", seguimiento: "todos", archivadas: false };
+export const FILTROS_INICIALES: FiltrosEtapa = {
+	q: "",
+	resultado: "todos",
+	seguimiento: "todos",
+	etiquetas: [],
+	movimiento: "todos",
+	organismo: "todos",
+	orden: "nombre",
+	archivadas: false,
+};
+
+export const MOVIMIENTO: Record<Exclude<FiltroMovimiento, "todos">, string> = {
+	"7": "Últimos 7 días",
+	"30": "Últimos 30 días",
+	"90": "Últimos 90 días",
+};
+
+/**
+ * «aaaa-mm-dd» del último movimiento de la carpeta: el cambio de estado más reciente de un expediente o la última
+ * novedad que detectó el seguimiento automático, lo que sea posterior. Vacío si no hubo ninguno.
+ */
+export function ultimaActividad(f: EtapaFila): string {
+	const mov = (f.ultimoMovimiento || "").slice(0, 10);
+	let nov = "";
+	if (f.ultimaNovedad) {
+		const d = new Date(f.ultimaNovedad);
+		if (!isNaN(d.getTime())) nov = aDia(d);
+	}
+	return mov > nov ? mov : nov;
+}
+
+const aDia = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** Etiquetas presentes en la lista, sin repetir, por nombre, con cuántas carpetas tiene cada una. */
+export function etiquetasDisponibles(filas: EtapaFila[]): Array<EtapaEtiqueta & { carpetas: number }> {
+	const porId = new Map<string, EtapaEtiqueta & { carpetas: number }>();
+	for (const f of filas) {
+		for (const e of f.etiquetas || []) {
+			const x = porId.get(e.id);
+			if (x) x.carpetas += 1;
+			else porId.set(e.id, { ...e, carpetas: 1 });
+		}
+	}
+	return [...porId.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" }));
+}
+
+/** Organismos presentes en la lista (el filtro solo se ofrece cuando hay más de uno). */
+export const organismosDisponibles = (filas: EtapaFila[]): string[] => [...new Set(filas.map((f) => f.organismo))].sort();
 
 const plano = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
@@ -79,9 +135,15 @@ const plano = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerC
  * Filtra las filas. El nombre se busca sin acentos ni mayúsculas y por palabras sueltas («perez juan» encuentra
  * «Pérez, Juan Carlos»). Por resultado se mira si la carpeta tiene algún expediente así, no solo el resumen.
  */
-export function filtrar(filas: EtapaFila[], f: FiltrosEtapa): EtapaFila[] {
+export function filtrar(filas: EtapaFila[], f: FiltrosEtapa, hoy: Date = new Date()): EtapaFila[] {
 	const palabras = plano(f.q).split(/\s+/).filter(Boolean);
-	return filas.filter((x) => {
+	const elegidas = new Set(f.etiquetas);
+	let desde = "";
+	if (f.movimiento !== "todos") {
+		const d = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - Number(f.movimiento));
+		desde = aDia(d);
+	}
+	const pasan = filas.filter((x) => {
 		if (x.archivada && !f.archivadas) return false;
 		if (palabras.length) {
 			const nombre = plano(x.carpeta || "");
@@ -93,15 +155,34 @@ export function filtrar(filas: EtapaFila[], f: FiltrosEtapa): EtapaFila[] {
 		if (f.seguimiento === "automatico" && !(x.seguimiento && x.seguimiento.estado !== "desvinculado")) return false;
 		if (f.seguimiento === "manual" && x.origen === "automatico") return false;
 		if (f.seguimiento === "revisar" && x.seguimiento?.estado !== "atencion") return false;
+		if (elegidas.size && !(x.etiquetas || []).some((e) => elegidas.has(e.id))) return false;
+		if (f.organismo !== "todos" && x.organismo !== f.organismo) return false;
+		if (desde && ultimaActividad(x) < desde) return false;
 		return true;
 	});
+	if (f.orden !== "movimiento") return pasan;
+	// Lo más reciente arriba; las que nunca tuvieron movimiento, al final. A igual fecha se conserva el orden por nombre.
+	return pasan
+		.map((x, i) => ({ x, i, a: ultimaActividad(x) }))
+		.sort((p, q) => (p.a === q.a ? p.i - q.i : p.a > q.a ? -1 : 1))
+		.map((p) => p.x);
 }
 
-export const hayFiltros = (f: FiltrosEtapa) => Boolean(f.q.trim() || f.resultado !== "todos" || f.seguimiento !== "todos");
+/** Hay algo que achica la lista (el orden no cuenta). */
+export const hayFiltros = (f: FiltrosEtapa) =>
+	Boolean(
+		f.q.trim() ||
+			f.resultado !== "todos" ||
+			f.seguimiento !== "todos" ||
+			f.etiquetas.length ||
+			f.movimiento !== "todos" ||
+			f.organismo !== "todos",
+	);
 
 /** Una fila ya en texto, para el PDF y el Excel. */
 export interface FilaExportable {
 	carpeta: string;
+	etiquetas: string;
 	organismo: string;
 	origen: string;
 	seguimiento: string;
@@ -115,6 +196,7 @@ export interface FilaExportable {
 export function aExportable(f: EtapaFila): FilaExportable {
 	return {
 		carpeta: (f.carpeta || "Carpeta sin nombre") + (f.archivada ? " (archivada)" : ""),
+		etiquetas: (f.etiquetas || []).map((e) => e.nombre).join(", "),
 		organismo: ORGANISMO[f.organismo] || f.organismo,
 		origen: origenTexto(f),
 		seguimiento: seguimientoTexto(f),
@@ -122,12 +204,12 @@ export function aExportable(f: EtapaFila): FilaExportable {
 		resultado: RESULTADO[f.resultado],
 		expedientes: expedientesTexto(f),
 		beneficios: f.beneficios,
-		ultimoMovimiento: fechaCorta(f.ultimoMovimiento),
+		ultimoMovimiento: fechaCorta(ultimaActividad(f)),
 	};
 }
 
 /** Qué se exportó, en una línea, para el encabezado del PDF. */
-export function describirFiltros(f: FiltrosEtapa): string {
+export function describirFiltros(f: FiltrosEtapa, etiquetas: EtapaEtiqueta[] = []): string {
 	const partes: string[] = [];
 	if (f.q.trim()) partes.push(`nombre «${f.q.trim()}»`);
 	if (f.resultado !== "todos")
@@ -135,6 +217,12 @@ export function describirFiltros(f: FiltrosEtapa): string {
 	if (f.seguimiento === "automatico") partes.push("con seguimiento automático");
 	if (f.seguimiento === "manual") partes.push("con carga manual");
 	if (f.seguimiento === "revisar") partes.push("para revisar");
+	if (f.etiquetas.length) {
+		const nombres = f.etiquetas.map((id) => etiquetas.find((e) => e.id === id)?.nombre).filter(Boolean);
+		if (nombres.length) partes.push(`${nombres.length === 1 ? "etiqueta" : "etiquetas"} ${nombres.map((n) => `«${n}»`).join(" o ")}`);
+	}
+	if (f.organismo !== "todos") partes.push(`organismo ${ORGANISMO[f.organismo] || f.organismo}`);
+	if (f.movimiento !== "todos") partes.push(`con movimiento en los ${MOVIMIENTO[f.movimiento].toLowerCase()}`);
 	if (f.archivadas) partes.push("incluye archivadas");
 	return partes.length ? `Filtro: ${partes.join(", ")}` : "Todas las carpetas";
 }

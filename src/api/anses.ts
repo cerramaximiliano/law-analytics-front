@@ -419,11 +419,20 @@ export async function borrarArchivoAnsesManual(folderId: string, tramiteId: stri
 
 export type EtapaResultado = "en_curso" | "favorable" | "desfavorable" | "mixto" | "cerrado" | "sin_expedientes";
 
+export interface EtapaEtiqueta {
+	id: string;
+	nombre: string;
+	color: string;
+}
+
 export interface EtapaFila {
 	folderId: string;
 	carpeta: string | null;
 	archivada: boolean;
-	organismo: "anses";
+	/** Etiquetas que el estudio le puso a la carpeta («Etiquetas y categorías»), en el orden en que las definió. */
+	etiquetas?: EtapaEtiqueta[];
+	/** Hoy solo «anses»; queda abierto para sumar otros organismos. */
+	organismo: string;
 	/** automatico: seguimiento de Mi ANSES con clave · manual: trámites cargados a mano · ambos */
 	origen: "automatico" | "manual" | "ambos";
 	seguimiento: {

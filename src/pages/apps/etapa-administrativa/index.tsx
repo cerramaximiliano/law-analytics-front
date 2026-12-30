@@ -4,6 +4,7 @@ import {
 	Alert,
 	Box,
 	Button,
+	Checkbox,
 	Chip,
 	CircularProgress,
 	Dialog,
@@ -11,6 +12,7 @@ import {
 	IconButton,
 	InputAdornment,
 	Link,
+	ListItemText,
 	MenuItem,
 	Skeleton,
 	Stack,
@@ -41,21 +43,26 @@ import { exportarExcel } from "utils/exportarExcel";
 import { getEtapaAdministrativa, getPrevisionalPack } from "api/anses";
 import { enlaceEtapaPrevia } from "pages/apps/folders/details/tabParams";
 import type { AnsesPack, EtapaAdministrativa, EtapaFila } from "api/anses";
+import { EtiquetaChip } from "sections/apps/folders/EtiquetasExpediente";
 import AddFolder from "sections/apps/folders/AddFolder";
 import AgregarTramiteDialog from "sections/apps/etapa-administrativa/AgregarTramiteDialog";
 import EtapaVacia from "sections/apps/etapa-administrativa/EtapaVacia";
 import {
-	FILTROS_INICIALES,
-	ORGANISMO,
 	aExportable,
 	describirFiltros,
+	etiquetasDisponibles,
 	fechaCorta,
 	filtrar,
+	FILTROS_INICIALES,
 	hayFiltros,
+	MOVIMIENTO,
+	ORGANISMO,
+	organismosDisponibles,
 	origenTexto,
 	seguimientoTexto,
+	ultimaActividad,
 } from "utils/etapaAdministrativa";
-import type { FiltroResultado, FiltroSeguimiento, FiltrosEtapa } from "utils/etapaAdministrativa";
+import type { FiltroMovimiento, FiltroResultado, FiltroSeguimiento, FiltrosEtapa, OrdenEtapa } from "utils/etapaAdministrativa";
 
 // Etapa administrativa (29/12/2026, pedido de Estudio FS Abogados): todas las carpetas con trámites ante un organismo,
 // juntas. Hoy el organismo es ANSES (seguimiento de Mi ANSES del Pack Previsional y carga manual); la columna
@@ -155,6 +162,8 @@ const EtapaAdministrativaPage = () => {
 	};
 
 	const filas = useMemo(() => filtrar(data?.filas || [], filtros), [data, filtros]);
+	const etiquetas = useMemo(() => etiquetasDisponibles(data?.filas || []), [data]);
+	const organismos = useMemo(() => organismosDisponibles(data?.filas || []), [data]);
 	const hayArchivadas = useMemo(() => (data?.filas || []).some((f) => f.archivada), [data]);
 	const conSeguimiento = useMemo(
 		() => new Set((data?.filas || []).filter((f) => f.seguimiento && f.seguimiento.estado !== "desvinculado").map((f) => f.folderId)),
@@ -183,7 +192,7 @@ const EtapaAdministrativaPage = () => {
 			const { descargarPdfEtapa } = await import("utils/etapaAdministrativaPdf");
 			await descargarPdfEtapa(
 				filas.map(aExportable),
-				{ filtro: describirFiltros(filtros), equipo: activeTeam?.name || null, emitido: dayjs().format("DD/MM/YYYY HH:mm") },
+				{ filtro: describirFiltros(filtros, etiquetas), equipo: activeTeam?.name || null, emitido: dayjs().format("DD/MM/YYYY HH:mm") },
 				nombreArchivo,
 			);
 		} catch {
@@ -200,6 +209,7 @@ const EtapaAdministrativaPage = () => {
 				filas.map(aExportable),
 				[
 					{ titulo: "Carpeta", valor: (f) => f.carpeta },
+					{ titulo: "Etiquetas", valor: (f) => f.etiquetas },
 					{ titulo: "Organismo", valor: (f) => f.organismo },
 					{ titulo: "Origen", valor: (f) => f.origen },
 					{ titulo: "Seguimiento", valor: (f) => f.seguimiento },
@@ -291,87 +301,164 @@ const EtapaAdministrativaPage = () => {
 			</Box>
 
 			{total > 0 && (
-				<Stack
-					direction={{ xs: "column", md: "row" }}
-					spacing={1.5}
-					alignItems={{ md: "center" }}
-					sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${borderColor}` }}
-				>
-					<TextField
-						size="small"
-						fullWidth
-						placeholder="Buscar por nombre de la carpeta"
-						value={filtros.q}
-						onChange={(e) => cambiar({ q: e.target.value })}
-						inputProps={{ "aria-label": "Buscar por nombre de la carpeta", "data-testid": "etapa-buscar" }}
-						InputProps={{
-							startAdornment: (
-								<InputAdornment position="start">
-									<SearchNormal1 size={16} />
-								</InputAdornment>
-							),
-							endAdornment: filtros.q ? (
-								<InputAdornment position="end">
-									<IconButton size="small" aria-label="Limpiar búsqueda" onClick={() => cambiar({ q: "" })} sx={{ mr: -0.5 }}>
-										<CloseCircle size={16} />
-									</IconButton>
-								</InputAdornment>
-							) : null,
-						}}
-					/>
-					<TextField
-						select
-						size="small"
-						label="Expedientes"
-						value={filtros.resultado}
-						onChange={(e) => cambiar({ resultado: e.target.value as FiltroResultado })}
-						sx={{ minWidth: 170 }}
-					>
-						<MenuItem value="todos">Todos</MenuItem>
-						<MenuItem value="en_curso">En curso</MenuItem>
-						<MenuItem value="favorable">Favorables</MenuItem>
-						<MenuItem value="desfavorable">Desfavorables</MenuItem>
-					</TextField>
-					<TextField
-						select
-						size="small"
-						label="Seguimiento"
-						value={filtros.seguimiento}
-						onChange={(e) => cambiar({ seguimiento: e.target.value as FiltroSeguimiento })}
-						sx={{ minWidth: 190 }}
-					>
-						<MenuItem value="todos">Todos</MenuItem>
-						<MenuItem value="automatico">Automático</MenuItem>
-						<MenuItem value="manual">Carga manual</MenuItem>
-						<MenuItem value="revisar">Para revisar</MenuItem>
-					</TextField>
-					{hayArchivadas && (
-						<FormControlLabel
-							sx={{ ml: 0, flexShrink: 0 }}
-							control={<Switch size="small" checked={filtros.archivadas} onChange={(e) => cambiar({ archivadas: e.target.checked })} />}
-							label={<Typography variant="caption">Archivadas</Typography>}
+				<Stack spacing={1.5} sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${borderColor}` }}>
+					<Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ md: "center" }}>
+						<TextField
+							size="small"
+							fullWidth
+							placeholder="Buscar por nombre de la carpeta"
+							value={filtros.q}
+							onChange={(e) => cambiar({ q: e.target.value })}
+							inputProps={{ "aria-label": "Buscar por nombre de la carpeta", "data-testid": "etapa-buscar" }}
+							InputProps={{
+								startAdornment: (
+									<InputAdornment position="start">
+										<SearchNormal1 size={16} />
+									</InputAdornment>
+								),
+								endAdornment: filtros.q ? (
+									<InputAdornment position="end">
+										<IconButton size="small" aria-label="Limpiar búsqueda" onClick={() => cambiar({ q: "" })} sx={{ mr: -0.5 }}>
+											<CloseCircle size={16} />
+										</IconButton>
+									</InputAdornment>
+								) : null,
+							}}
 						/>
-					)}
-					<Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
-						<Button
+						<Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+							<Button
+								size="small"
+								variant="outlined"
+								startIcon={exportando === "pdf" ? <CircularProgress size={14} /> : <DocumentDownload size={16} />}
+								disabled={!filas.length || exportando !== null}
+								onClick={exportarPdf}
+								data-testid="etapa-pdf"
+							>
+								PDF
+							</Button>
+							<Button
+								size="small"
+								variant="outlined"
+								disabled={!filas.length || exportando !== null}
+								onClick={exportarXlsx}
+								data-testid="etapa-excel"
+							>
+								Excel
+							</Button>
+						</Stack>
+					</Stack>
+					<Stack direction="row" spacing={1.5} useFlexGap flexWrap="wrap" alignItems="center" data-testid="etapa-filtros">
+						<TextField
+							select
 							size="small"
-							variant="outlined"
-							startIcon={exportando === "pdf" ? <CircularProgress size={14} /> : <DocumentDownload size={16} />}
-							disabled={!filas.length || exportando !== null}
-							onClick={exportarPdf}
-							data-testid="etapa-pdf"
+							label="Expedientes"
+							value={filtros.resultado}
+							onChange={(e) => cambiar({ resultado: e.target.value as FiltroResultado })}
+							sx={{ minWidth: 170 }}
 						>
-							PDF
-						</Button>
-						<Button
+							<MenuItem value="todos">Todos</MenuItem>
+							<MenuItem value="en_curso">En curso</MenuItem>
+							<MenuItem value="favorable">Favorables</MenuItem>
+							<MenuItem value="desfavorable">Desfavorables</MenuItem>
+						</TextField>
+						<TextField
+							select
 							size="small"
-							variant="outlined"
-							disabled={!filas.length || exportando !== null}
-							onClick={exportarXlsx}
-							data-testid="etapa-excel"
+							label="Seguimiento"
+							value={filtros.seguimiento}
+							onChange={(e) => cambiar({ seguimiento: e.target.value as FiltroSeguimiento })}
+							sx={{ minWidth: 190 }}
 						>
-							Excel
-						</Button>
+							<MenuItem value="todos">Todos</MenuItem>
+							<MenuItem value="automatico">Automático</MenuItem>
+							<MenuItem value="manual">Carga manual</MenuItem>
+							<MenuItem value="revisar">Para revisar</MenuItem>
+						</TextField>
+						<TextField
+							select
+							size="small"
+							label="Último movimiento"
+							value={filtros.movimiento}
+							onChange={(e) => cambiar({ movimiento: e.target.value as FiltroMovimiento })}
+							sx={{ minWidth: 180 }}
+							inputProps={{ "data-testid": "etapa-filtro-movimiento" }}
+						>
+							<MenuItem value="todos">Cualquier fecha</MenuItem>
+							{(Object.keys(MOVIMIENTO) as Array<keyof typeof MOVIMIENTO>).map((k) => (
+								<MenuItem key={k} value={k}>
+									{MOVIMIENTO[k]}
+								</MenuItem>
+							))}
+						</TextField>
+						{etiquetas.length > 0 && (
+							<TextField
+								select
+								size="small"
+								label="Etiqueta"
+								value={filtros.etiquetas}
+								onChange={(e) => cambiar({ etiquetas: e.target.value as unknown as string[] })}
+								sx={{ minWidth: 190, maxWidth: 320 }}
+								inputProps={{ "data-testid": "etapa-filtro-etiqueta" }}
+								SelectProps={{
+									multiple: true,
+									displayEmpty: true,
+									renderValue: (v) => {
+										const ids = v as string[];
+										if (!ids.length) return "Todas";
+										const nombres = ids.map((id) => etiquetas.find((e) => e.id === id)?.nombre).filter(Boolean);
+										return nombres.length > 2 ? `${nombres.length} etiquetas` : nombres.join(", ");
+									},
+								}}
+								InputLabelProps={{ shrink: true }}
+							>
+								{etiquetas.map((e) => (
+									<MenuItem key={e.id} value={e.id} dense>
+										<Checkbox size="small" checked={filtros.etiquetas.includes(e.id)} sx={{ p: 0.5, mr: 1 }} />
+										<Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: e.color, mr: 1, flexShrink: 0 }} />
+										<ListItemText primary={e.nombre} primaryTypographyProps={{ variant: "body2", noWrap: true }} />
+										<Typography variant="caption" color="text.secondary" sx={{ ml: 2, fontVariantNumeric: "tabular-nums" }}>
+											{e.carpetas}
+										</Typography>
+									</MenuItem>
+								))}
+							</TextField>
+						)}
+						{organismos.length > 1 && (
+							<TextField
+								select
+								size="small"
+								label="Organismo"
+								value={filtros.organismo}
+								onChange={(e) => cambiar({ organismo: e.target.value })}
+								sx={{ minWidth: 150 }}
+							>
+								<MenuItem value="todos">Todos</MenuItem>
+								{organismos.map((o) => (
+									<MenuItem key={o} value={o}>
+										{ORGANISMO[o] || o}
+									</MenuItem>
+								))}
+							</TextField>
+						)}
+						<TextField
+							select
+							size="small"
+							label="Ordenar por"
+							value={filtros.orden}
+							onChange={(e) => cambiar({ orden: e.target.value as OrdenEtapa })}
+							sx={{ minWidth: 180 }}
+							inputProps={{ "data-testid": "etapa-orden" }}
+						>
+							<MenuItem value="nombre">Nombre</MenuItem>
+							<MenuItem value="movimiento">Último movimiento</MenuItem>
+						</TextField>
+						{hayArchivadas && (
+							<FormControlLabel
+								sx={{ ml: 0, flexShrink: 0 }}
+								control={<Switch size="small" checked={filtros.archivadas} onChange={(e) => cambiar({ archivadas: e.target.checked })} />}
+								label={<Typography variant="caption">Archivadas</Typography>}
+							/>
+						)}
 					</Stack>
 				</Stack>
 			)}
@@ -405,10 +492,10 @@ const EtapaAdministrativaPage = () => {
 					</Box>
 					<Typography sx={{ fontWeight: 600 }}>Ninguna carpeta coincide con el filtro</Typography>
 					<Typography variant="body2" color="text.secondary" sx={{ maxWidth: 460 }}>
-						Probá con otro nombre o quitá los filtros.
+						Probá con otro nombre, otra etiqueta o un período más largo, o quitá los filtros.
 					</Typography>
 					{(hayFiltros(filtros) || filtros.archivadas) && (
-						<Button size="small" onClick={() => cambiar(FILTROS_INICIALES)}>
+						<Button size="small" onClick={() => cambiar({ ...FILTROS_INICIALES, orden: filtros.orden })}>
 							Quitar filtros
 						</Button>
 					)}
@@ -449,6 +536,13 @@ const EtapaAdministrativaPage = () => {
 															Archivada
 														</Typography>
 													)}
+													{!!f.etiquetas?.length && (
+														<Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap" sx={{ mt: 0.5 }} data-testid="etapa-etiquetas">
+															{f.etiquetas.map((e) => (
+																<EtiquetaChip key={e.id} etiqueta={e} />
+															))}
+														</Stack>
+													)}
 												</TableCell>
 												<TableCell sx={{ whiteSpace: "nowrap" }}>
 													<Typography variant="body2">{ORGANISMO[f.organismo] || f.organismo}</Typography>
@@ -485,7 +579,7 @@ const EtapaAdministrativaPage = () => {
 													{f.beneficios || "-"}
 												</TableCell>
 												<TableCell sx={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
-													{fechaCorta(f.ultimoMovimiento) || "-"}
+													{fechaCorta(ultimaActividad(f)) || "-"}
 												</TableCell>
 											</TableRow>
 										);
