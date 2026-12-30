@@ -262,13 +262,10 @@ const InfoTabsVertical = ({
 							alCerrarSinGuardar: () => setAgregado((a) => ({ ...a, anses: false })),
 					  })
 					: ansesComponent)}
-			{verManual &&
-				(agregado.manual && !conAnsesManual && isValidElement(ansesManualComponent)
-					? cloneElement(ansesManualComponent as ReactElement<any>, {
-							abrirAlMontar: true,
-							alCerrarSinGuardar: () => setAgregado((a) => ({ ...a, manual: false })),
-					  })
-					: ansesManualComponent)}
+			{/* La carga manual se muestra entera, sin abrir un formulario: desde el bloque se completan los datos del caso
+			    (referente, ley, DNI…) o se agrega un expediente o un beneficio. Abrir directo el de expediente y esconder el
+			    bloque al cerrarlo dejaba sin camino al referente y al beneficio (30/12/2026, Estudio FS Abogados). */}
+			{verManual && ansesManualComponent}
 			{(verMediacion || verAnses || verManual) && hayParaSumar && sumar}
 		</Stack>
 	);
