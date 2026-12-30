@@ -150,8 +150,8 @@ export default function ImportarPrpa({ onCargar, hayDatos, cadaMs = CADA_MS }: P
 							<Typography variant="body2">
 								Subí el «Detalle del beneficio» (la liquidación de primeros pagos) en PDF o en fotos, solo las hojas de la constancia.
 								{soloRemuneraciones
-									? "Leemos las remuneraciones de la constancia para precargar la grilla. Las fechas, los tiempos de servicio y los aportes autónomos se cargan a mano."
-									: "Leemos las fechas, las remuneraciones, los aportes autónomos y los tiempos de servicio para precargar el formulario."}
+									? " Leemos las remuneraciones de la constancia para precargar la grilla. Las fechas, los tiempos de servicio y los aportes autónomos se cargan a mano."
+									: " Leemos las fechas, las remuneraciones, los aportes autónomos y los tiempos de servicio para precargar el formulario."}
 							</Typography>
 							<Typography variant="body2" color="text.secondary">
 								El archivo se usa solo para la lectura y se borra al terminar; no queda guardado. La lectura puede tardar hasta un par de
