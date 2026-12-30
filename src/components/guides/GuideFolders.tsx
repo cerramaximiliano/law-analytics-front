@@ -704,8 +704,8 @@ const EtapaPreviaContent = () => (
 			</Punto>
 			<Punto titulo="Qué muestra">
 				Por cada carpeta: el organismo, cuántos expedientes están en curso o cerraron favorable o desfavorable, los números de beneficio y
-				la fecha del último movimiento. Si en los recibos apareció el haber reajustado o un pago de retroactivo de sentencia, lo dice
-				debajo de los expedientes, con el mes. El nombre de la carpeta la abre directo en Etapa previa.
+				la fecha del último movimiento. Si en los recibos apareció el haber reajustado o un pago de retroactivo de sentencia, lo dice debajo
+				de los expedientes, con el mes. El nombre de la carpeta la abre directo en Etapa previa.
 			</Punto>
 			<Punto titulo="La señal sobre el ícono del organismo">
 				Tilde verde: el seguimiento automático está al día. Cruz roja: hay que hacer algo (actualizar la clave, o que el titular valide sus
