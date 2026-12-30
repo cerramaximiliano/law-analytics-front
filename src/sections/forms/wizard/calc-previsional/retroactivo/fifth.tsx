@@ -21,6 +21,7 @@ import DateInputField from "components/UI/DateInputField";
 import NumberField from "components/UI/NumberField";
 import { useFormikContext } from "formik";
 import { useSelector, dispatch } from "store";
+import AvisoTasasSinCargar from "components/calculator/AvisoTasasSinCargar";
 import { getInterestRates } from "store/reducers/interestRates";
 import { OPCIONES_BONO, TIPOS_PAGO, TRATAMIENTOS_BONO } from "services/previsionalService";
 
@@ -65,6 +66,7 @@ export default function FifthForm({ formField }: FifthFormProps) {
 				Seleccione la tasa de interés aplicable a la sentencia para el cálculo retroactivo previsional.
 			</Typography>
 
+			<AvisoTasasSinCargar />
 			{isLoading && !isInitialized ? (
 				<Stack direction="row" spacing={2} alignItems="center" sx={{ py: 4 }}>
 					<CircularProgress size={20} />
