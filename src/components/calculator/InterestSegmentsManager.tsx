@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import AvisoTasasSinCargar from "components/calculator/AvisoTasasSinCargar";
 import {
 	Box,
 	Button,
@@ -1000,6 +1001,7 @@ const InterestSegmentsManager: React.FC<InterestSegmentsManagerProps> = ({
 
 	return (
 		<Box>
+			<AvisoTasasSinCargar />
 			{/* Header */}
 			<Stack direction="row" justifyContent="space-between" alignItems="center" mb={2} flexWrap="wrap" gap={1}>
 				<Typography variant="h6">Tramos de Intereses</Typography>

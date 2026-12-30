@@ -83,6 +83,8 @@ const slice = createSlice({
 		hasError(state, action: PayloadAction<string>) {
 			state.isLoading = false;
 			state.error = action.payload;
+			state.isInitialized = false;
+			state.lastFetchTime = null;
 		},
 
 		// SET RATES SUCCESS
@@ -138,6 +140,8 @@ export function getInterestRates(userId: string, forceRefresh: boolean = false) 
 				withCredentials: true,
 			});
 
+			if (!Array.isArray(response.data) || response.data.length === 0) throw new Error("El servidor no devolvió tasas de interés");
+
 			// Convertir fechas de string a objetos Date
 			const tasasConFechas: InterestRate[] = response.data.map((tasa: any) => ({
 				label: tasa.label,
@@ -178,19 +182,10 @@ export function getInterestRates(userId: string, forceRefresh: boolean = false) 
 				errorMessage = error.message;
 			}
 
+			// Sin tasas de respaldo y sin dar la carga por hecha (30/12/2026): antes un solo fallo dejaba la lista vacía, sin
+			// aviso y sin reintento hasta recargar la página; el selector de tasas abría un menú en blanco. Queda el error
+			// a la vista (`AvisoTasasSinCargar`) y `isInitialized` en false, así la próxima pantalla vuelve a pedirlas.
 			dispatch(slice.actions.hasError(errorMessage));
-
-			// Sin tasas de respaldo: los ids viejos (acta2601, acta2630) no existen en el hub y
-			// producían intereses con tasas inventadas. Lista vacía + error visible.
-			const fallbackRates: InterestRate[] = [];
-
-			// Establecer las tasas de fallback para que la aplicación siga funcionando
-			dispatch(
-				slice.actions.setRatesSuccess({
-					rates: fallbackRates,
-					userId: userId,
-				}),
-			);
 
 			console.error("Error en getInterestRates:", errorMessage);
 		}
