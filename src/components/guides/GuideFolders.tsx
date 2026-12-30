@@ -521,9 +521,9 @@ const ManagementContent = () => {
 					<Box display="flex" alignItems="center">
 						<DocumentText size={20} style={{ marginRight: "8px", color: theme.palette.info.main }} />
 						<Typography>
-							<strong>Cuenta PJN:</strong> Si sincronizás más de una cuenta del PJN, la columna «Cuenta PJN» muestra de qué abogado es
-							cada causa y en Filtros podés ver solo las de una cuenta. El nombre sale del abogado titular y la etiqueta que le pusiste a
-							la cuenta en Integraciones → PJN
+							<strong>Cuenta PJN:</strong> Si sincronizás más de una cuenta del PJN, la columna «Cuenta PJN» muestra de qué abogado es cada
+							causa y en Filtros podés ver solo las de una cuenta. El nombre sale del abogado titular y la etiqueta que le pusiste a la
+							cuenta en Integraciones → PJN
 						</Typography>
 					</Box>
 				</Stack>
