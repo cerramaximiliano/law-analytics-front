@@ -55,6 +55,12 @@ describe("valoresDesdePrpa", () => {
 		expect(aCompletar).toEqual(["la fecha de cese", "la categoría de autónomos de 01/1973"]);
 	});
 
+	it("la anticipada se elige sola; las demás prestaciones no se tocan", () => {
+		expect(valoresDesdePrpa(hoja({ prestacion: "anticipada" })).valores.prestacion).toBe("anticipada");
+		expect(valoresDesdePrpa(hoja({ prestacion: "jubilacion" })).valores.prestacion).toBeUndefined();
+		expect(valoresDesdePrpa(hoja({ prestacion: "pension" })).valores.prestacion).toBeUndefined();
+	});
+
 	it("lo que no se leyó no pisa lo que ya está cargado", () => {
 		const { valores } = valoresDesdePrpa(
 			hoja({
