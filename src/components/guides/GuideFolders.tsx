@@ -695,8 +695,9 @@ const EtapaPreviaContent = () => (
 				beneficios y la fecha del último movimiento. El nombre de la carpeta la abre directo en Etapa previa.
 			</Punto>
 			<Punto titulo="Buscar, filtrar y exportar">
-				Buscás por el nombre de la carpeta y filtrás por resultado de los expedientes o por tipo de seguimiento. Lo que queda en pantalla se
-				descarga en PDF o en Excel.
+				Buscás por el nombre de la carpeta y filtrás por resultado de los expedientes, por tipo de seguimiento, por último movimiento
+				(7, 30 o 90 días) y por las etiquetas que tu estudio le puso a cada carpeta; podés tildar más de una. «Ordenar por» deja arriba
+				las que se movieron último. Lo que queda en pantalla se descarga en PDF o en Excel, con sus etiquetas.
 			</Punto>
 			<Punto titulo="Agregar un trámite desde la lista">
 				«Agregar trámite» te pide cómo lo vas a seguir (carga manual o seguimiento de Mi ANSES) y en qué carpeta. Si elegís una que ya
