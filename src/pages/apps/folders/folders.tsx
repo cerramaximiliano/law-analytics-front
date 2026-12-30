@@ -3243,6 +3243,21 @@ const FoldersLayout = () => {
 	);
 	const avisoEscritos = avisoEscritosDetenidos(estadoEscritos?.sincronizacion);
 
+	// Carpetas de la solapa elegida (Mis carpetas / Todas / Sin responsable / De…). Las cantidades de los filtros salen
+	// de acá (30/12/2026): contaban todas las del equipo y en «Mis carpetas» el selector decía 31 donde el listado daba 0.
+	const pasaVistaResponsable = useCallback(
+		(folder: any) => {
+			if (!isTeamMode || responsableVista === "todas") return true;
+			if (responsableIds) return responsableIds.has(folder._id);
+			const ids: string[] = folder.responsables || [];
+			if (responsableVista === "mias" && !(user?._id && ids.includes(user._id))) return false;
+			if (responsableVista === "sin" && ids.length > 0) return false;
+			return true;
+		},
+		[isTeamMode, responsableVista, responsableIds, user?._id],
+	);
+	const foldersDeLaVista = useMemo(() => verifiedFolders.filter(pasaVistaResponsable), [verifiedFolders, pasaVistaResponsable]);
+
 	// Filtrar carpetas verificadas por tipo
 	// Extraer valores únicos para filtros dinámicos
 	const uniquePartes = useMemo(() => {
@@ -3296,8 +3311,8 @@ const FoldersLayout = () => {
 
 	// Juzgados de origen presentes (fuero + número), con conteo; ordenados por fuero y número.
 	// Número → «7 · Seguridad Social»; texto (MEV, SCBA) → el nombre recortado (util compartido con Archivadas, 6/11/2026).
-	const uniqueJuzgados = useMemo(() => juzgadoOptions(juzgadoCounts(verifiedFolders)), [verifiedFolders]);
-	const uniqueSituaciones = useMemo(() => situacionOptions(verifiedFolders), [verifiedFolders]);
+	const uniqueJuzgados = useMemo(() => juzgadoOptions(juzgadoCounts(foldersDeLaVista)), [foldersDeLaVista]);
+	const uniqueSituaciones = useMemo(() => situacionOptions(foldersDeLaVista), [foldersDeLaVista]);
 	// Juzgados de las archivadas: conteo del hub sobre todas, no solo la página visible.
 	const archivedJuzgadoOptions = useMemo(
 		() => radicacionOptions(archivedFacets?.juzgados || [], archivedFacets?.salas || []),
@@ -3316,7 +3331,7 @@ const FoldersLayout = () => {
 		if (!etiquetasDelEstudio.length) return [];
 		const conteo = new Map<string, number>();
 		let sin = 0;
-		verifiedFolders.forEach((folder: any) => {
+		foldersDeLaVista.forEach((folder: any) => {
 			const propias = (folder.estados || []).map(String).filter((id: string) => etiquetaIdsVigentes.has(id));
 			if (!propias.length) sin += 1;
 			propias.forEach((id: string) => conteo.set(id, (conteo.get(id) || 0) + 1));
@@ -3325,13 +3340,13 @@ const FoldersLayout = () => {
 			...etiquetasDelEstudio.map((e) => ({ value: String(e._id), label: e.nombre, count: conteo.get(String(e._id)) || 0 })),
 			{ value: ETIQUETA_SIN, label: "Sin etiquetas", count: sin },
 		];
-	}, [verifiedFolders, etiquetasDelEstudio, etiquetaIdsVigentes]);
+	}, [foldersDeLaVista, etiquetasDelEstudio, etiquetaIdsVigentes]);
 
 	// Datos del caso (17/12/2026): los tres selectores, siempre, en cuentas que trabajan previsional; ocultos en las demás.
 	const casoOpciones = useMemo(
 		() => [
 			...(esCuentaPrevisional(verifiedFolders)
-				? CAMPOS_FILTRO_CASO.map((c) => ({ id: c.id, label: c.label, opciones: opcionesDe(c, verifiedFolders) }))
+				? CAMPOS_FILTRO_CASO.map((c) => ({ id: c.id, label: c.label, opciones: opcionesDe(c, foldersDeLaVista) }))
 				: []),
 			// Cuenta PJN: solo las carpetas que vinieron de alguna cuenta (sin la opción «Sin dato» de las manuales).
 			...(variasCuentasPjn
@@ -3341,13 +3356,13 @@ const FoldersLayout = () => {
 							label: campoCuenta.label,
 							opciones: opcionesDe(
 								campoCuenta,
-								verifiedFolders.filter((f: any) => cuentasDeCarpeta(f, pjnCuentas).length > 0),
+								foldersDeLaVista.filter((f: any) => cuentasDeCarpeta(f, pjnCuentas).length > 0),
 							),
 						},
 				  ]
 				: []),
 		],
-		[verifiedFolders, variasCuentasPjn, campoCuenta, pjnCuentas],
+		[verifiedFolders, foldersDeLaVista, variasCuentasPjn, campoCuenta, pjnCuentas],
 	);
 	const handleCasoFiltroChange = useCallback((campo: string, valores: string[]) => {
 		setCasoFiltro((prev) => ({ ...prev, [campo]: valores }));
@@ -3355,7 +3370,7 @@ const FoldersLayout = () => {
 
 	const uniqueUbicaciones = useMemo(() => {
 		const map = new Map<string, number>();
-		verifiedFolders.forEach((folder: any) => {
+		foldersDeLaVista.forEach((folder: any) => {
 			const u = ubicacionActual(folder);
 			map.set(u, (map.get(u) || 0) + 1);
 		});
@@ -3363,7 +3378,7 @@ const FoldersLayout = () => {
 		return Array.from(map.entries())
 			.map(([value, count]) => ({ value, count }))
 			.sort((a, b) => order.indexOf(a.value) - order.indexOf(b.value));
-	}, [verifiedFolders]);
+	}, [foldersDeLaVista]);
 
 	// Columnas ocultas por usuario (5/11/2026): se guardan en el hub (PUT /api/auth/update,
 	// uiPreferences.foldersHiddenColumns) con un pequeño retraso para no pegar en cada clic,
@@ -3489,15 +3504,7 @@ const FoldersLayout = () => {
 	const filteredVerifiedFolders = useMemo(() => {
 		return verifiedFolders.filter((folder: any) => {
 			// Filtro por responsable (modo equipo)
-			if (isTeamMode && responsableVista !== "todas") {
-				if (responsableIds) {
-					if (!responsableIds.has(folder._id)) return false;
-				} else {
-					const ids: string[] = folder.responsables || [];
-					if (responsableVista === "mias" && !(user?._id && ids.includes(user._id))) return false;
-					if (responsableVista === "sin" && ids.length > 0) return false;
-				}
-			}
+			if (!pasaVistaResponsable(folder)) return false;
 
 			// Filtro por tipo de carpeta
 			if (folderTypeFilter !== "all") {
@@ -3629,10 +3636,7 @@ const FoldersLayout = () => {
 		});
 	}, [
 		verifiedFolders,
-		isTeamMode,
-		responsableVista,
-		responsableIds,
-		user?._id,
+		pasaVistaResponsable,
 		folderTypeFilter,
 		statusFilter,
 		parteFilter,
