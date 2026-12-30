@@ -24,6 +24,7 @@ import { useTeam } from "contexts/TeamContext";
 import { getTeamAssignees, TeamAssignee } from "utils/teamAssignees";
 import { getPrevisionalPack, AnsesPack } from "api/anses";
 import { RUTA_PACK } from "utils/previsionalPack";
+import { avisoCuil, formatearCuil } from "utils/etapaPreviaAlta";
 import iconoAnses from "assets/images/logos/logo_anses_icono.svg";
 
 /**
@@ -109,6 +110,10 @@ const PrevisionalStep = ({ sugerirAnses = false }: { sugerirAnses?: boolean }) =
 	};
 
 	const valor = (campo: string): string => getIn(values, campo) ?? "";
+	// CUIL de Mi ANSES: avisa apenas están los 11 números y, al salir del campo, también si quedó incompleto.
+	const [cuilVisitado, setCuilVisitado] = useState(false);
+	const avisoCuilAlta = avisoCuil(getIn(values, "miAnsesAlta.cuil"), cuilVisitado);
+
 	const error = (campo: string): string | undefined => (getIn(touched, campo) || getIn(errors, campo) ? getIn(errors, campo) : undefined);
 
 	const texto = (campo: string, label: string, props: Record<string, any> = {}) => (
@@ -245,7 +250,14 @@ const PrevisionalStep = ({ sugerirAnses = false }: { sugerirAnses?: boolean }) =
 								</Typography>
 								<Grid container spacing={1.5}>
 									<Grid item xs={12} sm={6}>
-										{texto("miAnsesAlta.cuil", "CUIL del cliente", { inputMode: "numeric", placeholder: "20-12345678-6" })}
+										{texto("miAnsesAlta.cuil", "CUIL del cliente", {
+											placeholder: "20-12345678-6",
+											inputProps: { "data-testid": "alta-miAnsesAlta.cuil", inputMode: "numeric", maxLength: 13 },
+											onChange: (e: React.ChangeEvent<HTMLInputElement>) => cambiar("miAnsesAlta.cuil", formatearCuil(e.target.value)),
+											onBlur: () => setCuilVisitado(true),
+											error: Boolean(avisoCuilAlta || error("miAnsesAlta.cuil")),
+											helperText: avisoCuilAlta || error("miAnsesAlta.cuil") || "Solo números: los guiones se ponen solos",
+										})}
 									</Grid>
 									<Grid item xs={12} sm={6}>
 										{texto("miAnsesAlta.clave", "Clave de la Seguridad Social", {

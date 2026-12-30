@@ -80,6 +80,31 @@ describe("paso «Etapa previa» del alta", () => {
 		await waitFor(() => expect(valores.miAnsesAlta?.habilitado).toBe(true));
 	});
 
+	it("el CUIL de Mi ANSES no acepta texto y avisa si está mal", async () => {
+		pack = { activo: true, enVenta: true, maxClientes: 10, usados: 2, disponibles: 8, clientesPorBloque: 10 };
+		let valores: any = null;
+		render(
+			<Formik initialValues={{ etapa: { miAnses: true } }} onSubmit={() => {}}>
+				{(f) => {
+					valores = f.values;
+					return <PrevisionalStep sugerirAnses={false} />;
+				}}
+			</Formik>,
+		);
+		const campo = (await screen.findByTestId("alta-miAnsesAlta.cuil")) as HTMLInputElement;
+		fireEvent.change(campo, { target: { value: "cualquier texto" } });
+		await waitFor(() => expect(valores.miAnsesAlta.cuil).toBe(""));
+		fireEvent.change(campo, { target: { value: "2012345" } });
+		await waitFor(() => expect(valores.miAnsesAlta.cuil).toBe("20-12345"));
+		fireEvent.blur(campo);
+		await waitFor(() => expect(screen.getByText(/Faltan números/)).toBeTruthy());
+		fireEvent.change(campo, { target: { value: "20123456780" } });
+		await waitFor(() => expect(screen.getByText(/El CUIL no es válido/)).toBeTruthy());
+		fireEvent.change(campo, { target: { value: "20123456786" } });
+		await waitFor(() => expect(valores.miAnsesAlta.cuil).toBe("20-12345678-6"));
+		expect(screen.queryByText(/El CUIL no es válido/)).toBeNull();
+	});
+
 	it("muestra datos del caso, beneficio y expediente en una sola pantalla", () => {
 		pack = null;
 		montar({ etapa: { manual: true }, previsional: { caso: { cuil: "20123456786" } } });
