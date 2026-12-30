@@ -37,6 +37,22 @@ export function cuilValido(cuil: string): boolean {
 	return verificador === Number(d[10]);
 }
 
+/** El CUIL mientras se escribe: solo números, hasta 11, con los guiones puestos (20-12345678-6). */
+export function formatearCuil(v: unknown): string {
+	const d = soloDigitos(v).slice(0, 11);
+	if (d.length <= 2) return d;
+	if (d.length <= 10) return `${d.slice(0, 2)}-${d.slice(2)}`;
+	return `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}`;
+}
+
+/** Qué decirle a quien escribe el CUIL: nada mientras está vacío o bien; `alSalir` avisa también si quedó incompleto. */
+export function avisoCuil(cuil: unknown, alSalir = false): string | undefined {
+	const d = soloDigitos(cuil);
+	if (!d) return undefined;
+	if (d.length < 11) return alSalir ? `Faltan números: el CUIL tiene 11 y hay ${d.length}` : undefined;
+	return cuilValido(d) ? undefined : "El CUIL no es válido: revisá los 11 números";
+}
+
 /** La mediación tal como la guarda la carpeta (`preFolder`), sin campos vacíos; null si no hay nada. */
 export function payloadMediacion(m?: MediacionAlta | null): Record<string, string | number> | null {
 	if (!m) return null;

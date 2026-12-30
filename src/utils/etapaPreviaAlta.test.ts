@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorMiAnsesAlta, payloadMediacion } from "./etapaPreviaAlta";
+import { avisoCuil, errorMiAnsesAlta, formatearCuil, payloadMediacion } from "./etapaPreviaAlta";
 
 describe("etapa previa en el alta", () => {
 	it("la mediación va sin campos vacíos y con el monto como número", () => {
@@ -19,5 +19,20 @@ describe("etapa previa en el alta", () => {
 		expect(errorMiAnsesAlta({ cuil: "20-12345678-6" })?.campo).toBe("miAnsesAlta.clave");
 		expect(errorMiAnsesAlta({ cuil: "20123456786", clave: "x" })?.campo).toBe("miAnsesAlta.consentimiento");
 		expect(errorMiAnsesAlta({ cuil: "20123456786", clave: "x", consentimiento: true })).toBeNull();
+	});
+	it("el CUIL se escribe solo con números y con los guiones puestos", () => {
+		expect(formatearCuil("hola")).toBe("");
+		expect(formatearCuil("20a")).toBe("20");
+		expect(formatearCuil("2012345")).toBe("20-12345");
+		expect(formatearCuil("20-12345678-6")).toBe("20-12345678-6");
+		expect(formatearCuil("201234567869999")).toBe("20-12345678-6");
+	});
+
+	it("avisa el CUIL mal escrito mientras se carga", () => {
+		expect(avisoCuil("")).toBeUndefined();
+		expect(avisoCuil("20-1234")).toBeUndefined();
+		expect(avisoCuil("20-1234", true)).toMatch(/Faltan números/);
+		expect(avisoCuil("20-12345678-0")).toMatch(/no es válido/);
+		expect(avisoCuil("20-12345678-6", true)).toBeUndefined();
 	});
 });
