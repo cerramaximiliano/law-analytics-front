@@ -60,13 +60,15 @@ describe("ImportarPrpa", () => {
 		expect(lector.consultar).toHaveBeenCalledTimes(2);
 		expect(screen.getByText(/no cierra con los totales/)).toBeTruthy();
 		expect(screen.getByText(/Suma de remuneraciones/)).toBeTruthy();
-		expect(screen.getByText(/No se leyeron los tiempos de servicio/)).toBeTruthy();
-		expect(screen.getByText(/se reemplazan las fechas/)).toBeTruthy();
+		// en producción solo se cargan las remuneraciones: lo demás de la constancia ni se informa ni se vuelca
+		expect(screen.queryByText(/No se leyeron los tiempos de servicio/)).toBeNull();
+		expect(screen.getByText(/se reemplazan las remuneraciones/)).toBeTruthy();
 		expect(onCargar).not.toHaveBeenCalled();
 		fireEvent.click(screen.getByTestId("hc-prpa-cargar"));
 		expect(onCargar).toHaveBeenCalledTimes(1);
 		const [carga] = onCargar.mock.calls[0];
-		expect(carga.valores.fad).toBe("2017-03-30");
+		expect(carga.alcance).toBe("remuneraciones");
+		expect(Object.keys(carga.valores)).toEqual(["remuneraciones"]);
 		expect(carga.filasARevisar).toEqual(["03/2017"]);
 		expect(carga.mesesSinLeer).toEqual(["04/2007"]);
 	});
