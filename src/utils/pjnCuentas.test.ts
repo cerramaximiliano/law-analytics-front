@@ -1,5 +1,5 @@
 import { aplicarFiltros, opcionesDe, SIN_DATO } from "utils/filtrosPorCampo";
-import { campoCuentaPjn, cuentasDeCarpeta, nombrarCuentasPjn } from "utils/pjnCuentas";
+import { campoCuentaPjn, cuentasDeCarpeta, nombrarCuentasPjn, SIN_CUENTA_PJN, tieneOpcionCuentaPjn } from "utils/pjnCuentas";
 
 const abogado = (id?: string | null) => ({ u1: "Ana Pérez", u2: "Luis Gómez" }[String(id)] || null);
 
@@ -54,5 +54,29 @@ describe("cuentas del PJN de una carpeta", () => {
 		]);
 		expect(aplicarFiltros(carpetas, [campo], { cuentaPjn: ["luis gomez"] }).map((f) => f._id)).toEqual(["b"]);
 		expect(aplicarFiltros(carpetas, [campo], { cuentaPjn: [SIN_DATO] }).map((f) => f._id)).toEqual(["c", "d"]);
+	});
+
+	test("las causas del PJN sin cuenta vigente tienen su propia opción, al final; las manuales no entran", () => {
+		const campo = campoCuentaPjn(cuentas);
+		const lista = [
+			{ _id: "a", pjn: true, credentialIds: ["c2"] },
+			{ _id: "b", pjn: true, credentialIds: ["c2", "c1"] },
+			{ _id: "porNumero", pjn: true },
+			{ _id: "cuentaBorrada", pjn: true, credentialIds: ["borrada"] },
+			{ _id: "manual" },
+			{ _id: "scba", scba: true, credentialIds: ["credScba"] },
+		];
+		const delFiltro = lista.filter((f) => tieneOpcionCuentaPjn(f, cuentas));
+		expect(delFiltro.map((f) => f._id)).toEqual(["a", "b", "porNumero", "cuentaBorrada"]);
+		expect(opcionesDe(campo, delFiltro).map((o) => [o.label, o.cantidad])).toEqual([
+			["Ana Pérez", 1],
+			["Luis Gómez", 2],
+			[SIN_CUENTA_PJN, 2],
+		]);
+		const sin = opcionesDe(campo, delFiltro)[2].valor;
+		expect(aplicarFiltros(lista, [campo], { cuentaPjn: [sin] }).map((f) => f._id)).toEqual(["porNumero", "cuentaBorrada"]);
+		// Una causa compartida aparece al elegir cualquiera de sus dos cuentas.
+		expect(aplicarFiltros(lista, [campo], { cuentaPjn: ["ana perez"] }).map((f) => f._id)).toEqual(["b"]);
+		expect(aplicarFiltros(lista, [campo], { cuentaPjn: ["luis gomez"] }).map((f) => f._id)).toEqual(["a", "b"]);
 	});
 });

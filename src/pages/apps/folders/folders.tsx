@@ -204,7 +204,7 @@ import { SCBA_BINDING_COPY, SCBA_PROFILE_PATH } from "utils/scbaBindingState";
 import { useScbaCredentialError } from "hooks/useScbaCredentialError";
 import { usePjnCredentialError } from "hooks/usePjnCredentialError";
 import { usePjnCuentas } from "hooks/usePjnCuentas";
-import { CAMPO_CUENTA_PJN, campoCuentaPjn, cuentasDeCarpeta } from "utils/pjnCuentas";
+import { CAMPO_CUENTA_PJN, campoCuentaPjn, cuentasDeCarpeta, tieneOpcionCuentaPjn } from "utils/pjnCuentas";
 import { useExpedienteChatAccess } from "hooks/useExpedienteChatAccess";
 import DiasActividadChip from "sections/actividad-propia/DiasActividadChip";
 import AyudaActosPjn from "sections/actividad-propia/AyudaActosPjn";
@@ -3348,7 +3348,8 @@ const FoldersLayout = () => {
 			...(esCuentaPrevisional(verifiedFolders)
 				? CAMPOS_FILTRO_CASO.map((c) => ({ id: c.id, label: c.label, opciones: opcionesDe(c, foldersDeLaVista) }))
 				: []),
-			// Cuenta PJN: solo las carpetas que vinieron de alguna cuenta (sin la opción «Sin dato» de las manuales).
+			// Cuenta PJN: las carpetas que vinieron de alguna cuenta y las del PJN sin cuenta («Sin cuenta vinculada»);
+			// las manuales y las de otras jurisdicciones quedan afuera (sin la opción «Sin dato»).
 			...(variasCuentasPjn
 				? [
 						{
@@ -3356,7 +3357,7 @@ const FoldersLayout = () => {
 							label: campoCuenta.label,
 							opciones: opcionesDe(
 								campoCuenta,
-								foldersDeLaVista.filter((f: any) => cuentasDeCarpeta(f, pjnCuentas).length > 0),
+								foldersDeLaVista.filter((f: any) => tieneOpcionCuentaPjn(f, pjnCuentas)),
 							),
 						},
 				  ]
