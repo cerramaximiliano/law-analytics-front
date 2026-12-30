@@ -679,6 +679,10 @@ const EtapaPreviaContent = () => (
 				Los expedientes administrativos con sus archivos, los beneficios, la historia laboral y los recibos de haberes. El resumen se ve en
 				Etapa previa y el detalle en la solapa de expedientes relacionados.
 			</Punto>
+			<Punto titulo="Reajuste y retroactivo en los recibos">
+				Cuando ANSES empieza a pagar el haber reajustado por una sentencia, o paga un retroactivo de sentencia, el recibo de ese mes queda
+				marcado. Lo detectamos por el concepto que ANSES pone en el recibo, no por el importe.
+			</Punto>
 			<Punto titulo="Avisos por correo">
 				Te avisamos cuando hay novedades en un expediente, cuando ANSES rechaza la clave y cuando el titular tiene que validar sus datos de
 				contacto en Mi ANSES.
@@ -699,13 +703,20 @@ const EtapaPreviaContent = () => (
 				cargado a mano. En un equipo ves las carpetas del equipo, según lo que te corresponda ver.
 			</Punto>
 			<Punto titulo="Qué muestra">
-				El estado del seguimiento y la última lectura, cuántos expedientes están en curso o cerraron favorable o desfavorable, los
-				beneficios y la fecha del último movimiento. El nombre de la carpeta la abre directo en Etapa previa.
+				Por cada carpeta: el organismo, cuántos expedientes están en curso o cerraron favorable o desfavorable, los números de beneficio y
+				la fecha del último movimiento. Si en los recibos apareció el haber reajustado o un pago de retroactivo de sentencia, lo dice debajo
+				de los expedientes, con el mes. El nombre de la carpeta la abre directo en Etapa previa.
 			</Punto>
-			<Punto titulo="Buscar, filtrar y exportar">
-				Buscás por el nombre de la carpeta y filtrás por resultado de los expedientes, por tipo de seguimiento, por último movimiento (7, 30
-				o 90 días) y por las etiquetas que tu estudio le puso a cada carpeta; podés tildar más de una. «Ordenar por» deja arriba las que se
-				movieron último. Lo que queda en pantalla se descarga en PDF o en Excel, con sus etiquetas.
+			<Punto titulo="La señal sobre el ícono del organismo">
+				Tilde verde: el seguimiento automático está al día. Cruz roja: hay que hacer algo (actualizar la clave, o que el titular valide sus
+				datos). Alerta ámbar: está en pausa o la última lectura no se completó y se reintenta sola. Reloj: espera la primera lectura. Sin
+				señal: el trámite se carga a mano. Pasando el mouse por el ícono se lee qué pasa y qué hacer.
+			</Punto>
+			<Punto titulo="Buscar, filtrar, ordenar y exportar">
+				Buscás por el nombre de la carpeta. «Filtros» abre el panel: resultado de los expedientes, tipo de seguimiento, último movimiento
+				(7, 30 o 90 días), recibos (con haber reajustado o con pago de retroactivo) y las etiquetas que tu estudio le puso a cada carpeta;
+				podés tildar más de una. «Ordenar por» elige el criterio y la flecha de al lado cambia la dirección; también se ordena desde los
+				títulos de las columnas. Lo que queda en pantalla se descarga en PDF o en Excel.
 			</Punto>
 			<Punto titulo="Agregar un trámite desde la lista">
 				«Agregar trámite» te pide cómo lo vas a seguir (carga manual o seguimiento de Mi ANSES) y en qué carpeta. Si elegís una que ya
