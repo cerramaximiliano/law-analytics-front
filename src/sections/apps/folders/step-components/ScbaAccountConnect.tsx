@@ -1036,6 +1036,7 @@ const ScbaAccountConnect = forwardRef<ScbaAccountConnectRef, ScbaAccountConnectP
 		if (hasCredentials && multiQuota && multiQuota.max > 1) {
 			return (
 				<>
+					<ScbaMaintenanceAlert compact contextHint="Mientras el portal esté caído, la sincronización queda en pausa." sx={{ mb: 1.5 }} />
 					<ScbaAccountsList
 						credentials={multiCredentials}
 						quota={multiQuota}
@@ -1103,9 +1104,7 @@ const ScbaAccountConnect = forwardRef<ScbaAccountConnectRef, ScbaAccountConnectP
 					}}
 				>
 					<Stack spacing={1.5}>
-						{isPortalDown && (
-							<ScbaMaintenanceAlert compact contextHint="Mientras el portal esté caído, la sincronización queda en pausa." />
-						)}
+						<ScbaMaintenanceAlert compact contextHint="Mientras el portal esté caído, la sincronización queda en pausa." />
 						<Stack direction="row" alignItems="center" justifyContent="space-between">
 							<Stack direction="row" alignItems="center" spacing={0.875}>
 								<Box
@@ -1382,7 +1381,11 @@ const ScbaAccountConnect = forwardRef<ScbaAccountConnectRef, ScbaAccountConnectP
 		const isDark = theme.palette.mode === "dark";
 		return (
 			<Stack spacing={1.5}>
-				{isPortalDown && <ScbaMaintenanceAlert compact contextHint="No se pueden conectar cuentas nuevas mientras el portal esté caído." />}
+				<ScbaMaintenanceAlert
+					compact
+					contextHint="No se pueden conectar cuentas nuevas mientras el portal esté caído."
+					incidentHint="El ingreso al portal de la SCBA está fallando de a ratos. Si no podés conectar tu cuenta ahora, probá de nuevo más tarde."
+				/>
 				<Box
 					sx={{
 						borderRadius: 1.5,

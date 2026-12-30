@@ -35,6 +35,7 @@ import logoPJBuenosAires from "assets/images/logos/logo_pj_buenos_aires.svg";
 import mevWorkersService, { NavigationCode } from "api/workersMev";
 import mevCredentialsService from "api/mevCredentials";
 import MevUsageNotice from "components/MevUsageNotice";
+import MevMaintenanceAlert, { MEV_CAIDA_HINT } from "components/MevMaintenanceAlert";
 import { trackActivity } from "utils/productAnalytics";
 import ExpedienteSplitSuggestions from "components/UI/ExpedienteSplitSuggestions";
 import {
@@ -683,6 +684,7 @@ const LinkToPJBuenosAires = ({ open, onCancel, onBack, folderId, folderName, fol
 						<>
 							<Grid item xs={12}>
 								<Alert severity="info">La causa debe ser de acceso público en el sistema del Poder Judicial.</Alert>
+								<MevMaintenanceAlert compact contextHint={MEV_CAIDA_HINT} sx={{ mt: 1.5 }} />
 							</Grid>
 
 							{needsCred && (

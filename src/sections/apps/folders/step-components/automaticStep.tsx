@@ -58,6 +58,7 @@ import { useState, useEffect, useRef } from "react";
 import mevWorkersService, { NavigationCode } from "api/workersMev";
 import mevCredentialsService from "api/mevCredentials";
 import MevUsageNotice from "components/MevUsageNotice";
+import MevMaintenanceAlert, { MEV_CAIDA_HINT } from "components/MevMaintenanceAlert";
 import ejeWorkersService from "api/workersEje";
 import pjsaltaWorkersService from "api/workersPjSalta";
 import pjcatamarcaWorkersService from "api/workersPjCatamarca";
@@ -2385,6 +2386,7 @@ const AutomaticStep = () => {
 									</Grid>
 									<Grid item xs={12}>
 										{renderNotice("El expediente debe ser de acceso público.", "warning")}
+										<MevMaintenanceAlert compact contextHint={MEV_CAIDA_HINT} sx={{ mt: 1 }} />
 									</Grid>
 
 									{!values.hasGlobalMevCred && !canManageCredentials ? (

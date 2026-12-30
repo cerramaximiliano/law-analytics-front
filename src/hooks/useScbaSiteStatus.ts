@@ -17,6 +17,9 @@ export interface UseScbaSiteStatusResult {
 	isDown: boolean;
 	lastTransitionAt: string | null;
 	message: string | null;
+	/** El portal responde pero está rechazando buena parte de los ingresos. */
+	hasPortalIncident: boolean;
+	portalIncidentSince: string | null;
 	hydrated: boolean;
 }
 
@@ -27,6 +30,8 @@ export function useScbaSiteStatus(): UseScbaSiteStatusResult {
 		isDown: state?.status === "down",
 		lastTransitionAt: state?.lastTransitionAt ?? null,
 		message: state?.message ?? null,
+		hasPortalIncident: Boolean(state?.portalIncident?.startedAt),
+		portalIncidentSince: state?.portalIncident?.startedAt ?? null,
 		hydrated: state?.hydrated ?? false,
 	};
 }
