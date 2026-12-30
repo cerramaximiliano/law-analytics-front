@@ -15,6 +15,7 @@ import SectionEyebrow from "./SectionEyebrow";
 import { pushGTMEvent } from "utils/gtm";
 import ApiService, { Plan as ApiPlan, PlanFeature } from "store/reducers/ApiService";
 import { getCurrentEnvironment, getPlanPricing } from "utils/planPricingUtils";
+import { formatAmount } from "utils/planCheckoutAddon";
 import { usePublicIntegrations } from "hooks/usePublicIntegrations";
 import { withDynamicIntegrations } from "utils/landingIntegrations";
 import { PLANES_RESPALDO } from "data/planesRespaldo";
@@ -49,6 +50,7 @@ interface Plan {
 	id: "free" | "standard" | "pro" | "premium";
 	name: string;
 	price: string;
+	currency: string; // La que informa la API; también formatea el precio con descuento.
 	priceSuffix: string;
 	rows: PlanRow[];
 	cta: string;
@@ -86,7 +88,7 @@ const TEASER_ROWS: TeaserRowDef[] = [
 // filas del fallback salen de data/planesRespaldo (compartido con /plans) y se
 // arman más abajo, en PLAN_DEFAULTS, con la misma función que procesa la
 // respuesta real.
-const PLAN_META: Omit<Plan, "price" | "priceSuffix" | "rows">[] = [
+const PLAN_META: Omit<Plan, "price" | "currency" | "priceSuffix" | "rows">[] = [
 	{
 		id: "free",
 		name: "Gratuito",
@@ -137,7 +139,18 @@ const billingSuffixShort = (period: string): string => {
 	}
 };
 
-const formatPriceShort = (price: number): string => (price % 1 === 0 ? `$${price}` : `$${price.toFixed(2)}`);
+/** "US$ 14,99" con la moneda más chica: a tamaño completo, "/mes" caía a otro renglón con 4 columnas. */
+export const PrecioConMoneda = ({ texto }: { texto: string }) => {
+	const [moneda, ...numero] = texto.split(" ");
+	return (
+		<>
+			<Box component="span" sx={{ fontSize: "0.45em", letterSpacing: 0 }}>
+				{moneda}
+			</Box>{" "}
+			{numero.join(" ")}
+		</>
+	);
+};
 
 const trackPlanCTA = (planId: Plan["id"]) => {
 	pushGTMEvent("cta_click_plan_teaser", { source: "plan_teaser", plan: planId });
@@ -200,7 +213,8 @@ const PLAN_DEFAULTS: Plan[] = PLAN_META.map((meta) => {
 	const isFree = respaldo.pricingInfo.basePrice === 0;
 	return {
 		...meta,
-		price: formatPriceShort(respaldo.pricingInfo.basePrice),
+		price: formatAmount(respaldo.pricingInfo.basePrice, respaldo.pricingInfo.currency),
+		currency: respaldo.pricingInfo.currency,
 		priceSuffix: isFree ? "Para siempre" : billingSuffixShort(respaldo.pricingInfo.billingPeriod),
 		// El respaldo copia la visibilidad de planconfigs (p. ej. el retroactivo, oculto): se filtra igual que la respuesta real.
 		rows: computeRowsFromApiPlan(respaldo, "production") ?? [],
@@ -252,7 +266,8 @@ const Planes = () => {
 
 					return {
 						...def,
-						price: formatPriceShort(pricing.basePrice),
+						price: formatAmount(pricing.basePrice, pricing.currency),
+						currency: pricing.currency,
 						priceSuffix: isFree ? "Para siempre" : billingSuffixShort(pricing.billingPeriod),
 						rows: apiRows ?? def.rows,
 						discount: firstDiscount
@@ -484,34 +499,37 @@ const Planes = () => {
 																fontVariantNumeric: "tabular-nums",
 															}}
 														>
-															{formatPriceShort(plan.discount.originalPrice)}
+															{formatAmount(plan.discount.originalPrice, plan.currency)}
 														</Typography>
 													)}
-													<Typography
-														variant="h2"
-														sx={{
-															fontWeight: 600,
-															fontSize: { xs: "2.5rem", md: "3rem" },
-															lineHeight: 1,
-															letterSpacing: "-0.03em",
-															fontVariantNumeric: "tabular-nums",
-															color: isDark ? theme.palette.grey[50] : theme.palette.grey[900],
-														}}
-													>
-														{plan.discount ? formatPriceShort(plan.discount.finalPrice) : plan.price}
-													</Typography>
-													{plan.id !== "free" && (
+													{/* Juntos: si el precio tachado no entra al lado, baja el par y no "/mes" solo. */}
+													<Box sx={{ display: "flex", alignItems: "baseline", gap: 0.75, whiteSpace: "nowrap" }}>
 														<Typography
+															variant="h2"
 															sx={{
-																fontSize: "0.95rem",
-																fontWeight: 500,
-																color: theme.palette.text.secondary,
+																fontWeight: 600,
+																fontSize: { xs: "2.5rem", md: "3rem" },
+																lineHeight: 1,
+																letterSpacing: "-0.03em",
 																fontVariantNumeric: "tabular-nums",
+																color: isDark ? theme.palette.grey[50] : theme.palette.grey[900],
 															}}
 														>
-															{plan.priceSuffix}
+															<PrecioConMoneda texto={plan.discount ? formatAmount(plan.discount.finalPrice, plan.currency) : plan.price} />
 														</Typography>
-													)}
+														{plan.id !== "free" && (
+															<Typography
+																sx={{
+																	fontSize: "0.95rem",
+																	fontWeight: 500,
+																	color: theme.palette.text.secondary,
+																	fontVariantNumeric: "tabular-nums",
+																}}
+															>
+																{plan.priceSuffix}
+															</Typography>
+														)}
+													</Box>
 												</Box>
 												{/* Caption reservada — para plan free muestra "Para siempre".
 												Para planes pagos con descuento, muestra badge + duración + vencimiento.
