@@ -203,6 +203,8 @@ import { getPjnBindingState, PJN_BINDING_COPY, pjnCredErrorCopy, pjnFailedCopy, 
 import { SCBA_BINDING_COPY, SCBA_PROFILE_PATH } from "utils/scbaBindingState";
 import { useScbaCredentialError } from "hooks/useScbaCredentialError";
 import { usePjnCredentialError } from "hooks/usePjnCredentialError";
+import { usePjnCuentas } from "hooks/usePjnCuentas";
+import { CAMPO_CUENTA_PJN, campoCuentaPjn, cuentasDeCarpeta } from "utils/pjnCuentas";
 import { useExpedienteChatAccess } from "hooks/useExpedienteChatAccess";
 import DiasActividadChip from "sections/actividad-propia/DiasActividadChip";
 import AyudaActosPjn from "sections/actividad-propia/AyudaActosPjn";
@@ -520,6 +522,8 @@ interface ReactTableProps extends Props {
 	onActividadPropiaFilterChange?: (event: SelectChangeEvent<string>) => void;
 	/** Nombres de responsables para el CSV (modo equipo). */
 	resolveResponsables?: (ids: string[] | undefined) => string;
+	/** Cuentas del PJN de la carpeta para exportar (solo con más de una cuenta vinculada). */
+	resolveCuentasPjn?: (folder: any) => string;
 	/** Columnas ocultas guardadas en el hub para este usuario (manda sobre el navegador) y cómo guardarlas. */
 	storedHiddenColumns?: string[] | null;
 	onHiddenColumnsChange?: (ids: string[]) => void;
@@ -611,6 +615,7 @@ function ReactTable({
 	actividadPropiaFilter = "all",
 	onActividadPropiaFilterChange,
 	resolveResponsables,
+	resolveCuentasPjn,
 	storedHiddenColumns = null,
 	onHiddenColumnsChange,
 	teamHiddenColumns = null,
@@ -954,6 +959,7 @@ function ReactTable({
 			status: (f) => f.status || "",
 			estados: (f) => nombresDeEtiquetas(f.estados, etiquetasParaExportar).join(", "),
 			responsables: (f) => (resolveResponsables ? resolveResponsables(f.responsables) : ""),
+			[CAMPO_CUENTA_PJN]: (f) => (resolveCuentasPjn ? resolveCuentasPjn(f) : ""),
 			createdAt: (f) => fecha(f.createdAt),
 			updatedAt: (f) => fecha(f.updatedAt),
 		};
@@ -2165,7 +2171,7 @@ function ReactTable({
 														renderValue={(sel) => (
 															<Typography variant="body2" noWrap>
 																{!sel.length
-																	? `${campo.label}: ${campo.id === "ley" ? "Todas" : "Todos"}`
+																	? `${campo.label}: ${campo.id === "ley" || campo.id === CAMPO_CUENTA_PJN ? "Todas" : "Todos"}`
 																	: sel.length === 1
 																	? `${campo.label}: ${campo.opciones.find((o) => o.valor === sel[0])?.label ?? sel[0]}`
 																	: `${campo.label}: ${sel.length}`}
@@ -2857,6 +2863,11 @@ const FoldersLayout = () => {
 	// (warning amber en lugar de tick azul cuando la cred del user está en error).
 	const scbaCredError = useScbaCredentialError();
 	const pjnCredError = usePjnCredentialError();
+	// Cuentas del PJN (30/12/2026): con más de una vinculada, columna y filtro «Cuenta PJN» dicen de qué abogado es cada causa.
+	const pjnCuentas = usePjnCuentas();
+	const variasCuentasPjn = pjnCuentas.length > 1;
+	const campoCuenta = useMemo(() => campoCuentaPjn(pjnCuentas), [pjnCuentas]);
+	const resolveCuentasPjn = useCallback((f: any) => cuentasDeCarpeta(f, pjnCuentas).join("; "), [pjnCuentas]);
 
 	// Detectar si venimos desde onboarding
 	const isOnboarding = searchParams.get("onboarding") === "true";
@@ -3318,11 +3329,25 @@ const FoldersLayout = () => {
 
 	// Datos del caso (17/12/2026): los tres selectores, siempre, en cuentas que trabajan previsional; ocultos en las demás.
 	const casoOpciones = useMemo(
-		() =>
-			esCuentaPrevisional(verifiedFolders)
+		() => [
+			...(esCuentaPrevisional(verifiedFolders)
 				? CAMPOS_FILTRO_CASO.map((c) => ({ id: c.id, label: c.label, opciones: opcionesDe(c, verifiedFolders) }))
-				: [],
-		[verifiedFolders],
+				: []),
+			// Cuenta PJN: solo las carpetas que vinieron de alguna cuenta (sin la opción «Sin dato» de las manuales).
+			...(variasCuentasPjn
+				? [
+						{
+							id: campoCuenta.id,
+							label: campoCuenta.label,
+							opciones: opcionesDe(
+								campoCuenta,
+								verifiedFolders.filter((f: any) => cuentasDeCarpeta(f, pjnCuentas).length > 0),
+							),
+						},
+				  ]
+				: []),
+		],
+		[verifiedFolders, variasCuentasPjn, campoCuenta, pjnCuentas],
 	);
 	const handleCasoFiltroChange = useCallback((campo: string, valores: string[]) => {
 		setCasoFiltro((prev) => ({ ...prev, [campo]: valores }));
@@ -3548,7 +3573,11 @@ const FoldersLayout = () => {
 				if (!pasaFiltroEtiquetas(propias, etiquetaFilter)) return false;
 			}
 			// Datos del caso (17/12/2026)
-			if (cantidadFiltrosActivos(casoFiltro) && !aplicarFiltros([folder], CAMPOS_FILTRO_CASO, casoFiltro).length) return false;
+			if (
+				cantidadFiltrosActivos(casoFiltro) &&
+				!aplicarFiltros([folder], variasCuentasPjn ? [...CAMPOS_FILTRO_CASO, campoCuenta] : CAMPOS_FILTRO_CASO, casoFiltro).length
+			)
+				return false;
 			// Situación procesal (6/11/2026)
 			if (situacionFilter !== "all") {
 				const k = situacionKey(folder.situacion);
@@ -3676,6 +3705,8 @@ const FoldersLayout = () => {
 		ubicacionFilter,
 		etiquetaFilter,
 		casoFiltro,
+		campoCuenta,
+		variasCuentasPjn,
 		situacionFilter,
 		seguimientoFilter,
 		isTeamMode,
@@ -5561,6 +5592,28 @@ const FoldersLayout = () => {
 						},
 				  ]
 				: []),
+			// Cuenta PJN (30/12/2026): de qué cuenta sincronizada vino la causa. Solo con más de una cuenta vinculada.
+			...(variasCuentasPjn
+				? [
+						{
+							id: CAMPO_CUENTA_PJN,
+							Header: "Cuenta PJN",
+							accessor: (f: any) => cuentasDeCarpeta(f, pjnCuentas).join("; "),
+							Cell: ({ row }: { row: Row<any> }) => {
+								const nombres = cuentasDeCarpeta(row.original, pjnCuentas);
+								return nombres.length ? (
+									<Stack spacing={0.25} data-testid="folder-cuenta-pjn">
+										{nombres.map((n) => (
+											<Typography key={n} variant="body2" noWrap sx={{ maxWidth: 200 }} title={n}>
+												{n}
+											</Typography>
+										))}
+									</Stack>
+								) : null;
+							},
+						},
+				  ]
+				: []),
 			{
 				Header: "Fecha de Creación",
 				accessor: "createdAt",
@@ -5783,6 +5836,8 @@ const FoldersLayout = () => {
 			pjnCredError.credErrorScope,
 			isTeamMode,
 			avisoEscritos,
+			variasCuentasPjn,
+			pjnCuentas,
 		],
 	);
 	// Memorizada: react-table reinicia las columnas ocultas cada vez que cambia el array de columnas,
@@ -6176,6 +6231,7 @@ const FoldersLayout = () => {
 								actividadPropiaFilter={actividadPropiaFilter}
 								onActividadPropiaFilterChange={hayActosPjn ? handleActividadPropiaFilterChange : undefined}
 								resolveResponsables={isTeamMode ? resolveResponsablesForCsv : undefined}
+								resolveCuentasPjn={variasCuentasPjn ? resolveCuentasPjn : undefined}
 								storedHiddenColumns={storedHiddenColumns}
 								onHiddenColumnsChange={handleHiddenColumnsChange}
 								teamHiddenColumns={teamListDefaults?.hiddenColumns ?? null}

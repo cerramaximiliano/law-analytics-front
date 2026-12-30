@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 
 import pjnCredentialsService from "api/pjnCredentials";
+import type { CuentaPjnCruda } from "utils/pjnCuentas";
 import { getPjnStatusReason, isPjnCredentialBroken, pjnStatusNotice, PjnCredErrorScope, PjnStatusReason } from "utils/pjnBindingState";
 
 /**
@@ -33,6 +34,8 @@ type CacheValue = {
 	 * todas. `false` cuando ninguna. Es lo que se le pasa a `getPjnBindingState` para avisar solo en sus carpetas.
 	 */
 	credErrorScope: PjnCredErrorScope | false;
+	/** Cuentas vigentes (30/12/2026): con qué etiqueta y abogado, para decir de cuál es cada carpeta (`usePjnCuentas`). */
+	cuentas: CuentaPjnCruda[];
 };
 let cache: CacheValue | null = null;
 let cacheTs = 0;
@@ -48,6 +51,7 @@ const EMPTY: CacheValue = {
 	requiresActionSince: null,
 	bannerDismiss: null,
 	credErrorScope: false,
+	cuentas: [],
 };
 // Suscriptores montados: el cierre del aviso actualiza a todos sin refetch.
 const listeners = new Set<(v: CacheValue) => void>();
@@ -88,7 +92,15 @@ async function fetchOnce(): Promise<CacheValue> {
 				: ids.length
 				? { ids, all: data?.requiresActionAll === true }
 				: { ids: [], all: true };
-			cache = { hasError, errorMessage, cuil, statusReason, requiresAction, requiresActionSince, bannerDismiss, credErrorScope };
+			const cuentas: CuentaPjnCruda[] = Array.isArray(res?.credentials)
+				? res.credentials.map((c: any) => ({
+						id: String(c.id),
+						etiqueta: c.etiqueta || "",
+						abogadoUserId: c.abogadoUserId ? String(c.abogadoUserId) : null,
+						cuil: c.cuil || null,
+				  }))
+				: [];
+			cache = { hasError, errorMessage, cuil, statusReason, requiresAction, requiresActionSince, bannerDismiss, credErrorScope, cuentas };
 			cacheTs = Date.now();
 			pendingFetch = null;
 			return cache;
