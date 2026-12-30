@@ -33,6 +33,7 @@ import { alpha } from "@mui/material/styles";
 import { Add, Bank, CloseCircle, DocumentDownload, InfoCircle, Refresh, SearchNormal1, SearchStatus1, TickCircle } from "iconsax-react";
 import { enqueueSnackbar } from "notistack";
 
+import iconoAnses from "assets/images/logos/logo_anses_icono.svg";
 import MainCard from "components/MainCard";
 import { TablePagination } from "components/third-party/ReactTable";
 import { useTeam } from "contexts/TeamContext";
@@ -94,6 +95,33 @@ const TildeSeguimiento = ({ f }: { f: EtapaFila }) => {
 				{alDia ? <TickCircle size={14} variant="Bold" color={LIVE_GREEN} /> : <InfoCircle size={14} variant="Bold" color={STALE_AMBER} />}
 			</Box>
 		</Tooltip>
+	);
+};
+
+// Logo del organismo, en el mismo recuadro que usan los poderes judiciales en Mis Carpetas. Un organismo nuevo se
+// suma acá; sin logo se muestra el ícono genérico.
+const LOGOS_ORGANISMO: Record<string, string> = { anses: iconoAnses };
+const LogoOrganismo = ({ organismo }: { organismo: string }) => {
+	const src = LOGOS_ORGANISMO[organismo];
+	return (
+		<Box
+			sx={{
+				width: 28,
+				height: 28,
+				borderRadius: 1,
+				flexShrink: 0,
+				display: "flex",
+				alignItems: "center",
+				justifyContent: "center",
+				bgcolor: "common.white",
+				border: "1px solid",
+				borderColor: "divider",
+				overflow: "hidden",
+			}}
+			data-testid="etapa-logo-organismo"
+		>
+			{src ? <Box component="img" src={src} alt="" sx={{ width: 20, height: 20, objectFit: "contain" }} /> : <Bank size={16} />}
+		</Box>
 	);
 };
 
@@ -589,13 +617,18 @@ const EtapaAdministrativaPage = () => {
 													)}
 												</TableCell>
 												<TableCell sx={{ whiteSpace: "nowrap" }} data-testid="etapa-organismo">
-													<Stack direction="row" spacing={0.5} alignItems="center">
-														<Typography variant="body2">{ORGANISMO[f.organismo] || f.organismo}</Typography>
-														<TildeSeguimiento f={f} />
+													<Stack direction="row" spacing={1} alignItems="center">
+														<LogoOrganismo organismo={f.organismo} />
+														<Box>
+															<Stack direction="row" spacing={0.5} alignItems="center">
+																<Typography variant="body2">{ORGANISMO[f.organismo] || f.organismo}</Typography>
+																<TildeSeguimiento f={f} />
+															</Stack>
+															<Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+																{detalleSeguimiento(f)}
+															</Typography>
+														</Box>
 													</Stack>
-													<Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-														{detalleSeguimiento(f)}
-													</Typography>
 												</TableCell>
 												<TableCell>
 													<ChipExpedientes f={f} />
