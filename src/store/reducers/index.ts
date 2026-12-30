@@ -30,6 +30,7 @@ import activityLog from "./activityLog";
 import pjnSync from "./pjnSync";
 import pjnSiteStatus from "./pjnSiteStatus";
 import scbaSiteStatus from "./scbaSiteStatus";
+import mevSiteStatus from "./mevSiteStatus";
 import scbaSync from "./scbaSync";
 import movementsSync from "./movementsSync";
 import postalTrackingReducer from "./postalTracking";
@@ -67,6 +68,7 @@ const reducers = combineReducers({
 	pjnSync,
 	pjnSiteStatus,
 	scbaSiteStatus,
+	mevSiteStatus,
 	scbaSync,
 	movementsSync,
 	postalTrackingReducer,

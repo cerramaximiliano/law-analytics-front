@@ -20,6 +20,9 @@ import pjnCredentialsService from "api/pjnCredentials";
 import santaFeCredentialsService from "api/santaFeCredentials";
 import { dispatch } from "store";
 import { fetchPjnSiteStatus } from "store/reducers/pjnSiteStatus";
+import { fetchScbaSiteStatus } from "store/reducers/scbaSiteStatus";
+import { fetchMevSiteStatus } from "store/reducers/mevSiteStatus";
+import MevMaintenanceAlert from "components/MevMaintenanceAlert";
 import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
 import PreferenceRow from "sections/apps/profiles/account/PreferenceRow";
 import AvisoEscritosDetenidos from "sections/actividad-propia/AvisoEscritosDetenidos";
@@ -209,11 +212,13 @@ const TabPjnIntegration = () => {
 		loadPreferences();
 	}, [loadPreferences]);
 
-	// Estado del portal PJN fresco al entrar al tab: el banner/guard de
+	// Estado de los portales fresco al entrar al tab: el banner/guard de
 	// PjnAccountConnect depende de pjnSiteStatus, que puede estar stale si el
 	// mantenimiento empezó después del login (broadcast one-shot perdido).
 	useEffect(() => {
 		dispatch(fetchPjnSiteStatus());
+		dispatch(fetchScbaSiteStatus());
+		dispatch(fetchMevSiteStatus());
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
@@ -563,6 +568,11 @@ const TabPjnIntegration = () => {
 						icon={<Link1 size={16} variant="Bulk" />}
 						rightSlot={isMevConnected !== null ? <StatusPill status={isMevConnected} /> : undefined}
 					>
+						<MevMaintenanceAlert
+							compact
+							contextHint="Tus causas de la MEV se van a actualizar solas cuando el portal vuelva; no hace falta que hagas nada."
+							sx={{ mb: 1.5 }}
+						/>
 						{canManageCredentials ? (
 							<MevAccountConnect onConnectionStatusChange={(connected) => setIsMevConnected(connected)} />
 						) : (

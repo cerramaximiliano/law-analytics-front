@@ -9,6 +9,7 @@ import { ADD_MULTIPLE_ALERTS, ADD_ALERT } from "store/reducers/alerts";
 import { pjnSyncStarted, pjnSyncProgress, pjnSyncCompleted, pjnSyncError } from "store/reducers/pjnSync";
 import { pjnSiteStatusUpdated, fetchPjnSiteStatus } from "store/reducers/pjnSiteStatus";
 import { scbaSiteStatusUpdated, fetchScbaSiteStatus } from "store/reducers/scbaSiteStatus";
+import { mevSiteStatusSet, fetchMevSiteStatus } from "store/reducers/mevSiteStatus";
 import { scbaSyncStarted, scbaSyncProgress, scbaSyncCompleted, scbaSyncError, scbaSyncDeferred } from "store/reducers/scbaSync";
 import { movementsSyncStarted, movementsSyncCompleted } from "store/reducers/movementsSync";
 import { getFoldersByUserId } from "store/reducers/folder";
@@ -203,6 +204,10 @@ export const WebSocketProvider = ({ children, autoConnect = true }: WebSocketPro
 						showNotification("El portal de la SCBA volvió a estar operativo.", "success");
 					}
 				}
+				// Sin aviso emergente: la MEV tiene cortes de un minuto varias veces por semana. Solo se actualiza el cartel.
+				if (env?.type === "MEV_SITE_STATUS" && env.payload) {
+					dispatch(mevSiteStatusSet(env.payload));
+				}
 			}
 
 			if (message.type === "NOTIFICATION") {
@@ -287,6 +292,7 @@ export const WebSocketProvider = ({ children, autoConnect = true }: WebSocketPro
 			// alguno ya estaba caído antes de conectarnos.
 			dispatch(fetchPjnSiteStatus() as any);
 			dispatch(fetchScbaSiteStatus() as any);
+			dispatch(fetchMevSiteStatus() as any);
 		} else if (!isLoggedIn) {
 			disconnect();
 		}
@@ -302,6 +308,7 @@ export const WebSocketProvider = ({ children, autoConnect = true }: WebSocketPro
 		if (isLoggedIn && userId && connectionState === ConnectionState.CONNECTED) {
 			dispatch(fetchPjnSiteStatus() as any);
 			dispatch(fetchScbaSiteStatus() as any);
+			dispatch(fetchMevSiteStatus() as any);
 		}
 	}, [connectionState, isLoggedIn, userId, dispatch]);
 

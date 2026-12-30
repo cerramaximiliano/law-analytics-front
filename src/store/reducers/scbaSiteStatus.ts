@@ -23,6 +23,9 @@ export interface ScbaSiteStatusState {
 	lastSuccessAt: string | null;
 	firstFailureAt: string | null;
 	consecutiveFailures: number;
+	// El portal responde pero rechaza buena parte de los logins. Llega solo por REST (no hay evento socket), así que se
+	// refresca al montar la pantalla de integraciones.
+	portalIncident: { type: string; startedAt: string } | null;
 	// Metadatos del cliente
 	lastUpdatedAt: string | null;
 	hydrated: boolean;
@@ -44,6 +47,7 @@ const initialState: ScbaSiteStatusState = {
 	lastSuccessAt: null,
 	firstFailureAt: null,
 	consecutiveFailures: 0,
+	portalIncident: null,
 	lastUpdatedAt: null,
 	hydrated: false,
 	loading: false,
@@ -114,6 +118,7 @@ const scbaSiteStatusReducer = (state = initialState, action: any): ScbaSiteStatu
 				lastSuccessAt: p.lastSuccessAt ?? null,
 				firstFailureAt: p.firstFailureAt ?? null,
 				consecutiveFailures: p.consecutiveFailures ?? 0,
+				portalIncident: p.portalIncident?.startedAt ? p.portalIncident : null,
 				lastUpdatedAt: new Date().toISOString(),
 				hydrated: true,
 				loading: false,
