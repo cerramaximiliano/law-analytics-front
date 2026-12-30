@@ -24,6 +24,9 @@ export interface CargaPrpa {
 
 export function valoresDesdePrpa(hoja: HojaPrpa): CargaPrpa {
 	const v: Partial<HaberCajaValues> = {};
+	// La anticipada se paga al 50 % (ley 25.994) o al 80 % (dec. 674/21): cargada como jubilación común el haber sale
+	// el doble. Es la única prestación que se elige sola; el resto lo confirma el usuario.
+	if (hoja.prestacion === "anticipada") v.prestacion = "anticipada";
 	const f = hoja.fechas;
 	if (dia(f.fad)) v.fad = dia(f.fad);
 	if (dia(f.cese)) v.cese = dia(f.cese);
