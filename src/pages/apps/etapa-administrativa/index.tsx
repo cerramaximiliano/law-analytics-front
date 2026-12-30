@@ -30,13 +30,13 @@ import {
 	useTheme,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { Add, Bank, CloseCircle, DocumentDownload, Refresh, SearchNormal1, SearchStatus1 } from "iconsax-react";
+import { Add, Bank, CloseCircle, DocumentDownload, InfoCircle, Refresh, SearchNormal1, SearchStatus1, TickCircle } from "iconsax-react";
 import { enqueueSnackbar } from "notistack";
 
 import MainCard from "components/MainCard";
 import { TablePagination } from "components/third-party/ReactTable";
 import { useTeam } from "contexts/TeamContext";
-import { BRAND_BLUE } from "themes/dashboardTokens";
+import { BRAND_BLUE, LIVE_GREEN, STALE_AMBER } from "themes/dashboardTokens";
 import dayjs from "utils/dayjs-config";
 import { readListPrefs, writeListPrefs } from "utils/listPrefs";
 import { exportarExcel } from "utils/exportarExcel";
@@ -80,11 +80,32 @@ import type {
 const PAGE_SIZE_DEFAULT = 10;
 const PREFS_KEY = "la.etapaAdministrativa.list.v1";
 
-const colorSeguimiento = (f: EtapaFila, theme: any): string => {
+// La tilde junto al organismo, como la de PJN o MEV en Mis Carpetas: verde con el seguimiento automático al día,
+// ámbar si espera la primera lectura o necesita atención. Sin seguimiento automático no hay tilde.
+const TildeSeguimiento = ({ f }: { f: EtapaFila }) => {
 	const e = f.seguimiento?.estado;
-	if (e === "atencion") return theme.palette.warning.main;
-	if (e === "al_dia" || e === "leyendo") return theme.palette.success.main;
-	return theme.palette.text.disabled;
+	if (!e || e === "desvinculado") return null;
+	const alDia = e === "al_dia" || e === "leyendo";
+	const lectura = fechaCorta(f.seguimiento?.ultimaLectura);
+	const titulo = `Seguimiento automático: ${seguimientoTexto(f).toLowerCase()}${lectura ? ` · última lectura ${lectura}` : ""}`;
+	return (
+		<Tooltip title={titulo}>
+			<Box component="span" sx={{ display: "inline-flex", lineHeight: 0 }} data-testid={alDia ? "etapa-tilde-ok" : "etapa-tilde-atencion"}>
+				{alDia ? <TickCircle size={14} variant="Bold" color={LIVE_GREEN} /> : <InfoCircle size={14} variant="Bold" color={STALE_AMBER} />}
+			</Box>
+		</Tooltip>
+	);
+};
+
+/** Segunda línea de la columna Organismo: cómo se sigue la carpeta y, si no está al día, por qué. */
+const detalleSeguimiento = (f: EtapaFila): string => {
+	const e = f.seguimiento?.estado;
+	if (!e) return origenTexto(f);
+	if (e === "al_dia") {
+		const lectura = fechaCorta(f.seguimiento?.ultimaLectura);
+		return lectura ? `Seguimiento automático · ${lectura}` : "Seguimiento automático";
+	}
+	return seguimientoTexto(f);
 };
 
 const ChipExpedientes = ({ f }: { f: EtapaFila }) => {
@@ -529,12 +550,11 @@ const EtapaAdministrativaPage = () => {
 				!error && (
 					<>
 						<TableContainer sx={{ opacity: loading ? 0.6 : 1 }}>
-							<Table size="small" sx={{ minWidth: 860 }}>
+							<Table size="small" sx={{ minWidth: 760 }}>
 								<TableHead>
 									<TableRow>
 										<TableCell>Carpeta</TableCell>
 										<TableCell>Organismo</TableCell>
-										<TableCell>Seguimiento</TableCell>
 										<TableCell>Expedientes</TableCell>
 										<TableCell align="right">Beneficios</TableCell>
 										<TableCell>Último movimiento</TableCell>
@@ -542,7 +562,6 @@ const EtapaAdministrativaPage = () => {
 								</TableHead>
 								<TableBody>
 									{visibles.map((f) => {
-										const lectura = fechaCorta(f.seguimiento?.ultimaLectura);
 										return (
 											<TableRow key={`${f.folderId}-${f.organismo}`} hover data-testid="etapa-fila">
 												<TableCell sx={{ maxWidth: 320 }}>
@@ -569,33 +588,14 @@ const EtapaAdministrativaPage = () => {
 														</Stack>
 													)}
 												</TableCell>
-												<TableCell sx={{ whiteSpace: "nowrap" }}>
-													<Typography variant="body2">{ORGANISMO[f.organismo] || f.organismo}</Typography>
-													<Typography variant="caption" color="text.secondary">
-														{origenTexto(f)}
-													</Typography>
-												</TableCell>
-												<TableCell>
-													<Stack direction="row" spacing={1} alignItems="flex-start">
-														<Box
-															sx={{
-																width: 7,
-																height: 7,
-																borderRadius: "50%",
-																bgcolor: colorSeguimiento(f, theme),
-																mt: "6px",
-																flexShrink: 0,
-															}}
-														/>
-														<Box>
-															<Typography variant="body2">{seguimientoTexto(f)}</Typography>
-															{lectura && (
-																<Typography variant="caption" color="text.secondary">
-																	Última lectura: {lectura}
-																</Typography>
-															)}
-														</Box>
+												<TableCell sx={{ whiteSpace: "nowrap" }} data-testid="etapa-organismo">
+													<Stack direction="row" spacing={0.5} alignItems="center">
+														<Typography variant="body2">{ORGANISMO[f.organismo] || f.organismo}</Typography>
+														<TildeSeguimiento f={f} />
 													</Stack>
+													<Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+														{detalleSeguimiento(f)}
+													</Typography>
 												</TableCell>
 												<TableCell>
 													<ChipExpedientes f={f} />
