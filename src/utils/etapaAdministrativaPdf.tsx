@@ -28,7 +28,7 @@ const s = StyleSheet.create({
 });
 
 const COLUMNAS: { titulo: string; ancho: string; valor: (f: FilaExportable) => string }[] = [
-	{ titulo: "Carpeta", ancho: "26%", valor: (f) => f.carpeta },
+	{ titulo: "Carpeta", ancho: "26%", valor: (f) => (f.etiquetas ? `${f.carpeta}\n${f.etiquetas}` : f.carpeta) },
 	{ titulo: "Organismo", ancho: "13%", valor: (f) => `${f.organismo}\n${f.origen}` },
 	{ titulo: "Seguimiento", ancho: "19%", valor: (f) => f.seguimiento },
 	{ titulo: "Últ. lectura", ancho: "10%", valor: (f) => f.ultimaLectura || "-" },
