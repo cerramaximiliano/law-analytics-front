@@ -445,6 +445,8 @@ export interface EtapaFila {
 	expedientes: { enCurso: number; favorables: number; desfavorables: number; cerrados: number };
 	resultado: EtapaResultado;
 	beneficios: number;
+	/** Números de los beneficios de la carpeta (los cargados a mano sin número no figuran). */
+	beneficiosNumeros?: string[];
 	/** Último período («aaaa-mm») con haber reajustado por sentencia y con pago de retroactivo, según los recibos leídos. */
 	recibos?: { reajuste: string | null; retroactivo: string | null };
 	/** «aaaa-mm-dd» del último cambio de estado de un expediente. */

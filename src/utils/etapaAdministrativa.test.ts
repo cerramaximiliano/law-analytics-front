@@ -14,6 +14,7 @@ import {
 	periodoCorto,
 	recibosTexto,
 	seguimientoTexto,
+	senalSeguimiento,
 	ultimaActividad,
 } from "./etapaAdministrativa";
 
@@ -135,7 +136,10 @@ describe("etapa administrativa: filtros", () => {
 			expect(con({ movimiento: "7", etiquetas: ["j"] })).toEqual(["a"]);
 		});
 		it("ordenado por movimiento: lo más reciente arriba y sin movimiento al final", () => {
-			expect(con({ orden: "movimiento" })).toEqual(["b", "a", "c", "d"]);
+			expect(con({ orden: "movimiento", desc: true })).toEqual(["b", "a", "c", "d"]);
+			// Ascendente: lo más antiguo arriba; sin movimiento, igual al final.
+			expect(con({ orden: "movimiento", desc: false })).toEqual(["c", "a", "b", "d"]);
+			expect(con({ orden: "nombre", desc: true })).toEqual(["d", "c", "b", "a"]);
 			expect(con({})).toEqual(["a", "b", "c", "d"]);
 		});
 		it("por organismo, cuando haya más de uno", () => {
@@ -233,5 +237,34 @@ describe("recibos: reajuste y retroactivo de sentencia", () => {
 		expect(describirFiltros({ ...base, recibos: "retroactivo" })).toContain("con pago de retroactivo de sentencia");
 		expect(periodoCorto("2026-01")).toBe("01/2026");
 		expect(periodoCorto(null)).toBe("");
+	});
+});
+
+describe("señal del seguimiento sobre el ícono del organismo", () => {
+	const con = (seguimiento: EtapaFila["seguimiento"]) => senalSeguimiento(fila({ seguimiento }));
+	const seg = (estado: string, motivo: string | null = null) =>
+		({ estado, motivo, ultimaLectura: "2026-12-28T10:00:00.000Z" } as EtapaFila["seguimiento"]);
+
+	it("tilde cuando se sigue; sin señal en la carga manual o desvinculada", () => {
+		expect(con(seg("al_dia", "ok")).senal).toBe("ok");
+		expect(con(seg("al_dia", "ok")).titulo).toBe("ANSES: seguimiento al día");
+		expect(con(seg("al_dia", "ok")).detalle).toContain("Última lectura: 28/12/2026");
+		expect(con(seg("leyendo")).senal).toBe("ok");
+		expect(con(null).senal).toBe("ninguna");
+		expect(con(seg("desvinculado")).senal).toBe("ninguna");
+	});
+
+	it("cruz cuando el estudio o el titular tienen que hacer algo, con qué hacer", () => {
+		for (const m of ["clave_rechazada", "segundo_factor", "validar_contacto"]) expect(con(seg("atencion", m)).senal).toBe("error");
+		expect(con(seg("atencion", "clave_rechazada")).detalle).toContain("Actualizá la Clave");
+	});
+
+	it("alerta en pausa o si la última lectura no se completó; reloj antes de la primera lectura", () => {
+		for (const m of ["carpeta_archivada", "carpeta_en_papelera", "sin_carpeta", "sin_pack"])
+			expect(con(seg("pausado", m)).senal).toBe("aviso");
+		expect(con(seg("al_dia", "excede_pack")).senal).toBe("aviso");
+		expect(con(seg("al_dia", "captcha_rechazado")).senal).toBe("aviso");
+		expect(con(seg("al_dia", "captcha_rechazado")).detalle).toContain("Se reintenta sola");
+		expect(con(seg("pendiente")).senal).toBe("esperando");
 	});
 });
