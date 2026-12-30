@@ -21,7 +21,78 @@ const MOTIVO: Record<string, string> = {
 	carpeta_en_papelera: "En pausa: la carpeta está en la papelera",
 	sin_carpeta: "En pausa: la carpeta ya no existe",
 	sin_pack: "En pausa: sin lugar en el Pack Previsional",
+	excede_pack: "En pausa: supera los clientes del Pack Previsional",
 };
+
+/** Motivos de una última lectura que no se completó y se reintenta sola: no piden nada al estudio. */
+const REINTENTO = new Set([
+	"captcha_rechazado",
+	"portal",
+	"desconocido",
+	"interrumpida",
+	"freno",
+	"proxy_sin_salida",
+	"formulario",
+	"incompleta",
+	"captcha",
+	"resolvedor",
+]);
+
+/** Qué hacer ante cada motivo que frena el seguimiento. */
+const ACCION: Record<string, string> = {
+	clave_rechazada: "Actualizá la Clave de la Seguridad Social desde la carpeta.",
+	segundo_factor: "El titular tiene que quitar el código adicional o ingresar por su cuenta.",
+	validar_contacto: "Cuando el titular valide sus datos, avisá desde la carpeta para retomar.",
+	carpeta_archivada: "Se retoma sola al desarchivar la carpeta.",
+	carpeta_en_papelera: "Se retoma sola al restaurar la carpeta.",
+	sin_pack: "Se retoma sola cuando la cuenta tenga el Pack Previsional.",
+	excede_pack: "Se retoma sola al sumar un bloque o liberar un lugar.",
+};
+
+export type SenalSeguimiento = "ok" | "esperando" | "aviso" | "error" | "ninguna";
+
+/**
+ * La señal que va sobre el ícono del organismo y su explicación:
+ *   ok: se está siguiendo · esperando: todavía no hubo primera lectura · aviso: en pausa o la última lectura no se
+ *   completó (no pide nada urgente) · error: el estudio o el titular tienen que hacer algo · ninguna: sin seguimiento.
+ */
+export function senalSeguimiento(f: EtapaFila): { senal: SenalSeguimiento; titulo: string; detalle: string } {
+	const nombre = ORGANISMO[f.organismo] || f.organismo;
+	const s = f.seguimiento;
+	const lectura = fechaCorta(s?.ultimaLectura);
+	const ultima = lectura ? `Última lectura: ${lectura}.` : "";
+	if (!s)
+		return { senal: "ninguna", titulo: `${nombre}: sin seguimiento automático`, detalle: "Los trámites de esta carpeta se cargan a mano." };
+	if (s.estado === "desvinculado")
+		return { senal: "ninguna", titulo: `${nombre}: desvinculado`, detalle: "Ya no se sigue; se conserva lo leído." };
+	const motivo = s.motivo || "";
+	if (s.estado === "atencion")
+		return {
+			senal: "error",
+			titulo: `${nombre}: ${MOTIVO[motivo] || "hay que revisar la clave"}`,
+			detalle: [ACCION[motivo], ultima].filter(Boolean).join(" "),
+		};
+	if (s.estado === "pausado" || motivo === "excede_pack")
+		return {
+			senal: "aviso",
+			titulo: `${nombre}: ${MOTIVO[motivo] || "seguimiento en pausa"}`,
+			detalle: [ACCION[motivo], ultima].filter(Boolean).join(" "),
+		};
+	if (s.estado === "pendiente")
+		return {
+			senal: "esperando",
+			titulo: `${nombre}: esperando la primera lectura`,
+			detalle: "Suele estar lista a los pocos minutos de vincular la clave.",
+		};
+	if (REINTENTO.has(motivo))
+		return {
+			senal: "aviso",
+			titulo: `${nombre}: la última lectura no se completó`,
+			detalle: ["Se reintenta sola; no hay que hacer nada.", ultima].filter(Boolean).join(" "),
+		};
+	if (s.estado === "leyendo") return { senal: "ok", titulo: `${nombre}: leyendo ahora`, detalle: ultima };
+	return { senal: "ok", titulo: `${nombre}: seguimiento al día`, detalle: ultima };
+}
 
 /** «2026-12-01» o una fecha ISO → «1/12/2026» (sin correr el día por la zona horaria). */
 export function fechaCorta(v?: string | null): string {
@@ -61,11 +132,65 @@ export function expedientesTexto(f: EtapaFila): string {
 	return partes.join(" · ");
 }
 
+/** «2026-01» → «01/2026». */
+export const periodoCorto = (p?: string | null): string => (p && /^\d{4}-\d{2}$/.test(p) ? `${p.slice(5)}/${p.slice(0, 4)}` : "");
+
+/** «Haber reajustado desde 01/2026 · Retroactivo cobrado en 09/2020»; vacío si los recibos no muestran nada. */
+export function recibosTexto(f: EtapaFila): string {
+	const partes: string[] = [];
+	if (f.recibos?.reajuste) partes.push(`Haber reajustado desde ${periodoCorto(f.recibos.reajuste)}`);
+	if (f.recibos?.retroactivo) partes.push(`Retroactivo cobrado en ${periodoCorto(f.recibos.retroactivo)}`);
+	return partes.join(" · ");
+}
+
+export type FiltroRecibos = "todos" | "reajuste" | "retroactivo";
 export type FiltroResultado = "todos" | "en_curso" | "favorable" | "desfavorable";
 export type FiltroSeguimiento = "todos" | "automatico" | "manual" | "revisar";
 /** Días hacia atrás en los que tuvo que haber un movimiento. */
 export type FiltroMovimiento = "todos" | "7" | "30" | "90";
-export type OrdenEtapa = "nombre" | "movimiento";
+export type OrdenEtapa = "nombre" | "movimiento" | "lectura" | "expedientes" | "seguimiento";
+
+/** Criterios de orden, con el título que se muestra. */
+export const ORDEN: Record<OrdenEtapa, string> = {
+	nombre: "Carpeta",
+	seguimiento: "Seguimiento",
+	expedientes: "Expedientes",
+	lectura: "Última lectura",
+	movimiento: "Último movimiento",
+};
+
+/** Las fechas arrancan de lo más reciente a lo más antiguo; el resto, ascendente. */
+export const ordenDescInicial = (o: OrdenEtapa): boolean => o === "movimiento" || o === "lectura" || o === "expedientes";
+
+const PESO_SENAL: Record<SenalSeguimiento, number> = { error: 0, aviso: 1, esperando: 2, ok: 3, ninguna: 4 };
+const totalExpedientes = (f: EtapaFila): number =>
+	f.expedientes.enCurso + f.expedientes.favorables + f.expedientes.desfavorables + f.expedientes.cerrados;
+
+/**
+ * Ordena sin tocar la lista original. Las filas sin dato (sin lectura, sin movimiento) quedan siempre al final,
+ * en cualquier dirección; a igual valor se conserva el orden por nombre que trae la lista.
+ */
+export function ordenar(filas: EtapaFila[], orden: OrdenEtapa, desc: boolean): EtapaFila[] {
+	// La lista llega del hub ordenada por nombre: ese es el orden base y el desempate.
+	const base = [...filas];
+	if (orden === "nombre") return desc ? base.reverse() : base;
+	const clave = (f: EtapaFila): string | number | null =>
+		orden === "movimiento"
+			? ultimaActividad(f) || null
+			: orden === "lectura"
+			? (f.seguimiento?.ultimaLectura || "").slice(0, 10) || null
+			: orden === "expedientes"
+			? totalExpedientes(f)
+			: PESO_SENAL[senalSeguimiento(f).senal];
+	return base.sort((a, b) => {
+		const x = clave(a);
+		const y = clave(b);
+		if (x === y) return 0;
+		if (x === null) return 1;
+		if (y === null) return -1;
+		return (x < y ? -1 : 1) * (desc ? -1 : 1);
+	});
+}
 
 export interface FiltrosEtapa {
 	q: string;
@@ -74,9 +199,13 @@ export interface FiltrosEtapa {
 	/** Ids de etiquetas del estudio: pasa la carpeta que tenga cualquiera de las elegidas. Vacío = todas. */
 	etiquetas: string[];
 	movimiento: FiltroMovimiento;
+	/** Lo detectado en los recibos de haberes. */
+	recibos: FiltroRecibos;
 	/** «todos» o el código del organismo. */
 	organismo: string;
 	orden: OrdenEtapa;
+	/** Dirección del orden. */
+	desc: boolean;
 	archivadas: boolean;
 }
 
@@ -86,8 +215,10 @@ export const FILTROS_INICIALES: FiltrosEtapa = {
 	seguimiento: "todos",
 	etiquetas: [],
 	movimiento: "todos",
+	recibos: "todos",
 	organismo: "todos",
 	orden: "nombre",
+	desc: false,
 	archivadas: false,
 };
 
@@ -157,15 +288,12 @@ export function filtrar(filas: EtapaFila[], f: FiltrosEtapa, hoy: Date = new Dat
 		if (f.seguimiento === "revisar" && x.seguimiento?.estado !== "atencion") return false;
 		if (elegidas.size && !(x.etiquetas || []).some((e) => elegidas.has(e.id))) return false;
 		if (f.organismo !== "todos" && x.organismo !== f.organismo) return false;
+		if (f.recibos === "reajuste" && !x.recibos?.reajuste) return false;
+		if (f.recibos === "retroactivo" && !x.recibos?.retroactivo) return false;
 		if (desde && ultimaActividad(x) < desde) return false;
 		return true;
 	});
-	if (f.orden !== "movimiento") return pasan;
-	// Lo más reciente arriba; las que nunca tuvieron movimiento, al final. A igual fecha se conserva el orden por nombre.
-	return pasan
-		.map((x, i) => ({ x, i, a: ultimaActividad(x) }))
-		.sort((p, q) => (p.a === q.a ? p.i - q.i : p.a > q.a ? -1 : 1))
-		.map((p) => p.x);
+	return ordenar(pasan, f.orden, f.desc);
 }
 
 /** Hay algo que achica la lista (el orden no cuenta). */
@@ -176,6 +304,7 @@ export const hayFiltros = (f: FiltrosEtapa) =>
 			f.seguimiento !== "todos" ||
 			f.etiquetas.length ||
 			f.movimiento !== "todos" ||
+			f.recibos !== "todos" ||
 			f.organismo !== "todos",
 	);
 
@@ -189,7 +318,8 @@ export interface FilaExportable {
 	ultimaLectura: string;
 	resultado: string;
 	expedientes: string;
-	beneficios: number;
+	beneficios: string;
+	recibos: string;
 	ultimoMovimiento: string;
 }
 
@@ -203,9 +333,17 @@ export function aExportable(f: EtapaFila): FilaExportable {
 		ultimaLectura: fechaCorta(f.seguimiento?.ultimaLectura),
 		resultado: RESULTADO[f.resultado],
 		expedientes: expedientesTexto(f),
-		beneficios: f.beneficios,
+		beneficios: beneficiosTexto(f),
+		recibos: recibosTexto(f),
 		ultimoMovimiento: fechaCorta(ultimaActividad(f)),
 	};
+}
+
+/** Números de beneficio de la carpeta; si no hay ninguno con número, la cantidad («1 sin número»). */
+export function beneficiosTexto(f: EtapaFila): string {
+	const numeros = f.beneficiosNumeros || [];
+	const sinNumero = Math.max(0, (f.beneficios || 0) - numeros.length);
+	return [...numeros, sinNumero ? `${sinNumero} sin número` : ""].filter(Boolean).join(", ");
 }
 
 /** Qué se exportó, en una línea, para el encabezado del PDF. */
@@ -221,6 +359,8 @@ export function describirFiltros(f: FiltrosEtapa, etiquetas: EtapaEtiqueta[] = [
 		const nombres = f.etiquetas.map((id) => etiquetas.find((e) => e.id === id)?.nombre).filter(Boolean);
 		if (nombres.length) partes.push(`${nombres.length === 1 ? "etiqueta" : "etiquetas"} ${nombres.map((n) => `«${n}»`).join(" o ")}`);
 	}
+	if (f.recibos === "reajuste") partes.push("con haber reajustado por sentencia");
+	if (f.recibos === "retroactivo") partes.push("con pago de retroactivo de sentencia");
 	if (f.organismo !== "todos") partes.push(`organismo ${ORGANISMO[f.organismo] || f.organismo}`);
 	if (f.movimiento !== "todos") partes.push(`con movimiento en los ${MOVIMIENTO[f.movimiento].toLowerCase()}`);
 	if (f.archivadas) partes.push("incluye archivadas");

@@ -14,7 +14,8 @@ const fila = (i: number): FilaExportable => ({
 	ultimaLectura: "24/12/2026",
 	resultado: "En curso",
 	expedientes: "1 en curso · 2 favorables · 1 desfavorable",
-	beneficios: 2,
+	beneficios: "15-0-1234567-0",
+	recibos: i % 6 ? "" : "Haber reajustado desde 01/2026",
 	ultimoMovimiento: "1/12/2026",
 });
 

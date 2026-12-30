@@ -32,7 +32,7 @@ const COLUMNAS: { titulo: string; ancho: string; valor: (f: FilaExportable) => s
 	{ titulo: "Organismo", ancho: "13%", valor: (f) => `${f.organismo}\n${f.origen}` },
 	{ titulo: "Seguimiento", ancho: "19%", valor: (f) => f.seguimiento },
 	{ titulo: "Últ. lectura", ancho: "10%", valor: (f) => f.ultimaLectura || "-" },
-	{ titulo: "Expedientes", ancho: "19%", valor: (f) => f.expedientes || "Sin expedientes" },
+	{ titulo: "Expedientes", ancho: "19%", valor: (f) => [f.expedientes || "Sin expedientes", f.recibos].filter(Boolean).join("\n") },
 	{ titulo: "Benef.", ancho: "5%", valor: (f) => String(f.beneficios || "-") },
 	{ titulo: "Últ. movim.", ancho: "8%", valor: (f) => f.ultimoMovimiento || "-" },
 ];

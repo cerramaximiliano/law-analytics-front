@@ -11,7 +11,10 @@ import {
 	hayFiltros,
 	organismosDisponibles,
 	origenTexto,
+	periodoCorto,
+	recibosTexto,
 	seguimientoTexto,
+	senalSeguimiento,
 	ultimaActividad,
 } from "./etapaAdministrativa";
 
@@ -133,7 +136,10 @@ describe("etapa administrativa: filtros", () => {
 			expect(con({ movimiento: "7", etiquetas: ["j"] })).toEqual(["a"]);
 		});
 		it("ordenado por movimiento: lo más reciente arriba y sin movimiento al final", () => {
-			expect(con({ orden: "movimiento" })).toEqual(["b", "a", "c", "d"]);
+			expect(con({ orden: "movimiento", desc: true })).toEqual(["b", "a", "c", "d"]);
+			// Ascendente: lo más antiguo arriba; sin movimiento, igual al final.
+			expect(con({ orden: "movimiento", desc: false })).toEqual(["c", "a", "b", "d"]);
+			expect(con({ orden: "nombre", desc: true })).toEqual(["d", "c", "b", "a"]);
 			expect(con({})).toEqual(["a", "b", "c", "d"]);
 		});
 		it("por organismo, cuando haya más de uno", () => {
@@ -201,5 +207,64 @@ describe("etapa administrativa: enlace a la carpeta", () => {
 		// Sin la sección, o con un valor desconocido, no abre nada.
 		expect(agregarInicial("?agregar=manual")).toEqual({ mediacion: false, anses: false, manual: false });
 		expect(agregarInicial("?seccion=etapa-previa&agregar=otro")).toEqual({ mediacion: false, anses: false, manual: false });
+	});
+});
+
+describe("recibos: reajuste y retroactivo de sentencia", () => {
+	const base = { ...FILTROS_INICIALES };
+	const conReajuste = fila({ folderId: "r1", recibos: { reajuste: "2026-01", retroactivo: null } });
+	const conRetro = fila({ folderId: "r2", recibos: { reajuste: "2022-03", retroactivo: "2022-03" } });
+	const sinNada = fila({ folderId: "r3", recibos: { reajuste: null, retroactivo: null } });
+	const viejas = fila({ folderId: "r4", recibos: undefined });
+	const todas = [conReajuste, conRetro, sinNada, viejas];
+
+	it("filtra por haber reajustado y por pago de retroactivo", () => {
+		expect(
+			filtrar(todas, { ...base, recibos: "reajuste" })
+				.map((f) => f.folderId)
+				.sort(),
+		).toEqual(["r1", "r2"]);
+		expect(filtrar(todas, { ...base, recibos: "retroactivo" }).map((f) => f.folderId)).toEqual(["r2"]);
+		expect(filtrar(todas, base)).toHaveLength(4);
+		expect(hayFiltros({ ...base, recibos: "reajuste" })).toBe(true);
+	});
+
+	it("texto para exportar y descripción del filtro", () => {
+		expect(recibosTexto(conRetro)).toBe("Haber reajustado desde 03/2022 · Retroactivo cobrado en 03/2022");
+		expect(recibosTexto(sinNada)).toBe("");
+		expect(recibosTexto(viejas)).toBe("");
+		expect(aExportable(conReajuste).recibos).toBe("Haber reajustado desde 01/2026");
+		expect(describirFiltros({ ...base, recibos: "retroactivo" })).toContain("con pago de retroactivo de sentencia");
+		expect(periodoCorto("2026-01")).toBe("01/2026");
+		expect(periodoCorto(null)).toBe("");
+	});
+});
+
+describe("señal del seguimiento sobre el ícono del organismo", () => {
+	const con = (seguimiento: EtapaFila["seguimiento"]) => senalSeguimiento(fila({ seguimiento }));
+	const seg = (estado: string, motivo: string | null = null) =>
+		({ estado, motivo, ultimaLectura: "2026-12-28T10:00:00.000Z" } as EtapaFila["seguimiento"]);
+
+	it("tilde cuando se sigue; sin señal en la carga manual o desvinculada", () => {
+		expect(con(seg("al_dia", "ok")).senal).toBe("ok");
+		expect(con(seg("al_dia", "ok")).titulo).toBe("ANSES: seguimiento al día");
+		expect(con(seg("al_dia", "ok")).detalle).toContain("Última lectura: 28/12/2026");
+		expect(con(seg("leyendo")).senal).toBe("ok");
+		expect(con(null).senal).toBe("ninguna");
+		expect(con(seg("desvinculado")).senal).toBe("ninguna");
+	});
+
+	it("cruz cuando el estudio o el titular tienen que hacer algo, con qué hacer", () => {
+		for (const m of ["clave_rechazada", "segundo_factor", "validar_contacto"]) expect(con(seg("atencion", m)).senal).toBe("error");
+		expect(con(seg("atencion", "clave_rechazada")).detalle).toContain("Actualizá la Clave");
+	});
+
+	it("alerta en pausa o si la última lectura no se completó; reloj antes de la primera lectura", () => {
+		for (const m of ["carpeta_archivada", "carpeta_en_papelera", "sin_carpeta", "sin_pack"])
+			expect(con(seg("pausado", m)).senal).toBe("aviso");
+		expect(con(seg("al_dia", "excede_pack")).senal).toBe("aviso");
+		expect(con(seg("al_dia", "captcha_rechazado")).senal).toBe("aviso");
+		expect(con(seg("al_dia", "captcha_rechazado")).detalle).toContain("Se reintenta sola");
+		expect(con(seg("pendiente")).senal).toBe("esperando");
 	});
 });
