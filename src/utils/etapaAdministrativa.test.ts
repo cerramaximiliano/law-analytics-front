@@ -11,6 +11,8 @@ import {
 	hayFiltros,
 	organismosDisponibles,
 	origenTexto,
+	periodoCorto,
+	recibosTexto,
 	seguimientoTexto,
 	ultimaActividad,
 } from "./etapaAdministrativa";
@@ -201,5 +203,35 @@ describe("etapa administrativa: enlace a la carpeta", () => {
 		// Sin la sección, o con un valor desconocido, no abre nada.
 		expect(agregarInicial("?agregar=manual")).toEqual({ mediacion: false, anses: false, manual: false });
 		expect(agregarInicial("?seccion=etapa-previa&agregar=otro")).toEqual({ mediacion: false, anses: false, manual: false });
+	});
+});
+
+describe("recibos: reajuste y retroactivo de sentencia", () => {
+	const base = { ...FILTROS_INICIALES };
+	const conReajuste = fila({ folderId: "r1", recibos: { reajuste: "2026-01", retroactivo: null } });
+	const conRetro = fila({ folderId: "r2", recibos: { reajuste: "2022-03", retroactivo: "2022-03" } });
+	const sinNada = fila({ folderId: "r3", recibos: { reajuste: null, retroactivo: null } });
+	const viejas = fila({ folderId: "r4", recibos: undefined });
+	const todas = [conReajuste, conRetro, sinNada, viejas];
+
+	it("filtra por haber reajustado y por pago de retroactivo", () => {
+		expect(
+			filtrar(todas, { ...base, recibos: "reajuste" })
+				.map((f) => f.folderId)
+				.sort(),
+		).toEqual(["r1", "r2"]);
+		expect(filtrar(todas, { ...base, recibos: "retroactivo" }).map((f) => f.folderId)).toEqual(["r2"]);
+		expect(filtrar(todas, base)).toHaveLength(4);
+		expect(hayFiltros({ ...base, recibos: "reajuste" })).toBe(true);
+	});
+
+	it("texto para exportar y descripción del filtro", () => {
+		expect(recibosTexto(conRetro)).toBe("Haber reajustado desde 03/2022 · Retroactivo cobrado en 03/2022");
+		expect(recibosTexto(sinNada)).toBe("");
+		expect(recibosTexto(viejas)).toBe("");
+		expect(aExportable(conReajuste).recibos).toBe("Haber reajustado desde 01/2026");
+		expect(describirFiltros({ ...base, recibos: "retroactivo" })).toContain("con pago de retroactivo de sentencia");
+		expect(periodoCorto("2026-01")).toBe("01/2026");
+		expect(periodoCorto(null)).toBe("");
 	});
 });

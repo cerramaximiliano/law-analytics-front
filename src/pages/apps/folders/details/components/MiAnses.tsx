@@ -4,6 +4,7 @@ import {
 	Box,
 	Button,
 	Checkbox,
+	Chip,
 	CircularProgress,
 	Collapse,
 	Dialog,
@@ -444,13 +445,7 @@ export function AnsesExpedientes({ folderId, data }: { folderId: string; data: A
 					</Typography>
 					{data.novedades.map((n, i) => (
 						<Typography key={i} variant="body2">
-							{n.tipo === "expediente_nuevo"
-								? "Expediente nuevo"
-								: n.tipo === "expediente_resuelto"
-								? "Expediente resuelto"
-								: "Cambio de estado"}{" "}
-							{n.numero || ""}
-							{n.despues ? `: ${n.despues}` : ""}
+							{textoNovedad(n)}
 						</Typography>
 					))}
 				</Alert>
@@ -642,18 +637,31 @@ function AnsesRecibos({ folderId, data }: { folderId: string; data: AnsesCarpeta
 					alto={380}
 					anchoMin={560}
 					columnas={[
-						{ titulo: "Período", ancho: "16%" },
-						{ titulo: "Haberes", ancho: "23%", align: "right" },
-						{ titulo: "Deducciones", ancho: "23%", align: "right" },
-						{ titulo: "Neto", ancho: "23%", align: "right" },
-						{ titulo: "Recibo", ancho: "15%", align: "right" },
+						{ titulo: "Período", ancho: "34%" },
+						{ titulo: "Haberes", ancho: "18%", align: "right" },
+						{ titulo: "Deducciones", ancho: "18%", align: "right" },
+						{ titulo: "Neto", ancho: "18%", align: "right" },
+						{ titulo: "Recibo", ancho: "12%", align: "right" },
 					]}
 				>
 					{propios
 						.filter((r) => r.periodo.startsWith(anio))
 						.map((r) => (
 							<TableRow key={r.periodo}>
-								<TableCell>{periodo(r.periodo)}</TableCell>
+								<TableCell>
+									{periodo(r.periodo)}
+									{r.hitos?.map((h) => (
+										<Chip
+											key={h}
+											size="small"
+											color="secondary"
+											variant="outlined"
+											label={HITO_RECIBO[h] || h}
+											sx={{ ml: 0.75, height: 20, fontSize: "0.7rem" }}
+											data-testid="anses-recibo-hito"
+										/>
+									))}
+								</TableCell>
 								<TableCell align="right">{pesos(r.haberes)}</TableCell>
 								<TableCell align="right">{pesos(r.deducciones)}</TableCell>
 								<TableCell align="right">{pesos(r.neto)}</TableCell>
@@ -675,6 +683,21 @@ function AnsesRecibos({ folderId, data }: { folderId: string; data: AnsesCarpeta
 			)}
 		</Box>
 	);
+}
+
+/** Lo que el seguimiento detectó en un recibo, por su concepto. */
+const HITO_RECIBO: Record<string, string> = { reajuste_sentencia: "Haber reajustado", retroactivo_sentencia: "Retroactivo de sentencia" };
+
+/** Una novedad de la lectura en palabras del estudio. */
+export function textoNovedad(n: AnsesCarpeta["novedades"][number]): string {
+	if (n.tipo === "recibo_retroactivo")
+		return `Pago de retroactivo de sentencia en el recibo de ${periodo(n.despues)} · beneficio ${n.numero || ""}`;
+	if (n.tipo === "recibo_reajuste")
+		return `Haber reajustado por sentencia desde el recibo de ${periodo(n.despues)} · beneficio ${n.numero || ""}`;
+	if (n.tipo === "beneficio_nuevo") return `Beneficio nuevo ${n.numero || ""}${n.despues ? `: ${n.despues}` : ""}`;
+	const rotulo =
+		n.tipo === "expediente_nuevo" ? "Expediente nuevo" : n.tipo === "expediente_resuelto" ? "Expediente resuelto" : "Cambio de estado";
+	return `${rotulo} ${n.numero || ""}${n.despues ? `: ${n.despues}` : ""}`;
 }
 
 const mb = (bytes: number) => `${(bytes / 1048576).toFixed(1).replace(".", ",")} MB`;

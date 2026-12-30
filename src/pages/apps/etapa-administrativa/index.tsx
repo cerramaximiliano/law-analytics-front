@@ -59,10 +59,18 @@ import {
 	ORGANISMO,
 	organismosDisponibles,
 	origenTexto,
+	periodoCorto,
 	seguimientoTexto,
 	ultimaActividad,
 } from "utils/etapaAdministrativa";
-import type { FiltroMovimiento, FiltroResultado, FiltroSeguimiento, FiltrosEtapa, OrdenEtapa } from "utils/etapaAdministrativa";
+import type {
+	FiltroMovimiento,
+	FiltroRecibos,
+	FiltroResultado,
+	FiltroSeguimiento,
+	FiltrosEtapa,
+	OrdenEtapa,
+} from "utils/etapaAdministrativa";
 
 // Etapa administrativa (29/12/2026, pedido de Estudio FS Abogados): todas las carpetas con trámites ante un organismo,
 // juntas. Hoy el organismo es ANSES (seguimiento de Mi ANSES del Pack Previsional y carga manual); la columna
@@ -164,6 +172,7 @@ const EtapaAdministrativaPage = () => {
 	const filas = useMemo(() => filtrar(data?.filas || [], filtros), [data, filtros]);
 	const etiquetas = useMemo(() => etiquetasDisponibles(data?.filas || []), [data]);
 	const organismos = useMemo(() => organismosDisponibles(data?.filas || []), [data]);
+	const hayRecibos = useMemo(() => (data?.filas || []).some((f) => f.recibos?.reajuste || f.recibos?.retroactivo), [data]);
 	const hayArchivadas = useMemo(() => (data?.filas || []).some((f) => f.archivada), [data]);
 	const conSeguimiento = useMemo(
 		() => new Set((data?.filas || []).filter((f) => f.seguimiento && f.seguimiento.estado !== "desvinculado").map((f) => f.folderId)),
@@ -217,6 +226,7 @@ const EtapaAdministrativaPage = () => {
 					{ titulo: "Resultado", valor: (f) => f.resultado },
 					{ titulo: "Expedientes", valor: (f) => f.expedientes },
 					{ titulo: "Beneficios", valor: (f) => f.beneficios },
+					{ titulo: "Recibos", valor: (f) => f.recibos },
 					{ titulo: "Último movimiento", valor: (f) => f.ultimoMovimiento },
 				],
 				nombreArchivo,
@@ -390,6 +400,21 @@ const EtapaAdministrativaPage = () => {
 								</MenuItem>
 							))}
 						</TextField>
+						{hayRecibos && (
+							<TextField
+								select
+								size="small"
+								label="Recibos"
+								value={filtros.recibos}
+								onChange={(e) => cambiar({ recibos: e.target.value as FiltroRecibos })}
+								sx={{ minWidth: 210 }}
+								inputProps={{ "data-testid": "etapa-filtro-recibos" }}
+							>
+								<MenuItem value="todos">Todos</MenuItem>
+								<MenuItem value="reajuste">Con haber reajustado</MenuItem>
+								<MenuItem value="retroactivo">Con pago de retroactivo</MenuItem>
+							</TextField>
+						)}
 						{etiquetas.length > 0 && (
 							<TextField
 								select
@@ -574,6 +599,28 @@ const EtapaAdministrativaPage = () => {
 												</TableCell>
 												<TableCell>
 													<ChipExpedientes f={f} />
+													{(f.recibos?.reajuste || f.recibos?.retroactivo) && (
+														<Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap" sx={{ mt: 0.5 }} data-testid="etapa-recibos">
+															{f.recibos.reajuste && (
+																<Chip
+																	size="small"
+																	color="secondary"
+																	variant="outlined"
+																	label={`Haber reajustado · ${periodoCorto(f.recibos.reajuste)}`}
+																	title="Primer recibo con el haber reajustado por sentencia"
+																/>
+															)}
+															{f.recibos.retroactivo && (
+																<Chip
+																	size="small"
+																	color="secondary"
+																	variant="outlined"
+																	label={`Retroactivo · ${periodoCorto(f.recibos.retroactivo)}`}
+																	title="Recibo con pago de retroactivo de sentencia"
+																/>
+															)}
+														</Stack>
+													)}
 												</TableCell>
 												<TableCell align="right" sx={{ fontVariantNumeric: "tabular-nums" }}>
 													{f.beneficios || "-"}

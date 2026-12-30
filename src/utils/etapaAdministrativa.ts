@@ -61,6 +61,18 @@ export function expedientesTexto(f: EtapaFila): string {
 	return partes.join(" · ");
 }
 
+/** «2026-01» → «01/2026». */
+export const periodoCorto = (p?: string | null): string => (p && /^\d{4}-\d{2}$/.test(p) ? `${p.slice(5)}/${p.slice(0, 4)}` : "");
+
+/** «Haber reajustado desde 01/2026 · Retroactivo cobrado en 09/2020»; vacío si los recibos no muestran nada. */
+export function recibosTexto(f: EtapaFila): string {
+	const partes: string[] = [];
+	if (f.recibos?.reajuste) partes.push(`Haber reajustado desde ${periodoCorto(f.recibos.reajuste)}`);
+	if (f.recibos?.retroactivo) partes.push(`Retroactivo cobrado en ${periodoCorto(f.recibos.retroactivo)}`);
+	return partes.join(" · ");
+}
+
+export type FiltroRecibos = "todos" | "reajuste" | "retroactivo";
 export type FiltroResultado = "todos" | "en_curso" | "favorable" | "desfavorable";
 export type FiltroSeguimiento = "todos" | "automatico" | "manual" | "revisar";
 /** Días hacia atrás en los que tuvo que haber un movimiento. */
@@ -74,6 +86,8 @@ export interface FiltrosEtapa {
 	/** Ids de etiquetas del estudio: pasa la carpeta que tenga cualquiera de las elegidas. Vacío = todas. */
 	etiquetas: string[];
 	movimiento: FiltroMovimiento;
+	/** Lo detectado en los recibos de haberes. */
+	recibos: FiltroRecibos;
 	/** «todos» o el código del organismo. */
 	organismo: string;
 	orden: OrdenEtapa;
@@ -86,6 +100,7 @@ export const FILTROS_INICIALES: FiltrosEtapa = {
 	seguimiento: "todos",
 	etiquetas: [],
 	movimiento: "todos",
+	recibos: "todos",
 	organismo: "todos",
 	orden: "nombre",
 	archivadas: false,
@@ -157,6 +172,8 @@ export function filtrar(filas: EtapaFila[], f: FiltrosEtapa, hoy: Date = new Dat
 		if (f.seguimiento === "revisar" && x.seguimiento?.estado !== "atencion") return false;
 		if (elegidas.size && !(x.etiquetas || []).some((e) => elegidas.has(e.id))) return false;
 		if (f.organismo !== "todos" && x.organismo !== f.organismo) return false;
+		if (f.recibos === "reajuste" && !x.recibos?.reajuste) return false;
+		if (f.recibos === "retroactivo" && !x.recibos?.retroactivo) return false;
 		if (desde && ultimaActividad(x) < desde) return false;
 		return true;
 	});
@@ -176,6 +193,7 @@ export const hayFiltros = (f: FiltrosEtapa) =>
 			f.seguimiento !== "todos" ||
 			f.etiquetas.length ||
 			f.movimiento !== "todos" ||
+			f.recibos !== "todos" ||
 			f.organismo !== "todos",
 	);
 
@@ -190,6 +208,7 @@ export interface FilaExportable {
 	resultado: string;
 	expedientes: string;
 	beneficios: number;
+	recibos: string;
 	ultimoMovimiento: string;
 }
 
@@ -204,6 +223,7 @@ export function aExportable(f: EtapaFila): FilaExportable {
 		resultado: RESULTADO[f.resultado],
 		expedientes: expedientesTexto(f),
 		beneficios: f.beneficios,
+		recibos: recibosTexto(f),
 		ultimoMovimiento: fechaCorta(ultimaActividad(f)),
 	};
 }
@@ -221,6 +241,8 @@ export function describirFiltros(f: FiltrosEtapa, etiquetas: EtapaEtiqueta[] = [
 		const nombres = f.etiquetas.map((id) => etiquetas.find((e) => e.id === id)?.nombre).filter(Boolean);
 		if (nombres.length) partes.push(`${nombres.length === 1 ? "etiqueta" : "etiquetas"} ${nombres.map((n) => `«${n}»`).join(" o ")}`);
 	}
+	if (f.recibos === "reajuste") partes.push("con haber reajustado por sentencia");
+	if (f.recibos === "retroactivo") partes.push("con pago de retroactivo de sentencia");
 	if (f.organismo !== "todos") partes.push(`organismo ${ORGANISMO[f.organismo] || f.organismo}`);
 	if (f.movimiento !== "todos") partes.push(`con movimiento en los ${MOVIMIENTO[f.movimiento].toLowerCase()}`);
 	if (f.archivadas) partes.push("incluye archivadas");

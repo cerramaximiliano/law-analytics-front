@@ -53,6 +53,8 @@ export interface AnsesRecibo {
 	deducciones: number | null;
 	neto: number | null;
 	disponible: boolean;
+	/** Detectado en ese recibo por su concepto: pago de retroactivo de sentencia o primer mes con el haber reajustado. */
+	hitos?: Array<"retroactivo_sentencia" | "reajuste_sentencia">;
 }
 
 export interface AnsesReciboDetalle {
@@ -443,6 +445,8 @@ export interface EtapaFila {
 	expedientes: { enCurso: number; favorables: number; desfavorables: number; cerrados: number };
 	resultado: EtapaResultado;
 	beneficios: number;
+	/** Último período («aaaa-mm») con haber reajustado por sentencia y con pago de retroactivo, según los recibos leídos. */
+	recibos?: { reajuste: string | null; retroactivo: string | null };
 	/** «aaaa-mm-dd» del último cambio de estado de un expediente. */
 	ultimoMovimiento: string | null;
 	ultimaNovedad: string | null;
