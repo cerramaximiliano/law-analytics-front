@@ -22,7 +22,11 @@ import {
 	lectorPrpaDisponible,
 	mensajeDeError,
 } from "services/prpaLectorService";
-import { CargaPrpa, valoresDesdePrpa } from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdePrpa";
+import {
+	ALCANCE_CARGA_PRPA,
+	CargaPrpa,
+	valoresDesdePrpa,
+} from "sections/forms/wizard/calc-previsional/haber-caja/formModel/valoresDesdePrpa";
 
 const CADA_MS = 3000;
 const pesos = (n?: number) =>
@@ -121,7 +125,11 @@ export default function ImportarPrpa({ onCargar, hayDatos, cadaMs = CADA_MS }: P
 
 	if (!disponible) return null;
 	const hoja = lectura?.hojas?.[0];
-	const carga = paso === "resultado" && hoja ? valoresDesdePrpa(hoja) : null;
+	const soloRemuneraciones = ALCANCE_CARGA_PRPA === "remuneraciones";
+	const carga = paso === "resultado" && hoja ? valoresDesdePrpa(hoja, ALCANCE_CARGA_PRPA) : null;
+	// Con solo remuneraciones, lo que no se carga (autónomos, fechas, tiempos) no decide si la lectura está bien
+	const controles = hoja ? hoja.controles.filter((c) => !soloRemuneraciones || /remuneraciones/i.test(c.control)) : [];
+	const cierra = !!hoja && (soloRemuneraciones ? controles.length > 0 && controles.every((c) => c.cierra) : hoja.estado === "completa");
 
 	return (
 		<>
@@ -141,7 +149,9 @@ export default function ImportarPrpa({ onCargar, hayDatos, cadaMs = CADA_MS }: P
 						<Stack spacing={2}>
 							<Typography variant="body2">
 								Subí el «Detalle del beneficio» (la liquidación de primeros pagos) en PDF o en fotos, solo las hojas de la constancia.
-								Leemos las fechas, las remuneraciones, los aportes autónomos y los tiempos de servicio para precargar el formulario.
+								{soloRemuneraciones
+									? "Leemos las remuneraciones de la constancia para precargar la grilla. Las fechas, los tiempos de servicio y los aportes autónomos se cargan a mano."
+									: "Leemos las fechas, las remuneraciones, los aportes autónomos y los tiempos de servicio para precargar el formulario."}
 							</Typography>
 							<Typography variant="body2" color="text.secondary">
 								El archivo se usa solo para la lectura y se borra al terminar; no queda guardado. La lectura puede tardar hasta un par de
@@ -201,10 +211,10 @@ export default function ImportarPrpa({ onCargar, hayDatos, cadaMs = CADA_MS }: P
 					{paso === "resultado" && hoja && carga && (
 						<Stack spacing={1.5} data-testid="hc-prpa-resultado">
 							<Alert
-								severity={hoja.estado === "completa" && !carga.filasARevisar.length ? "success" : "warning"}
-								icon={hoja.estado === "completa" && !carga.filasARevisar.length ? <TickCircle size={20} /> : <Warning2 size={20} />}
+								severity={cierra && !carga.filasARevisar.length ? "success" : "warning"}
+								icon={cierra && !carga.filasARevisar.length ? <TickCircle size={20} /> : <Warning2 size={20} />}
 							>
-								{hoja.estado === "completa"
+								{cierra
 									? carga.filasARevisar.length
 										? `Los totales cierran, pero hay ${carga.filasARevisar.length} ${
 												carga.filasARevisar.length === 1 ? "fila que conviene" : "filas que conviene"
@@ -218,19 +228,19 @@ export default function ImportarPrpa({ onCargar, hayDatos, cadaMs = CADA_MS }: P
 								{hoja.filas.esperadas
 									? ` (el período del promedio tiene ${hoja.filas.esperadas} meses, ${hoja.filas.cubiertas ?? 0} cubiertos)`
 									: ""}
-								. Períodos de autónomos: {hoja.autonomos.length}.
+								.{soloRemuneraciones ? "" : ` Períodos de autónomos: ${hoja.autonomos.length}.`}
 							</Typography>
-							{hoja.controles.map((c) => (
+							{controles.map((c) => (
 								<Typography key={c.control} variant="body2" color={c.cierra ? "success.main" : "warning.main"}>
 									{c.cierra ? "✓" : "✗"} {c.control}: leído {pesos(c.suma ?? c.calculado)} · impreso {pesos(c.impreso)}
 								</Typography>
 							))}
-							{!hoja.fechas.fad && (
+							{!soloRemuneraciones && !hoja.fechas.fad && (
 								<Typography variant="body2" color="warning.main">
 									✗ No se leyó la fecha de adquisición del derecho.
 								</Typography>
 							)}
-							{!hoja.servicios && (
+							{!soloRemuneraciones && !hoja.servicios && (
 								<Typography variant="body2" color="warning.main">
 									✗ No se leyeron los tiempos de servicio.
 								</Typography>
@@ -252,7 +262,9 @@ export default function ImportarPrpa({ onCargar, hayDatos, cadaMs = CADA_MS }: P
 							)}
 							{hayDatos && (
 								<Alert severity="info">
-									Al cargar se reemplazan las fechas, las remuneraciones, los autónomos y los tiempos que ya estén en el formulario.
+									{soloRemuneraciones
+										? "Al cargar se reemplazan las remuneraciones que ya estén en la grilla. Lo demás no se toca."
+										: "Al cargar se reemplazan las fechas, las remuneraciones, los autónomos y los tiempos que ya estén en el formulario."}
 								</Alert>
 							)}
 						</Stack>
@@ -276,7 +288,7 @@ export default function ImportarPrpa({ onCargar, hayDatos, cadaMs = CADA_MS }: P
 								cerrar();
 							}}
 						>
-							Cargar en el formulario
+							{soloRemuneraciones ? "Cargar las remuneraciones" : "Cargar en el formulario"}
 						</Button>
 					)}
 				</DialogActions>

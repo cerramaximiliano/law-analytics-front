@@ -61,6 +61,16 @@ describe("valoresDesdePrpa", () => {
 		expect(valoresDesdePrpa(hoja({ prestacion: "pension" })).valores.prestacion).toBeUndefined();
 	});
 
+	it("con el alcance «remuneraciones» solo se vuelca la grilla de remuneraciones", () => {
+		const c = valoresDesdePrpa(hoja({ prestacion: "anticipada" }), "remuneraciones");
+		expect(c.alcance).toBe("remuneraciones");
+		expect(Object.keys(c.valores)).toEqual(["remuneraciones"]);
+		expect(c.valores.remuneraciones?.length).toBe(hoja().remuneraciones.length);
+		expect(c.aCompletar).toEqual([]);
+		expect(c.filasARevisar).toEqual(valoresDesdePrpa(hoja()).filasARevisar);
+		expect(valoresDesdePrpa(hoja()).alcance).toBe("todo");
+	});
+
 	it("lo que no se leyó no pisa lo que ya está cargado", () => {
 		const { valores } = valoresDesdePrpa(
 			hoja({
