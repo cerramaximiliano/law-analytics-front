@@ -140,10 +140,11 @@ export function recibosTexto(f: EtapaFila): string {
 	const partes: string[] = [];
 	if (f.recibos?.reajuste) partes.push(`Haber reajustado desde ${periodoCorto(f.recibos.reajuste)}`);
 	if (f.recibos?.retroactivo) partes.push(`Retroactivo cobrado en ${periodoCorto(f.recibos.retroactivo)}`);
+	if (f.recibos?.variacion) partes.push(`Cambio del haber fuera de la movilidad en ${periodoCorto(f.recibos.variacion)}`);
 	return partes.join(" · ");
 }
 
-export type FiltroRecibos = "todos" | "reajuste" | "retroactivo";
+export type FiltroRecibos = "todos" | "reajuste" | "retroactivo" | "variacion";
 export type FiltroResultado = "todos" | "en_curso" | "favorable" | "desfavorable";
 export type FiltroSeguimiento = "todos" | "automatico" | "manual" | "revisar";
 /** Días hacia atrás en los que tuvo que haber un movimiento. */
@@ -290,6 +291,7 @@ export function filtrar(filas: EtapaFila[], f: FiltrosEtapa, hoy: Date = new Dat
 		if (f.organismo !== "todos" && x.organismo !== f.organismo) return false;
 		if (f.recibos === "reajuste" && !x.recibos?.reajuste) return false;
 		if (f.recibos === "retroactivo" && !x.recibos?.retroactivo) return false;
+		if (f.recibos === "variacion" && !x.recibos?.variacion) return false;
 		if (desde && ultimaActividad(x) < desde) return false;
 		return true;
 	});
@@ -361,6 +363,7 @@ export function describirFiltros(f: FiltrosEtapa, etiquetas: EtapaEtiqueta[] = [
 	}
 	if (f.recibos === "reajuste") partes.push("con haber reajustado por sentencia");
 	if (f.recibos === "retroactivo") partes.push("con pago de retroactivo de sentencia");
+	if (f.recibos === "variacion") partes.push("con cambio del haber fuera de la movilidad");
 	if (f.organismo !== "todos") partes.push(`organismo ${ORGANISMO[f.organismo] || f.organismo}`);
 	if (f.movimiento !== "todos") partes.push(`con movimiento en los ${MOVIMIENTO[f.movimiento].toLowerCase()}`);
 	if (f.archivadas) partes.push("incluye archivadas");

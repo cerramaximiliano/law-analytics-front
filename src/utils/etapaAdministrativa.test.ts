@@ -225,6 +225,9 @@ describe("recibos: reajuste y retroactivo de sentencia", () => {
 				.sort(),
 		).toEqual(["r1", "r2"]);
 		expect(filtrar(todas, { ...base, recibos: "retroactivo" }).map((f) => f.folderId)).toEqual(["r2"]);
+		const conCambio = fila({ folderId: "r4", recibos: { reajuste: null, retroactivo: null, variacion: "2026-11" } });
+		expect(filtrar([...todas, conCambio], { ...base, recibos: "variacion" }).map((f) => f.folderId)).toEqual(["r4"]);
+		expect(recibosTexto(conCambio)).toBe("Cambio del haber fuera de la movilidad en 11/2026");
 		expect(filtrar(todas, base)).toHaveLength(4);
 		expect(hayFiltros({ ...base, recibos: "reajuste" })).toBe(true);
 	});

@@ -54,7 +54,9 @@ export interface AnsesRecibo {
 	neto: number | null;
 	disponible: boolean;
 	/** Detectado en ese recibo por su concepto: pago de retroactivo de sentencia o primer mes con el haber reajustado. */
-	hitos?: Array<"retroactivo_sentencia" | "reajuste_sentencia">;
+	hitos?: Array<"retroactivo_sentencia" | "reajuste_sentencia" | "variacion_haber">;
+	/** Componentes del haber (códigos de concepto) que cambiaron fuera de la movilidad en ese recibo, y cuáles bajaron. */
+	variacion?: { codigos: string[]; bajan: string[] };
 }
 
 export interface AnsesReciboDetalle {
@@ -100,7 +102,14 @@ export interface AnsesCarpeta {
 	prestaciones: { nroBenef: string | null; tipo: string | null }[];
 	beneficios?: AnsesBeneficio[];
 	recibos?: AnsesRecibo[];
-	novedades: { tipo: string; numero: string | null; antes: string | null; despues: string | null; detectadaEl: string | null }[];
+	novedades: {
+		tipo: string;
+		numero: string | null;
+		antes: string | null;
+		despues: string | null;
+		detalle?: string | null;
+		detectadaEl: string | null;
+	}[];
 }
 
 /**
@@ -448,7 +457,8 @@ export interface EtapaFila {
 	/** Números de los beneficios de la carpeta (los cargados a mano sin número no figuran). */
 	beneficiosNumeros?: string[];
 	/** Último período («aaaa-mm») con haber reajustado por sentencia y con pago de retroactivo, según los recibos leídos. */
-	recibos?: { reajuste: string | null; retroactivo: string | null };
+	/** `variacion`: último recibo en que la PBU, la PC o la PAP cambiaron distinto que la movilidad general. */
+	recibos?: { reajuste: string | null; retroactivo: string | null; variacion?: string | null };
 	/** «aaaa-mm-dd» del último cambio de estado de un expediente. */
 	ultimoMovimiento: string | null;
 	ultimaNovedad: string | null;

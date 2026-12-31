@@ -219,6 +219,12 @@ const ResumenExpedientes = ({ f }: { f: EtapaFila }) => {
 		f.recibos?.retroactivo
 			? { texto: `Retroactivo cobrado en ${periodoCorto(f.recibos.retroactivo)}`, ayuda: "Recibo con pago de retroactivo de sentencia" }
 			: null,
+		f.recibos?.variacion
+			? {
+					texto: `Cambio fuera de la movilidad en ${periodoCorto(f.recibos.variacion)}`,
+					ayuda: "La PBU, la PC o la PAP cambiaron ese mes distinto que la movilidad general",
+			  }
+			: null,
 	].filter(Boolean) as { texto: string; ayuda: string }[];
 	return (
 		<Box>
@@ -328,7 +334,10 @@ const EtapaAdministrativaPage = () => {
 	const filas = useMemo(() => filtrar(data?.filas || [], filtros), [data, filtros]);
 	const etiquetas = useMemo(() => etiquetasDisponibles(data?.filas || []), [data]);
 	const organismos = useMemo(() => organismosDisponibles(data?.filas || []), [data]);
-	const hayRecibos = useMemo(() => (data?.filas || []).some((f) => f.recibos?.reajuste || f.recibos?.retroactivo), [data]);
+	const hayRecibos = useMemo(
+		() => (data?.filas || []).some((f) => f.recibos?.reajuste || f.recibos?.retroactivo || f.recibos?.variacion),
+		[data],
+	);
 	const activos = useMemo(
 		() =>
 			(Object.keys(FILTROS_INICIALES) as Array<keyof FiltrosEtapa>).filter(
@@ -632,6 +641,7 @@ const EtapaAdministrativaPage = () => {
 									<MenuItem value="todos">Todos</MenuItem>
 									<MenuItem value="reajuste">Con haber reajustado</MenuItem>
 									<MenuItem value="retroactivo">Con pago de retroactivo</MenuItem>
+									<MenuItem value="variacion">Con cambio fuera de la movilidad</MenuItem>
 								</TextField>
 							)}
 							{etiquetas.length > 0 && (
