@@ -289,6 +289,20 @@ export interface AnsesAlta {
 	consentimiento: boolean;
 }
 
+/** Un CUIL que ya está vinculado a Mi ANSES en la cuenta o el equipo: en qué carpeta (si se puede ver) y el aviso para mostrar. */
+export interface AnsesCuilVinculado {
+	vinculado: boolean;
+	desvinculada?: boolean;
+	carpeta?: { folderId: string; folderName: string } | null;
+	message?: string;
+}
+
+/** ¿Este CUIL ya está vinculado? Lo consulta el alta de carpeta antes de crearla. El CUIL va en el cuerpo, no en la URL. */
+export async function consultarCuilAnses(cuil: string): Promise<AnsesCuilVinculado> {
+	const res = await axios.post(`${API}/api/previsional/anses/cuil`, { cuil });
+	return res.data.data;
+}
+
 /** Vincula Mi ANSES a la carpeta. Exige el Pack Previsional y cupo libre. */
 export async function vincularAnses(folderId: string, alta: AnsesAlta): Promise<AnsesCarpeta> {
 	const res = await axios.post(`${API}/api/previsional/anses/folder/${folderId}`, alta);

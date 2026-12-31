@@ -7,7 +7,12 @@ import PrevisionalStep from "../previsionalStep";
 let equipo: any = { isTeamMode: false, activeTeam: null, canEditResponsables: false };
 vi.mock("contexts/TeamContext", () => ({ useTeam: () => equipo }));
 let pack: any = null;
-vi.mock("api/anses", () => ({ getPrevisionalPack: () => (pack ? Promise.resolve(pack) : Promise.reject(new Error("sin pack"))) }));
+let cuilRespuesta: any = { vinculado: false };
+vi.mock("api/anses", () => ({
+	getPrevisionalPack: () => (pack ? Promise.resolve(pack) : Promise.reject(new Error("sin pack"))),
+	consultarCuilAnses: () => Promise.resolve(cuilRespuesta),
+}));
+vi.mock("pages/apps/folders/details/tabParams", () => ({ enlaceEtapaPrevia: (id: string) => `/carpeta/${id}` }));
 vi.mock("assets/images/logos/logo_anses_icono.svg", () => ({ default: "anses.svg" }));
 vi.mock("utils/teamAssignees", () => ({
 	getTeamAssignees: () => [
@@ -136,5 +141,29 @@ describe("paso «Etapa previa» del alta", () => {
 		montar({ responsablesAlta: ["m2"] });
 		expect(screen.getByTestId("alta-responsables")).toBeTruthy();
 		expect(screen.getByText("Procurador Dos")).toBeTruthy();
+	});
+
+	it("avisa en el momento si el CUIL ya está vinculado en otra carpeta y ofrece abrirla", async () => {
+		pack = { activo: true, enVenta: true, maxClientes: 10, usados: 2, disponibles: 8, clientesPorBloque: 10 };
+		cuilRespuesta = {
+			vinculado: true,
+			carpeta: { folderId: "f1", folderName: "Uno" },
+			message: "Ese CUIL ya está vinculado a Mi ANSES en la carpeta «Uno».",
+		};
+		let valores: any = null;
+		render(
+			<Formik initialValues={{ etapa: { miAnses: true } }} onSubmit={() => {}}>
+				{(f) => {
+					valores = f.values;
+					return <PrevisionalStep sugerirAnses={false} />;
+				}}
+			</Formik>,
+		);
+		const campo = (await screen.findByTestId("alta-miAnsesAlta.cuil")) as HTMLInputElement;
+		fireEvent.change(campo, { target: { value: "20123456786" } });
+		await waitFor(() => expect(screen.getByText(/ya está vinculado a Mi ANSES en la carpeta «Uno»/)).toBeTruthy());
+		expect(screen.getByTestId("alta-cuil-repetido-carpeta").getAttribute("href")).toBe("/carpeta/f1");
+		expect(valores.miAnsesAlta.yaVinculado.cuil).toBe("20123456786");
+		cuilRespuesta = { vinculado: false };
 	});
 });

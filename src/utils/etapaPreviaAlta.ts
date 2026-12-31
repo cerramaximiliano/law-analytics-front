@@ -22,6 +22,8 @@ export interface MiAnsesAlta {
 	clave?: string;
 	frecuenciaDias?: 7 | 15;
 	consentimiento?: boolean;
+	/** El CUIL cargado ya está vinculado en otra carpeta (lo consulta el paso al completarlo): no se puede repetir. */
+	yaVinculado?: { cuil: string; mensaje: string; folderId?: string | null } | null;
 }
 
 const limpio = (v: unknown): string => (typeof v === "string" ? v.trim() : v == null ? "" : String(v).trim());
@@ -71,6 +73,7 @@ export function errorMiAnsesAlta(a?: MiAnsesAlta | null): { campo: string; mensa
 	const cuil = soloDigitos(a?.cuil);
 	if (!cuilValido(cuil))
 		return { campo: "miAnsesAlta.cuil", mensaje: cuil ? "El CUIL no es válido: revisá los 11 números" : "Cargá el CUIL del cliente" };
+	if (a?.yaVinculado && a.yaVinculado.cuil === cuil) return { campo: "miAnsesAlta.cuil", mensaje: a.yaVinculado.mensaje };
 	if (!limpio(a?.clave)) return { campo: "miAnsesAlta.clave", mensaje: "Cargá la Clave de la Seguridad Social" };
 	if (!a?.consentimiento) return { campo: "miAnsesAlta.consentimiento", mensaje: "Confirmá que el titular te autorizó" };
 	return null;

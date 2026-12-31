@@ -675,7 +675,8 @@ const EtapaPreviaContent = () => (
 		<Bloque titulo="Seguimiento automático de Mi ANSES (Pack Previsional)">
 			<Punto titulo="Vinculá la clave del cliente">
 				Con el CUIL y la Clave de la Seguridad Social del cliente, una por carpeta. La primera lectura llega a los pocos minutos; después se
-				revisa sola una vez por semana, y podés pedir una lectura completa cuando la necesites.
+				revisa sola una vez por semana, y podés pedir una lectura completa cuando la necesites. Cada CUIL va en una sola carpeta: si ya lo
+				vinculaste en otra, el alta te avisa cuál es antes de crear la carpeta nueva.
 			</Punto>
 			<Punto titulo="Qué trae">
 				Los expedientes administrativos con sus archivos, los beneficios, la historia laboral y los recibos de haberes. El resumen se ve en
