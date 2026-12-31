@@ -35,4 +35,17 @@ describe("etapa previa en el alta", () => {
 		expect(avisoCuil("20-12345678-0")).toMatch(/no es válido/);
 		expect(avisoCuil("20-12345678-6", true)).toBeUndefined();
 	});
+	it("un CUIL ya vinculado en otra carpeta no deja avanzar; al cambiarlo, sí", () => {
+		const alta = { cuil: "20-12345678-6", clave: "x", consentimiento: true };
+		expect(errorMiAnsesAlta(alta)).toBeNull();
+		const repetido = {
+			...alta,
+			yaVinculado: { cuil: "20123456786", mensaje: "Ese CUIL ya está vinculado a Mi ANSES en la carpeta «Uno»." },
+		};
+		expect(errorMiAnsesAlta(repetido)).toEqual({
+			campo: "miAnsesAlta.cuil",
+			mensaje: "Ese CUIL ya está vinculado a Mi ANSES en la carpeta «Uno».",
+		});
+		expect(errorMiAnsesAlta({ ...repetido, cuil: "27-12345678-0" })?.mensaje ?? "").not.toMatch(/ya está vinculado/);
+	});
 });

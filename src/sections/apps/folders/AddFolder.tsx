@@ -44,7 +44,8 @@ import { errorMiAnsesAlta, payloadMediacion, soloDigitos } from "utils/etapaPrev
 import { vincularAnses } from "api/anses";
 import { fetchPjnSiteStatus } from "store/reducers/pjnSiteStatus";
 import mevCredentialsService from "api/mevCredentials";
-import { enqueueSnackbar } from "notistack";
+import { closeSnackbar, enqueueSnackbar } from "notistack";
+import { enlaceEtapaPrevia } from "pages/apps/folders/details/tabParams";
 import AlertFolderDelete from "./AlertFolderDelete";
 import { PropsAddFolder } from "types/folders";
 import ApiService from "store/reducers/ApiService";
@@ -614,15 +615,30 @@ const AddFolder = ({ folder, onCancel, open, onAddFolder, mode, initialStep, ini
 							consentimiento: true,
 						});
 					} catch (e: any) {
+						// El aviso queda hasta que se cierra: si pasa desapercibido, la carpeta queda sin Mi ANSES y nadie se entera.
+						const motivo = String(e?.response?.data?.message || "").replace(/\.$/, "");
+						const otra = e?.response?.data?.carpeta as { folderId: string; folderName: string } | null | undefined;
 						enqueueSnackbar(
-							`La carpeta se creó, pero no se pudo vincular Mi ANSES${
-								e?.response?.data?.message ? `: ${e.response.data.message}` : ""
-							}. Vinculalo desde Etapa previa.`,
+							`La carpeta se creó, pero Mi ANSES no quedó vinculado${motivo ? `: ${motivo}` : ""}.${
+								otra ? "" : " Podés vincularlo desde Etapa previa."
+							}`,
 							{
 								variant: "warning",
 								anchorOrigin: { vertical: "bottom", horizontal: "right" },
 								TransitionComponent: Zoom,
-								autoHideDuration: 6000,
+								persist: true,
+								action: (key) => (
+									<>
+										{otra?.folderId && (
+											<Button size="small" color="inherit" href={enlaceEtapaPrevia(otra.folderId)} data-testid="alta-anses-ir-a-carpeta">
+												Abrir esa carpeta
+											</Button>
+										)}
+										<Button size="small" color="inherit" onClick={() => closeSnackbar(key)} data-testid="alta-anses-cerrar-aviso">
+											Cerrar
+										</Button>
+									</>
+								),
 							},
 						);
 					}

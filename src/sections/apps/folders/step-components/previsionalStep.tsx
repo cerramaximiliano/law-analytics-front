@@ -10,6 +10,7 @@ import {
 	FormHelperText,
 	Grid,
 	InputLabel,
+	Link,
 	MenuItem,
 	Stack,
 	TextField,
@@ -22,9 +23,10 @@ import { BRAND_BLUE } from "themes/dashboardTokens";
 import { LEYES_PREVISIONALES, PROCESOS_PREVISIONALES } from "utils/datosCaso";
 import { useTeam } from "contexts/TeamContext";
 import { getTeamAssignees, TeamAssignee } from "utils/teamAssignees";
-import { getPrevisionalPack, AnsesPack } from "api/anses";
+import { getPrevisionalPack, consultarCuilAnses, AnsesPack } from "api/anses";
 import { RUTA_PACK } from "utils/previsionalPack";
-import { avisoCuil, formatearCuil } from "utils/etapaPreviaAlta";
+import { avisoCuil, cuilValido, formatearCuil, soloDigitos } from "utils/etapaPreviaAlta";
+import { enlaceEtapaPrevia } from "pages/apps/folders/details/tabParams";
 import iconoAnses from "assets/images/logos/logo_anses_icono.svg";
 
 /**
@@ -113,6 +115,39 @@ const PrevisionalStep = ({ sugerirAnses = false }: { sugerirAnses?: boolean }) =
 	// CUIL de Mi ANSES: avisa apenas están los 11 números y, al salir del campo, también si quedó incompleto.
 	const [cuilVisitado, setCuilVisitado] = useState(false);
 	const avisoCuilAlta = avisoCuil(getIn(values, "miAnsesAlta.cuil"), cuilVisitado);
+	// Apenas el CUIL está completo se pregunta si ya está vinculado en otra carpeta: un CUIL va en una sola, y avisarlo
+	// acá evita crear una carpeta que después no se puede vincular. Si la consulta falla, el alta sigue y avisa el hub.
+	const cuilAlta = soloDigitos(getIn(values, "miAnsesAlta.cuil"));
+	const yaVinculado = getIn(values, "miAnsesAlta.yaVinculado") as
+		| { cuil: string; mensaje: string; folderId?: string | null }
+		| null
+		| undefined;
+	const cuilRepetido = yaVinculado && yaVinculado.cuil === cuilAlta ? yaVinculado : null;
+	useEffect(() => {
+		if (!etapa.miAnses || !miAnsesListo || !cuilValido(cuilAlta)) return;
+		if (yaVinculado && yaVinculado.cuil === cuilAlta) return;
+		let vigente = true;
+		consultarCuilAnses(cuilAlta)
+			.then((r) => {
+				if (!vigente) return;
+				setFieldValue(
+					"miAnsesAlta.yaVinculado",
+					r.vinculado
+						? {
+								cuil: cuilAlta,
+								mensaje: r.message || "Ese CUIL ya está vinculado a Mi ANSES en otra carpeta.",
+								folderId: r.carpeta?.folderId || null,
+						  }
+						: null,
+					true,
+				);
+			})
+			.catch(() => undefined);
+		return () => {
+			vigente = false;
+		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [cuilAlta, etapa.miAnses, miAnsesListo]);
 
 	const error = (campo: string): string | undefined => (getIn(touched, campo) || getIn(errors, campo) ? getIn(errors, campo) : undefined);
 
@@ -255,9 +290,22 @@ const PrevisionalStep = ({ sugerirAnses = false }: { sugerirAnses?: boolean }) =
 											inputProps: { "data-testid": "alta-miAnsesAlta.cuil", inputMode: "numeric", maxLength: 13 },
 											onChange: (e: React.ChangeEvent<HTMLInputElement>) => cambiar("miAnsesAlta.cuil", formatearCuil(e.target.value)),
 											onBlur: () => setCuilVisitado(true),
-											error: Boolean(avisoCuilAlta || error("miAnsesAlta.cuil")),
-											helperText: avisoCuilAlta || error("miAnsesAlta.cuil") || "Solo números: los guiones se ponen solos",
+											error: Boolean(avisoCuilAlta || cuilRepetido || error("miAnsesAlta.cuil")),
+											helperText:
+												avisoCuilAlta || cuilRepetido?.mensaje || error("miAnsesAlta.cuil") || "Solo números: los guiones se ponen solos",
 										})}
+										{cuilRepetido?.folderId && (
+											<Link
+												href={enlaceEtapaPrevia(cuilRepetido.folderId)}
+												target="_blank"
+												rel="noopener"
+												variant="caption"
+												data-testid="alta-cuil-repetido-carpeta"
+												sx={{ display: "inline-block", mt: 0.5 }}
+											>
+												Abrir esa carpeta
+											</Link>
+										)}
 									</Grid>
 									<Grid item xs={12} sm={6}>
 										{texto("miAnsesAlta.clave", "Clave de la Seguridad Social", {
