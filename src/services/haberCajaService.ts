@@ -463,9 +463,19 @@ const serieDe = (data: any, rango: RangoSerie): SerieMensualHaberCaja => {
 	return { ...data.serie, datosVersion: data.datosVersion, generadaEn: new Date().toISOString(), rango };
 };
 
-/** Serie mensual a partir de la entrada del cálculo. */
-export async function serieMensualHaberCaja(input: HaberCajaInput, rango: RangoSerie = {}): Promise<SerieMensualHaberCaja> {
-	const { data } = await axios.post("/api/previsional/haber-caja/serie-mensual", { ...input, serie: rango });
+/**
+ * Serie mensual a partir de la entrada del cálculo. `primerMesParcial`: el primer mes sale proporcional a los días desde la
+ * fecha inicial de pago, para mostrarlo e imprimirlo; el retroactivo pide el mes entero, porque lo prorratea él.
+ */
+export async function serieMensualHaberCaja(
+	input: HaberCajaInput,
+	rango: RangoSerie = {},
+	{ primerMesParcial = false }: { primerMesParcial?: boolean } = {},
+): Promise<SerieMensualHaberCaja> {
+	const { data } = await axios.post("/api/previsional/haber-caja/serie-mensual", {
+		...input,
+		serie: { ...rango, ...(primerMesParcial ? { primerMesParcial: true } : {}) },
+	});
 	return serieDe(data, rango);
 }
 

@@ -544,7 +544,13 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		await waitFor(() => expect(screen.getByText("Serie mensual del haber")).toBeInTheDocument());
 
 		// la serie sale sola con el resultado, del primer haber al último mes con datos
-		await waitFor(() => expect(post).toHaveBeenLastCalledWith("/api/previsional/haber-caja/serie-mensual", { ...entrada, serie: {} }));
+		// y el primer mes proporcional a los días (la que va al retroactivo, no: lo prorratea él)
+		await waitFor(() =>
+			expect(post).toHaveBeenLastCalledWith("/api/previsional/haber-caja/serie-mensual", {
+				...entrada,
+				serie: { primerMesParcial: true },
+			}),
+		);
 		await waitFor(() => expect(screen.getByText(/3 meses, de 03\/2019 a 05\/2019/)).toBeInTheDocument());
 
 		// mes mal escrito: no llama al hub
@@ -562,7 +568,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		});
 		expect(post).toHaveBeenLastCalledWith("/api/previsional/haber-caja/serie-mensual", {
 			...entrada,
-			serie: { desde: "2020-01", hasta: "2020-02" },
+			serie: { desde: "2020-01", hasta: "2020-02", primerMesParcial: true },
 		});
 		const tabla = within(screen.getByRole("table", { name: "Serie mensual del haber" }));
 		expect(tabla.getByText("01/2020")).toBeInTheDocument();
@@ -762,7 +768,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		});
 		expect(post).toHaveBeenLastCalledWith("/api/previsional/haber-caja/serie-mensual", {
 			...input,
-			serie: { desde: "2020-01", hasta: "2020-02" },
+			serie: { desde: "2020-01", hasta: "2020-02", primerMesParcial: true },
 		});
 		expect(tabla().getAllByText("39.999,90")).toHaveLength(4);
 		expect(screen.getByTestId("serie-origen").textContent).toMatch(/versión abc123def456/);
@@ -775,7 +781,7 @@ describe("HaberCajaCalculadora", { timeout: 180000 }, () => {
 		expect(post.mock.calls[0][0]).toBe("/api/previsional/haber-caja/calcular");
 		expect(post.mock.calls[1]).toEqual([
 			"/api/previsional/haber-caja/serie-mensual",
-			{ ...input, serie: { desde: "2020-01", hasta: "2020-02" } },
+			{ ...input, serie: { desde: "2020-01", hasta: "2020-02", primerMesParcial: true } },
 		]);
 		await waitFor(() => expect(tabla().getAllByText("39.999,90")).toHaveLength(4));
 		expect(screen.queryByText(/Este es el resultado guardado/)).not.toBeInTheDocument();

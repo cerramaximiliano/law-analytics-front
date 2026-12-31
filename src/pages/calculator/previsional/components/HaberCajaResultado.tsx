@@ -360,7 +360,11 @@ export default function HaberCajaResultado({
 		setErrorSerie(null);
 		setCargandoSerie(true);
 		try {
-			setSerie(await serieMensualHaberCaja(reparto && parteSerie ? { ...entradaDelMotor, parte: parteSerie } : entradaDelMotor, rango));
+			setSerie(
+				await serieMensualHaberCaja(reparto && parteSerie ? { ...entradaDelMotor, parte: parteSerie } : entradaDelMotor, rango, {
+					primerMesParcial: true,
+				}),
+			);
 		} catch (e: any) {
 			setErrorSerie(mensajeDeError(e, "No se pudo generar la serie mensual"));
 		} finally {
@@ -389,7 +393,11 @@ export default function HaberCajaResultado({
 		let serieDelPdf = serie;
 		if (!serieDelPdf?.filas?.length && (!reparto || parteSerie)) {
 			try {
-				serieDelPdf = await serieMensualHaberCaja(reparto && parteSerie ? { ...entradaDelMotor, parte: parteSerie } : entradaDelMotor, {});
+				serieDelPdf = await serieMensualHaberCaja(
+					reparto && parteSerie ? { ...entradaDelMotor, parte: parteSerie } : entradaDelMotor,
+					{},
+					{ primerMesParcial: true },
+				);
 				if (serieDelPdf?.filas?.length) setSerie(serieDelPdf);
 			} catch (e: any) {
 				enqueueSnackbar(`El PDF sale sin la movilidad mensual: ${mensajeDeError(e, "no se pudo generar la serie")}`, {
