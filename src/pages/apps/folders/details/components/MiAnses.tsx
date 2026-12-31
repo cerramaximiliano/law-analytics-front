@@ -686,12 +686,18 @@ function AnsesRecibos({ folderId, data }: { folderId: string; data: AnsesCarpeta
 }
 
 /** Lo que el seguimiento detectó en un recibo, por su concepto. */
-const HITO_RECIBO: Record<string, string> = { reajuste_sentencia: "Haber reajustado", retroactivo_sentencia: "Retroactivo de sentencia" };
+const HITO_RECIBO: Record<string, string> = {
+	reajuste_sentencia: "Haber reajustado",
+	retroactivo_sentencia: "Retroactivo de sentencia",
+	variacion_haber: "Cambio fuera de la movilidad",
+};
 
 /** Una novedad de la lectura en palabras del estudio. */
 export function textoNovedad(n: AnsesCarpeta["novedades"][number]): string {
 	if (n.tipo === "recibo_retroactivo")
 		return `Pago de retroactivo de sentencia en el recibo de ${periodo(n.despues)} · beneficio ${n.numero || ""}`;
+	if (n.tipo === "recibo_variacion")
+		return `Cambio del haber fuera de la movilidad en el recibo de ${periodo(n.despues)} · beneficio ${n.numero || ""}`;
 	if (n.tipo === "recibo_reajuste")
 		return `Haber reajustado por sentencia desde el recibo de ${periodo(n.despues)} · beneficio ${n.numero || ""}`;
 	if (n.tipo === "beneficio_nuevo") return `Beneficio nuevo ${n.numero || ""}${n.despues ? `: ${n.despues}` : ""}`;
