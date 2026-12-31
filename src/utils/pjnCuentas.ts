@@ -44,9 +44,27 @@ export function cuentasDeCarpeta(folder: { credentialIds?: unknown[] | null } | 
 
 export const CAMPO_CUENTA_PJN = "cuentaPjn";
 
-/** Filtro «Cuenta PJN» de Mis Carpetas, con el mecanismo común de filtros por campo. */
+/**
+ * Causas del PJN que no vinieron de ninguna cuenta vigente (30/12/2026): las cargadas por número de expediente y las
+ * de una cuenta que ya se desvinculó (la carpeta conserva el id viejo en `credentialIds`).
+ */
+export const SIN_CUENTA_PJN = "Sin cuenta vinculada";
+
+/** La carpeta es del PJN y ninguna cuenta vigente la cubre. */
+export const esPjnSinCuenta = (folder: { pjn?: boolean; credentialIds?: unknown[] | null } | null | undefined, cuentas: CuentaPjn[]) =>
+	folder?.pjn === true && cuentasDeCarpeta(folder, cuentas).length === 0;
+
+/** La carpeta entra en el filtro «Cuenta PJN»: vino de alguna cuenta o es del PJN sin cuenta. */
+export const tieneOpcionCuentaPjn = (folder: any, cuentas: CuentaPjn[]) =>
+	cuentasDeCarpeta(folder, cuentas).length > 0 || esPjnSinCuenta(folder, cuentas);
+
+/** Filtro «Cuenta PJN» de Mis Carpetas, con el mecanismo común de filtros por campo. «Sin cuenta vinculada» va al final. */
 export const campoCuentaPjn = (cuentas: CuentaPjn[]): CampoFiltro<any> => ({
 	id: CAMPO_CUENTA_PJN,
 	label: "Cuenta PJN",
-	valores: (f) => cuentasDeCarpeta(f, cuentas),
+	valores: (f) => {
+		const nombres = cuentasDeCarpeta(f, cuentas);
+		return nombres.length ? nombres : esPjnSinCuenta(f, cuentas) ? [SIN_CUENTA_PJN] : [];
+	},
+	orden: cuentas.map((c) => c.nombre),
 });

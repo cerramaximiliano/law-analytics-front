@@ -523,7 +523,9 @@ const ManagementContent = () => {
 						<Typography>
 							<strong>Cuenta PJN:</strong> Si sincronizás más de una cuenta del PJN, la columna «Cuenta PJN» muestra de qué abogado es cada
 							causa y en Filtros podés ver solo las de una cuenta. El nombre sale del abogado titular y la etiqueta que le pusiste a la
-							cuenta en Integraciones → PJN
+							cuenta en Integraciones → PJN. Una causa que está en dos cuentas es una sola carpeta y aparece con las dos. La opción «Sin
+							cuenta vinculada» reúne las causas del PJN que no vinieron de ninguna cuenta, por ejemplo las cargadas por número de
+							expediente
 						</Typography>
 					</Box>
 				</Stack>
