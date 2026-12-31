@@ -55,6 +55,8 @@ export interface AnsesRecibo {
 	disponible: boolean;
 	/** Detectado en ese recibo por su concepto: pago de retroactivo de sentencia o primer mes con el haber reajustado. */
 	hitos?: Array<"retroactivo_sentencia" | "reajuste_sentencia" | "variacion_haber">;
+	/** Componentes del haber (códigos de concepto) que cambiaron fuera de la movilidad en ese recibo, y cuáles bajaron. */
+	variacion?: { codigos: string[]; bajan: string[] };
 }
 
 export interface AnsesReciboDetalle {
@@ -100,7 +102,14 @@ export interface AnsesCarpeta {
 	prestaciones: { nroBenef: string | null; tipo: string | null }[];
 	beneficios?: AnsesBeneficio[];
 	recibos?: AnsesRecibo[];
-	novedades: { tipo: string; numero: string | null; antes: string | null; despues: string | null; detectadaEl: string | null }[];
+	novedades: {
+		tipo: string;
+		numero: string | null;
+		antes: string | null;
+		despues: string | null;
+		detalle?: string | null;
+		detectadaEl: string | null;
+	}[];
 }
 
 /**

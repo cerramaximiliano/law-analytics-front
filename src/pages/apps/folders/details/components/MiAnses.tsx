@@ -656,7 +656,7 @@ function AnsesRecibos({ folderId, data }: { folderId: string; data: AnsesCarpeta
 											size="small"
 											color="secondary"
 											variant="outlined"
-											label={HITO_RECIBO[h] || h}
+											label={h === "variacion_haber" ? etiquetaVariacion(r.variacion) : HITO_RECIBO[h] || h}
 											sx={{ ml: 0.75, height: 20, fontSize: "0.7rem" }}
 											data-testid="anses-recibo-hito"
 										/>
@@ -692,12 +692,39 @@ const HITO_RECIBO: Record<string, string> = {
 	variacion_haber: "Cambio fuera de la movilidad",
 };
 
+const COMPONENTE: Record<string, string> = {
+	"001/001": "la PBU",
+	"001/111": "la PBU",
+	"001/002": "la PC",
+	"001/003": "la PAP",
+	"001/117": "la liquidación provisional",
+};
+const enLista = (v: string[]) => (v.length < 2 ? v.join("") : `${v.slice(0, -1).join(", ")} y ${v[v.length - 1]}`);
+
+/** Qué cambió fuera de la movilidad en un recibo: «Subieron la PC y la PAP», «Subió la PC; bajó la PAP». */
+export function etiquetaVariacion(v?: { codigos: string[]; bajan: string[] }): string {
+	if (!v?.codigos?.length) return HITO_RECIBO.variacion_haber;
+	const baja = new Set(v.bajan || []);
+	const nombres = (cs: string[]) => [...new Set(cs.map((c) => COMPONENTE[c] || c))];
+	const suben = nombres(v.codigos.filter((c) => !baja.has(c)));
+	const bajan = nombres(v.codigos.filter((c) => baja.has(c)));
+	const frase = [
+		suben.length ? `${suben.length > 1 ? "subieron" : "subió"} ${enLista(suben)}` : "",
+		bajan.length ? `${bajan.length > 1 ? "bajaron" : "bajó"} ${enLista(bajan)}` : "",
+	]
+		.filter(Boolean)
+		.join("; ");
+	return `${frase.charAt(0).toUpperCase()}${frase.slice(1)} fuera de la movilidad`;
+}
+
 /** Una novedad de la lectura en palabras del estudio. */
 export function textoNovedad(n: AnsesCarpeta["novedades"][number]): string {
 	if (n.tipo === "recibo_retroactivo")
 		return `Pago de retroactivo de sentencia en el recibo de ${periodo(n.despues)} · beneficio ${n.numero || ""}`;
 	if (n.tipo === "recibo_variacion")
-		return `Cambio del haber fuera de la movilidad en el recibo de ${periodo(n.despues)} · beneficio ${n.numero || ""}`;
+		return `Cambio del haber fuera de la movilidad en el recibo de ${periodo(n.despues)}${n.detalle ? ` (${n.detalle})` : ""} · beneficio ${
+			n.numero || ""
+		}`;
 	if (n.tipo === "recibo_reajuste")
 		return `Haber reajustado por sentencia desde el recibo de ${periodo(n.despues)} · beneficio ${n.numero || ""}`;
 	if (n.tipo === "beneficio_nuevo") return `Beneficio nuevo ${n.numero || ""}${n.despues ? `: ${n.despues}` : ""}`;

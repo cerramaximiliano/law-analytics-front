@@ -684,7 +684,8 @@ const EtapaPreviaContent = () => (
 			<Punto titulo="Reajuste y retroactivo en los recibos">
 				Cuando ANSES empieza a pagar el haber reajustado por una sentencia, o paga un retroactivo de sentencia, el recibo de ese mes queda
 				marcado. Lo detectamos por el concepto que ANSES pone en el recibo. También marcamos el mes en que la PBU, la PC o la PAP cambian
-				distinto que la movilidad general, que es como se ve un reajuste que no cambia el nombre del concepto.
+				distinto que la movilidad general, que es como se ve un reajuste que no cambia el nombre del concepto. En ese caso la
+				etiqueta del recibo dice qué componente cambió y si subió o bajó.
 			</Punto>
 			<Punto titulo="Avisos por correo">
 				Te avisamos cuando hay novedades en un expediente, cuando ANSES rechaza la clave y cuando el titular tiene que validar sus datos de
